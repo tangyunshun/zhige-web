@@ -7,15 +7,19 @@
 }
 
 body {
-  @apply bg-gray-900 text-gray-100;
+  background-color: #111827;
+  color: #f3f4f6;
 }
 
 @layer utilities {
   .text-gradient {
-    @apply bg-clip-text text-transparent bg-gradient-to-r from-tech-blue-400 to-tech-blue-600;
+    background-clip: text;
+    -webkit-background-clip: text;
+    color: transparent;
+    background-image: linear-gradient(to right, #60a5fa, #3b82f6);
   }
   .bg-gradient-tech {
-    @apply bg-gradient-to-r from-tech-blue-500 to-tech-blue-700;
+    background-image: linear-gradient(to right, #3b82f6, #1d4ed8);
   }
   .shadow-glow {
     box-shadow: 0 0 15px rgba(14, 165, 233, 0.5);
