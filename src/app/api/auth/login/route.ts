@@ -1,80 +1,98 @@
-import { NextRequest, NextResponse } from 'next/server'
-import bcrypt from 'bcrypt'
-import prisma from '@/lib/prisma'
+import { NextResponse } from 'next/server';
+// ⚠️ 同样注意：请确保你引入的是我们刚才创建的 @/lib/db
+// 如果你没有创建 src/lib/db.ts，请改回 @/lib/prisma
+import { prisma } from '@/lib/db'; 
+import bcrypt from 'bcryptjs';
+import { SignJWT } from 'jose'; // 引入 JWT 签名库
 
-export async function POST(request: NextRequest) {
+// JWT 密钥，生产环境请在 .env 中配置 JWT_SECRET=xxxx
+const JWT_SECRET = new TextEncoder().encode(process.env.JWT_SECRET || 'your-secret-key-123');
+
+export async function POST(request: Request) {
   try {
-    const { email, password } = await request.json()
+    // 1. 接收前端 V30.0 传来的参数
+    // account: 手机号或邮箱
+    // rememberMe: 是否记住我 (决定 Token 过期时间)
+    const { account, password, rememberMe } = await request.json();
 
-    // 验证输入
-    if (!email || !password) {
+    // 2. 验证输入
+    if (!account || !password) {
       return NextResponse.json(
-        { error: '请提供邮箱和密码' },
+        { error: '账号和密码不能为空' },
         { status: 400 }
-      )
+      );
     }
 
-    // 验证邮箱格式
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-    if (!emailRegex.test(email)) {
-      return NextResponse.json(
-        { error: '请提供有效的邮箱地址' },
-        { status: 400 }
-      )
-    }
-
-    // 查找用户
+    // 3. 查找用户 (使用 account 字段查询，而不是 email)
     const user = await prisma.user.findUnique({
-      where: { email }
-    })
+      where: { account }
+    });
 
     if (!user) {
       return NextResponse.json(
-        { error: '邮箱或密码错误' },
-        { status: 401 }
-      )
+        { error: '账号不存在' },
+        { status: 400 }
+      );
     }
 
-    // 验证密码
-    const passwordMatch = await bcrypt.compare(password, user.password_hash)
+    // 4. 验证密码
+    // 注意：这里对比的是 schema 中定义的 user.password
+    const isPasswordValid = await bcrypt.compare(password, user.password);
 
-    if (!passwordMatch) {
+    if (!isPasswordValid) {
       return NextResponse.json(
-        { error: '邮箱或密码错误' },
-        { status: 401 }
-      )
+        { error: '密码错误' },
+        { status: 400 }
+      );
     }
 
-    // 生成会话（这里使用简单的 cookie-based 认证）
-    // 在实际生产环境中，应该使用更安全的会话管理方案
-    const response = NextResponse.json(
-      {
-        message: '登录成功',
-        user: {
-          id: user.id,
-          username: user.username,
-          email: user.email,
-          avatar: user.avatar,
-          bio: user.bio
-        }
-      },
-      { status: 200 }
-    )
-
-    // 设置 cookie
-    response.cookies.set('user_id', user.id, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'strict',
-      maxAge: 60 * 60 * 24 * 7 // 7 天
+    // 5. 生成 JWT Token (核心安全升级)
+    // 根据 rememberMe 决定过期时间：7天 或 24小时
+    const expirationTime = rememberMe ? '7d' : '24h';
+    
+    const token = await new SignJWT({ 
+      userId: user.id, 
+      role: user.role,
+      username: user.username 
     })
+      .setProtectedHeader({ alg: 'HS256' })
+      .setIssuedAt()
+      .setExpirationTime(expirationTime)
+      .sign(JWT_SECRET);
 
-    return response
+    // 6. 准备响应数据 (不包含密码)
+    const response = NextResponse.json({ 
+      success: true, 
+      message: '登录成功',
+      user: { 
+        id: user.id, 
+        username: user.username, 
+        account: user.account,
+        credits: user.credits, // 返回积分，方便前端展示
+        avatar: user.avatar,
+        job: user.job
+      } 
+    });
+    
+    // 7. 将 Token 写入 HttpOnly Cookie
+    // 这样前端 JS 无法读取，防止 XSS 攻击窃取 Token
+    const maxAge = rememberMe ? 60 * 60 * 24 * 7 : 60 * 60 * 24; // 秒
+    
+    response.cookies.set('token', token, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production', // 生产环境必须 HTTPS
+      sameSite: 'strict',
+      maxAge: maxAge,
+      path: '/',
+    });
+
+    return response;
+
   } catch (error) {
-    console.error('登录错误:', error)
+    console.error('登录接口异常:', error);
     return NextResponse.json(
-      { error: '登录失败，请稍后重试' },
+      { error: '登录服务暂时不可用' },
       { status: 500 }
-    )
+    );
   }
 }

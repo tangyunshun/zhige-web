@@ -2,34 +2,3 @@
 @tailwind components;
 @tailwind utilities;
 
-:root {
-  --tech-blue: #0ea5e9;
-}
-
-body {
-  background-color: #111827;
-  color: #f3f4f6;
-}
-
-@layer utilities {
-  .text-gradient {
-    background-clip: text;
-    -webkit-background-clip: text;
-    color: transparent;
-    background-image: linear-gradient(to right, #60a5fa, #3b82f6);
-  }
-  .bg-gradient-tech {
-    background-image: linear-gradient(to right, #3b82f6, #1d4ed8);
-  }
-  .shadow-glow {
-    box-shadow: 0 0 15px rgba(14, 165, 233, 0.5);
-  }
-  .shadow-glow-lg {
-    box-shadow: 0 0 25px rgba(14, 165, 233, 0.7);
-  }
-}
-
-/* 强制深色模式 */
-html {
-  color-scheme: dark;
-}

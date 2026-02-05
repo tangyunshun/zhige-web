@@ -1,31 +1,28 @@
-import type { Metadata } from 'next'
-import { Inter } from 'next/font/google'
-import './globals.css'
-import { AuthProvider } from '@/components/auth/AuthProvider'
-import Navbar from '@/components/Navbar'
-
-const inter = Inter({ subsets: ['latin'] })
+import type { Metadata } from "next";
+import "./globals.css";
+import { Toaster } from 'sonner';
 
 export const metadata: Metadata = {
-  title: '知阁 - 综合性知识平台',
-  description: '集个人/组织数字文件管理、有偿知识分享、垂直兴趣讨论于一体的综合性知识平台',
-}
+  title: "知阁 ZhiGe",
+  description: "连接知识与价值",
+};
 
 export default function RootLayout({
   children,
-}: {
-  children: React.ReactNode
-}) {
+}: Readonly<{
+  children: React.ReactNode;
+}>) {
   return (
-    <html lang="zh-CN" className="dark">
-      <body className={inter.className}>
-        <AuthProvider>
-          <Navbar />
-          <main className="pt-16"> {/* 添加 padding-top 为导航栏留出空间 */}
-            {children}
-          </main>
-        </AuthProvider>
+    <html lang="zh-CN">
+      <body className="font-sans antialiased bg-slate-50 text-slate-900">
+        {children}
+        
+        {/* 👇 修改了这里：添加 duration={2000} (2秒自动消失) */}
+        {/* duration={2000} 表示 2000毫秒(2秒)后自动消失，不用点关闭 */}
+      <Toaster 
+      position="top-center" richColors closeButton duration={2000}
+      />
       </body>
     </html>
-  )
+  );
 }

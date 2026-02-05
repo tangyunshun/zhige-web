@@ -1,133 +1,21 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
 generator client {
   provider = "prisma-client-js"
 }
 
 datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
+  provider = "sqlite"
+  url      = "file:./dev.db"
 }
 
-// User model
 model User {
-  id            String     @id @default(cuid())
-  username      String     @unique
-  email         String     @unique
-  password_hash String
-  avatar        String?
-  bio           String?
-  createdAt     DateTime   @default(now())
-  updatedAt     DateTime   @updatedAt
-  userRoles     UserRole[]
-  files         File[]
-  posts         Post[]
-  comments      Comment[]
-  sections      Section[]
-}
-
-// User role association
-model UserRole {
-  id        String   @id @default(cuid())
-  userId    String
-  roleId    String
+  id        Int      @id @default(autoincrement())
+  username  String?
+  account   String   @unique
+  password  String
+  avatar    String?
+  job       String?
+  credits   Int      @default(0)
+  role      String   @default("user")
   createdAt DateTime @default(now())
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  role      Role     @relation(fields: [roleId], references: [id], onDelete: Cascade)
-}
-
-// Role model
-model Role {
-  id              String           @id @default(cuid())
-  name            String           @unique
-  code            String           @unique
-  description     String?
-  parent_role_id  String?
-  createdAt       DateTime         @default(now())
-  updatedAt       DateTime         @updatedAt
-  userRoles       UserRole[]
-  rolePermissions RolePermission[]
-}
-
-// Role permission association
-model RolePermission {
-  id             String   @id @default(cuid())
-  roleId         String
-  permissionName String
-  createdAt      DateTime @default(now())
-  role           Role     @relation(fields: [roleId], references: [id], onDelete: Cascade)
-}
-
-// Permission model
-model Permission {
-  id           String   @id @default(cuid())
-  name         String   @unique
-  display_name String
-  category     String
-  description  String?
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
-}
-
-// File model
-model File {
-  id          String   @id @default(cuid())
-  title       String
-  description String?
-  file_url    String
-  file_type   String
-  file_size   Int
-  price       Decimal? @default(0)
-  uploader_id String
-  category_id String?
-  status      Int      @default(0)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-  uploader    User     @relation(fields: [uploader_id], references: [id], onDelete: Cascade)
-}
-
-// Post model
-model Post {
-  id         String    @id @default(cuid())
-  title      String
-  content    String
-  author_id  String
-  section_id String?
-  status     Int       @default(0)
-  createdAt  DateTime  @default(now())
-  updatedAt  DateTime  @updatedAt
-  author     User      @relation(fields: [author_id], references: [id], onDelete: Cascade)
-  section    Section?  @relation(fields: [section_id], references: [id], onDelete: Cascade)
-  comments   Comment[]
-}
-
-// Comment model
-model Comment {
-  id        String    @id @default(cuid())
-  content   String
-  author_id String
-  post_id   String
-  parent_id String?
-  status    Int       @default(0)
-  createdAt DateTime  @default(now())
-  updatedAt DateTime  @updatedAt
-  author    User      @relation(fields: [author_id], references: [id], onDelete: Cascade)
-  post      Post      @relation(fields: [post_id], references: [id], onDelete: Cascade)
-  parent    Comment?  @relation(name: "CommentParent", fields: [parent_id], references: [id], onDelete: Cascade)
-  children  Comment[] @relation(name: "CommentParent")
-}
-
-// Section model
-model Section {
-  id          String   @id @default(cuid())
-  name        String   @unique
-  icon        String?
-  description String?
-  creator_id  String
-  type        String   @default("public")
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-  creator     User     @relation(fields: [creator_id], references: [id], onDelete: Cascade)
-  posts       Post[]
+  updatedAt DateTime @updatedAt
 }

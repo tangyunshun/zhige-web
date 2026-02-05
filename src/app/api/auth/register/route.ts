@@ -1,26 +1,22 @@
-import { NextRequest, NextResponse } from 'next/server'
-import bcrypt from 'bcrypt'
-import prisma from '@/lib/prisma'
+import { NextResponse } from 'next/server';
+// 注意：如果你之前的文件用的是 @/lib/prisma，请保持不变；
+// 如果是按我上一条回答创建的 @/lib/db，请用 @/lib/db。
+// 这里默认使用我刚才建议的 @/lib/db，如报错请改回 @/lib/prisma
+import { prisma } from '@/lib/db'; 
+import bcrypt from 'bcryptjs';
 
-export async function POST(request: NextRequest) {
+export async function POST(request: Request) {
   try {
-    const { username, email, password } = await request.json()
+    // 1. 接收前端 V30.0 传来的数据
+    // 前端传的是 { username, account, password, ... }
+    const { username, account, password } = await request.json();
 
-    // 验证输入
-    if (!username || !email || !password) {
+    // 2. 验证输入
+    if (!account || !password) {
       return NextResponse.json(
-        { error: '请提供用户名、邮箱和密码' },
+        { error: '账号(手机/邮箱)和密码不能为空' },
         { status: 400 }
-      )
-    }
-
-    // 验证邮箱格式
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-    if (!emailRegex.test(email)) {
-      return NextResponse.json(
-        { error: '请提供有效的邮箱地址' },
-        { status: 400 }
-      )
+      );
     }
 
     // 验证密码强度
@@ -28,87 +24,56 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         { error: '密码长度至少为 6 位' },
         { status: 400 }
-      )
+      );
     }
 
-    // 检查邮箱是否已注册
-    const existingUserByEmail = await prisma.user.findUnique({
-      where: { email }
-    })
+    // 3. 检查账号是否已存在 (Unique Constraint)
+    // 对应 schema.prisma 中的 account @unique
+    const existingUser = await prisma.user.findUnique({
+      where: { account } 
+    });
 
-    if (existingUserByEmail) {
+    if (existingUser) {
       return NextResponse.json(
-        { error: '该邮箱已注册' },
+        { error: '该账号已被注册' },
         { status: 400 }
-      )
+      );
     }
 
-    // 检查用户名是否已注册
-    const existingUserByUsername = await prisma.user.findUnique({
-      where: { username }
-    })
+    // 4. 密码加密
+    const hashedPassword = await bcrypt.hash(password, 10);
 
-    if (existingUserByUsername) {
-      return NextResponse.json(
-        { error: '该用户名已被使用' },
-        { status: 400 }
-      )
-    }
-
-    // 密码加密
-    const saltRounds = 10
-    const passwordHash = await bcrypt.hash(password, saltRounds)
-
-    // 创建用户
+    // 5. 创建用户
+    // 这里我们直接初始化 credits 和 role，不需要再去查 Role 表，效率更高
     const user = await prisma.user.create({
       data: {
-        username,
-        email,
-        password_hash: passwordHash
-      }
-    })
+        username: username || `用户${account.slice(-4)}`, // 如果没填用户名，自动生成一个
+        account: account,       // 统一存储手机或邮箱
+        password: hashedPassword, // 注意 schema 里是 password 不是 password_hash
+        credits: 0,             // 初始积分为 0，等待完善资料领取
+        role: 'user',           // 默认角色
+        job: null,
+        avatar: null
+      },
+    });
 
-    // 检查是否存在 user 角色
-    let userRole = await prisma.role.findUnique({
-      where: { code: 'user' }
-    })
+    // 6. 返回成功 (剔除敏感信息)
+    const { password: _, ...userWithoutPassword } = user;
 
-    // 如果不存在，创建默认角色
-    if (!userRole) {
-      userRole = await prisma.role.create({
-        data: {
-          name: '普通用户',
-          code: 'user',
-          description: '默认用户角色'
-        }
-      })
-    }
-
-    // 创建用户角色关联
-    await prisma.userRole.create({
-      data: {
-        userId: user.id,
-        roleId: userRole.id
-      }
-    })
-
-    // 返回注册成功
     return NextResponse.json(
       {
+        success: true,
         message: '注册成功',
-        user: {
-          id: user.id,
-          username: user.username,
-          email: user.email
-        }
+        user: userWithoutPassword
       },
       { status: 201 }
-    )
+    );
+
   } catch (error) {
-    console.error('注册错误:', error)
+    console.error('注册接口异常:', error);
     return NextResponse.json(
-      { error: '注册失败，请稍后重试' },
+      { error: '注册服务暂时不可用，请稍后重试' },
       { status: 500 }
-    )
+    );
   }
 }
