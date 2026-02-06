@@ -10,6 +10,8 @@ import {
   Wallet, FileText, Globe, CheckCircle2, AlertCircle, ShieldAlert 
 } from "lucide-react";
 import { toast } from 'sonner';
+// 引入后端逻辑
+import { registerAction, loginAction, logoutAction } from "@/actions/auth";
 
 // 定义客服消息类型
 type Message = {
@@ -22,10 +24,12 @@ type Message = {
 // 定义用户类型
 type UserType = {
   username: string;
-  role: 'user' | 'creator' | 'admin'; // ✨ 新增 admin 角色
+  role: 'user' | 'creator' | 'admin';
   token: string;
   id: string;
   avatarColor?: string;
+  job?: string; // 新增
+  bio?: string; // 新增
 };
 
 export default function Home() {
@@ -36,7 +40,6 @@ export default function Home() {
   const [isLoginOpen, setIsLoginOpen] = useState(false);
   const [isUploadOpen, setIsUploadOpen] = useState(false);
   const [isRequestOpen, setIsRequestOpen] = useState(false);
-  const [isVideoOpen, setIsVideoOpen] = useState(false);
   
   // --- 客服聊天状态 ---
   const [isChatOpen, setIsChatOpen] = useState(false);
@@ -49,7 +52,7 @@ export default function Home() {
   // --- 核心逻辑状态 ---
   const [user, setUser] = useState<UserType | null>(null);
   const [authType, setAuthType] = useState<'login' | 'register'>('register'); 
-  const [authStep, setAuthStep] = useState<'form' | 'onboarding'>('form'); 
+  const [authStep, setAuthStep] = useState<'form' | 'onboarding'>('form'); // 流程控制
   const [loginMethod, setLoginMethod] = useState<'form' | 'wechat' | 'qq'>('form'); 
   const [isLoading, setIsLoading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0); 
@@ -61,6 +64,16 @@ export default function Home() {
   const [error, setError] = useState('');
   const [showPassword, setShowPassword] = useState(false);
 
+  // --- 🆕 完善信息 (Gamification) 状态 ---
+  const [onboardingData, setOnboardingData] = useState({ job: '', bio: '', skills: '' });
+  // 计算奖励积分
+  const calculateReward = () => {
+      let points = 20; 
+      if (onboardingData.job) points += 20;
+      if (onboardingData.bio) points += 30;
+      return points;
+  };
+
   // --- 打字机特效状态 ---
   const [placeholder, setPlaceholder] = useState("");
   const [index, setIndex] = useState(0);
@@ -68,12 +81,12 @@ export default function Home() {
   const [isDeleting, setIsDeleting] = useState(false);
   const SEARCH_PLACEHOLDERS = ["AI 学习入门基础", "Python 自动化办公脚本", "咖啡店创业计划书", "大厂面试题库 Java版"];
 
-  // --- 静态数据 (保持不变) ---
+  // --- 🌟 恢复完整的静态数据 (含 ext, color, tag 等) ---
   const HOT_FILES = [
     { id: 1, title: "2026 AIGC 产业落地白皮书.pdf", author: "智库研究", size: "15MB", price: 19.9, ext: "PDF", tag: "🔥 热销", color: "text-red-500 bg-red-100", views: 5234, downloads: 1234, purchases: 892 },
     { id: 2, title: "SaaS 产品经理进阶图谱 (高清版).png", author: "老K", size: "5MB", price: 9.9, ext: "IMG", tag: "⭐ 推荐", color: "text-blue-500 bg-blue-100", views: 3456, downloads: 892, purchases: 567 },
     { id: 3, title: "互联网大厂薪资职级表_2025最新版.xlsx", author: "HR老王", size: "2.1MB", price: 29.9, ext: "XLS", tag: "🚀 爆款", color: "text-green-500 bg-green-100", views: 8923, downloads: 2345, purchases: 1567 },
-    { id: 4, title: "商业配音素材包合集 (无损音质).zip", author: "配音组", size: "2GB", price: 0, ext: "ZIP", tag: "� 免费", color: "text-green-500 bg-green-100", views: 2134, downloads: 567, purchases: 0 },
+    { id: 4, title: "商业配音素材包合集 (无损音质).zip", author: "配音组", size: "2GB", price: 0, ext: "ZIP", tag: "🆓 免费", color: "text-green-500 bg-green-100", views: 2134, downloads: 567, purchases: 0 },
   ];
   const LATEST_POSTS = [
     { id: 1, title: "独立开发者如何冷启动？", desc: "从0到1万月活...", author: "SuperIndie", time: "2h前", avatar: "bg-blue-500", letter: "S", views: 1234, likes: 89, bookmarks: 45, isNew: true },
@@ -98,36 +111,10 @@ export default function Home() {
     { icon: Shield, num: "安全", label: "版权保护", color: "text-purple-600", bg: "bg-purple-100" },
     { icon: Zap, num: "高效", label: "极速处理", color: "text-orange-600", bg: "bg-orange-100" },
   ];
-
-  // 用户评价数据
   const USER_TESTIMONIALS = [
-    {
-      id: 1,
-      name: "张先生",
-      avatar: "bg-blue-500",
-      letter: "张",
-      rating: 5,
-      content: "平台使用起来非常方便，上传文件速度快，收益也很可观，是一个非常好的知识变现平台。",
-      bg: "bg-[#E1F5FE]"
-    },
-    {
-      id: 2,
-      name: "李女士",
-      avatar: "bg-purple-500",
-      letter: "李",
-      rating: 5,
-      content: "在这里不仅可以分享知识，还能认识很多志同道合的朋友，社区氛围非常好。",
-      bg: "bg-[#F3E5F5]"
-    },
-    {
-      id: 3,
-      name: "王先生",
-      avatar: "bg-green-500",
-      letter: "王",
-      rating: 4,
-      content: "版权保护功能很实用，让我不用担心自己的原创内容被侵权，非常安心。",
-      bg: "bg-[#E8F5E8]"
-    }
+    { id: 1, name: "张先生", avatar: "bg-blue-500", letter: "张", rating: 5, content: "平台使用起来非常方便，上传文件速度快，收益也很可观，是一个非常好的知识变现平台。", bg: "bg-[#E1F5FE]" },
+    { id: 2, name: "李女士", avatar: "bg-purple-500", letter: "李", rating: 5, content: "在这里不仅可以分享知识，还能认识很多志同道合的朋友，社区氛围非常好。", bg: "bg-[#F3E5F5]" },
+    { id: 3, name: "王先生", avatar: "bg-green-500", letter: "王", rating: 4, content: "版权保护功能很实用，让我不用担心自己的原创内容被侵权，非常安心。", bg: "bg-[#E8F5E8]" }
   ];
 
   // --- Effect: 自动滚动到底部 (客服) ---
@@ -165,10 +152,11 @@ export default function Home() {
     setError('');
   };
 
-  // --- 1. 登录逻辑 (包含管理员判断) ---
+  // --- 1. 登录/注册核心逻辑 (整合版) ---
   const handleAuthSubmit = async () => {
     setError('');
-    if (!formData.account) return setError('请输入账号');
+    
+    if (authType === 'login' && !formData.account) return setError('请输入账号');
     if (!formData.password) return setError('请输入密码');
     
     if (authType === 'register') {
@@ -179,130 +167,119 @@ export default function Home() {
 
     setIsLoading(true);
 
-    setTimeout(() => {
-        setIsLoading(false);
-        
-        // 🚨 管理员账号判断 (Hardcoded for demo)
-        if (formData.account === 'admin' && formData.password === 'admin') {
-            const adminUser: UserType = {
-                username: "SystemAdmin",
-                role: 'admin',
-                token: "admin-secret-token",
-                id: "001",
-                avatarColor: "bg-red-600"
-            };
-            localStorage.setItem('zhige_user', JSON.stringify(adminUser));
-            localStorage.setItem('zhige_token', adminUser.token);
-            setUser(adminUser);
-            setIsLoginOpen(false);
-            toast.success("管理员登录成功", { description: "您已进入管理模式，点击右上角进入后台" });
-            return; // ❌ 不跳转，留在首页
-        }
+    try {
+      const authFormData = new FormData();
+      if (authType === 'register') {
+        authFormData.append('username', formData.username);
+      } else {
+        authFormData.append('username', formData.account);
+      }
+      authFormData.append('password', formData.password);
 
-        // 普通用户登录
-        const mockUser: UserType = {
-            username: authType === 'register' ? formData.username : "测试用户",
-            role: 'user', 
-            token: "mock-jwt-token-xyz-123",
-            id: "88293",
-            avatarColor: "bg-blue-600"
-        };
-        localStorage.setItem('zhige_user', JSON.stringify(mockUser));
-        localStorage.setItem('zhige_token', mockUser.token);
-        setUser(mockUser);
-        setIsLoginOpen(false);
-        toast.success(`登录成功！欢迎回来，${mockUser.username}`);
-    }, 1000);
+      let result;
+      if (authType === 'login') {
+        result = await loginAction(authFormData);
+      } else {
+        result = await registerAction(authFormData);
+      }
+
+      setIsLoading(false);
+
+      if (result.success) {
+        if (authType === 'register') {
+          // 🎉 注册成功 -> 进入 Gamification 完善流程
+          toast.success("注册成功！");
+          setAuthStep('onboarding'); 
+        } else {
+          // 🎉 登录成功 -> 存信息 -> 关弹窗
+          if (result.user) {
+            const userData: UserType = {
+                username: result.user.username,
+                role: result.user.role as any, 
+                token: "mock-token", 
+                id: result.user.id,
+                avatarColor: "bg-blue-600"
+            };
+            localStorage.setItem('zhige_user', JSON.stringify(userData));
+            localStorage.setItem('zhige_token', result.user.id);
+            setUser(userData);
+            setIsLoginOpen(false);
+            toast.success(result.message);
+            router.refresh();
+          }
+        }
+      } else {
+        setError(result.message);
+      }
+    } catch (error) {
+      setIsLoading(false);
+      console.error('认证失败:', error);
+      setError('系统繁忙，请稍后再试');
+    }
   };
 
+  // --- 2. 完善信息/跳过逻辑 (跳转登录) ---
   const handleCompleteProfile = async () => {
     setIsLoading(true);
     setTimeout(() => {
         setIsLoading(false);
-        toast.success("🎉 100 积分已到账！");
-        setIsLoginOpen(false); 
         setAuthStep('form');
-    }, 800);
+        setAuthType('login');
+        setFormData(prev => ({ ...prev, account: prev.username })); 
+        toast.info("账号已就绪，请直接登录", { duration: 4000 });
+    }, 500);
   };
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    await logoutAction(); 
     localStorage.removeItem('zhige_user');
     localStorage.removeItem('zhige_token');
     setUser(null);
     toast.info("已退出登录");
-    router.push('/');
+    router.refresh();
   };
 
-  // --- 2. 模拟文件上传与权限升级 ---
+  // --- 模拟操作逻辑 ---
   const handleMockUpload = () => {
       let progress = 0;
       const interval = setInterval(() => {
           progress += 10;
           setUploadProgress(progress);
-          
           if (progress >= 100) {
               clearInterval(interval);
               setTimeout(() => {
                   setUploadProgress(0);
                   setIsUploadOpen(false);
-                  
-                  if (user && user.role === 'user') {
-                      const upgradedUser: UserType = { ...user, role: 'creator' };
-                      setUser(upgradedUser);
-                      localStorage.setItem('zhige_user', JSON.stringify(upgradedUser));
-                      toast.success("恭喜！首个文件上传成功", {
-                          description: "🎉 您已解锁【创作中心】权限，快去管理后台看看吧！"
-                      });
-                  } else {
-                      toast.success("上传成功！");
-                  }
+                  toast.success("上传成功！");
               }, 500);
           }
       }, 300);
   };
 
-  // --- 3. 模拟发布需求 ---
   const handleRequestSubmit = () => {
       setIsLoading(true);
       setTimeout(() => {
           setIsLoading(false);
           setIsRequestOpen(false);
-          toast.success("需求发布成功！", {
-              description: "审核通过后将展示在悬赏大厅，请留意通知。"
-          });
+          toast.success("需求发布成功！");
       }, 800);
   };
 
-  // --- 客服发送消息逻辑 ---
   const handleSendMessage = (text: string = chatInput) => {
     if (!text.trim()) return;
-    
-    const newUserMsg: Message = {
-      id: Date.now(),
-      text: text,
-      isUser: true,
-      time: new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})
-    };
+    const newUserMsg: Message = { id: Date.now(), text: text, isUser: true, time: new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) };
     setMessages(prev => [...prev, newUserMsg]);
     setChatInput(""); 
-
     setTimeout(() => {
       let replyText = "感谢您的反馈，我们会继续改进！";
       if (text.includes("后台")) replyText = "上传任意文件后，系统会自动为您开通管理后台权限。🚀";
       else if (text.includes("充值")) replyText = "您可以在【个人中心】->【我的钱包】中进行充值。💰";
       else replyText = "收到您的消息，人工客服稍后介入。";
-
-      const newBotMsg: Message = {
-        id: Date.now() + 1,
-        text: replyText,
-        isUser: false,
-        time: new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})
-      };
-      setMessages(prev => [...prev, newBotMsg]);
+      setMessages(prev => [...prev, { id: Date.now() + 1, text: replyText, isUser: false, time: new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) }]);
     }, 600); 
   };
 
-  // --- 特效 ---
+  // --- 特效 Hook ---
   useEffect(() => {
     const handleScroll = () => setScrolled(window.scrollY > 50);
     window.addEventListener('scroll', handleScroll);
@@ -342,7 +319,7 @@ export default function Home() {
   return (
     <div className="min-h-screen font-sans selection:bg-indigo-500 selection:text-white relative overflow-x-hidden bg-[#FAFAFA]">
       
-      {/* ================= 1. 导航栏 ================= */}
+      {/* ================= 1. 导航栏 (已完全恢复) ================= */}
       <nav className={`fixed top-0 z-50 w-full transition-all duration-300 ${scrolled ? 'bg-white/90 backdrop-blur-md shadow-sm py-2' : 'bg-transparent py-4'}`}>
         <div className="max-w-7xl mx-auto px-6 flex items-center justify-between">
           <div className="flex items-center gap-10">
@@ -350,6 +327,7 @@ export default function Home() {
               <span className={`w-8 h-8 rounded-lg flex items-center justify-center text-lg shadow-md transition-colors ${scrolled ? 'bg-indigo-600 text-white' : 'bg-white text-indigo-600'}`}>阁</span>
               <span className={`transition-colors font-bold ${scrolled ? 'text-slate-800' : 'text-white'}`}>知阁 ZhiGe</span>
             </div>
+            {/* 🌟 恢复了所有导航菜单 */}
             <div className={`hidden md:flex items-center gap-8 text-[15px] font-bold transition-colors ${scrolled ? 'text-slate-600' : 'text-white/90'}`}>
               <a href="#" className="hover:opacity-75 transition-opacity">首页</a>
               <a href="#" className="hover:opacity-75 transition-opacity">数据仪表</a>
@@ -382,25 +360,14 @@ export default function Home() {
             {user ? (
                <div className="flex items-center gap-4 animate-fade-in ml-2">
                   
-                  {/* 🚨 管理员专属入口 */}
-                  {user.role === 'admin' && (
-                      <button 
-                        onClick={() => router.push('/admin')}
-                        className={`text-xs font-bold px-3 py-1.5 rounded-full border transition-all flex items-center gap-1 bg-red-600 text-white border-red-600 hover:bg-red-700 shadow-md`}
-                        title="进入总控台"
-                      >
-                        <ShieldAlert size={14}/> 管理后台
-                      </button>
-                  )}
-
-                  {/* 创作者入口 */}
-                  {user.role === 'creator' && (
+                  {/* 🚨 管理员/创作者专属入口 */}
+                  {(user.role === 'admin' || user.role === 'creator') && (
                       <button 
                         onClick={() => router.push('/dashboard')}
-                        className={`text-xs font-bold px-3 py-1.5 rounded-full border transition-all flex items-center gap-1 ${scrolled ? 'border-indigo-600 text-indigo-600 hover:bg-indigo-50' : 'border-white/50 text-white hover:bg-white/10'}`}
-                        title="进入创作中心"
+                        className={`text-xs font-bold px-3 py-1.5 rounded-full border transition-all flex items-center gap-1 ${scrolled ? 'bg-red-600 text-white border-red-600 hover:bg-red-700 shadow-md' : 'border-white/50 text-white hover:bg-white/10'}`}
+                        title="进入后台"
                       >
-                        <LayoutDashboard size={14}/> 创作中心
+                        <LayoutDashboard size={14}/> {user.role === 'admin' ? '管理后台' : '创作中心'}
                       </button>
                   )}
 
@@ -417,6 +384,9 @@ export default function Home() {
                               <div className="px-3 py-2 text-xs text-slate-400 border-b border-slate-50 mb-1 truncate">
                                   {user.username}
                               </div>
+                              <button onClick={() => router.push('/dashboard')} className="w-full text-left px-3 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50 rounded-lg flex items-center gap-2 transition-colors">
+                                  <User size={12}/> 个人中心
+                              </button>
                               <button onClick={handleLogout} className="w-full text-left px-3 py-2 text-xs font-bold text-slate-500 hover:bg-red-50 hover:text-red-600 rounded-lg flex items-center gap-2 transition-colors">
                                   <LogOut size={12}/> 退出登录
                               </button>
@@ -433,7 +403,7 @@ export default function Home() {
         </div>
       </nav>
 
-      {/* ================= 2. Hero 区域 (保持不变) ================= */}
+      {/* ================= 2. Hero 区域 ================= */}
       <div className="relative pt-36 pb-24 overflow-hidden">
         <div className="absolute inset-0 bg-gradient-to-r from-[#4e54c8] via-[#8f94fb] to-[#c471ed] z-0"></div>
         <div className="absolute inset-0 bg-[url('https://grainy-gradients.vercel.app/noise.svg')] opacity-20 mix-blend-overlay"></div>
@@ -487,7 +457,7 @@ export default function Home() {
          </div>
       </div>
 
-      {/* ================= 4. 精彩内容 ================= */}
+      {/* ================= 4. 精彩内容 (🔥 恢复了所有标签和视觉细节) ================= */}
       <div className="py-16 bg-white">
          <div className="max-w-7xl mx-auto px-4 md:px-6">
             <div className="text-center mb-12">
@@ -511,6 +481,7 @@ export default function Home() {
                                  <span>{file.size}</span>
                                  <span className={`font-bold ${file.price > 0 ? 'text-red-500' : 'text-green-500'}`}>{file.price > 0 ? `¥${file.price}` : '免费'}</span>
                               </div>
+                              {/* 恢复了下面的图标数据栏 */}
                               <div className="flex items-center gap-3 text-xs mt-1">
                                  <div className="flex items-center gap-1 text-blue-600">
                                     <Eye size={12} />
@@ -531,11 +502,12 @@ export default function Home() {
                      ))}
                   </div>
                   <div className="mt-6 text-right">
-                     <button className="text-blue-600 font-bold text-xs flex items-center gap-1 justify-end">
-                        <span>查看全部</span> <ChevronRight size={14} />
-                     </button>
+                      <button className="text-blue-600 font-bold text-xs flex items-center gap-1 justify-end">
+                         <span>查看全部</span> <ChevronRight size={14} />
+                      </button>
                   </div>
                </div>
+               
                {/* 最新帖子 */}
                <div className="bg-white rounded-[1.5rem] p-6 shadow-md border border-slate-100">
                   <div className="flex items-center gap-3 mb-6">
@@ -549,9 +521,8 @@ export default function Home() {
                            <div className="flex-1">
                               <div className="flex items-center gap-2">
                                  <h4 className="font-bold text-slate-800 text-sm">{post.title}</h4>
-                                 {post.isNew && (
-                                    <span className="text-xs font-bold px-2 py-0.5 bg-red-500 text-white rounded-full shadow-md animate-pulse">NEW</span>
-                                 )}
+                                 {/* 恢复了 NEW 徽章 */}
+                                 {post.isNew && <span className="text-xs font-bold px-2 py-0.5 bg-red-500 text-white rounded-full shadow-md animate-pulse">NEW</span>}
                               </div>
                               <p className="text-xs text-slate-500 mt-1">{post.desc}</p>
                               <div className="flex items-center gap-2 text-xs text-slate-400 mt-1">
@@ -560,6 +531,7 @@ export default function Home() {
                                  <span>{post.time}</span>
                               </div>
                            </div>
+                           {/* 恢复了侧边的统计数据胶囊 */}
                            <div className="flex items-center gap-3 px-3 py-2 bg-slate-50 rounded-full">
                               <div className="flex items-center gap-1 text-xs text-blue-600">
                                  <Eye size={12} />
@@ -578,35 +550,30 @@ export default function Home() {
                      ))}
                   </div>
                   <div className="mt-6 text-right">
-                     <button className="text-purple-600 font-bold text-xs flex items-center gap-1 justify-end">
-                        <span>查看全部</span> <ChevronRight size={14} />
-                     </button>
+                      <button className="text-purple-600 font-bold text-xs flex items-center gap-1 justify-end">
+                         <span>查看全部</span> <ChevronRight size={14} />
+                      </button>
                   </div>
                </div>
             </div>
          </div>
       </div>
 
-      {/* ================= 5. 数据统计 ================= */}
-      <div className="py-16 bg-white">
+      {/* ================= 5. 数据统计 & 平台特色 ================= */}
+      <div className="py-16 bg-[#FAFAFA]">
          <div className="max-w-6xl mx-auto px-6">
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-8 text-center">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-8 text-center mb-16">
                {STATS.map((item, i) => (
-                 <div key={i} className="flex flex-col items-center group cursor-default transition-all duration-300 hover:scale-105 hover:shadow-lg animate-fade-in" style={{ animationDelay: `${i * 0.1}s` }}>
-                    <div className={`w-20 h-20 ${item.bg} rounded-xl flex items-center justify-center mb-5 transition-all duration-300 group-hover:rotate-12 group-hover:scale-110`}>
+                 <div key={i} className="flex flex-col items-center group cursor-default">
+                    <div className={`w-20 h-20 ${item.bg} rounded-xl flex items-center justify-center mb-5 transition-all duration-300 group-hover:scale-110 group-hover:rotate-12`}>
                        <item.icon size={40} className={item.color} strokeWidth={2} />
                     </div>
                     <h3 className="text-4xl font-bold text-slate-800 mb-2 transition-all duration-300 group-hover:text-indigo-600">{item.num}</h3>
-                    <p className="text-base text-slate-500 font-bold transition-all duration-300 group-hover:text-indigo-600">{item.label}</p>
+                    <p className="text-base text-slate-500 font-bold">{item.label}</p>
                  </div>
                ))}
             </div>
-         </div>
-      </div>
-
-      {/* ================= 6. 平台特色 ================= */}
-      <div className="py-16 bg-white">
-         <div className="max-w-7xl mx-auto px-4 md:px-6">
+            
             <div className="text-center mb-12">
                <h2 className="text-3xl font-black text-slate-800 mb-2">平台特色</h2>
                <p className="text-slate-600">为什么选择我们？</p>
@@ -625,7 +592,7 @@ export default function Home() {
          </div>
       </div>
 
-      {/* ================= 7. 用户评价 ================= */}
+      {/* ================= 6. 用户评价 ================= */}
       <div className="py-16 bg-white">
          <div className="max-w-7xl mx-auto px-4 md:px-6">
             <div className="text-center mb-12">
@@ -636,9 +603,7 @@ export default function Home() {
                {USER_TESTIMONIALS.map((testimonial, i) => (
                  <div key={testimonial.id} className={`${testimonial.bg} rounded-[1.5rem] p-8 hover:-translate-y-2 transition-all duration-300`}>
                     <div className="flex items-center gap-4 mb-5">
-                       <div className={`w-12 h-12 rounded-full ${testimonial.avatar} text-white flex items-center justify-center font-bold text-lg`}>
-                          {testimonial.letter}
-                       </div>
+                       <div className={`w-12 h-12 rounded-full ${testimonial.avatar} text-white flex items-center justify-center font-bold text-lg`}>{testimonial.letter}</div>
                        <div>
                           <h4 className="font-bold text-slate-800 text-base">{testimonial.name}</h4>
                           <div className="flex items-center gap-0.5 mt-1">
@@ -657,68 +622,33 @@ export default function Home() {
 
       {/* ================= 8. 页脚 ================= */}
       <footer className="bg-[#E0F2FE] text-slate-800 py-12 border-t border-slate-100">
-      
-         {/* 中间联系和关注区域 */}
          <div className="max-w-7xl mx-auto px-6 mb-8">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-16">
-               {/* 联系我们 */}
                <div>
                   <h3 className="text-lg font-bold mb-6 text-slate-800">有疑问？联系我们</h3>
                   <p className="text-slate-500 text-sm mb-6">如果您有任何问题或建议，欢迎通过以下方式与我们联系。我们会在24小时内回复您。</p>
                   <div className="space-y-4">
-                     <div className="flex items-center gap-3">
-                        <Phone size={16} className="text-blue-400" />
-                        <span className="text-slate-600 text-sm">客服热线 029-123-4567</span>
-                     </div>
-                     <div className="flex items-center gap-3">
-                        <Mail size={16} className="text-blue-400" />
-                        <span className="text-slate-600 text-sm">电子邮箱 yunshun@zhige.com</span>
-                     </div>
-                     <div className="flex items-center gap-3">
-                        <Clock size={16} className="text-blue-400" />
-                        <span className="text-slate-600 text-sm">工作时间 周一至周五 9:00-21:00</span>
-                     </div>
-                     <button 
-                        onClick={() => handleAuthCheck(() => setIsContactOpen(true), "登录后才能在线留言")}
-                        className="flex items-center gap-2 bg-blue-600 hover:bg-blue-500 text-white font-bold px-4 py-2 rounded-full transition-all text-sm"
-                     >
-                        <MessageCircle size={14} />
-                        在线留言
+                     <div className="flex items-center gap-3"><Phone size={16} className="text-blue-400" /><span className="text-slate-600 text-sm">客服热线 029-123-4567</span></div>
+                     <div className="flex items-center gap-3"><Mail size={16} className="text-blue-400" /><span className="text-slate-600 text-sm">电子邮箱 yunshun@zhige.com</span></div>
+                     <div className="flex items-center gap-3"><Clock size={16} className="text-blue-400" /><span className="text-slate-600 text-sm">工作时间 周一至周五 9:00-21:00</span></div>
+                     <button onClick={() => handleAuthCheck(() => setIsChatOpen(true), "登录后才能在线留言")} className="flex items-center gap-2 bg-blue-600 hover:bg-blue-500 text-white font-bold px-4 py-2 rounded-full transition-all text-sm">
+                        <MessageCircle size={14} /> 在线留言
                      </button>
                   </div>
                </div>
-               
-               {/* 关注我们 */}
                <div>
                   <h3 className="text-lg font-bold mb-6 text-slate-800">关注我们</h3>
                   <div className="grid grid-cols-3 gap-4">
-                     <div className="text-center">
-                        <div className="bg-white p-4 rounded-lg mb-2 flex items-center justify-center border border-slate-200 shadow-sm">
-                           <QrCode size={120} className="text-slate-900" />
+                     {['微信公众号', '微信小程序', '新浪微博'].map(txt => (
+                        <div key={txt} className="text-center">
+                           <div className="bg-white p-4 rounded-lg mb-2 flex items-center justify-center border border-slate-200 shadow-sm"><QrCode size={120} className="text-slate-900" /></div>
+                           <p className="text-slate-700 text-xs font-medium">{txt}</p>
                         </div>
-                        <p className="text-slate-700 text-xs font-medium">微信公众号</p>
-                        <p className="text-slate-500 text-xs">关注我们的微信公众号</p>
-                     </div>
-                     <div className="text-center">
-                        <div className="bg-white p-4 rounded-lg mb-2 flex items-center justify-center border border-slate-200 shadow-sm">
-                           <QrCode size={120} className="text-slate-900" />
-                        </div>
-                        <p className="text-slate-700 text-xs font-medium">微信小程序</p>
-                        <p className="text-slate-500 text-xs">使用我们的微信小程序</p>
-                     </div>
-                     <div className="text-center">
-                        <div className="bg-white p-4 rounded-lg mb-2 flex items-center justify-center border border-slate-200 shadow-sm">
-                           <QrCode size={120} className="text-slate-900" />
-                        </div>
-                        <p className="text-slate-700 text-xs font-medium">新浪微博</p>
-                        <p className="text-slate-500 text-xs">关注我们的新浪微博</p>
-                     </div>
+                     ))}
                   </div>
                </div>
             </div>
          </div>
-         
-         {/* 底部版权区域 */}
          <div className="max-w-7xl mx-auto px-6 pt-8 border-t border-slate-200">
             <div className="flex flex-col md:flex-row justify-between items-center gap-4">
                <div className="flex items-center gap-8 text-sm">
@@ -737,39 +667,23 @@ export default function Home() {
       {isChatOpen && (
         <div className="fixed bottom-24 right-10 w-[320px] h-[450px] bg-white rounded-2xl shadow-2xl border border-slate-100 overflow-hidden animate-slide-up origin-bottom-right z-[999] flex flex-col">
            <div className="bg-indigo-600 p-3 flex justify-between items-center text-white shrink-0">
-              <div className="flex items-center gap-2">
-                 <div className="w-8 h-8 bg-white/20 rounded-full flex items-center justify-center backdrop-blur-sm"><Bot size={18}/></div>
-                 <div><h3 className="font-bold text-sm">知阁智能客服</h3><div className="flex items-center gap-1 opacity-80"><span className="w-1.5 h-1.5 bg-green-400 rounded-full animate-pulse"></span><span className="text-[10px]">在线中</span></div></div>
-              </div>
+              <div className="flex items-center gap-2"><Bot size={18}/> <span className="font-bold text-sm">知阁智能客服</span><span className="w-1.5 h-1.5 bg-green-400 rounded-full animate-pulse"></span></div>
               <button onClick={() => setIsChatOpen(false)} className="p-1.5 hover:bg-white/20 rounded-full"><X size={16}/></button>
            </div>
-           <div className="flex-1 bg-slate-50 p-3 overflow-y-auto [&::-webkit-scrollbar]:w-1 [&::-webkit-scrollbar-thumb]:bg-slate-200 [&::-webkit-scrollbar-track]:bg-transparent">
+           <div className="flex-1 bg-slate-50 p-3 overflow-y-auto">
               <div className="space-y-3 pb-2">
                   {messages.map((msg) => (
                      <div key={msg.id} className={`flex ${msg.isUser ? 'justify-end' : 'justify-start'}`}>
                         <div className={`max-w-[85%] p-3 rounded-2xl text-xs leading-relaxed shadow-sm ${msg.isUser ? 'bg-indigo-600 text-white rounded-tr-none' : 'bg-white text-slate-700 border border-slate-100 rounded-tl-none'}`}>{msg.text}</div>
                      </div>
                   ))}
+                  <div ref={chatEndRef} />
               </div>
-              <div className="mt-4 mb-2">
-                 <p className="text-[10px] text-slate-400 mb-2 px-1">猜您想问：</p>
-                 <div className="flex flex-wrap gap-2">
-                    {["💰 如何充值?", "⏳ 审核要多久?", "🚀 如何开通后台?", "💸 怎么提现?"].map((q, i) => (
-                       <button key={i} onClick={() => handleSendMessage(q)} className="text-[10px] bg-white border border-indigo-100 text-indigo-600 px-2 py-1 rounded-full hover:bg-indigo-50 shadow-sm active:scale-95">{q}</button>
-                    ))}
-                 </div>
-              </div>
-              <div ref={chatEndRef} />
            </div>
-           <div className="bg-white px-4 py-2 border-t border-slate-100 grid gap-1.5 shrink-0 relative z-10">
-              <div className="flex items-center gap-2 text-[10px] text-slate-400"><Clock size={12} className="text-indigo-500"/><span>周一到周五 9:00-21:00</span></div>
-              <div className="flex items-center gap-2 text-[10px] text-slate-400"><Phone size={12} className="text-indigo-500"/><span>029-123456</span></div>
-              <div className="flex items-center gap-2 text-[10px] text-slate-400"><Mail size={12} className="text-indigo-500"/><span>yunshun@163.com</span></div>
-           </div>
-           <div className="p-3 bg-slate-50 border-t border-slate-100 shrink-0">
+           <div className="p-3 bg-slate-50 border-t border-slate-100">
               <div className="relative flex items-center gap-2">
-                 <input type="text" value={chatInput} onChange={(e) => setChatInput(e.target.value)} onKeyPress={(e) => e.key === 'Enter' && handleSendMessage()} placeholder="输入问题..." className="flex-1 h-9 pl-3 pr-10 bg-white rounded-full border border-slate-200 outline-none focus:border-indigo-500 text-xs text-slate-800" />
-                 <button onClick={() => handleSendMessage()} className="absolute right-1 top-1 w-7 h-7 bg-indigo-600 hover:bg-indigo-700 text-white rounded-full flex items-center justify-center shadow-md active:scale-90"><Send size={14} className="ml-0.5" /></button>
+                 <input type="text" value={chatInput} onChange={(e) => setChatInput(e.target.value)} onKeyPress={(e) => e.key === 'Enter' && handleSendMessage()} placeholder="输入问题..." className="flex-1 h-9 pl-3 pr-10 bg-white rounded-full border border-slate-200 text-xs" />
+                 <button onClick={() => handleSendMessage()} className="absolute right-1 top-1 w-7 h-7 bg-indigo-600 hover:bg-indigo-700 text-white rounded-full flex items-center justify-center"><Send size={14} /></button>
               </div>
            </div>
         </div>
@@ -780,24 +694,24 @@ export default function Home() {
          </button>
       </div>
 
-      {/* ================= 10. 登录/注册弹窗 ================= */}
+      {/* ================= 10. 登录/注册/完善信息 核心弹窗 (UI紧凑版) ================= */}
       {isLoginOpen && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fade-in" onClick={() => setIsLoginOpen(false)}>
-          <div className="bg-white rounded-[1.5rem] p-6 w-full max-w-[320px] max-h-[85vh] overflow-y-auto text-center shadow-2xl relative animate-zoom-in [&::-webkit-scrollbar]:w-1 [&::-webkit-scrollbar-thumb]:bg-slate-200 [&::-webkit-scrollbar-track]:bg-transparent" onClick={e => e.stopPropagation()}>
+          <div className="bg-white rounded-[1.5rem] p-5 w-full max-w-[340px] text-center shadow-2xl relative animate-zoom-in" onClick={e => e.stopPropagation()}>
              <div className="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-indigo-500 to-purple-500"></div>
              <button onClick={() => setIsLoginOpen(false)} className="absolute top-4 right-4 text-slate-400 hover:text-slate-800 p-1 rounded-full bg-slate-50 hover:bg-slate-100"><X size={18}/></button>
              
              {authStep === 'form' ? (
                 <>
-                   <h2 className="text-lg font-black text-slate-800 mb-1 mt-1">
+                   <h2 className="text-lg font-black text-slate-800 mb-1 mt-2">
                       {loginMethod === 'form' ? (authType === 'login' ? '欢迎回来' : '加入知阁') : `${loginMethod === 'wechat' ? '微信' : 'QQ'}扫码${authType === 'register' ? '注册' : '登录'}`}
                    </h2>
-                   <p className="text-slate-500 text-[10px] mb-5">
+                   <p className="text-slate-500 text-[10px] mb-3">
                       {loginMethod === 'form' ? (authType === 'login' ? '继续您的知识变现之旅' : '开启知识变现之旅') : '请使用手机扫一扫'}
                    </p>
                    {loginMethod === 'form' && (
                      <div className="animate-fade-in">
-                        <div className="space-y-2.5">
+                        <div className="space-y-2">
                             {authType === 'register' && (
                               <div className="relative">
                                   <User className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16}/>
@@ -819,10 +733,30 @@ export default function Home() {
                                   <input type="password" placeholder="确认密码" value={formData.confirmPassword} onChange={e => handleInputChange('confirmPassword', e.target.value)} className="w-full h-10 pl-9 bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-100 focus:border-indigo-500 outline-none transition-all font-bold text-slate-800 placeholder:font-medium text-xs" />
                               </div>
                             )}
+
+                            {/* 用户协议勾选框 */}
+                            {authType === 'register' && (
+                                <div className="flex items-start gap-2 text-[10px] text-slate-500 text-left px-1 py-1">
+                                    <input 
+                                        type="checkbox" 
+                                        id="agreement" 
+                                        checked={formData.agreement} 
+                                        onChange={(e) => handleInputChange('agreement', e.target.checked)}
+                                        className="mt-0.5 accent-indigo-600 cursor-pointer"
+                                    />
+                                    <label htmlFor="agreement" className="cursor-pointer leading-tight scale-90 origin-top-left">
+                                        我已阅读并同意 <a href="#" className="text-indigo-600 font-bold hover:underline">《用户服务协议》</a> 和 <a href="#" className="text-indigo-600 font-bold hover:underline">《隐私政策》</a>
+                                    </label>
+                                </div>
+                            )}
+
                             {error && <div className="text-red-500 text-[10px] flex items-center justify-center gap-1 bg-red-50 p-1.5 rounded"><AlertCircle size={10}/> {error}</div>}
-                            <button onClick={handleAuthSubmit} disabled={isLoading} className="w-full h-10 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-bold shadow-lg mt-2 text-sm">{isLoading ? '处理中...' : (authType === 'login' ? '立即登录' : '注册账号')}</button>
+                            
+                            <button onClick={handleAuthSubmit} disabled={isLoading} className="w-full h-10 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-bold shadow-lg mt-1 text-sm transition-all active:scale-95">{isLoading ? '处理中...' : (authType === 'login' ? '立即登录' : '注册账号')}</button>
                         </div>
-                        <div className="my-5 flex items-center gap-3"><div className="h-[1px] bg-slate-100 flex-1"></div><span className="text-[10px] text-slate-400 font-bold">{authType === 'login' ? '快捷登录' : '快捷注册'}</span><div className="h-[1px] bg-slate-100 flex-1"></div></div>
+
+                        <div className="my-3 flex items-center gap-3"><div className="h-[1px] bg-slate-100 flex-1"></div><span className="text-[10px] text-slate-400 font-bold">{authType === 'login' ? '快捷登录' : '快捷注册'}</span><div className="h-[1px] bg-slate-100 flex-1"></div></div>
+                        
                         <div className="flex justify-center gap-6">
                             <button onClick={() => setLoginMethod('wechat')} className="group flex flex-col items-center gap-1"><div className="w-10 h-10 rounded-full border border-slate-100 flex items-center justify-center group-hover:scale-110 transition-all bg-white p-[6px]"><img src="/微信图标.jpg" alt="WeChat" className="w-full h-full object-cover rounded-md" /></div><span className="text-[10px] text-slate-400">微信</span></button>
                             <button onClick={() => setLoginMethod('qq')} className="group flex flex-col items-center gap-1"><div className="w-10 h-10 rounded-full border border-slate-100 flex items-center justify-center group-hover:scale-110 transition-all bg-white p-[4px]"><img src="/QQ图标.jpeg" alt="QQ" className="w-full h-full object-contain" /></div><span className="text-[10px] text-slate-400">QQ</span></button>
@@ -836,21 +770,86 @@ export default function Home() {
                             <div className="absolute inset-0 flex items-center justify-center bg-slate-900/80 text-white font-bold opacity-0 group-hover:opacity-100 transition-opacity backdrop-blur-sm text-xs">点击模拟扫码成功</div>
                         </div>
                         <button onClick={() => setLoginMethod('form')} className="text-xs text-indigo-600 font-bold hover:underline">&larr; 返回账号密码登录</button>
+                        <div className="mt-3 pt-3 border-t border-slate-100 flex justify-center gap-2 text-xs text-slate-500">
+                           {authType === 'login' ? <>还没有账号？ <span onClick={() => { setAuthType('register'); setError(''); }} className="text-indigo-600 font-bold cursor-pointer hover:underline">去注册</span></> : <>已有账号？ <span onClick={() => { setAuthType('login'); setError(''); }} className="text-indigo-600 font-bold cursor-pointer hover:underline">去登录</span></>}
+                        </div>
                      </div>
                    )}
                    {loginMethod === 'form' && (
-                     <div className="mt-5 pt-3 border-t border-slate-100 flex justify-center gap-2 text-xs text-slate-500">
+                     <div className="mt-4 pt-3 border-t border-slate-100 flex justify-center gap-2 text-xs text-slate-500">
                         {authType === 'login' ? <>还没有账号？ <span onClick={() => { setAuthType('register'); setError(''); }} className="text-indigo-600 font-bold cursor-pointer hover:underline">去注册</span></> : <>已有账号？ <span onClick={() => { setAuthType('login'); setError(''); }} className="text-indigo-600 font-bold cursor-pointer hover:underline">去登录</span></>}
                      </div>
                    )}
                 </>
              ) : (
-                <div className="animate-fade-in py-2">
-                   <div className="w-14 h-14 bg-green-100 text-green-500 rounded-full flex items-center justify-center mx-auto mb-3 shadow-lg animate-bounce"><CheckCircle2 size={28} /></div>
-                   <h3 className="text-lg font-black text-slate-900 mb-1">注册成功！</h3>
-                   <div className="space-y-3">
-                      <div className="relative"><Briefcase className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16}/><select className="w-full h-10 pl-9 bg-slate-50 border border-slate-200 rounded-lg outline-none text-xs font-bold text-slate-800"><option>选择您的职业</option><option>开发者</option><option>设计师</option></select></div>
-                      <button onClick={handleCompleteProfile} disabled={isLoading} className="w-full h-10 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-bold shadow-lg transition-all text-sm">进入首页</button>
+                <div className="animate-fade-in py-1 text-left">
+                   {/* 完善信息引导页 (Gamification) */}
+                   <div className="text-center mb-5">
+                       <div className="w-14 h-14 bg-green-100 text-green-500 rounded-full flex items-center justify-center mx-auto mb-3 shadow-lg animate-bounce">
+                           <CheckCircle2 size={28} />
+                       </div>
+                       <h3 className="text-xl font-black text-slate-900">注册成功！</h3>
+                       <p className="text-xs text-slate-500 mt-1">完善个人资料，最高可获 <span className="text-orange-500 font-bold">100 积分</span></p>
+                   </div>
+
+                   <div className="space-y-3 px-2">
+                      <div>
+                          <label className="text-[10px] font-bold text-slate-500 mb-1 block">您的职业 (奖励20积分)</label>
+                          <div className="relative">
+                              <Briefcase className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={14}/>
+                              <select 
+                                value={onboardingData.job}
+                                onChange={(e) => setOnboardingData({...onboardingData, job: e.target.value})}
+                                className="w-full h-9 pl-9 bg-slate-50 border border-slate-200 rounded-lg outline-none text-xs font-bold text-slate-800 focus:border-indigo-500 transition-all appearance-none"
+                              >
+                                  <option value="">请选择职业...</option>
+                                  <option value="developer">程序员 / 开发者</option>
+                                  <option value="designer">设计师 / 美工</option>
+                                  <option value="product">产品经理 / 运营</option>
+                                  <option value="student">学生 / 研究生</option>
+                                  <option value="other">其他</option>
+                              </select>
+                          </div>
+                      </div>
+
+                      <div>
+                          <label className="text-[10px] font-bold text-slate-500 mb-1 block">一句话介绍 (奖励30积分)</label>
+                          <textarea 
+                              value={onboardingData.bio}
+                              onChange={(e) => setOnboardingData({...onboardingData, bio: e.target.value})}
+                              placeholder="例如：专注Java后端的全栈开发者..."
+                              className="w-full h-16 p-3 bg-slate-50 border border-slate-200 rounded-lg outline-none text-xs text-slate-800 focus:border-indigo-500 transition-all resize-none"
+                          />
+                      </div>
+
+                      <div className="bg-orange-50 rounded-lg p-2 flex items-center justify-between">
+                          <span className="text-[10px] text-orange-600 font-bold">当前预计奖励</span>
+                          <span className="text-sm font-black text-orange-600 flex items-center gap-1">
+                             <Wallet size={14}/> +{calculateReward()}
+                          </span>
+                      </div>
+                   </div>
+
+                   <div className="mt-6 flex gap-3">
+                      <button 
+                          onClick={() => {
+                              toast("已跳过完善，您可在【个人中心】随时补充", { description: "基础注册奖励 20 积分已到账" });
+                              handleCompleteProfile(); 
+                          }} 
+                          className="flex-1 h-9 border border-slate-200 text-slate-500 rounded-lg font-bold text-xs hover:bg-slate-50 transition-all"
+                      >
+                          跳过
+                      </button>
+                      <button 
+                          onClick={() => {
+                              const points = calculateReward();
+                              toast.success(`资料提交成功！`, { description: `🎉 恭喜！${points} 积分已发放到您的账户` });
+                              handleCompleteProfile(); 
+                          }} 
+                          className="flex-[2] h-9 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-bold shadow-lg transition-all text-xs flex items-center justify-center gap-2"
+                      >
+                          领取奖励并登录 <ArrowUpRight size={14}/>
+                      </button>
                    </div>
                 </div>
              )}
@@ -858,26 +857,20 @@ export default function Home() {
         </div>
       )}
 
-      {/* ================= 12. 文件上传弹窗 (模拟升级) ================= */}
+      {/* ================= 12. 模拟弹窗 (上传 & 求资源) ================= */}
       {isUploadOpen && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fade-in" onClick={() => setIsUploadOpen(false)}>
            <div className="bg-white rounded-2xl w-full max-w-md p-8 relative animate-zoom-in" onClick={e => e.stopPropagation()}>
               <button onClick={() => setIsUploadOpen(false)} className="absolute top-4 right-4 text-slate-400 hover:text-slate-800"><X size={20}/></button>
-              
               <div className="text-center mb-8">
-                 <div className="w-16 h-16 bg-blue-50 text-blue-600 rounded-full flex items-center justify-center mx-auto mb-4">
-                    <UploadCloud size={32} />
-                 </div>
+                 <div className="w-16 h-16 bg-blue-50 text-blue-600 rounded-full flex items-center justify-center mx-auto mb-4"><UploadCloud size={32} /></div>
                  <h2 className="text-2xl font-black text-slate-800 mb-2">上传资源</h2>
                  <p className="text-slate-500 text-sm">上传您的首个资源，即刻解锁<span className="text-indigo-600 font-bold">「创作中心」</span>权限！</p>
               </div>
-
               <div className="border-2 border-dashed border-slate-300 rounded-2xl p-10 text-center hover:bg-slate-50 transition-colors cursor-pointer group" onClick={handleMockUpload}>
                  {uploadProgress > 0 ? (
                     <div className="space-y-3">
-                       <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
-                          <div className="h-full bg-blue-600 transition-all duration-300" style={{ width: `${uploadProgress}%` }}></div>
-                       </div>
+                       <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden"><div className="h-full bg-blue-600 transition-all duration-300" style={{ width: `${uploadProgress}%` }}></div></div>
                        <p className="text-xs font-bold text-blue-600">正在上传... {uploadProgress}%</p>
                     </div>
                  ) : (
@@ -892,41 +885,20 @@ export default function Home() {
         </div>
       )}
 
-      {/* ================= 13. 求资源弹窗 (新增) ================= */}
       {isRequestOpen && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fade-in" onClick={() => setIsRequestOpen(false)}>
            <div className="bg-white rounded-2xl w-full max-w-md p-8 relative animate-zoom-in" onClick={e => e.stopPropagation()}>
               <button onClick={() => setIsRequestOpen(false)} className="absolute top-4 right-4 text-slate-400 hover:text-slate-800"><X size={20}/></button>
-              
               <div className="text-center mb-6">
-                 <div className="w-12 h-12 bg-orange-50 text-orange-600 rounded-full flex items-center justify-center mx-auto mb-3">
-                    <FileQuestion size={24} />
-                 </div>
+                 <div className="w-12 h-12 bg-orange-50 text-orange-600 rounded-full flex items-center justify-center mx-auto mb-3"><FileQuestion size={24} /></div>
                  <h2 className="text-xl font-black text-slate-800">发布求资源需求</h2>
                  <p className="text-slate-500 text-xs">找不到想要的？让万能的网友来帮你！</p>
               </div>
-
               <div className="space-y-4">
-                 <div className="space-y-1">
-                    <label className="text-xs font-bold text-slate-700">需求标题</label>
-                    <input type="text" placeholder="例如：2026年一级建造师考试真题..." className="w-full h-10 px-3 bg-slate-50 border border-slate-200 rounded-lg text-sm outline-none focus:border-orange-500 focus:bg-white transition-all" />
-                 </div>
-                 <div className="space-y-1">
-                    <label className="text-xs font-bold text-slate-700">详细描述</label>
-                    <textarea placeholder="请详细描述您需要的资源类型、格式等要求..." className="w-full h-24 p-3 bg-slate-50 border border-slate-200 rounded-lg text-sm outline-none focus:border-orange-500 focus:bg-white transition-all resize-none"></textarea>
-                 </div>
-                 <div className="space-y-1">
-                    <label className="text-xs font-bold text-slate-700">悬赏积分 (选填)</label>
-                    <div className="flex gap-2">
-                       {[0, 10, 20, 50].map(score => (
-                          <button key={score} className="flex-1 py-2 rounded-lg border border-slate-200 text-xs font-bold text-slate-600 hover:border-orange-500 hover:text-orange-600 hover:bg-orange-50 transition-all">{score === 0 ? '无悬赏' : `${score} 积分`}</button>
-                       ))}
-                    </div>
-                 </div>
-                 
-                 <button onClick={handleRequestSubmit} disabled={isLoading} className="w-full h-10 bg-orange-600 hover:bg-orange-700 text-white rounded-lg font-bold shadow-lg shadow-orange-200 mt-2 text-sm transition-all">
-                    {isLoading ? '提交中...' : '立即发布'}
-                 </button>
+                 <div className="space-y-1"><label className="text-xs font-bold text-slate-700">需求标题</label><input type="text" placeholder="例如：2026年一级建造师考试真题..." className="w-full h-10 px-3 bg-slate-50 border border-slate-200 rounded-lg text-sm outline-none focus:border-orange-500 focus:bg-white transition-all" /></div>
+                 <div className="space-y-1"><label className="text-xs font-bold text-slate-700">详细描述</label><textarea placeholder="请详细描述您需要的资源类型、格式等要求..." className="w-full h-24 p-3 bg-slate-50 border border-slate-200 rounded-lg text-sm outline-none focus:border-orange-500 focus:bg-white transition-all resize-none"></textarea></div>
+                 <div className="space-y-1"><label className="text-xs font-bold text-slate-700">悬赏积分 (选填)</label><div className="flex gap-2">{[0, 10, 20, 50].map(score => (<button key={score} className="flex-1 py-2 rounded-lg border border-slate-200 text-xs font-bold text-slate-600 hover:border-orange-500 hover:text-orange-600 hover:bg-orange-50 transition-all">{score === 0 ? '无悬赏' : `${score} 积分`}</button>))}</div></div>
+                 <button onClick={handleRequestSubmit} disabled={isLoading} className="w-full h-10 bg-orange-600 hover:bg-orange-700 text-white rounded-lg font-bold shadow-lg shadow-orange-200 mt-2 text-sm transition-all">{isLoading ? '提交中...' : '立即发布'}</button>
               </div>
            </div>
         </div>

@@ -1,0 +1,175 @@
+"use server";
+
+import { db } from "@/lib/db";
+import bcrypt from "bcryptjs";
+import { cookies } from "next/headers"; // 引入 cookies
+
+// 定义返回类型
+interface AuthResult {
+  success: boolean;
+  message: string;
+  user?: {
+    id: string;
+    username: string;
+    role: 'user' | 'creator' | 'admin';
+    token: string;
+  };
+}
+
+// 1. 注册功能
+export async function registerAction(formData: FormData): Promise<AuthResult> {
+  const username = formData.get("username") as string;
+  const email = formData.get("email") as string;
+  const password = formData.get("password") as string;
+  
+  // 去除用户名中的空格
+  const trimmedUsername = username.trim();
+  // 去除邮箱中的空格
+  const trimmedEmail = email ? email.trim() : null;
+
+  if (!username || !password) {
+    return { success: false, message: "用户名和密码不能为空" };
+  }
+
+  // 用户名格式验证
+  if (trimmedUsername.length < 3 || trimmedUsername.length > 20) {
+    return { success: false, message: "用户名长度应在3-20个字符之间" };
+  }
+
+  // 密码格式验证
+  if (password.length < 6) {
+    return { success: false, message: "密码长度不能少于6位" };
+  }
+
+  try {
+    // 检查用户名是否已存在
+    const existingUser = await db.user.findUnique({
+      where: { username: trimmedUsername },
+    });
+
+    if (existingUser) {
+      return { success: false, message: "用户名已存在" };
+    }
+
+    // 加密密码
+    const hashedPassword = await bcrypt.hash(password, 10);
+
+    // 创建用户
+    await db.user.create({
+      data: {
+        username: trimmedUsername,
+        email: trimmedEmail,
+        password: hashedPassword,
+      },
+    });
+
+    return { success: true, message: "注册成功，请去登录" };
+
+  } catch (error) {
+    console.error("注册失败:", error);
+    
+    // 更详细的错误处理
+    if (error instanceof Error) {
+      // 检查是否是数据库连接错误
+      if (error.message.includes('connection') || error.message.includes('connect')) {
+        return { success: false, message: "数据库连接失败，请稍后再试" };
+      }
+      // 检查是否是唯一约束错误
+      if (error.message.includes('unique') || error.message.includes('duplicate')) {
+        return { success: false, message: "用户名已存在" };
+      }
+    }
+    
+    return { success: false, message: "系统繁忙，请稍后再试" };
+  }
+}
+
+// 2. 登录功能 (🔴 这里要改)
+export async function loginAction(formData: FormData): Promise<AuthResult> {
+  const username = formData.get("username") as string;
+  const password = formData.get("password") as string;
+
+  if (!username || !password) {
+    return { success: false, message: "请输入用户名和密码" };
+  }
+
+  try {
+    console.log('=== 登录尝试开始 ===');
+    console.log('登录尝试 - 原始输入:', username);
+    console.log('登录尝试 - 输入长度:', username.length);
+    console.log('登录尝试 - 输入类型:', typeof username);
+    
+    // 尝试使用 trim() 去除空格
+    const trimmedInput = username.trim();
+    console.log('登录尝试 - 去除空格后输入:', trimmedInput);
+    console.log('登录尝试 - 去除空格后长度:', trimmedInput.length);
+    
+    // 先查询所有用户，看看数据库中有什么
+    const allUsers = await db.user.findMany();
+    console.log('登录查询 - 数据库中所有用户:', allUsers.map(u => ({ username: u.username, email: u.email })));
+    
+    // 逻辑判断：如果输入包含 '@'，则尝试通过邮箱查询；否则通过用户名查询
+    let user;
+    if (trimmedInput.includes('@')) {
+      console.log('登录尝试 - 通过邮箱查询');
+      user = await db.user.findUnique({
+        where: { email: trimmedInput },
+      });
+    } else {
+      console.log('登录尝试 - 通过用户名查询');
+      user = await db.user.findUnique({
+        where: { username: trimmedInput },
+      });
+    }
+
+    console.log('登录查询结果 - 用户存在:', !!user);
+    if (user) {
+      console.log('登录查询结果 - 用户信息:', { username: user.username, email: user.email, id: user.id });
+    }
+
+    if (!user) {
+      console.log('=== 登录失败 - 用户不存在 ===');
+      return { success: false, message: "用户不存在" };
+    }
+
+    const isPasswordValid = await bcrypt.compare(password, user.password);
+
+    console.log('登录查询 - 密码验证:', isPasswordValid);
+
+    if (!isPasswordValid) {
+      console.log('=== 登录失败 - 密码错误 ===');
+      return { success: false, message: "密码错误" };
+    }
+    
+    console.log('=== 登录尝试成功 ===');
+
+
+    // 🔥 修复点 1：必须 await cookies()
+    const cookieStore = await cookies();
+    cookieStore.set("zhige_token", user.id, { httpOnly: true, maxAge: 60 * 60 * 24 });
+
+    return { 
+      success: true, 
+      message: "登录成功", 
+      user: {
+        id: user.id,
+        username: user.username,
+        role: 'user',
+        token: user.id,
+      }
+    };
+
+  } catch (error) {
+    console.error("登录失败:", error);
+    return { success: false, message: "登录服务异常" };
+  }
+}
+
+// 3. 退出登录 (🔴 这里也要改)
+export async function logoutAction() {
+  // 🔥 修复点 2：必须 await cookies()
+  const cookieStore = await cookies();
+  cookieStore.delete("zhige_token");
+  
+  return { success: true };
+}

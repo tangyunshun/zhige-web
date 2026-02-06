@@ -1,12 +1,12 @@
 'use client'
 
 import React, { useState, useEffect } from 'react'
-import { useAuth } from '@/components/auth/AuthProvider'
+import { getUserFromCookie, logout } from '@/lib/auth'
 import { useRouter } from 'next/navigation'
 
 export default function ProfilePage() {
   const router = useRouter()
-  const { user } = useAuth()
+  const [user, setUser] = useState<any>(null)
   const [isEditing, setIsEditing] = useState(false)
   const [formData, setFormData] = useState({
     username: '',
@@ -17,18 +17,22 @@ export default function ProfilePage() {
   const [message, setMessage] = useState('')
 
   useEffect(() => {
+    // 获取用户信息
+    const userInfo = getUserFromCookie()
+    setUser(userInfo)
+
     // 如果用户未登录，跳转到登录页面
-    if (!user) {
-      router.push('/login')
+    if (!userInfo) {
+      router.push('/auth/login')
       return
     }
 
     // 初始化表单数据
     setFormData({
-      username: user.username,
-      bio: user.bio || ''
+      username: userInfo.username,
+      bio: userInfo.bio || ''
     })
-  }, [user, router])
+  }, [router])
 
   if (!user) {
     return <div className="min-h-screen flex items-center justify-center">加载中...</div>

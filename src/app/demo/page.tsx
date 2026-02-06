@@ -187,11 +187,11 @@ export default function DemoPage() {
                   <div className="flex shrink-0 flex-col items-end gap-2">
                     {item.type === 'file' ? (
                       <button className={`h-8 min-w-[80px] rounded-full px-3 text-xs font-semibold transition-colors flex items-center justify-center ${
-                        item.price > 0 
-                          ? 'border border-red-200 bg-red-50 text-red-600 hover:bg-red-100' 
+                        (item.price || 0) > 0
+                          ? 'border border-red-200 bg-red-50 text-red-600 hover:bg-red-100'
                           : 'bg-green-50 text-green-600 hover:bg-green-100'
                       }`}>
-                        {item.price > 0 ? `¥ ${item.price}` : '免费'}
+                        {(item.price || 0) > 0 ? `¥ ${item.price}` : '免费'}
                       </button>
                     ) : (
                       <div className="flex items-center gap-1 rounded-full bg-slate-100 px-3 py-1.5 text-xs font-medium text-slate-600">

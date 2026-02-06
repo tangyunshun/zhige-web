@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import { 
   User,
   Smartphone, 
@@ -20,8 +21,10 @@ import {
   Camera,
   Briefcase
 } from "lucide-react";
+import { loginAction, registerAction } from "@/actions/auth";
 
 export default function LoginPage() {
+  const router = useRouter();
   // --- 核心状态管理 ---
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
   const [isLoading, setIsLoading] = useState(false);
@@ -41,18 +44,85 @@ export default function LoginPage() {
   // 错误信息
   const [error, setError] = useState('');
 
+  // 密码强度
+  const [passwordStrength, setPasswordStrength] = useState<{strength: 'weak' | 'medium' | 'strong', message: string}>({strength: 'weak', message: ''});
+
+  // 验证状态
+  const [validation, setValidation] = useState({
+    username: { valid: false, message: '' },
+    account: { valid: false, message: '' },
+    password: { valid: false, message: '' },
+    confirmPassword: { valid: false, message: '' }
+  });
+
   // 弹窗状态
   const [showOnboarding, setShowOnboarding] = useState(false); // 注册成功后的引导
   const [profileStep, setProfileStep] = useState(1);
 
-  // --- 输入处理 ---
+  // --- 输入处理 ---  
   const handleInputChange = (field: string, value: any) => {
     setFormData(prev => ({ ...prev, [field]: value }));
     if (error) setError(''); //这也是细节：用户输入时清除错误提示
+
+    // 实时验证
+    if (field === 'username') {
+      if (value.length < 3) {
+        setValidation(prev => ({ ...prev, username: { valid: false, message: '用户名至少3个字符' } }));
+      } else if (value.length > 20) {
+        setValidation(prev => ({ ...prev, username: { valid: false, message: '用户名最多20个字符' } }));
+      } else {
+        setValidation(prev => ({ ...prev, username: { valid: true, message: '' } }));
+      }
+    }
+
+    if (field === 'account') {
+      // 简单的邮箱或手机号验证
+      const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+      const isPhone = /^1[3-9]\d{9}$/.test(value);
+      if (!isEmail && !isPhone) {
+        setValidation(prev => ({ ...prev, account: { valid: false, message: '请输入有效的邮箱或手机号' } }));
+      } else {
+        setValidation(prev => ({ ...prev, account: { valid: true, message: '' } }));
+      }
+    }
+
+    if (field === 'password') {
+      // 密码强度检查
+      if (value.length < 6) {
+        setValidation(prev => ({ ...prev, password: { valid: false, message: '密码至少6位' } }));
+        setPasswordStrength({ strength: 'weak', message: '密码强度：弱' });
+      } else if (value.length < 8) {
+        setValidation(prev => ({ ...prev, password: { valid: true, message: '' } }));
+        setPasswordStrength({ strength: 'medium', message: '密码强度：中' });
+      } else if (/[A-Z]/.test(value) && /[0-9]/.test(value) && /[^A-Za-z0-9]/.test(value)) {
+        setValidation(prev => ({ ...prev, password: { valid: true, message: '' } }));
+        setPasswordStrength({ strength: 'strong', message: '密码强度：强' });
+      } else {
+        setValidation(prev => ({ ...prev, password: { valid: true, message: '' } }));
+        setPasswordStrength({ strength: 'medium', message: '密码强度：中' });
+      }
+
+      // 验证确认密码
+      if (formData.confirmPassword) {
+        if (value !== formData.confirmPassword) {
+          setValidation(prev => ({ ...prev, confirmPassword: { valid: false, message: '两次输入的密码不一致' } }));
+        } else {
+          setValidation(prev => ({ ...prev, confirmPassword: { valid: true, message: '' } }));
+        }
+      }
+    }
+
+    if (field === 'confirmPassword') {
+      if (value !== formData.password) {
+        setValidation(prev => ({ ...prev, confirmPassword: { valid: false, message: '两次输入的密码不一致' } }));
+      } else {
+        setValidation(prev => ({ ...prev, confirmPassword: { valid: true, message: '' } }));
+      }
+    }
   };
 
-  // --- 模拟登录逻辑 ---
-  const handleLogin = (e: React.FormEvent) => {
+  // --- 登录逻辑 ---  
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
 
@@ -64,17 +134,31 @@ export default function LoginPage() {
 
     setIsLoading(true);
 
-    // 2. 模拟网络请求
-    setTimeout(() => {
+    try {
+      // 2. 创建 FormData 并调用 loginAction
+      const loginFormData = new FormData();
+      loginFormData.append('username', formData.account);
+      loginFormData.append('password', formData.password);
+
+      const result = await loginAction(loginFormData);
+
+      if (result.success) {
+        // 登录成功，跳转到首页
+        router.push('/');
+      } else {
+        // 登录失败，显示错误信息
+        setError(result.message);
+      }
+    } catch (err) {
+      console.error('登录失败:', err);
+      setError('系统繁忙，请稍后再试');
+    } finally {
       setIsLoading(false);
-      // 模拟简单的成功
-      alert(`登录成功！\n账号：${formData.account}\n记住我：${formData.rememberMe ? '是' : '否'}`);
-      // 实际项目中这里会跳转 router.push('/')
-    }, 1500);
+    }
   };
 
-  // --- 模拟注册逻辑 ---
-  const handleRegister = (e: React.FormEvent) => {
+  // --- 注册逻辑 ---  
+  const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
 
@@ -88,12 +172,27 @@ export default function LoginPage() {
 
     setIsLoading(true);
 
-    // 2. 模拟注册请求
-    setTimeout(() => {
+    try {
+      // 2. 创建 FormData 并调用 registerAction
+      const registerFormData = new FormData();
+      registerFormData.append('username', formData.username);
+      registerFormData.append('password', formData.password);
+
+      const result = await registerAction(registerFormData);
+
+      if (result.success) {
+        // 注册成功，触发引导弹窗
+        setShowOnboarding(true); 
+      } else {
+        // 注册失败，显示错误信息
+        setError(result.message);
+      }
+    } catch (err) {
+      console.error('注册失败:', err);
+      setError('系统繁忙，请稍后再试');
+    } finally {
       setIsLoading(false);
-      // 注册成功，触发引导弹窗
-      setShowOnboarding(true); 
-    }, 1500);
+    }
   };
 
   // --- 完善资料逻辑 ---
@@ -195,15 +294,33 @@ export default function LoginPage() {
                   <div className="space-y-1 animate-fade-in-down">
                      <label className="text-xs font-bold text-slate-700 ml-1">用户名</label>
                      <div className="relative group">
-                        <User className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-indigo-600 transition-colors" size={18}/>
+                        <User className={`absolute left-4 top-1/2 -translate-y-1/2 transition-colors ${validation.username.valid ? 'text-green-500' : 'text-slate-400 group-focus-within:text-indigo-600'}`} size={18}/>
                         <input 
                            type="text" 
                            placeholder="请输入用户名"
                            value={formData.username}
                            onChange={(e) => handleInputChange('username', e.target.value)}
-                           className="w-full h-11 pl-11 bg-[#F8FAFC] border border-slate-200 rounded-xl outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 transition-all text-sm font-medium text-slate-800"
+                           className={`w-full h-11 pl-11 pr-10 bg-[#F8FAFC] border rounded-xl outline-none focus:ring-4 focus:ring-indigo-500/10 transition-all text-sm font-medium text-slate-800 ${
+                              validation.username.valid 
+                                ? 'border-green-500' 
+                                : formData.username 
+                                  ? 'border-red-500' 
+                                  : 'border-slate-200'
+                           }`}
                         />
+                        {formData.username && (
+                           <div className="absolute right-3 top-1/2 -translate-y-1/2">
+                              {validation.username.valid ? (
+                                 <Check size={16} className="text-green-500" />
+                              ) : (
+                                 <X size={16} className="text-red-500" />
+                              )}
+                           </div>
+                        )}
                      </div>
+                     {formData.username && validation.username.message && (
+                        <div className="text-red-500 text-xs ml-1">{validation.username.message}</div>
+                     )}
                   </div>
                )}
 
@@ -211,33 +328,91 @@ export default function LoginPage() {
                <div className="space-y-1">
                   <label className="text-xs font-bold text-slate-700 ml-1">账号</label>
                   <div className="relative group">
-                     <Smartphone className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-indigo-600 transition-colors" size={18}/>
+                     <Smartphone className={`absolute left-4 top-1/2 -translate-y-1/2 transition-colors ${validation.account.valid ? 'text-green-500' : 'text-slate-400 group-focus-within:text-indigo-600'}`} size={18}/>
                      <input 
                         type="text" 
                         placeholder="手机号 / 邮箱"
                         value={formData.account}
                         onChange={(e) => handleInputChange('account', e.target.value)}
-                        className="w-full h-11 pl-11 bg-[#F8FAFC] border border-slate-200 rounded-xl outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 transition-all text-sm font-medium text-slate-800"
+                        className={`w-full h-11 pl-11 pr-10 bg-[#F8FAFC] border rounded-xl outline-none focus:ring-4 focus:ring-indigo-500/10 transition-all text-sm font-medium text-slate-800 ${
+                           validation.account.valid 
+                             ? 'border-green-500' 
+                             : formData.account 
+                               ? 'border-red-500' 
+                               : 'border-slate-200'
+                        }`}
                      />
+                     {formData.account && (
+                        <div className="absolute right-3 top-1/2 -translate-y-1/2">
+                           {validation.account.valid ? (
+                              <Check size={16} className="text-green-500" />
+                           ) : (
+                              <X size={16} className="text-red-500" />
+                           )}
+                        </div>
+                     )}
                   </div>
+                  {formData.account && validation.account.message && (
+                     <div className="text-red-500 text-xs ml-1">{validation.account.message}</div>
+                  )}
                </div>
 
                {/* 通用：密码 */}
                <div className="space-y-1">
                   <label className="text-xs font-bold text-slate-700 ml-1">密码</label>
                   <div className="relative group">
-                     <Lock className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-indigo-600 transition-colors" size={18}/>
+                     <Lock className={`absolute left-4 top-1/2 -translate-y-1/2 transition-colors ${validation.password.valid ? 'text-green-500' : 'text-slate-400 group-focus-within:text-indigo-600'}`} size={18}/>
                      <input 
                         type={showPassword ? "text" : "password"}
                         placeholder="请输入密码 (至少6位)"
                         value={formData.password}
                         onChange={(e) => handleInputChange('password', e.target.value)}
-                        className="w-full h-11 pl-11 pr-10 bg-[#F8FAFC] border border-slate-200 rounded-xl outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 transition-all text-sm font-medium text-slate-800"
+                        className={`w-full h-11 pl-11 pr-28 bg-[#F8FAFC] border rounded-xl outline-none focus:ring-4 focus:ring-indigo-500/10 transition-all text-sm font-medium text-slate-800 ${
+                           validation.password.valid 
+                             ? 'border-green-500' 
+                             : formData.password 
+                               ? 'border-red-500' 
+                               : 'border-slate-200'
+                        }`}
                      />
+                     {formData.password && (
+                        <div className="absolute right-12 top-1/2 -translate-y-1/2 flex items-center">
+                           <div className={`w-2 h-2 rounded-full mr-1 ${
+                              passwordStrength.strength === 'strong' 
+                                ? 'bg-green-500' 
+                                : passwordStrength.strength === 'medium' 
+                                  ? 'bg-yellow-500' 
+                                  : 'bg-red-500'
+                           }`}></div>
+                           <span className={`text-xs font-medium ${
+                              passwordStrength.strength === 'strong' 
+                                ? 'text-green-500' 
+                                : passwordStrength.strength === 'medium' 
+                                  ? 'text-yellow-500' 
+                                  : 'text-red-500'
+                           }`}>
+                              {passwordStrength.strength === 'strong' ? '强' : passwordStrength.strength === 'medium' ? '中' : '弱'}
+                           </span>
+                        </div>
+                     )}
                      <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
                         {showPassword ? <EyeOff size={16}/> : <Eye size={16}/>}
                      </button>
                   </div>
+                  {formData.password && validation.password.message && (
+                     <div className="text-red-500 text-xs ml-1">{validation.password.message}</div>
+                  )}
+                  {formData.password && (
+                     <div className="h-1 w-full bg-slate-100 rounded-full overflow-hidden">
+                        <div className={`h-full transition-all duration-300 ${
+                           passwordStrength.strength === 'strong' 
+                             ? 'w-full bg-green-500' 
+                             : passwordStrength.strength === 'medium' 
+                               ? 'w-2/3 bg-yellow-500' 
+                               : 'w-1/3 bg-red-500'
+                        }`}></div>
+                     </div>
+                  )}
                </div>
 
                {/* 注册模式特有：确认密码 */}
@@ -245,18 +420,36 @@ export default function LoginPage() {
                   <div className="space-y-1 animate-fade-in-down">
                      <label className="text-xs font-bold text-slate-700 ml-1">确认密码</label>
                      <div className="relative group">
-                        <CheckCircle2 className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-indigo-600 transition-colors" size={18}/>
+                        <CheckCircle2 className={`absolute left-4 top-1/2 -translate-y-1/2 transition-colors ${validation.confirmPassword.valid ? 'text-green-500' : 'text-slate-400 group-focus-within:text-indigo-600'}`} size={18}/>
                         <input 
                            type={showConfirmPassword ? "text" : "password"}
                            placeholder="请再次输入密码"
                            value={formData.confirmPassword}
                            onChange={(e) => handleInputChange('confirmPassword', e.target.value)}
-                           className="w-full h-11 pl-11 pr-10 bg-[#F8FAFC] border border-slate-200 rounded-xl outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 transition-all text-sm font-medium text-slate-800"
+                           className={`w-full h-11 pl-11 pr-10 bg-[#F8FAFC] border rounded-xl outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 transition-all text-sm font-medium text-slate-800 ${
+                              validation.confirmPassword.valid 
+                                ? 'border-green-500' 
+                                : formData.confirmPassword 
+                                  ? 'border-red-500' 
+                                  : 'border-slate-200'
+                           }`}
                         />
+                        {formData.confirmPassword && (
+                           <div className="absolute right-12 top-1/2 -translate-y-1/2">
+                              {validation.confirmPassword.valid ? (
+                                 <Check size={16} className="text-green-500" />
+                              ) : (
+                                 <X size={16} className="text-red-500" />
+                              )}
+                           </div>
+                        )}
                         <button type="button" onClick={() => setShowConfirmPassword(!showConfirmPassword)} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
                            {showConfirmPassword ? <EyeOff size={16}/> : <Eye size={16}/>}
                         </button>
                      </div>
+                     {formData.confirmPassword && validation.confirmPassword.message && (
+                        <div className="text-red-500 text-xs ml-1">{validation.confirmPassword.message}</div>
+                     )}
                   </div>
                )}
 

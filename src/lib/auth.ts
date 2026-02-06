@@ -1,7 +1,5 @@
 'use client'
 
-import { useCookies } from 'react-cookie'
-
 export interface User {
   id: string
   username: string
