@@ -42,27 +42,43 @@ export async function registerAction(formData: FormData): Promise<AuthResult> {
   }
 
   try {
+    console.log('=== 注册尝试开始 ===');
+    console.log('注册尝试 - 用户名:', trimmedUsername);
+    console.log('注册尝试 - 邮箱:', trimmedEmail);
+    
     // 检查用户名是否已存在
     const existingUser = await db.user.findUnique({
       where: { username: trimmedUsername },
     });
+    console.log('注册查询 - 用户是否存在:', !!existingUser);
 
     if (existingUser) {
+      console.log('=== 注册失败 - 用户名已存在 ===');
       return { success: false, message: "用户名已存在" };
     }
 
     // 加密密码
     const hashedPassword = await bcrypt.hash(password, 10);
+    console.log('注册过程 - 密码加密完成');
 
     // 创建用户
-    await db.user.create({
+    const newUser = await db.user.create({
       data: {
+        id: `user-${Date.now()}`,
         username: trimmedUsername,
         email: trimmedEmail,
         password: hashedPassword,
+        updatedAt: new Date(),
+        balance: 0,
+        vipLevel: 0,
+        points: 0,
+        role: 'user' as const,
+        status: 1,
       },
     });
+    console.log('注册成功 - 新用户ID:', newUser.id);
 
+    console.log('=== 注册尝试成功 ===');
     return { success: true, message: "注册成功，请去登录" };
 
   } catch (error) {
@@ -70,6 +86,9 @@ export async function registerAction(formData: FormData): Promise<AuthResult> {
     
     // 更详细的错误处理
     if (error instanceof Error) {
+      console.error('注册失败 - 错误详情:', error.message);
+      console.error('注册失败 - 错误堆栈:', error.stack);
+      
       // 检查是否是数据库连接错误
       if (error.message.includes('connection') || error.message.includes('connect')) {
         return { success: false, message: "数据库连接失败，请稍后再试" };
@@ -77,6 +96,10 @@ export async function registerAction(formData: FormData): Promise<AuthResult> {
       // 检查是否是唯一约束错误
       if (error.message.includes('unique') || error.message.includes('duplicate')) {
         return { success: false, message: "用户名已存在" };
+      }
+      // 检查是否是必填字段错误
+      if (error.message.includes('required') || error.message.includes('missing')) {
+        return { success: false, message: "数据不完整，请检查输入" };
       }
     }
     

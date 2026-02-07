@@ -1,132 +1,110 @@
-// 数据库连接配置
+generator client {
+  provider = "prisma-client-js"
+}
+
 datasource db {
   provider = "mysql"
   url      = env("DATABASE_URL")
 }
 
-// 客户端生成器
-generator client {
-  provider = "prisma-client-js"
+model order {
+  id        String   @id
+  orderNo   String   @unique(map: "Order_orderNo_key")
+  amount    Decimal  @db.Decimal(10, 2)
+  status    String   @default("PENDING")
+  userId    String
+  createdAt DateTime @default(now())
+  updatedAt DateTime
+  payMethod String?
 }
 
-// ==========================================
-// 👤 用户核心表 (全面版)
-// ==========================================
-model User {
-  // --- 1. 基础身份 ---
-  id            String    @id @default(uuid()) // 使用 UUID 更安全
-  username      String    @unique              // 用户名/账号 (唯一)
-  password      String                         // 加密后的密码
-  nickname      String?                        // 昵称 (显示用，可重复)
-  avatar        String?                        // 头像 URL
-  
-  // --- 2. 个人资料 (用于展示和推荐) ---
-  job           String?   // 职业 (如: 开发者、设计师)
-  bio           String?   @db.Text             // 个人简介 (支持长文本)
-  skills        String?   // 技能标签 (用逗号分隔，如: "Java,React,AI")
-  location      String?   // 所在地/城市
-  website       String?   // 个人网站/博客链接
-
-  // --- 3. 资产与会员 (钱包/积分) ---
-  balance       Decimal   @default(0.00) @db.Decimal(10, 2) // 账户余额 (可提现)
-  points        Int       @default(0)          // 积分 (用于兑换/奖励)
-  role          String    @default("user")     // 角色: user(普通), creator(创作者), admin(管理员)
-  vipLevel      Int       @default(0)          // 会员等级: 0=普通, 1=月卡, 2=年卡
-  vipExpireAt   DateTime?                      // 会员过期时间
-
-  // --- 4. 安全与联系方式 ---
-  email         String?   @unique              // 绑定邮箱
-  emailVerified DateTime?                      // 邮箱验证时间 (空则未验证)
-  phone         String?   @unique              // 绑定手机号
-  phoneVerified DateTime?                      // 手机验证时间
-  realName      String?                        // 真实姓名 (实名认证用)
-  idCard        String?                        // 身份证号 (加密存储)
-  isVerified    Boolean   @default(false)      // 是否通过实名认证
-
-  // --- 5. 第三方登录 (预留) ---
-  wxOpenId      String?   @unique              // 微信 OpenID
-  qqOpenId      String?   @unique              // QQ OpenID
-  
-  // --- 6. 系统记录 ---
-  status        Int       @default(1)          // 账号状态: 1=正常, 0=封禁, 2=审核中
-  lastLoginIp   String?                        // 最后登录 IP
-  lastLoginAt   DateTime?                      // 最后登录时间
-  createdAt     DateTime  @default(now())      // 注册时间
-  updatedAt     DateTime  @updatedAt           // 更新时间
-  isDeleted     Boolean   @default(false)      // 软删除标记 (防手滑删库)
-
-  // --- 7. 关联关系 (外键) ---
-  // 这里预留着，等你建了 Order 或 Resource 表时把注释解开
-  // resources    Resource[]  // 该用户发布的资源
-  // orders       Order[]     // 该用户的订单
-  // logs         Log[]       // 操作日志
-  posts         Post[]    // 👈 新增这行
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model post {
+  id            Int       @id @default(autoincrement())
+  title         String    @db.VarChar(255)
+  description   String?   @db.VarChar(500)
+  author        String    @db.VarChar(100)
+  avatar_color  String?   @default("bg-blue-500") @db.VarChar(50)
+  author_letter String?   @db.VarChar(10)
+  views         Int?      @default(0)
+  likes         Int?      @default(0)
+  bookmarks     Int?      @default(0)
+  is_new        Boolean?  @default(false)
+  created_at    DateTime? @default(now()) @db.DateTime(0)
 }
 
-// ==========================================
-// 📦 资源表 (Resource) - 简单预设
-// ==========================================
+
+
+model user {
+  id            String    @id
+  username      String    @unique(map: "User_username_key")
+  email         String?   @unique(map: "User_email_key")
+  password      String
+  avatar        String?
+  balance       Decimal   @default(0.00) @db.Decimal(10, 2)
+  vipLevel      Int       @default(0)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime
+  bio           String?   @db.Text
+  job           String?
+  emailVerified DateTime?
+  idCard        String?
+  isDeleted     Boolean   @default(false)
+  isVerified    Boolean   @default(false)
+  lastLoginAt   DateTime?
+  lastLoginIp   String?
+  location      String?
+  nickname      String?
+  phone         String?   @unique(map: "User_phone_key")
+  phoneVerified DateTime?
+  points        Int       @default(0)
+  qqOpenId      String?   @unique(map: "User_qqOpenId_key")
+  realName      String?
+  role          String    @default("user")
+  skills        String?
+  status        Int       @default(1)
+  vipExpireAt   DateTime?
+  website       String?
+  wxOpenId      String?   @unique(map: "User_wxOpenId_key")
+  
+  resources     Resource[]
+  transactions  Transaction[]
+}
+
+// 交易/收益表
+model Transaction {
+  id          String   @id @default(cuid())
+  amount      Decimal  @db.Decimal(10, 2)
+  type        String   // deposit, withdrawal, purchase, sale
+  status      String   @default("PENDING") // PENDING, COMPLETED, FAILED
+  userId      String
+  user        user     @relation(fields: [userId], references: [id])
+  resourceId  String?
+  resource    Resource? @relation(fields: [resourceId], references: [id])
+  createdAt   DateTime @default(now())
+}
+
+// 资源表
 model Resource {
-  id          String   @id @default(uuid())
+  id          String   @id @default(cuid())
   title       String
   description String?  @db.Text
-  price       Decimal  @default(0.00) @db.Decimal(10, 2)
-  fileUrl     String   // 文件下载地址
-  fileSize    String?  // 文件大小
-  fileType    String?  // 文件类型 (PDF, PPT)
+  fileUrl     String   // 文件的存储地址
+  fileSize    String?
+  fileType    String?  // PDF, ZIP 等
+  price       Int      @default(0) // 积分价格
+  status      String   @default("pending") // pending, approved, rejected
+  downloads   Int      @default(0)
+  views       Int      @default(0)
   
-  // 审核状态: PENDING(待审核), PUBLISHED(已发布), REJECTED(驳回)
-  status      String   @default("PENDING") 
-  
-  sales       Int      @default(0) // 销量
-  views       Int      @default(0) // 浏览量
-
-  // 关联作者
-  authorId    String
-  // author      User     @relation(fields: [authorId], references: [id])
-
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-}
-
-// ==========================================
-// 💰 订单表 (Order) - 简单预设
-// ==========================================
-model Order {
-  id          String   @id @default(uuid())
-  orderNo     String   @unique // 订单号
-  amount      Decimal  @db.Decimal(10, 2) // 订单金额
-  
-  // 支付状态: PENDING, PAID, FAILED, REFUNDED
-  status      String   @default("PENDING")
-  payMethod   String?  // alipay, wechat, balance
-
-  // 关联用户
   userId      String
-  // user        User     @relation(fields: [userId], references: [id])
-
+  user        user     @relation(fields: [userId], references: [id])
+  
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
-}
-
-// ==========================================
-// 📝 帖子表 (Post) - 新增
-// ==========================================
-model Post {
-  id        String   @id @default(uuid())
-  title     String
-  desc      String?  @db.Text // 简短描述
-  content   String?  @db.Text // 详细内容
   
-  views     Int      @default(0)
-  likes     Int      @default(0)
-  bookmarks Int      @default(0)
-  isNew     Boolean  @default(false) // 是否标记为 NEW
-
-  // 关联作者
-  authorId  String
-  author    User     @relation(fields: [authorId], references: [id])
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  transactions Transaction[]
 }
+
+// 扩展 User 表 (如果有 User 表的话，请把下面这行加到 User 模型里)
+// resources Resource[ ]

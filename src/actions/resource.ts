@@ -1,36 +1,43 @@
-"use server";
+'use server'
 
-import { db } from "@/lib/db";
+import { db } from "@/lib/db"; // 确保你之前配置了 prisma 实例
 import { revalidatePath } from "next/cache";
 
-export async function createResource(formData: FormData) {
+// 获取当前用户的资源列表
+export async function getUserResources(userId: string) {
   try {
-    const title = formData.get('title') as string;
-    const price = formData.get('price') as string;
-    const desc = formData.get('desc') as string;
-    const authorId = formData.get('authorId') as string;
+    const resources = await db.resource.findMany({
+      where: { userId: userId },
+      orderBy: { createdAt: 'desc' }
+    });
+    return { success: true, data: resources };
+  } catch (error) {
+    console.error("获取资源失败:", error);
+    return { success: false, message: "数据加载失败" };
+  }
+}
 
-    const mockFileUrl = `https://mock-storage.com/${Date.now()}.pdf`;
-
-    await db.resource.create({
+// 创建新资源 (模拟上传后的入库)
+export async function createResource(data: any) {
+  try {
+    const newResource = await db.resource.create({
       data: {
-        title,
-        description: desc,
-        price: parseFloat(price || '0'),
-        fileUrl: mockFileUrl,
-        fileSize: (Math.random() * 100).toFixed(1) + 'MB',
-        fileType: 'PDF',
-        status: 'PENDING',
-        sales: 0,
-        views: 0,
-        authorId: authorId
+        title: data.title,
+        description: data.description,
+        fileUrl: data.fileUrl,
+        fileSize: data.fileSize,
+        fileType: data.fileType,
+        price: Number(data.price),
+        userId: data.userId, // 这里需要传入真实的用户ID
+        status: 'pending' // 默认审核中
       }
     });
-
-    revalidatePath('/dashboard');
-    return { success: true, message: "发布成功！" };
+    
+    // 刷新页面数据
+    revalidatePath('/dashboard/resources');
+    return { success: true, data: newResource };
   } catch (error) {
-    console.error("发布资源失败:", error);
-    return { success: false, message: "发布失败" };
+    console.error("创建资源失败:", error);
+    return { success: false, message: "创建失败" };
   }
 }

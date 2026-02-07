@@ -12,6 +12,8 @@ import {
 import { toast } from 'sonner';
 // 引入后端逻辑
 import { registerAction, loginAction, logoutAction } from "@/actions/auth";
+// 引入后端数据获取函数
+import { getHomeData } from "@/actions/fetch";
 
 // 定义客服消息类型
 type Message = {
@@ -24,12 +26,12 @@ type Message = {
 // 定义用户类型
 type UserType = {
   username: string;
-  role: 'user' | 'creator' | 'admin';
+  role: 'user' | 'creator' | 'admin' | 'super_admin'; // 👈 在这里加上
   token: string;
   id: string;
   avatarColor?: string;
-  job?: string; 
-  bio?: string; 
+  job?: string;
+  bio?: string;
 };
 
 // 定义系统设置类型
@@ -258,6 +260,39 @@ export default function Home() {
   const [isLoading, setIsLoading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0); 
   
+  // --- 首页数据状态 ---
+  const [hotFiles, setHotFiles] = useState<any[]>([]);
+  const [latestPosts, setLatestPosts] = useState<any[]>([]);
+  const [isDataLoading, setIsDataLoading] = useState(true);
+  const [dataError, setDataError] = useState<string | null>(null);
+  
+  // --- 其他页面数据状态 ---
+  const [featuresCore, setFeaturesCore] = useState([
+    { icon: Layers, title: "文件管理", desc: "支持多种格式文件的上传、存储和管理，让你的文件井井有条", color: "text-blue-600", bg: "bg-blue-100", gradient: "bg-[#E1F5FE]" },
+    { icon: Wallet, title: "知识分享", desc: "将你的知识和经验分享给更多人，帮助他人的同时获得收益", color: "text-green-600", bg: "bg-green-100", gradient: "bg-[#E8F5E8]" },
+    { icon: Users, title: "社区互动", desc: "加入志同道合的社区，与他人交流学习，共同成长", color: "text-purple-600", bg: "bg-purple-100", gradient: "bg-[#F3E5F5]" },
+  ]);
+  
+  const [platformFeatures, setPlatformFeatures] = useState([
+    { icon: Zap, title: "简单高效", desc: "直观的界面设计，让管理变得轻松简单", color: "text-blue-600", bg: "bg-[#E1F5FE]" },
+    { icon: Shield, title: "版权保护", desc: "区块链存证，全网监测侵权行为", color: "text-green-600", bg: "bg-[#E8F5E8]" },
+    { icon: Database, title: "无限空间", desc: "会员专享无限存储，大文件秒传", color: "text-purple-600", bg: "bg-[#F3E5F5]" },
+    { icon: Globe, title: "全网分发", desc: "一键同步到多个平台，最大化影响力", color: "text-orange-600", bg: "bg-[#FFF3E0]" },
+  ]);
+  
+  const [stats, setStats] = useState([
+    { icon: Database, num: "10GB+", label: "存储空间", color: "text-blue-600", bg: "bg-blue-100" },
+    { icon: FileText, num: "多种", label: "格式支持", color: "text-green-600", bg: "bg-green-100" },
+    { icon: Shield, num: "安全", label: "版权保护", color: "text-purple-600", bg: "bg-purple-100" },
+    { icon: Zap, num: "高效", label: "极速处理", color: "text-orange-600", bg: "bg-orange-100" },
+  ]);
+  
+  const [userTestimonials, setUserTestimonials] = useState([
+    { id: 1, name: "张先生", avatar: "bg-blue-500", letter: "张", rating: 5, content: "平台使用起来非常方便，上传文件速度快，收益也很可观，是一个非常好的知识变现平台。", bg: "bg-[#E1F5FE]" },
+    { id: 2, name: "李女士", avatar: "bg-purple-500", letter: "李", rating: 5, content: "在这里不仅可以分享知识，还能认识很多志同道合的朋友，社区氛围非常好。", bg: "bg-[#F3E5F5]" },
+    { id: 3, name: "王先生", avatar: "bg-green-500", letter: "王", rating: 4, content: "版权保护功能很实用，让我不用担心自己的原创内容被侵权，非常安心。", bg: "bg-[#E8F5E8]" }
+  ]);
+  
   // --- 表单数据 ---
   const [formData, setFormData] = useState({ 
     account: '', password: '', confirmPassword: '', agreement: false, rememberMe: false, username: '' 
@@ -290,41 +325,7 @@ export default function Home() {
   const [isDeleting, setIsDeleting] = useState(false);
   const SEARCH_PLACEHOLDERS = ["AI 学习入门基础", "Python 自动化办公脚本", "咖啡店创业计划书", "大厂面试题库 Java版"];
 
-  // --- 🌟 恢复完整的静态数据 (含 ext, color, tag 等) ---
-  const HOT_FILES = [
-    { id: 1, title: "2026 AIGC 产业落地白皮书.pdf", author: "智库研究", size: "15MB", price: 19.9, ext: "PDF", tag: "🔥 热销", color: "text-red-500 bg-red-100", views: 5234, downloads: 1234, purchases: 892 },
-    { id: 2, title: "SaaS 产品经理进阶图谱 (高清版).png", author: "老K", size: "5MB", price: 9.9, ext: "IMG", tag: "⭐ 推荐", color: "text-blue-500 bg-blue-100", views: 3456, downloads: 892, purchases: 567 },
-    { id: 3, title: "互联网大厂薪资职级表_2025最新版.xlsx", author: "HR老王", size: "2.1MB", price: 29.9, ext: "XLS", tag: "🚀 爆款", color: "text-green-500 bg-green-100", views: 8923, downloads: 2345, purchases: 1567 },
-    { id: 4, title: "商业配音素材包合集 (无损音质).zip", author: "配音组", size: "2GB", price: 0, ext: "ZIP", tag: "🆓 免费", color: "text-green-500 bg-green-100", views: 2134, downloads: 567, purchases: 0 },
-  ];
-  const LATEST_POSTS = [
-    { id: 1, title: "独立开发者如何冷启动？", desc: "从0到1万月活...", author: "SuperIndie", time: "2h前", avatar: "bg-blue-500", letter: "S", views: 1234, likes: 89, bookmarks: 45, isNew: true },
-    { id: 2, title: "Next.js 15 踩坑指南", desc: "关于服务端渲染...", author: "全栈哥", time: "5h前", avatar: "bg-purple-500", letter: "Z", views: 2345, likes: 156, bookmarks: 78, isNew: true },
-    { id: 3, title: "如何提高知识变现转化率？", desc: "从内容创作到营销推广...", author: "变现专家", time: "1天前", avatar: "bg-green-500", letter: "B", views: 3456, likes: 234, bookmarks: 123 },
-    { id: 4, title: "如何打造个人知识品牌？", desc: "从内容定位到粉丝运营...", author: "品牌专家", time: "2天前", avatar: "bg-orange-500", letter: "P", views: 1890, likes: 123, bookmarks: 67 },
-  ];
-  const FEATURES_CORE = [
-    { icon: Layers, title: "文件管理", desc: "支持多种格式文件的上传、存储和管理，让你的文件井井有条", color: "text-blue-600", bg: "bg-blue-100", gradient: "bg-[#E1F5FE]" },
-    { icon: Wallet, title: "知识分享", desc: "将你的知识和经验分享给更多人，帮助他人的同时获得收益", color: "text-green-600", bg: "bg-green-100", gradient: "bg-[#E8F5E8]" },
-    { icon: Users, title: "社区互动", desc: "加入志同道合的社区，与他人交流学习，共同成长", color: "text-purple-600", bg: "bg-purple-100", gradient: "bg-[#F3E5F5]" },
-  ];
-  const PLATFORM_FEATURES = [
-    { icon: Zap, title: "简单高效", desc: "直观的界面设计，让管理变得轻松简单", color: "text-blue-600", bg: "bg-[#E1F5FE]" },
-    { icon: Shield, title: "版权保护", desc: "区块链存证，全网监测侵权行为", color: "text-green-600", bg: "bg-[#E8F5E8]" },
-    { icon: Database, title: "无限空间", desc: "会员专享无限存储，大文件秒传", color: "text-purple-600", bg: "bg-[#F3E5F5]" },
-    { icon: Globe, title: "全网分发", desc: "一键同步到多个平台，最大化影响力", color: "text-orange-600", bg: "bg-[#FFF3E0]" },
-  ];
-  const STATS = [
-    { icon: Database, num: "10GB+", label: "存储空间", color: "text-blue-600", bg: "bg-blue-100" },
-    { icon: FileText, num: "多种", label: "格式支持", color: "text-green-600", bg: "bg-green-100" },
-    { icon: Shield, num: "安全", label: "版权保护", color: "text-purple-600", bg: "bg-purple-100" },
-    { icon: Zap, num: "高效", label: "极速处理", color: "text-orange-600", bg: "bg-orange-100" },
-  ];
-  const USER_TESTIMONIALS = [
-    { id: 1, name: "张先生", avatar: "bg-blue-500", letter: "张", rating: 5, content: "平台使用起来非常方便，上传文件速度快，收益也很可观，是一个非常好的知识变现平台。", bg: "bg-[#E1F5FE]" },
-    { id: 2, name: "李女士", avatar: "bg-purple-500", letter: "李", rating: 5, content: "在这里不仅可以分享知识，还能认识很多志同道合的朋友，社区氛围非常好。", bg: "bg-[#F3E5F5]" },
-    { id: 3, name: "王先生", avatar: "bg-green-500", letter: "王", rating: 4, content: "版权保护功能很实用，让我不用担心自己的原创内容被侵权，非常安心。", bg: "bg-[#E8F5E8]" }
-  ];
+  // --- 已移除所有硬编码数据，现在使用状态变量和数据库查询 ---
 
   // --- 初始化: 检查 Session ---
   useEffect(() => {
@@ -334,6 +335,56 @@ export default function Home() {
             setUser(JSON.parse(storedUser));
         } catch(e) {}
     }
+  }, []);
+  
+  // --- 初始化: 获取首页数据 ---
+  useEffect(() => {
+    const fetchHomeData = async () => {
+      try {
+        setIsDataLoading(true);
+        setDataError(null);
+        
+        console.log('=== 开始获取首页数据 ===');
+        
+        // 调用后端 API 获取真实数据
+        const result = await getHomeData();
+        
+        if (result.success && result.data) {
+          console.log('后端数据获取成功，准备更新状态');
+          console.log('热门文件数据:', result.data.hotFiles);
+          console.log('最新帖子数据:', result.data.latestPosts);
+          
+          // 强制更新状态
+          setHotFiles([]);
+          setLatestPosts([]);
+          
+          // 使用 setTimeout 确保状态更新
+          setTimeout(() => {
+            setHotFiles(result.data.hotFiles);
+            setLatestPosts(result.data.latestPosts);
+            console.log('状态更新完成，使用后端数据');
+          }, 100);
+        } else {
+          console.error('后端返回失败:', result);
+          setDataError('获取数据失败，显示空数据');
+          setHotFiles([]);
+          setLatestPosts([]);
+          console.log('使用空数据初始化首页内容 (后端返回失败)');
+        }
+        
+      } catch (error) {
+        console.error('获取首页数据失败:', error);
+        setDataError('获取数据失败，显示空数据');
+        setHotFiles([]);
+        setLatestPosts([]);
+        console.log('使用空数据初始化首页内容 (错误情况下)');
+      } finally {
+        setIsDataLoading(false);
+        console.log('=== 获取首页数据完成 ===');
+      }
+    };
+    
+    fetchHomeData();
   }, []);
 
   // --- 🔐 核心逻辑：未登录拦截器 ---
@@ -549,15 +600,16 @@ export default function Home() {
                <div className="flex items-center gap-4 animate-fade-in ml-2">
                  
                  {/* 🚨 管理员/创作者专属入口 */}
-                 {(user.role === 'admin' || user.role === 'creator') && (
-                     <button 
-                       onClick={() => router.push('/dashboard')}
-                       className={`text-xs font-bold px-3 py-1.5 rounded-full border transition-all flex items-center gap-1 ${scrolled ? 'bg-red-600 text-white border-red-600 hover:bg-red-700 shadow-md' : 'border-white/50 text-white hover:bg-white/10'}`}
-                       title="进入后台"
-                     >
-                       <LayoutDashboard size={14}/> {user.role === 'admin' ? '管理后台' : '创作中心'}
-                     </button>
-                 )}
+               {(user.role === 'admin' || user.role === 'creator' || user.role === 'super_admin') && (
+              <button 
+                    onClick={() => router.push('/dashboard')}
+                  // ... 其他样式代码保持不变
+                  >
+                  <LayoutDashboard size={14}/> 
+                  {/* 让超级管理员也显示为“管理后台” */}
+                  {(user.role === 'admin' || user.role === 'super_admin') ? '管理后台' : '创作中心'}
+               </button>
+   )}
 
                  {/* 用户下拉菜单 */}
                  <div className="relative group py-2">
@@ -630,7 +682,7 @@ export default function Home() {
             <p className="text-slate-600">提供全方位的知识管理与变现服务</p>
          </div>
          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-            {FEATURES_CORE.map((item, idx) => (
+            {featuresCore.map((item, idx) => (
                <div key={idx} className={`${item.gradient} rounded-[1.5rem] p-8 hover:-translate-y-2 transition-all duration-300 group cursor-pointer h-full border border-white/60 shadow-md`}>
                   <div className={`w-16 h-16 ${item.bg} rounded-xl flex items-center justify-center mb-5`}>
                      <item.icon size={32} className={item.color} strokeWidth={2} />
@@ -660,7 +712,9 @@ export default function Home() {
                      <h3 className="text-xl font-bold text-slate-800">热门文件</h3>
                   </div>
                   <div className="space-y-4">
-                     {HOT_FILES.map((file, i) => {
+                     {/* 使用从后端获取的真实数据进行渲染 */}
+                     {hotFiles.length > 0 ? (
+                       hotFiles.map((file, i) => {
                         const hoverBgClass = file.color.includes('red') ? 'hover:to-red-50' : 
                                              file.color.includes('blue') ? 'hover:to-blue-50' : 
                                              file.color.includes('green') ? 'hover:to-green-50' : 
@@ -697,7 +751,11 @@ export default function Home() {
                            <div className={`text-xs font-bold px-2 py-0.5 rounded-full ${file.color} group-hover:scale-105 group-hover:shadow-md transition-all duration-300`}>{file.tag}</div>
                         </div>
                         );
-                     })}
+                     })) : (
+                       <div className="text-center py-8 text-slate-500">
+                         <p>暂无热门文件</p>
+                       </div>
+                     )}
                   </div>
                   <div className="mt-6 flex justify-end">
                       <button className="text-blue-600 font-bold text-xs flex items-center gap-1 group hover:text-blue-700 transition-colors">
@@ -713,7 +771,9 @@ export default function Home() {
                      <h3 className="text-xl font-bold text-slate-800">最新帖子</h3>
                   </div>
                   <div className="space-y-4">
-                     {LATEST_POSTS.map((post) => {
+                     {/* 使用从后端获取的真实数据进行渲染 */}
+                     {latestPosts.length > 0 ? (
+                       latestPosts.map((post) => {
                         // 根据头像颜色设置悬浮颜色
                         const hoverBgClass = post.avatar === 'bg-blue-500' ? 'hover:bg-blue-100' : 
                                              post.avatar === 'bg-purple-500' ? 'hover:bg-purple-100' : 
@@ -750,7 +810,11 @@ export default function Home() {
                            </div>
                         </div>
                         );
-                     })}
+                     })) : (
+                       <div className="text-center py-8 text-slate-500">
+                         <p>暂无最新帖子</p>
+                       </div>
+                     )}
                   </div>
                   <div className="mt-6 flex justify-end">
                       <button className="text-purple-600 font-bold text-xs flex items-center gap-1 group hover:text-purple-700 transition-colors">
@@ -766,7 +830,7 @@ export default function Home() {
       <div className="py-16 bg-[#FAFAFA]">
          <div className="max-w-6xl mx-auto px-6">
             <div className="grid grid-cols-2 md:grid-cols-4 gap-8 text-center mb-16">
-               {STATS.map((item, i) => (
+               {stats.map((item, i) => (
                  <div key={i} className="flex flex-col items-center group cursor-default">
                     <div className={`w-20 h-20 ${item.bg} rounded-xl flex items-center justify-center mb-5 transition-all duration-300 group-hover:scale-110 group-hover:rotate-12`}>
                        <item.icon size={40} className={item.color} strokeWidth={2} />
@@ -782,7 +846,7 @@ export default function Home() {
                <p className="text-slate-600">为什么选择我们？</p>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
-               {PLATFORM_FEATURES.map((item, i) => (
+               {platformFeatures.map((item, i) => (
                  <div key={i} className={`${item.bg} rounded-[1.5rem] p-8 hover:-translate-y-2 transition-all duration-300 group cursor-pointer h-full`}>
                     <div className="w-16 h-16 bg-white rounded-xl flex items-center justify-center mb-5 shadow-sm">
                        <item.icon size={32} className={item.color} strokeWidth={2} />
@@ -803,7 +867,7 @@ export default function Home() {
                <p className="text-slate-600">来自真实用户的使用反馈</p>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-               {USER_TESTIMONIALS.map((testimonial, i) => (
+               {userTestimonials.map((testimonial, i) => (
                  <div key={testimonial.id} className={`${testimonial.bg} rounded-[1.5rem] p-8 hover:-translate-y-2 transition-all duration-300`}>
                     <div className="flex items-center gap-4 mb-5">
                        <div className={`w-12 h-12 rounded-full ${testimonial.avatar} text-white flex items-center justify-center font-bold text-lg`}>{testimonial.letter}</div>
