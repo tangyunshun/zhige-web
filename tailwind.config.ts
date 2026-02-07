@@ -2,10 +2,63 @@ import type { Config } from "tailwindcss";
 
 const config: Config = {
   content: [
-    "./src/**/*.{js,ts,jsx,tsx,mdx}",
+    "./src/pages/**/*.{js,ts,jsx,tsx,mdx}",
+    "./src/components/**/*.{js,ts,jsx,tsx,mdx}",
+    "./src/app/**/*.{js,ts,jsx,tsx,mdx}",
   ],
   theme: {
-    extend: {},
+    extend: {
+      fontFamily: {
+        sans: ['var(--font-geist-sans)', 'Arial', 'Helvetica', 'sans-serif'],
+        mono: ['var(--font-geist-mono)', 'monospace'],
+      },
+      backgroundImage: {
+        "gradient-radial": "radial-gradient(var(--tw-gradient-stops))",
+        "gradient-conic":
+          "conic-gradient(from 180deg at 50% 50%, var(--tw-gradient-stops))",
+      },
+      // 统一配色系统 (只定义，不强制替换，安全！)
+      colors: {
+        // 主色：智阁蓝 (对应 Indigo-600)
+        primary: {
+          DEFAULT: '#4F46E5',
+          50: '#EEF2FF',
+          100: '#E0E7FF',
+          600: '#4F46E5',
+        },
+        // 辅助色：紫罗兰 (对应 Violet-500)
+        secondary: {
+          DEFAULT: '#8B5CF6',
+        },
+        // 中性色：高级灰 (对应 Slate)
+        slate: {
+          50: '#F8FAFC', // 页面大背景
+          100: '#F1F5F9',
+          200: '#E2E8F0', // 边框线
+          800: '#1E293B', // 主标题
+        }
+      },
+      // 统一动画 (保留您喜欢的淡入效果)
+      animation: {
+        'fade-in': 'fadeIn 0.5s ease-out',
+        'zoom-in': 'zoomIn 0.3s ease-out',
+        'slide-up': 'slideUp 0.5s ease-out',
+      },
+      keyframes: {
+        fadeIn: {
+          '0%': { opacity: '0' },
+          '100%': { opacity: '1' },
+        },
+        zoomIn: {
+          '0%': { transform: 'scale(0.95)', opacity: '0' },
+          '100%': { transform: 'scale(1)', opacity: '1' },
+        },
+        slideUp: {
+          '0%': { transform: 'translateY(20px)', opacity: '0' },
+          '100%': { transform: 'translateY(0)', opacity: '1' },
+        }
+      }
+    },
   },
   plugins: [],
 };

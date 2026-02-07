@@ -60,6 +60,7 @@ model User {
   // resources    Resource[]  // 该用户发布的资源
   // orders       Order[]     // 该用户的订单
   // logs         Log[]       // 操作日志
+  posts         Post[]    // 👈 新增这行
 }
 
 // ==========================================
@@ -106,4 +107,26 @@ model Order {
 
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
+}
+
+// ==========================================
+// 📝 帖子表 (Post) - 新增
+// ==========================================
+model Post {
+  id        String   @id @default(uuid())
+  title     String
+  desc      String?  @db.Text // 简短描述
+  content   String?  @db.Text // 详细内容
+  
+  views     Int      @default(0)
+  likes     Int      @default(0)
+  bookmarks Int      @default(0)
+  isNew     Boolean  @default(false) // 是否标记为 NEW
+
+  // 关联作者
+  authorId  String
+  author    User     @relation(fields: [authorId], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }

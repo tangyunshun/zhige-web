@@ -7,7 +7,7 @@ import {
   MessageCircle, QrCode, Zap, Shield, Database, Mail, Clock, ThumbsUp, Eye, EyeOff, 
   Download, Activity, Flame, User, Briefcase, Lock, Check, ArrowUpRight,
   Send, Bot, UploadCloud, LogOut, LayoutDashboard, HelpCircle, FileQuestion, Bell,
-  Wallet, FileText, Globe, CheckCircle2, AlertCircle, ShieldAlert 
+  Wallet, FileText, Globe, CheckCircle2, AlertCircle, ShieldAlert, Minimize2, MessageSquare, ChevronDown, Book
 } from "lucide-react";
 import { toast } from 'sonner';
 // 引入后端逻辑
@@ -28,8 +28,214 @@ type UserType = {
   token: string;
   id: string;
   avatarColor?: string;
-  job?: string; // 新增
-  bio?: string; // 新增
+  job?: string; 
+  bio?: string; 
+};
+
+// 定义系统设置类型
+type SystemSettings = {
+  workingHours: {
+    start: string;
+    end: string;
+  };
+  site_name: string;
+  contact_phone: string;
+  contact_email: string;
+  [key: string]: any;
+};
+
+// ==========================================
+// 💬 智能客服组件 (增强版：含快捷回复 + 服务信息 + 底部快速关闭)
+// ==========================================
+const SmartChatWidget = ({ 
+  isOpen, 
+  onClose, 
+  onOpen, 
+  settings 
+}: { 
+  isOpen: boolean; 
+  onClose: () => void; 
+  onOpen: () => void;
+  settings: SystemSettings; 
+}) => {
+  const [messages, setMessages] = useState<any[]>([
+    { 
+      id: 1, 
+      type: 'bot', 
+      text: '您好！我是知阁智能助手。👋',
+      isWelcome: true 
+    }
+  ]);
+  const [inputValue, setInputValue] = useState("");
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  // ⚡️ 快捷问题配置
+  const quickQuestions = [
+    "如何上传资源？",
+    "积分兑换比例是多少？",
+    "提现什么时候到账？",
+    "人工客服电话是多少？"
+  ];
+
+  const scrollToBottom = () => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  };
+
+  useEffect(() => {
+    scrollToBottom();
+  }, [messages, isOpen]);
+
+  // 发送消息逻辑
+  const handleSend = (text: string = inputValue) => {
+    if (!text.trim()) return;
+    
+    // 1. 添加用户消息
+    const userMsg = { id: Date.now(), type: 'user', text };
+    setMessages(prev => [...prev, userMsg]);
+    setInputValue("");
+
+    // 2. 模拟智能回复
+    setTimeout(() => {
+      let replyText = '收到您的消息！目前我还在学习中，稍后会有人工客服介入。';
+      if (text.includes("上传")) replyText = "您可以点击顶部的「上传文件」按钮，支持 PDF、Word 等多种格式哦。";
+      if (text.includes("积分")) replyText = "目前的积分兑换比例为 10:1 (10积分 = 1元)，具体请查看会员中心。";
+      if (text.includes("电话") || text.includes("人工")) replyText = `我们的客服热线是：${settings.contact_phone || '暂无'}，欢迎致电。`;
+      
+      setMessages(prev => [...prev, { id: Date.now() + 1, type: 'bot', text: replyText }]);
+    }, 800);
+  };
+
+  return (
+    <>
+      {/* 悬浮球 */}
+      {!isOpen && (
+        <button
+          onClick={onOpen}
+          className="fixed bottom-6 right-6 z-50 flex h-14 w-14 items-center justify-center rounded-full bg-[#6366F1] text-white shadow-lg shadow-indigo-500/30 transition-all hover:scale-110 hover:bg-[#4F46E5] active:scale-95 group"
+        >
+          <MessageSquare className="h-7 w-7 transition-transform group-hover:rotate-12" />
+          <span className="absolute top-0 right-0 flex h-3 w-3">
+            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-400 opacity-75"></span>
+            <span className="relative inline-flex h-3 w-3 rounded-full bg-red-500"></span>
+          </span>
+        </button>
+      )}
+
+      {/* 聊天窗口 */}
+      {isOpen && (
+        <div className="fixed bottom-24 right-6 z-50 w-[380px] overflow-hidden rounded-2xl bg-[#F7F8FA] shadow-2xl ring-1 ring-black/5 animate-in slide-in-from-bottom-10 fade-in duration-300 flex flex-col max-h-[calc(100vh-140px)]">
+          
+          {/* 1. 头部区域 */}
+          <div className="flex items-center justify-between bg-gradient-to-r from-[#6366F1] to-[#8B5CF6] px-5 py-4 text-white shrink-0">
+            <div className="flex items-center gap-3">
+              <div className="relative">
+                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-white/20 backdrop-blur-sm border border-white/30">
+                  <Bot className="h-6 w-6" />
+                </div>
+                <span className="absolute bottom-0 right-0 block h-2.5 w-2.5 rounded-full bg-green-400 ring-2 ring-[#6366F1]"></span>
+              </div>
+              <div>
+                <h3 className="text-base font-bold tracking-wide">知阁智能客服</h3>
+                <p className="text-xs text-indigo-100 opacity-90">AI 助理 24h 在线为您服务</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-1">
+                <button onClick={onClose} className="rounded-lg p-1.5 hover:bg-white/20 transition-colors text-white/80 hover:text-white" title="最小化">
+                    <Minimize2 className="h-5 w-5" />
+                </button>
+                <button onClick={onClose} className="rounded-lg p-1.5 hover:bg-white/20 transition-colors text-white/80 hover:text-white" title="关闭">
+                    <X className="h-5 w-5" />
+                </button>
+            </div>
+          </div>
+
+          {/* 2. 消息列表 */}
+          <div className="flex-1 overflow-y-auto p-4 space-y-5 scrollbar-thin scrollbar-thumb-slate-200">
+            {/* 服务时间提示条 */}
+            <div className="flex justify-center">
+                <span className="bg-slate-200/50 text-slate-500 text-[10px] px-3 py-1 rounded-full">
+                    工作时间：{settings.workingHours ? `${settings.workingHours.start}-${settings.workingHours.end}` : "9:00-21:00"}
+                </span>
+            </div>
+
+            {messages.map((msg) => (
+              <div key={msg.id} className={`flex ${msg.type === 'user' ? 'justify-end' : 'justify-start'}`}>
+                <div className={`flex max-w-[85%] items-start gap-2.5 ${msg.type === 'user' ? 'flex-row-reverse' : 'flex-row'}`}>
+                  {/* 头像 */}
+                  <div className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full shadow-sm ${msg.type === 'user' ? 'bg-indigo-600 text-white' : 'bg-white text-[#6366F1]'}`}>
+                    {msg.type === 'user' ? <User size={16} /> : <Bot className="h-5 w-5"/>}
+                  </div>
+                  
+                  <div className="flex flex-col gap-2 items-start">
+                      {/* 气泡 */}
+                      <div className={`rounded-2xl px-4 py-3 text-sm leading-relaxed shadow-sm ${
+                        msg.type === 'user' 
+                          ? 'bg-[#6366F1] text-white rounded-tr-none' 
+                          : 'bg-white text-slate-700 border border-slate-100 rounded-tl-none'
+                      }`}>
+                        {msg.text}
+                      </div>
+
+                      {/*如果是欢迎语，额外显示快捷问题和联系卡片 */}
+                      {msg.isWelcome && (
+                          <div className="ml-1 w-full space-y-3">
+                              {/* 快捷问题 Chips */}
+                              <div className="flex flex-wrap gap-2">
+                                  {quickQuestions.map((q, idx) => (
+                                      <button 
+                                        key={idx}
+                                        onClick={() => handleSend(q)}
+                                        className="text-xs bg-indigo-50 text-indigo-600 border border-indigo-100 px-3 py-1.5 rounded-full hover:bg-indigo-100 hover:border-indigo-200 transition-colors text-left"
+                                      >
+                                          {q}
+                                      </button>
+                                  ))}
+                              </div>
+                          </div>
+                      )}
+                  </div>
+                </div>
+              </div>
+            ))}
+            <div ref={messagesEndRef} />
+          </div>
+
+          {/* 3. 底部输入区 */}
+          <div className="bg-white p-3 border-t border-slate-100 shrink-0">
+            <div className="relative flex items-center gap-2 rounded-xl bg-slate-50 px-2 py-2 border border-transparent focus-within:border-indigo-200 focus-within:bg-white focus-within:shadow-sm transition-all">
+              <input 
+                type="text" 
+                value={inputValue}
+                onChange={(e) => setInputValue(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && handleSend()}
+                placeholder="请输入您的问题..."
+                className="flex-1 bg-transparent text-sm px-2 outline-none placeholder:text-slate-400 text-slate-700 h-9"
+              />
+              <button 
+                onClick={() => handleSend()}
+                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition-all ${
+                    inputValue.trim() ? 'bg-[#6366F1] text-white hover:bg-indigo-700 shadow-md shadow-indigo-200' : 'bg-slate-200 text-slate-400 cursor-not-allowed'
+                }`}
+              >
+                <Send className="h-4 w-4 ml-0.5" />
+              </button>
+            </div>
+            
+            {/* 底部快速关闭按钮 */}
+            <div className="text-center mt-2 flex justify-between items-center px-1">
+                <p className="text-[10px] text-slate-300">知阁 AI 提供技术支持</p>
+                <button 
+                  onClick={onClose}
+                  className="text-[10px] text-slate-400 hover:text-slate-600 flex items-center gap-1 transition-colors"
+                >
+                  收起 <ChevronDown size={10} />
+                </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
 };
 
 export default function Home() {
@@ -43,12 +249,7 @@ export default function Home() {
   
   // --- 客服聊天状态 ---
   const [isChatOpen, setIsChatOpen] = useState(false);
-  const [chatInput, setChatInput] = useState("");
-  const [messages, setMessages] = useState<Message[]>([
-    { id: 1, text: "您好！我是知阁智能助手，有什么可以帮您？👋", isUser: false, time: "刚刚" }
-  ]);
-  const chatEndRef = useRef<HTMLDivElement>(null); 
-
+  
   // --- 核心逻辑状态 ---
   const [user, setUser] = useState<UserType | null>(null);
   const [authType, setAuthType] = useState<'login' | 'register'>('register'); 
@@ -63,6 +264,14 @@ export default function Home() {
   });
   const [error, setError] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+
+  // --- 系统设置 ---
+  const [systemSettings, setSystemSettings] = useState<SystemSettings>({
+    workingHours: { start: '9:00', end: '21:00' },
+    site_name: "知阁 ZhiGe",
+    contact_phone: "029-123456",
+    contact_email: "yunshun@zhige.com"
+  });
 
   // --- 🆕 完善信息 (Gamification) 状态 ---
   const [onboardingData, setOnboardingData] = useState({ job: '', bio: '', skills: '' });
@@ -116,13 +325,6 @@ export default function Home() {
     { id: 2, name: "李女士", avatar: "bg-purple-500", letter: "李", rating: 5, content: "在这里不仅可以分享知识，还能认识很多志同道合的朋友，社区氛围非常好。", bg: "bg-[#F3E5F5]" },
     { id: 3, name: "王先生", avatar: "bg-green-500", letter: "王", rating: 4, content: "版权保护功能很实用，让我不用担心自己的原创内容被侵权，非常安心。", bg: "bg-[#E8F5E8]" }
   ];
-
-  // --- Effect: 自动滚动到底部 (客服) ---
-  useEffect(() => {
-    if (isChatOpen) {
-        setTimeout(() => chatEndRef.current?.scrollIntoView({ behavior: "smooth" }), 100);
-    }
-  }, [messages, isChatOpen]);
 
   // --- 初始化: 检查 Session ---
   useEffect(() => {
@@ -265,20 +467,6 @@ export default function Home() {
       }, 800);
   };
 
-  const handleSendMessage = (text: string = chatInput) => {
-    if (!text.trim()) return;
-    const newUserMsg: Message = { id: Date.now(), text: text, isUser: true, time: new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) };
-    setMessages(prev => [...prev, newUserMsg]);
-    setChatInput(""); 
-    setTimeout(() => {
-      let replyText = "感谢您的反馈，我们会继续改进！";
-      if (text.includes("后台")) replyText = "上传任意文件后，系统会自动为您开通管理后台权限。🚀";
-      else if (text.includes("充值")) replyText = "您可以在【个人中心】->【我的钱包】中进行充值。💰";
-      else replyText = "收到您的消息，人工客服稍后介入。";
-      setMessages(prev => [...prev, { id: Date.now() + 1, text: replyText, isUser: false, time: new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) }]);
-    }, 600); 
-  };
-
   // --- 特效 Hook ---
   useEffect(() => {
     const handleScroll = () => setScrolled(window.scrollY > 50);
@@ -359,40 +547,40 @@ export default function Home() {
 
             {user ? (
                <div className="flex items-center gap-4 animate-fade-in ml-2">
-                  
-                  {/* 🚨 管理员/创作者专属入口 */}
-                  {(user.role === 'admin' || user.role === 'creator') && (
-                      <button 
-                        onClick={() => router.push('/dashboard')}
-                        className={`text-xs font-bold px-3 py-1.5 rounded-full border transition-all flex items-center gap-1 ${scrolled ? 'bg-red-600 text-white border-red-600 hover:bg-red-700 shadow-md' : 'border-white/50 text-white hover:bg-white/10'}`}
-                        title="进入后台"
-                      >
-                        <LayoutDashboard size={14}/> {user.role === 'admin' ? '管理后台' : '创作中心'}
-                      </button>
-                  )}
+                 
+                 {/* 🚨 管理员/创作者专属入口 */}
+                 {(user.role === 'admin' || user.role === 'creator') && (
+                     <button 
+                       onClick={() => router.push('/dashboard')}
+                       className={`text-xs font-bold px-3 py-1.5 rounded-full border transition-all flex items-center gap-1 ${scrolled ? 'bg-red-600 text-white border-red-600 hover:bg-red-700 shadow-md' : 'border-white/50 text-white hover:bg-white/10'}`}
+                       title="进入后台"
+                     >
+                       <LayoutDashboard size={14}/> {user.role === 'admin' ? '管理后台' : '创作中心'}
+                     </button>
+                 )}
 
-                  {/* 用户下拉菜单 */}
-                  <div className="relative group py-2">
-                      <div className="flex items-center gap-2 cursor-pointer">
-                          <div className={`w-9 h-9 ${user.avatarColor || 'bg-blue-600'} rounded-full flex items-center justify-center text-white text-xs font-bold border-2 border-white shadow-sm`}>
-                              {user.username.charAt(0)}
-                          </div>
-                      </div>
-                      
-                      <div className="absolute right-0 top-full pt-2 w-32 hidden group-hover:block animate-fade-in z-50">
-                          <div className="bg-white rounded-xl shadow-xl border border-slate-100 p-1">
-                              <div className="px-3 py-2 text-xs text-slate-400 border-b border-slate-50 mb-1 truncate">
-                                  {user.username}
-                              </div>
-                              <button onClick={() => router.push('/dashboard')} className="w-full text-left px-3 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50 rounded-lg flex items-center gap-2 transition-colors">
-                                  <User size={12}/> 个人中心
-                              </button>
-                              <button onClick={handleLogout} className="w-full text-left px-3 py-2 text-xs font-bold text-slate-500 hover:bg-red-50 hover:text-red-600 rounded-lg flex items-center gap-2 transition-colors">
-                                  <LogOut size={12}/> 退出登录
-                              </button>
-                          </div>
-                      </div>
-                  </div>
+                 {/* 用户下拉菜单 */}
+                 <div className="relative group py-2">
+                     <div className="flex items-center gap-2 cursor-pointer">
+                         <div className={`w-9 h-9 ${user.avatarColor || 'bg-blue-600'} rounded-full flex items-center justify-center text-white text-xs font-bold border-2 border-white shadow-sm`}>
+                             {user.username.charAt(0)}
+                         </div>
+                     </div>
+                     
+                     <div className="absolute right-0 top-full pt-2 w-32 hidden group-hover:block animate-fade-in z-50">
+                         <div className="bg-white rounded-xl shadow-xl border border-slate-100 p-1">
+                             <div className="px-3 py-2 text-xs text-slate-400 border-b border-slate-50 mb-1 truncate">
+                                 {user.username}
+                             </div>
+                             <button onClick={() => router.push('/dashboard')} className="w-full text-left px-3 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50 rounded-lg flex items-center gap-2 transition-colors">
+                                 <User size={12}/> 个人中心
+                             </button>
+                             <button onClick={handleLogout} className="w-full text-left px-3 py-2 text-xs font-bold text-slate-500 hover:bg-red-50 hover:text-red-600 rounded-lg flex items-center gap-2 transition-colors">
+                                 <LogOut size={12}/> 退出登录
+                             </button>
+                         </div>
+                     </div>
+                 </div>
                </div>
             ) : (
                <>
@@ -472,38 +660,48 @@ export default function Home() {
                      <h3 className="text-xl font-bold text-slate-800">热门文件</h3>
                   </div>
                   <div className="space-y-4">
-                     {HOT_FILES.map((file, i) => (
-                        <div key={file.id} className="flex gap-4 items-start p-3 rounded-xl hover:bg-slate-50 transition-all cursor-pointer">
-                           <div className="text-xl font-bold w-6 text-center text-slate-300">{i+1}</div>
-                           <div className="flex-1">
-                              <h4 className="font-bold text-slate-800 text-sm">{file.title}</h4>
-                              <div className="flex items-center gap-3 text-xs text-slate-500 mt-1">
+                     {HOT_FILES.map((file, i) => {
+                        const hoverBgClass = file.color.includes('red') ? 'hover:to-red-50' : 
+                                             file.color.includes('blue') ? 'hover:to-blue-50' : 
+                                             file.color.includes('green') ? 'hover:to-green-50' : 
+                                             'hover:to-purple-50';
+                        const textColorClass = file.color.includes('red') ? 'text-red-500' : 
+                                               file.color.includes('blue') ? 'text-blue-500' : 
+                                               file.color.includes('green') ? 'text-green-500' : 
+                                               'text-purple-500';
+                        return (
+                        <div key={file.id} className={`flex gap-4 items-start p-4 rounded-xl cursor-pointer group transition-all duration-300 hover:bg-gradient-to-r hover:from-white ${hoverBgClass}`}>
+                           <div className={`text-xl font-bold w-6 text-center text-slate-300 group-hover:font-black transition-all duration-300 group-hover:${textColorClass}`}>{i+1}</div>
+                           <div className="flex-1 group-hover:translate-x-1 transition-all duration-300">
+                              <h4 className="font-bold text-slate-800 text-sm group-hover:text-indigo-600 transition-colors">{file.title}</h4>
+                              <div className="flex items-center gap-3 text-xs text-slate-500 mb-2">
+                                 <span>{file.author}</span>
                                  <span>{file.size}</span>
-                                 <span className={`font-bold ${file.price > 0 ? 'text-red-500' : 'text-green-500'}`}>{file.price > 0 ? `¥${file.price}` : '免费'}</span>
+                                 <span className={`font-bold ${file.price > 0 ? 'text-red-500' : 'text-green-500'} group-hover:scale-105 transition-transform`}>{file.price > 0 ? `¥${file.price}` : '免费'}</span>
                               </div>
-                              {/* 恢复了下面的图标数据栏 */}
-                              <div className="flex items-center gap-3 text-xs mt-1">
-                                 <div className="flex items-center gap-1 text-blue-600">
+                              <div className="flex items-center gap-3 text-xs">
+                                 <div className="flex items-center gap-1 text-blue-600 group-hover:text-blue-700 transition-colors">
                                     <Eye size={12} />
                                     <span>{file.views}</span>
                                  </div>
-                                 <div className="flex items-center gap-1 text-green-600">
+                                 <div className="flex items-center gap-1 text-green-600 group-hover:text-green-700 transition-colors">
                                     <Download size={12} />
                                     <span>{file.downloads}</span>
                                  </div>
-                                 <div className="flex items-center gap-1 text-purple-600">
+                                 <div className="flex items-center gap-1 text-purple-600 group-hover:text-purple-700 transition-colors">
                                     <Wallet size={12} />
                                     <span>{file.purchases}</span>
                                  </div>
                               </div>
                            </div>
-                           <div className={`text-xs font-bold px-2 py-0.5 rounded-full ${file.color}`}>{file.tag}</div>
+                           <div className={`text-xs font-bold px-2 py-0.5 rounded-full ${file.color} group-hover:scale-105 group-hover:shadow-md transition-all duration-300`}>{file.tag}</div>
                         </div>
-                     ))}
+                        );
+                     })}
                   </div>
-                  <div className="mt-6 text-right">
-                      <button className="text-blue-600 font-bold text-xs flex items-center gap-1 justify-end">
-                         <span>查看全部</span> <ChevronRight size={14} />
+                  <div className="mt-6 flex justify-end">
+                      <button className="text-blue-600 font-bold text-xs flex items-center gap-1 group hover:text-blue-700 transition-colors">
+                         <span>查看全部</span> <ChevronRight size={14} className="group-hover:translate-x-1 transition-transform" />
                       </button>
                   </div>
                </div>
@@ -515,43 +713,48 @@ export default function Home() {
                      <h3 className="text-xl font-bold text-slate-800">最新帖子</h3>
                   </div>
                   <div className="space-y-4">
-                     {LATEST_POSTS.map((post) => (
-                        <div key={post.id} className="flex gap-4 items-start p-3 rounded-xl hover:bg-slate-50 transition-all cursor-pointer">
-                           <div className={`w-8 h-8 rounded-full ${post.avatar} text-white flex items-center justify-center font-bold text-xs`}>{post.letter}</div>
-                           <div className="flex-1">
-                              <div className="flex items-center gap-2">
-                                 <h4 className="font-bold text-slate-800 text-sm">{post.title}</h4>
-                                 {/* 恢复了 NEW 徽章 */}
-                                 {post.isNew && <span className="text-xs font-bold px-2 py-0.5 bg-red-500 text-white rounded-full shadow-md animate-pulse">NEW</span>}
-                              </div>
-                              <p className="text-xs text-slate-500 mt-1">{post.desc}</p>
-                              <div className="flex items-center gap-2 text-xs text-slate-400 mt-1">
-                                 <span>{post.author}</span>
-                                 <span>·</span>
-                                 <span>{post.time}</span>
-                              </div>
-                           </div>
-                           {/* 恢复了侧边的统计数据胶囊 */}
-                           <div className="flex items-center gap-3 px-3 py-2 bg-slate-50 rounded-full">
-                              <div className="flex items-center gap-1 text-xs text-blue-600">
-                                 <Eye size={12} />
-                                 <span>{post.views}</span>
-                              </div>
-                              <div className="flex items-center gap-1 text-xs text-red-500">
-                                 <ThumbsUp size={12} />
-                                 <span>{post.likes}</span>
-                              </div>
-                              <div className="flex items-center gap-1 text-xs text-purple-600">
-                                 <FileText size={12} />
-                                 <span>{post.bookmarks}</span>
+                     {LATEST_POSTS.map((post) => {
+                        // 根据头像颜色设置悬浮颜色
+                        const hoverBgClass = post.avatar === 'bg-blue-500' ? 'hover:bg-blue-100' : 
+                                             post.avatar === 'bg-purple-500' ? 'hover:bg-purple-100' : 
+                                             post.avatar === 'bg-green-500' ? 'hover:bg-green-100' : 
+                                             'hover:bg-orange-100';
+                        const titleHoverColor = post.avatar === 'bg-blue-500' ? 'group-hover:text-blue-600' : 
+                                                post.avatar === 'bg-purple-500' ? 'group-hover:text-purple-600' : 
+                                                post.avatar === 'bg-green-500' ? 'group-hover:text-green-600' : 
+                                                'group-hover:text-orange-600';
+                        return (
+                        <div key={post.id} className={`flex gap-4 items-start p-4 rounded-xl cursor-pointer group transition-all duration-300 ${hoverBgClass}`}>
+                           <div className={`w-8 h-8 rounded-full ${post.avatar} text-white flex items-center justify-center font-bold text-xs group-hover:scale-110 transition-transform duration-300 flex-shrink-0`}>{post.letter}</div>
+                           <div className="flex-1 min-w-0 group-hover:translate-x-1 transition-all duration-300">
+                              <h4 className={`font-bold text-slate-800 text-sm mb-1 transition-colors ${titleHoverColor}`}>{post.title}</h4>
+                              <p className="text-xs text-slate-500 mb-2 group-hover:text-slate-600 transition-colors line-clamp-2">{post.desc}</p>
+                              <div className="flex items-center gap-3 text-xs">
+                                 <span className="flex items-center gap-1 text-slate-500">
+                                    <span className="font-medium">{post.author}</span>
+                                 </span>
+                                 <span className="flex items-center gap-1 text-slate-500">
+                                    <Eye size={12} />
+                                    <span>{post.views}</span>
+                                 </span>
+                                 <span className="flex items-center gap-1 text-slate-500">
+                                    <ThumbsUp size={12} />
+                                    <span>{post.likes}</span>
+                                 </span>
+                                 <span className="flex items-center gap-1 text-slate-500">
+                                    <Book size={12} />
+                                    <span>{post.bookmarks}</span>
+                                 </span>
+                                 <span className="text-slate-400">{post.time}</span>
                               </div>
                            </div>
                         </div>
-                     ))}
+                        );
+                     })}
                   </div>
-                  <div className="mt-6 text-right">
-                      <button className="text-purple-600 font-bold text-xs flex items-center gap-1 justify-end">
-                         <span>查看全部</span> <ChevronRight size={14} />
+                  <div className="mt-6 flex justify-end">
+                      <button className="text-purple-600 font-bold text-xs flex items-center gap-1 group hover:text-purple-700 transition-colors">
+                         <span>查看全部</span> <ChevronRight size={14} className="group-hover:translate-x-1 transition-transform" />
                       </button>
                   </div>
                </div>
@@ -628,7 +831,7 @@ export default function Home() {
                   <h3 className="text-lg font-bold mb-6 text-slate-800">有疑问？联系我们</h3>
                   <p className="text-slate-500 text-sm mb-6">如果您有任何问题或建议，欢迎通过以下方式与我们联系。我们会在24小时内回复您。</p>
                   <div className="space-y-4">
-                     <div className="flex items-center gap-3"><Phone size={16} className="text-blue-400" /><span className="text-slate-600 text-sm">客服热线 029-123-4567</span></div>
+                     <div className="flex items-center gap-3"><Phone size={16} className="text-blue-400" /><span className="text-slate-600 text-sm">客服热线 029-123-456</span></div>
                      <div className="flex items-center gap-3"><Mail size={16} className="text-blue-400" /><span className="text-slate-600 text-sm">电子邮箱 yunshun@zhige.com</span></div>
                      <div className="flex items-center gap-3"><Clock size={16} className="text-blue-400" /><span className="text-slate-600 text-sm">工作时间 周一至周五 9:00-21:00</span></div>
                      <button onClick={() => handleAuthCheck(() => setIsChatOpen(true), "登录后才能在线留言")} className="flex items-center gap-2 bg-blue-600 hover:bg-blue-500 text-white font-bold px-4 py-2 rounded-full transition-all text-sm">
@@ -664,35 +867,12 @@ export default function Home() {
       </footer>
 
       {/* ================= 9. 智能客服悬浮窗 ================= */}
-      {isChatOpen && (
-        <div className="fixed bottom-24 right-10 w-[320px] h-[450px] bg-white rounded-2xl shadow-2xl border border-slate-100 overflow-hidden animate-slide-up origin-bottom-right z-[999] flex flex-col">
-           <div className="bg-indigo-600 p-3 flex justify-between items-center text-white shrink-0">
-              <div className="flex items-center gap-2"><Bot size={18}/> <span className="font-bold text-sm">知阁智能客服</span><span className="w-1.5 h-1.5 bg-green-400 rounded-full animate-pulse"></span></div>
-              <button onClick={() => setIsChatOpen(false)} className="p-1.5 hover:bg-white/20 rounded-full"><X size={16}/></button>
-           </div>
-           <div className="flex-1 bg-slate-50 p-3 overflow-y-auto">
-              <div className="space-y-3 pb-2">
-                  {messages.map((msg) => (
-                     <div key={msg.id} className={`flex ${msg.isUser ? 'justify-end' : 'justify-start'}`}>
-                        <div className={`max-w-[85%] p-3 rounded-2xl text-xs leading-relaxed shadow-sm ${msg.isUser ? 'bg-indigo-600 text-white rounded-tr-none' : 'bg-white text-slate-700 border border-slate-100 rounded-tl-none'}`}>{msg.text}</div>
-                     </div>
-                  ))}
-                  <div ref={chatEndRef} />
-              </div>
-           </div>
-           <div className="p-3 bg-slate-50 border-t border-slate-100">
-              <div className="relative flex items-center gap-2">
-                 <input type="text" value={chatInput} onChange={(e) => setChatInput(e.target.value)} onKeyPress={(e) => e.key === 'Enter' && handleSendMessage()} placeholder="输入问题..." className="flex-1 h-9 pl-3 pr-10 bg-white rounded-full border border-slate-200 text-xs" />
-                 <button onClick={() => handleSendMessage()} className="absolute right-1 top-1 w-7 h-7 bg-indigo-600 hover:bg-indigo-700 text-white rounded-full flex items-center justify-center"><Send size={14} /></button>
-              </div>
-           </div>
-        </div>
-      )}
-      <div className="fixed bottom-10 right-10 z-40">
-         <button onClick={() => setIsChatOpen(!isChatOpen)} className={`w-14 h-14 rounded-full shadow-[0_4px_20px_0_rgba(99,102,241,0.5)] flex items-center justify-center hover:scale-110 transition-transform group animate-bounce-slow ${isChatOpen ? 'bg-white text-indigo-600 rotate-90' : 'bg-indigo-600 hover:bg-indigo-500 text-white'}`}>
-            {isChatOpen ? <X size={28} /> : <MessageCircle size={28} />}
-         </button>
-      </div>
+      <SmartChatWidget 
+        isOpen={isChatOpen} 
+        onClose={() => setIsChatOpen(false)} 
+        onOpen={() => setIsChatOpen(true)}
+        settings={systemSettings} 
+      />
 
       {/* ================= 10. 登录/注册/完善信息 核心弹窗 (UI紧凑版) ================= */}
       {isLoginOpen && (
@@ -712,47 +892,47 @@ export default function Home() {
                    {loginMethod === 'form' && (
                      <div className="animate-fade-in">
                         <div className="space-y-2">
-                            {authType === 'register' && (
-                              <div className="relative">
-                                  <User className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16}/>
-                                  <input type="text" placeholder="用户名" value={formData.username} onChange={e => handleInputChange('username', e.target.value)} className="w-full h-10 pl-9 bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-100 focus:border-indigo-500 outline-none transition-all font-bold text-slate-800 placeholder:font-medium text-xs" />
-                              </div>
-                            )}
-                            <div className="relative">
-                                <Phone className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16}/>
-                                <input type="text" placeholder="手机号 / 邮箱" value={formData.account} onChange={e => handleInputChange('account', e.target.value)} className="w-full h-10 pl-9 bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-100 focus:border-indigo-500 outline-none transition-all font-bold text-slate-800 placeholder:font-medium text-xs" />
-                            </div>
-                            <div className="relative">
-                                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16}/>
-                                <input type={showPassword ? "text" : "password"} placeholder="密码" value={formData.password} onChange={e => handleInputChange('password', e.target.value)} className="w-full h-10 pl-9 pr-9 bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-100 focus:border-indigo-500 outline-none transition-all font-bold text-slate-800 placeholder:font-medium text-xs" />
-                                <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">{showPassword ? <EyeOff size={14}/> : <Eye size={14}/>}</button>
-                            </div>
-                            {authType === 'register' && (
-                              <div className="relative">
-                                  <CheckCircle2 className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16}/>
-                                  <input type="password" placeholder="确认密码" value={formData.confirmPassword} onChange={e => handleInputChange('confirmPassword', e.target.value)} className="w-full h-10 pl-9 bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-100 focus:border-indigo-500 outline-none transition-all font-bold text-slate-800 placeholder:font-medium text-xs" />
-                              </div>
-                            )}
+                           {authType === 'register' && (
+                             <div className="relative">
+                                 <User className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16}/>
+                                 <input type="text" placeholder="用户名" value={formData.username} onChange={e => handleInputChange('username', e.target.value)} className="w-full h-10 pl-9 bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-100 focus:border-indigo-500 outline-none transition-all font-bold text-slate-800 placeholder:font-medium text-xs" />
+                             </div>
+                           )}
+                           <div className="relative">
+                               <Phone className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16}/>
+                               <input type="text" placeholder="手机号 / 邮箱" value={formData.account} onChange={e => handleInputChange('account', e.target.value)} className="w-full h-10 pl-9 bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-100 focus:border-indigo-500 outline-none transition-all font-bold text-slate-800 placeholder:font-medium text-xs" />
+                           </div>
+                           <div className="relative">
+                               <Lock className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16}/>
+                               <input type={showPassword ? "text" : "password"} placeholder="密码" value={formData.password} onChange={e => handleInputChange('password', e.target.value)} className="w-full h-10 pl-9 pr-9 bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-100 focus:border-indigo-500 outline-none transition-all font-bold text-slate-800 placeholder:font-medium text-xs" />
+                               <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">{showPassword ? <EyeOff size={14}/> : <Eye size={14}/>}</button>
+                           </div>
+                           {authType === 'register' && (
+                             <div className="relative">
+                                 <CheckCircle2 className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16}/>
+                                 <input type="password" placeholder="确认密码" value={formData.confirmPassword} onChange={e => handleInputChange('confirmPassword', e.target.value)} className="w-full h-10 pl-9 bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-100 focus:border-indigo-500 outline-none transition-all font-bold text-slate-800 placeholder:font-medium text-xs" />
+                             </div>
+                           )}
 
-                            {/* 用户协议勾选框 */}
-                            {authType === 'register' && (
-                                <div className="flex items-start gap-2 text-[10px] text-slate-500 text-left px-1 py-1">
-                                    <input 
-                                        type="checkbox" 
-                                        id="agreement" 
-                                        checked={formData.agreement} 
-                                        onChange={(e) => handleInputChange('agreement', e.target.checked)}
-                                        className="mt-0.5 accent-indigo-600 cursor-pointer"
-                                    />
-                                    <label htmlFor="agreement" className="cursor-pointer leading-tight scale-90 origin-top-left">
-                                        我已阅读并同意 <a href="#" className="text-indigo-600 font-bold hover:underline">《用户服务协议》</a> 和 <a href="#" className="text-indigo-600 font-bold hover:underline">《隐私政策》</a>
-                                    </label>
-                                </div>
-                            )}
+                           {/* 用户协议勾选框 */}
+                           {authType === 'register' && (
+                               <div className="flex items-start gap-2 text-[10px] text-slate-500 text-left px-1 py-1">
+                                   <input 
+                                       type="checkbox" 
+                                       id="agreement" 
+                                       checked={formData.agreement} 
+                                       onChange={(e) => handleInputChange('agreement', e.target.checked)}
+                                       className="mt-0.5 accent-indigo-600 cursor-pointer"
+                                   />
+                                   <label htmlFor="agreement" className="cursor-pointer leading-tight scale-90 origin-top-left">
+                                       我已阅读并同意 <a href="#" className="text-indigo-600 font-bold hover:underline">《用户服务协议》</a> 和 <a href="#" className="text-indigo-600 font-bold hover:underline">《隐私政策》</a>
+                                   </label>
+                               </div>
+                           )}
 
-                            {error && <div className="text-red-500 text-[10px] flex items-center justify-center gap-1 bg-red-50 p-1.5 rounded"><AlertCircle size={10}/> {error}</div>}
-                            
-                            <button onClick={handleAuthSubmit} disabled={isLoading} className="w-full h-10 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-bold shadow-lg mt-1 text-sm transition-all active:scale-95">{isLoading ? '处理中...' : (authType === 'login' ? '立即登录' : '注册账号')}</button>
+                           {error && <div className="text-red-500 text-[10px] flex items-center justify-center gap-1 bg-red-50 p-1.5 rounded"><AlertCircle size={10}/> {error}</div>}
+                           
+                           <button onClick={handleAuthSubmit} disabled={isLoading} className="w-full h-10 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-bold shadow-lg mt-1 text-sm transition-all active:scale-95">{isLoading ? '处理中...' : (authType === 'login' ? '立即登录' : '注册账号')}</button>
                         </div>
 
                         <div className="my-3 flex items-center gap-3"><div className="h-[1px] bg-slate-100 flex-1"></div><span className="text-[10px] text-slate-400 font-bold">{authType === 'login' ? '快捷登录' : '快捷注册'}</span><div className="h-[1px] bg-slate-100 flex-1"></div></div>

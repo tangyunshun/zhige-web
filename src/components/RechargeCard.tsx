@@ -1,179 +1,102 @@
 "use client";
 
-import React, { useState, useTransition } from 'react';
+import React, { useState } from 'react';
+import { Wallet, CreditCard, Zap, Smartphone, Check } from 'lucide-react';
 import { toast } from 'sonner';
-import { rechargeUserBalance } from '@/actions/recharge';
-import { Wallet, CreditCard, Smartphone, Loader2 } from 'lucide-react';
+import { rechargeUserBalance } from "@/actions/recharge";
 
-interface RechargeCardProps {
-  userId?: string;
-  currentBalance?: number;
-}
+export function RechargeCard({ userId, currentBalance }: { userId: string, currentBalance: number }) {
+  const [selectedAmount, setSelectedAmount] = useState(50);
+  const [loading, setLoading] = useState(false);
+  const [payMethod, setPayMethod] = useState<'alipay' | 'wechat'>('alipay');
+  
+  // 定义充值金额选项
+  const AMOUNTS = [10,30, 50, 100, 200, 500];
 
-type PaymentMethod = 'alipay' | 'wechat';
-
-export function RechargeCard({ userId, currentBalance = 0 }: RechargeCardProps) {
-  const [selectedAmount, setSelectedAmount] = useState<number | null>(null);
-  const [customAmount, setCustomAmount] = useState<string>('');
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('alipay');
-  const [isPending, startTransition] = useTransition();
-
-  const presetAmounts = [10, 50, 100, 200, 500];
-
-  const handleAmountSelect = (amount: number) => {
-    setSelectedAmount(amount);
-    setCustomAmount('');
-  };
-
-  const handleCustomAmountChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const value = e.target.value;
-    setCustomAmount(value);
-    setSelectedAmount(null);
-  };
-
-  const getFinalAmount = (): number => {
-    if (selectedAmount !== null) return selectedAmount;
-    const custom = parseFloat(customAmount);
-    return isNaN(custom) ? 0 : custom;
-  };
-
-  const handleRecharge = () => {
-    const amount = getFinalAmount();
-    
-    if (amount <= 0) {
-      toast.error('请输入有效的充值金额');
-      return;
+  const handleRecharge = async () => {
+    setLoading(true);
+    try {
+        const res = await rechargeUserBalance(userId, selectedAmount);
+        if (res.success) toast.success(`充值成功 +${selectedAmount}元`);
+        else toast.error(res.message);
+    } catch(e) {
+        toast.error("网络异常");
+    } finally {
+        setLoading(false);
     }
-
-    if (amount > 10000) {
-      toast.error('单次充值金额不能超过10000元');
-      return;
-    }
-
-    if (!userId) {
-      toast.error('请先登录');
-      return;
-    }
-
-    startTransition(async () => {
-      try {
-        const result = await rechargeUserBalance(userId, amount);
-        
-        if (result.success) {
-          toast.success(`充值成功！余额已更新为 ${result.data?.newBalance || 0} 元`);
-          setSelectedAmount(null);
-          setCustomAmount('');
-        } else {
-          toast.error(result.message || '充值失败，请重试');
-        }
-      } catch (error) {
-        toast.error('充值过程中出现错误，请稍后重试');
-        console.error('充值错误:', error);
-      }
-    });
   };
 
   return (
-    <div className="bg-gradient-to-br from-[#4facfe] to-[#764ba2] rounded-2xl p-6 md:p-8 shadow-xl backdrop-blur-sm">
-      <div className="bg-white/10 backdrop-blur-md rounded-xl p-6 md:p-8 border border-white/20">
-        <div className="flex items-center gap-3 mb-6">
-          <div className="w-12 h-12 bg-white/20 rounded-xl flex items-center justify-center">
-            <Wallet className="w-6 h-6 text-white" />
-          </div>
+    <div className="bg-gradient-to-br from-blue-600 to-indigo-700 rounded-2xl p-6 text-white shadow-xl relative overflow-hidden group">
+      {/* 背景装饰 */}
+      <div className="absolute top-0 right-0 w-40 h-40 bg-white/10 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2 group-hover:bg-white/20 transition-all"></div>
+      
+      <div className="relative z-10">
+        {/* 余额显示 */}
+        <div className="flex justify-between items-start mb-6">
           <div>
-            <h3 className="text-xl font-bold text-white">账户充值</h3>
-            <p className="text-white/70 text-sm">当前余额：{currentBalance.toFixed(2)} 元</p>
+            <p className="text-blue-100 text-xs font-bold flex items-center gap-1 mb-1">
+                <Wallet size={14}/> 当前余额
+            </p>
+            <h3 className="text-4xl font-black tracking-tight">¥ {Number(currentBalance).toFixed(2)}</h3>
+          </div>
+          <div className="bg-white/20 px-2 py-1 rounded text-[10px] font-bold flex items-center gap-1 backdrop-blur-sm">
+            <Zap size={10} className="text-yellow-300 fill-yellow-300"/> 极速到账
           </div>
         </div>
 
-        <div className="space-y-6">
-          <div>
-            <label className="block text-white/90 font-medium mb-3 text-sm">选择充值金额</label>
-            <div className="grid grid-cols-3 md:grid-cols-5 gap-3">
-              {presetAmounts.map((amount) => (
+        {/* 充值金额选择 */}
+        <div className="mb-6">
+            <label className="text-xs font-bold text-blue-100 block mb-2 opacity-80">选择充值金额</label>
+            {/* 💡 修复点 1：使用 grid-cols-3，让按钮排布更宽松，不挤压 */}
+            <div className="grid grid-cols-3 gap-2">
+            {AMOUNTS.map(amt => (
                 <button
-                  key={amount}
-                  onClick={() => handleAmountSelect(amount)}
-                  className={`py-3 px-4 rounded-xl font-bold transition-all duration-300 ${
-                    selectedAmount === amount
-                      ? 'bg-white text-[#4facfe] shadow-lg scale-105'
-                      : 'bg-white/10 text-white hover:bg-white/20 hover:scale-105'
-                  }`}
+                    key={amt}
+                    onClick={() => setSelectedAmount(amt)}
+                    className={` 
+                        relative h-10 rounded-xl text-sm font-bold transition-all border
+                        ${selectedAmount === amt 
+                            ? 'bg-white text-blue-600 border-white shadow-md scale-105 z-10' 
+                            : 'bg-white/10 text-blue-50 border-white/10 hover:bg-white/20'}
+                    `}
                 >
-                  ¥{amount}
+                    ¥{amt}
+                    {selectedAmount === amt && <div className="absolute -top-1.5 -right-1.5 w-4 h-4 bg-yellow-400 rounded-full flex items-center justify-center text-blue-900"><Check size={10} strokeWidth={4}/></div>}
                 </button>
-              ))}
+            ))}
             </div>
-          </div>
-
-          <div>
-            <label className="block text-white/90 font-medium mb-3 text-sm">自定义金额</label>
-            <div className="relative">
-              <input
-                type="number"
-                value={customAmount}
-                onChange={handleCustomAmountChange}
-                placeholder="输入金额"
-                min="1"
-                max="10000"
-                className="w-full bg-white/10 border border-white/20 rounded-xl py-3 px-4 text-white placeholder-white/50 focus:outline-none focus:ring-2 focus:ring-white/30 transition-all"
-              />
-              <span className="absolute right-4 top-1/2 -translate-y-1/2 text-white/70 font-medium">
-                元
-              </span>
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-white/90 font-medium mb-3 text-sm">支付方式</label>
-            <div className="grid grid-cols-2 gap-3">
-              <button
-                onClick={() => setPaymentMethod('alipay')}
-                className={`flex items-center justify-center gap-2 py-3 px-4 rounded-xl font-medium transition-all duration-300 ${
-                  paymentMethod === 'alipay'
-                    ? 'bg-white text-blue-500 shadow-lg scale-105'
-                    : 'bg-white/10 text-white hover:bg-white/20 hover:scale-105'
-                }`}
-              >
-                <Smartphone className="w-5 h-5" />
-                支付宝
-              </button>
-              <button
-                onClick={() => setPaymentMethod('wechat')}
-                className={`flex items-center justify-center gap-2 py-3 px-4 rounded-xl font-medium transition-all duration-300 ${
-                  paymentMethod === 'wechat'
-                    ? 'bg-white text-green-500 shadow-lg scale-105'
-                    : 'bg-white/10 text-white hover:bg-white/20 hover:scale-105'
-                }`}
-              >
-                <CreditCard className="w-5 h-5" />
-                微信支付
-              </button>
-            </div>
-          </div>
-
-          <button
-            onClick={handleRecharge}
-            disabled={isPending}
-            className="w-full bg-white text-[#4facfe] hover:bg-white/90 font-bold py-4 rounded-xl transition-all duration-300 shadow-lg hover:shadow-xl hover:scale-[1.02] active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100 flex items-center justify-center gap-2"
-          >
-            {isPending ? (
-              <>
-                <Loader2 className="w-5 h-5 animate-spin" />
-                处理中...
-              </>
-            ) : (
-              <>
-                <Wallet className="w-5 h-5" />
-                立即充值 ¥{getFinalAmount().toFixed(2)}
-              </>
-            )}
-          </button>
-
-          <p className="text-white/60 text-xs text-center">
-            充值即表示同意《充值服务协议》
-          </p>
         </div>
+
+        {/* 支付方式选择 */}
+        <div className="mb-6">
+            <label className="text-xs font-bold text-blue-100 block mb-2 opacity-80">支付方式</label>
+            {/* 💡 修复点 2：使用 Grid 布局强制平分宽度，防止挤压 */}
+            <div className="grid grid-cols-2 gap-3">
+                <button
+                    onClick={() => setPayMethod('alipay')}
+                    className={`h-10 rounded-xl flex items-center justify-center gap-2 text-xs font-bold transition-all border ${payMethod === 'alipay' ? 'bg-[#027AFF] border-[#027AFF] text-white shadow-md' : 'bg-white/10 border-white/10 text-blue-100 hover:bg-white/20'}`}
+                >
+                    <Smartphone size={14} /> 支付宝
+                </button>
+                <button
+                    onClick={() => setPayMethod('wechat')}
+                    // 💡 修复点 3：添加 whitespace-nowrap 防止文字换行
+                    className={`h-10 rounded-xl flex items-center justify-center gap-2 text-xs font-bold transition-all border whitespace-nowrap ${payMethod === 'wechat' ? 'bg-[#07C160] border-[#07C160] text-white shadow-md' : 'bg-white/10 border-white/10 text-blue-100 hover:bg-white/20'}`}
+                >
+                    <div className="w-3.5 h-3.5 bg-white rounded-full flex items-center justify-center"><div className="w-2.5 h-2.5 bg-current rounded-full"></div></div> 微信支付
+                </button>
+            </div>
+        </div>
+
+        {/* 底部按钮 */}
+        <button
+            onClick={handleRecharge}
+            disabled={loading}
+            className="w-full bg-yellow-400 hover:bg-yellow-300 text-blue-950 font-black py-3 rounded-xl text-sm shadow-lg shadow-blue-900/20 active:scale-95 flex items-center justify-center gap-2 transition-all disabled:opacity-70 disabled:cursor-not-allowed"
+        >
+           {loading ? '处理中...' : <><CreditCard size={16}/> 立即支付 ¥{selectedAmount}</>}
+        </button>
       </div>
     </div>
   );
