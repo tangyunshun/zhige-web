@@ -1,257 +1,322 @@
 "use client";
 
-import React from 'react';
-
-// 1. 恢复图标库引用 (关键！你刚才缺了这个)
+import React, { useEffect, useState } from "react";
 import { 
-  FileText, 
-  MessageSquare, 
-  Search,           // <--- 报错就是因为缺了这个
-  Flame, 
-  FileSpreadsheet, 
-  FileIcon, 
-  Bell, 
-  User, 
-  Download 
+  User, Briefcase, Globe, FileText, Save, Loader2, 
+  Camera, Sparkles, Phone, Smartphone, Hash, 
+  Image as ImageIcon, Upload, Palette, CheckCircle2
 } from "lucide-react";
+import { getUserProfile, updateProfile } from "@/actions/profile";
+import { toast } from "sonner"; 
 
-// 2. 你的 Shadcn 组件 (目前只修好了这两个)
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-
-// 3. 还没修好的组件 (先别取消注释，否则会报错)
-// import { Avatar, ... } from "@/components/ui/avatar";
-// import { Badge } from "@/components/ui/badge";
-
-// ... 下面是 const mockData = [ ...
-
-// --- 模拟数据 ---
-const mockData = [
-  {
-    id: 1,
-    type: 'file',
-    fileType: 'pdf',
-    title: '2026年全球人工智能行业发展深度报告.pdf',
-    desc: '深度解析AI在医疗、金融、教育领域的落地应用，附带50家独角兽企业估值表。',
-    price: 19.9,
-    author: '行业观察员',
-    downloads: 1204,
-    time: '2小时前'
-  },
-  {
-    id: 2,
-    type: 'post',
-    title: '求助：Next.js 连接 MemFire Cloud 总是超时怎么办？',
-    desc: '我在本地开发环境测试一切正常，但是部署到Vercel之后就连接不上了，有没有大佬遇到过？',
-    replies: 34,
-    author: '秃头小码农',
-    views: 560,
-    time: '4小时前'
-  },
-  {
-    id: 3,
-    type: 'file',
-    fileType: 'excel',
-    title: '互联网大厂薪资职级对照表_2025版.xlsx',
-    desc: '包含阿里、腾讯、字节、美团等一线大厂的最新职级体系和薪资范围。',
-    price: 9.9,
-    author: 'HR老王',
-    downloads: 8900,
-    time: '昨天'
-  },
-  {
-    id: 4,
-    type: 'file',
-    fileType: 'word',
-    title: '知阁平台商业计划书(BP)模版.docx',
-    desc: '拿融资必备，标准的15页PPT结构，包含市场分析、竞品对标、财务预测。',
-    price: 0, 
-    author: '知阁官方',
-    downloads: 300,
-    time: '3天前'
-  },
+// 模拟头像库
+const PRESET_AVATARS = [
+  "https://api.dicebear.com/7.x/avataaars/svg?seed=Felix",
+  "https://api.dicebear.com/7.x/avataaars/svg?seed=Aneka",
+  "https://api.dicebear.com/7.x/avataaars/svg?seed=Zack",
+  "https://api.dicebear.com/7.x/avataaars/svg?seed=Molly"
 ];
 
-export default function DemoPage() {
+export default function ProfileDemoPage() {
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [profile, setProfile] = useState<any>(null);
+  
+  // 头像相关状态
+  const [avatarUrl, setAvatarUrl] = useState(PRESET_AVATARS[0]);
+  const [showAvatarOptions, setShowAvatarOptions] = useState(false);
+
+  // 标签相关状态
+  const [tags, setTags] = useState<string[]>([]);
+  const [tagInput, setTagInput] = useState("");
+
+  useEffect(() => {
+    loadData();
+  }, []);
+
+  async function loadData() {
+    const res = await getUserProfile();
+    if (res.success && res.data) {
+      setProfile(res.data);
+      setAvatarUrl(res.data.avatar || PRESET_AVATARS[0]);
+      setTags(res.data.tags ? res.data.tags.split(",") : []);
+    }
+    setLoading(false);
+  }
+
+  // 计算资料完成度
+  const calculateCompletion = () => {
+    if (!profile) return 0;
+    const fields = ['nickname', 'phone', 'industry', 'position', 'bio', 'tags'];
+    let filled = 0;
+    fields.forEach(f => {
+       if (profile[f] && profile[f].length > 0) filled++;
+    });
+    // 绑定状态 (模拟)
+    if (profile.wechatId) filled++; 
+    
+    // 简单算一下百分比 (总分 8 项)
+    return Math.floor((filled / 8) * 100); 
+  };
+  const completionRate = calculateCompletion();
+
+  // 处理标签添加
+  const handleAddTag = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter' && tagInput.trim()) {
+      e.preventDefault();
+      if (!tags.includes(tagInput.trim())) {
+        setTags([...tags, tagInput.trim()]);
+      }
+      setTagInput("");
+    }
+  };
+  const removeTag = (tagToRemove: string) => {
+    setTags(tags.filter(t => t !== tagToRemove));
+  };
+
+  // 模拟 AI 生成头像
+  const handleAiGenerate = () => {
+    toast.info("正在调用 AI 生成头像...");
+    setTimeout(() => {
+      const randomSeed = Math.random().toString(36).substring(7);
+      setAvatarUrl(`https://api.dicebear.com/7.x/bottts/svg?seed=${randomSeed}`);
+      toast.success("AI 头像生成完毕！");
+    }, 1000);
+  };
+
+  async function handleSubmit(formData: FormData) {
+    setSaving(true);
+    
+    // 把当前状态里的 avatar 和 tags 塞进 formData
+    formData.set("avatar", avatarUrl);
+    formData.set("tags", tags.join(","));
+
+    const res = await updateProfile(formData);
+    setSaving(false);
+
+    if (res.success) {
+      toast.success(res.message);
+      loadData(); // 刷新数据
+    } else {
+      toast.error(res.message);
+    }
+  }
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center bg-[#F7F8FA] space-y-4">
+        <Loader2 className="animate-spin text-indigo-600" size={32}/> 
+        <p className="text-slate-400 text-sm font-medium">正在加载用户档案...</p>
+      </div>
+    );
+  }
+
   return (
-    <div className="min-h-screen bg-slate-50 font-sans text-slate-900">
-      
-      {/* --- 顶部导航栏 --- */}
-      <header className="sticky top-0 z-50 w-full border-b border-slate-200 bg-white shadow-sm">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4">
-          {/* Logo + 导航 */}
-          <div className="flex items-center gap-8">
-            <div className="flex items-center gap-2 cursor-pointer">
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-600 text-white font-bold text-lg">
-                阁
-              </div>
-              <span className="text-xl font-bold tracking-tight text-slate-800">知阁 ZhiGe</span>
-            </div>
-            
-            <nav className="hidden md:flex items-center gap-1 text-sm font-medium text-slate-600">
-              {['首页', '智库', '广场', '排行榜', '会员'].map((item, idx) => (
-                <a key={item} href="#" className={`px-3 py-2 rounded-md hover:bg-slate-100 transition-colors ${idx === 0 ? 'text-blue-600 bg-blue-50' : ''}`}>
-                  {item}
-                </a>
-              ))}
-            </nav>
-          </div>
-
-          {/* 搜索 + 头像 */}
-          <div className="flex items-center gap-4">
-            <div className="relative hidden sm:block">
-              <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-              <input 
-                type="text" 
-                placeholder="搜索资源或帖子..." 
-                className="h-9 w-64 rounded-full border border-slate-200 bg-slate-100 pl-9 text-sm outline-none focus:border-blue-500 focus:bg-white focus:ring-2 focus:ring-blue-100 transition-all"
-              />
-            </div>
-            <button className="hidden sm:inline-flex h-9 items-center justify-center rounded-md bg-blue-600 px-4 text-sm font-medium text-white shadow hover:bg-blue-700 transition-colors">
-              发布内容
-            </button>
-            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-200 text-slate-500 cursor-pointer hover:bg-slate-300">
-               <User size={16} />
-            </div>
-          </div>
-        </div>
-      </header>
-
-      {/* --- 主体布局 (两栏) --- */}
-      <main className="mx-auto max-w-7xl px-4 py-6 grid grid-cols-1 gap-6 md:grid-cols-12">
+    <div className="min-h-screen bg-[#F7F8FA] py-8 px-4 md:px-8 pb-20">
+      <div className="max-w-5xl mx-auto space-y-6">
         
-        {/* 左侧：内容流 (8列) */}
-        <div className="md:col-span-8">
+        {/* 顶部：资料完成度卡片 */}
+        <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-100 flex items-center gap-6">
+           <div className="relative w-16 h-16 flex items-center justify-center">
+              <svg className="w-full h-full transform -rotate-90" viewBox="0 0 36 36">
+                <path className="text-slate-100" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="currentColor" strokeWidth="4" />
+                <path className="text-indigo-600 transition-all duration-1000 ease-out" strokeDasharray={`${completionRate}, 100`} d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="currentColor" strokeWidth="4" />
+              </svg>
+              <span className="absolute text-sm font-black text-slate-800">{completionRate}%</span>
+           </div>
+           <div className="flex-1">
+              <h3 className="text-lg font-bold text-slate-800">个人资料完成度</h3>
+              <p className="text-sm text-slate-500 mt-1">完善资料可提升账号信誉度，更容易获得优质资源推荐。</p>
+           </div>
+           <button className="px-4 py-2 bg-indigo-50 text-indigo-600 rounded-lg text-sm font-bold hover:bg-indigo-100 transition-colors">
+              去完善
+           </button>
+        </div>
+
+        <form action={handleSubmit} className="grid grid-cols-1 lg:grid-cols-12 gap-8">
           
-          {/* Tabs 切换 */}
-          <div className="mb-4 flex items-center border-b border-slate-200 bg-white px-4 pt-1 rounded-t-xl shadow-sm">
-            {['推荐', '最新上传', '热门讨论'].map((tab, idx) => (
-              <button key={tab} className={`mr-6 py-3 text-sm font-medium border-b-2 transition-colors ${idx === 0 ? 'border-blue-600 text-blue-600' : 'border-transparent text-slate-500 hover:text-slate-800'}`}>
-                {tab}
-              </button>
-            ))}
-          </div>
-
-          {/* 列表容器 */}
-          <div className="space-y-3">
-            {mockData.map((item) => (
-              <div key={item.id} className="group relative flex flex-col gap-4 rounded-xl border border-slate-100 bg-white p-5 shadow-sm transition-all hover:shadow-md hover:border-blue-100 cursor-pointer">
-                <div className="flex items-start justify-between gap-4">
-                  
-                  {/* 左侧图标/头像 */}
-                  <div className="shrink-0">
-                    {item.type === 'file' ? (
-                      <div className={`flex h-12 w-12 items-center justify-center rounded-lg shadow-inner ${
-                        item.fileType === 'pdf' ? 'bg-red-50 text-red-600' :
-                        item.fileType === 'excel' ? 'bg-green-50 text-green-600' :
-                        item.fileType === 'word' ? 'bg-blue-50 text-blue-600' : 'bg-slate-50'
-                      }`}>
-                        {item.fileType === 'pdf' && <FileIcon size={24} />}
-                        {item.fileType === 'excel' && <FileSpreadsheet size={24} />}
-                        {item.fileType === 'word' && <FileText size={24} />}
-                      </div>
-                    ) : (
-                      <div className="flex h-12 w-12 items-center justify-center rounded-full bg-orange-50 text-orange-600">
-                        <MessageSquare size={20} />
-                      </div>
-                    )}
-                  </div>
-
-                  {/* 中间信息 */}
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2 mb-1">
-                      {item.type === 'file' && <span className="inline-flex items-center rounded-sm bg-slate-100 px-1.5 py-0.5 text-xs font-medium text-slate-500">资源</span>}
-                      <h3 className="text-base font-bold text-slate-900 truncate group-hover:text-blue-600 transition-colors">
-                        {item.title}
-                      </h3>
-                    </div>
-                    <p className="line-clamp-2 text-sm text-slate-500 leading-relaxed mb-3">
-                      {item.desc}
-                    </p>
-                    
-                    {/* 底部 Meta 信息 */}
-                    <div className="flex items-center gap-3 text-xs text-slate-400">
-                      <span className="font-medium text-slate-600">{item.author}</span>
-                      <span className="w-[1px] h-3 bg-slate-200"></span>
-                      <span>{item.time}</span>
-                      <span className="w-[1px] h-3 bg-slate-200"></span>
-                      {item.type === 'file' ? (
-                        <span className="flex items-center gap-1"><Download size={12}/> {item.downloads}</span>
-                      ) : (
-                        <span className="flex items-center gap-1"><Flame size={12}/> {item.views}</span>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* 右侧操作按钮 */}
-                  <div className="flex shrink-0 flex-col items-end gap-2">
-                    {item.type === 'file' ? (
-                      <button className={`h-8 min-w-[80px] rounded-full px-3 text-xs font-semibold transition-colors flex items-center justify-center ${
-                        (item.price || 0) > 0
-                          ? 'border border-red-200 bg-red-50 text-red-600 hover:bg-red-100'
-                          : 'bg-green-50 text-green-600 hover:bg-green-100'
-                      }`}>
-                        {(item.price || 0) > 0 ? `¥ ${item.price}` : '免费'}
+          {/* 左侧：核心资料 (8列) */}
+          <div className="lg:col-span-8 space-y-6">
+             <div className="bg-white rounded-3xl shadow-sm border border-slate-100 p-8">
+                
+                {/* 1. 头像设置区域 */}
+                <div className="flex flex-col items-center mb-10">
+                   <div className="relative group">
+                      <img src={avatarUrl} alt="avatar" className="w-28 h-28 rounded-full border-4 border-slate-50 shadow-md object-cover bg-white"/>
+                      <button type="button" onClick={() => setShowAvatarOptions(!showAvatarOptions)} className="absolute bottom-0 right-0 p-2 bg-slate-900 text-white rounded-full hover:bg-black transition-colors shadow-lg">
+                        <Camera size={16} />
                       </button>
-                    ) : (
-                      <div className="flex items-center gap-1 rounded-full bg-slate-100 px-3 py-1.5 text-xs font-medium text-slate-600">
-                        <MessageSquare size={12} /> {item.replies}
-                      </div>
-                    )}
-                  </div>
+                   </div>
+                   
+                   {/* 头像操作面板 (点击相机后显示) */}
+                   {showAvatarOptions && (
+                     <div className="mt-4 flex gap-3 animate-fade-in-down">
+                        <button type="button" className="flex items-center gap-2 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 rounded-lg text-xs font-bold text-slate-700 transition-colors">
+                           <Upload size={14}/> 本地上传
+                        </button>
+                        <button type="button" onClick={handleAiGenerate} className="flex items-center gap-2 px-3 py-1.5 bg-gradient-to-r from-purple-500 to-indigo-500 hover:opacity-90 rounded-lg text-xs font-bold text-white transition-colors shadow-md">
+                           <Sparkles size={14}/> AI 生成
+                        </button>
+                        <button type="button" onClick={() => setAvatarUrl(PRESET_AVATARS[Math.floor(Math.random()*PRESET_AVATARS.length)])} className="flex items-center gap-2 px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 rounded-lg text-xs font-bold text-indigo-600 transition-colors">
+                           <Palette size={14}/> 系统内置
+                        </button>
+                     </div>
+                   )}
                 </div>
+
+                {/* 2. 基础表单 */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    {/* 昵称 */}
+                    <div className="space-y-1.5">
+                        <label className="text-xs font-bold text-slate-500 ml-1">昵称</label>
+                        <input name="nickname" defaultValue={profile?.nickname} type="text" className="w-full h-11 px-4 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:border-indigo-500 transition-all font-medium" placeholder="您的昵称"/>
+                    </div>
+                    
+                    {/* 性别 (Select) */}
+                    <div className="space-y-1.5">
+                        <label className="text-xs font-bold text-slate-500 ml-1">性别</label>
+                        <select name="gender" defaultValue={profile?.gender || 0} className="w-full h-11 px-4 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:border-indigo-500 transition-all font-medium text-slate-700">
+                           <option value="0">保密</option>
+                           <option value="1">男</option>
+                           <option value="2">女</option>
+                        </select>
+                    </div>
+
+                    {/* 电话 */}
+                    <div className="space-y-1.5">
+                        <label className="text-xs font-bold text-slate-500 ml-1">联系电话</label>
+                        <div className="relative">
+                            <Phone className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={16}/>
+                            <input name="phone" defaultValue={profile?.phone} type="text" className="w-full h-11 pl-10 pr-4 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:border-indigo-500 transition-all font-medium" placeholder="仅用于展示，非登录手机号"/>
+                        </div>
+                    </div>
+
+                    {/* 个人主页 */}
+                    <div className="space-y-1.5">
+                        <label className="text-xs font-bold text-slate-500 ml-1">个人主页 / 博客</label>
+                        <div className="relative">
+                            <Globe className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={16}/>
+                            <input name="website" defaultValue={profile?.website} type="url" className="w-full h-11 pl-10 pr-4 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:border-indigo-500 transition-all font-medium" placeholder="https://"/>
+                        </div>
+                    </div>
+
+                    {/* 行业 */}
+                    <div className="space-y-1.5">
+                        <label className="text-xs font-bold text-slate-500 ml-1">所在行业</label>
+                        <input name="industry" defaultValue={profile?.industry} type="text" className="w-full h-11 px-4 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:border-indigo-500 transition-all font-medium" placeholder="例如：人工智能、教育"/>
+                    </div>
+
+                    {/* 岗位 */}
+                    <div className="space-y-1.5">
+                        <label className="text-xs font-bold text-slate-500 ml-1">当前岗位</label>
+                        <div className="relative">
+                            <Briefcase className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={16}/>
+                            <input name="position" defaultValue={profile?.position} type="text" className="w-full h-11 pl-10 pr-4 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:border-indigo-500 transition-all font-medium" placeholder="例如：高级架构师"/>
+                        </div>
+                    </div>
+                </div>
+
+                {/* 个人简介 */}
+                <div className="space-y-1.5 mt-6">
+                    <label className="text-xs font-bold text-slate-500 ml-1">个人简介</label>
+                    <textarea name="bio" defaultValue={profile?.bio} rows={3} className="w-full p-4 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:border-indigo-500 transition-all font-medium resize-none" placeholder="简单介绍一下您的专业背景和兴趣..."/>
+                </div>
+
+                {/* 个人标签 (Interactive) */}
+                <div className="space-y-1.5 mt-6">
+                    <label className="text-xs font-bold text-slate-500 ml-1">个人标签 (回车添加)</label>
+                    <div className="flex flex-wrap gap-2 p-3 bg-slate-50 border border-slate-200 rounded-xl focus-within:border-indigo-500 focus-within:ring-1 focus-within:ring-indigo-500 transition-all">
+                        {tags.map((tag, idx) => (
+                           <span key={idx} className="px-2 py-1 bg-white border border-slate-200 rounded-md text-xs font-bold text-slate-600 flex items-center gap-1 shadow-sm">
+                              {tag}
+                              <button type="button" onClick={() => removeTag(tag)} className="text-slate-400 hover:text-red-500">×</button>
+                           </span>
+                        ))}
+                        <input 
+                           type="text" 
+                           value={tagInput}
+                           onChange={(e) => setTagInput(e.target.value)}
+                           onKeyDown={handleAddTag}
+                           className="flex-1 bg-transparent outline-none text-sm min-w-[100px]"
+                           placeholder="如：摄影, Java, 登山..."
+                        />
+                    </div>
+                </div>
+             </div>
+          </div>
+
+          {/* 右侧：社交绑定 (4列) */}
+          <div className="lg:col-span-4 space-y-6">
+              
+              {/* 社交账号绑定 */}
+              <div className="bg-white rounded-3xl shadow-sm border border-slate-100 p-6">
+                 <h3 className="text-sm font-black text-slate-900 mb-4 flex items-center gap-2">
+                    <Smartphone size={18}/> 社交账号绑定
+                 </h3>
+                 <div className="space-y-3">
+                    {/* 微信 */}
+                    <div className="flex items-center justify-between p-3 rounded-xl bg-[#F6FFFA] border border-green-100">
+                       <div className="flex items-center gap-3">
+                          <div className="w-9 h-9 bg-[#07C160] rounded-lg flex items-center justify-center text-white"><span className="font-bold">微</span></div>
+                          <div>
+                             <p className="text-xs font-bold text-slate-800">微信</p>
+                             <p className="text-[10px] text-green-600">已绑定</p>
+                          </div>
+                       </div>
+                       <button type="button" className="text-xs font-bold text-slate-400">解绑</button>
+                    </div>
+
+                    {/* 支付宝 */}
+                    <div className="flex items-center justify-between p-3 rounded-xl bg-[#F5F8FF] border border-blue-100">
+                       <div className="flex items-center gap-3">
+                          <div className="w-9 h-9 bg-[#1677FF] rounded-lg flex items-center justify-center text-white"><span className="font-bold">支</span></div>
+                          <div>
+                             <p className="text-xs font-bold text-slate-800">支付宝</p>
+                             <p className="text-[10px] text-slate-400">未绑定</p>
+                          </div>
+                       </div>
+                       <button type="button" className="text-xs font-bold text-blue-600">去绑定</button>
+                    </div>
+
+                    {/* 微博 */}
+                    <div className="flex items-center justify-between p-3 rounded-xl bg-[#FFFBF7] border border-orange-100">
+                       <div className="flex items-center gap-3">
+                          <div className="w-9 h-9 bg-[#E6162D] rounded-lg flex items-center justify-center text-white"><span className="font-bold">博</span></div>
+                          <div>
+                             <p className="text-xs font-bold text-slate-800">新浪微博</p>
+                             <p className="text-[10px] text-slate-400">未绑定</p>
+                          </div>
+                       </div>
+                       <button type="button" className="text-xs font-bold text-blue-600">去绑定</button>
+                    </div>
+
+                    {/* QQ */}
+                    <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-100">
+                       <div className="flex items-center gap-3">
+                          <div className="w-9 h-9 bg-[#12B7F5] rounded-lg flex items-center justify-center text-white"><span className="font-bold">Q</span></div>
+                          <div>
+                             <p className="text-xs font-bold text-slate-800">腾讯 QQ</p>
+                             <p className="text-[10px] text-slate-400">未绑定</p>
+                          </div>
+                       </div>
+                       <button type="button" className="text-xs font-bold text-blue-600">去绑定</button>
+                    </div>
+                 </div>
               </div>
-            ))}
-          </div>
-        </div>
 
-        {/* 右侧：侧边栏 (4列) */}
-        <div className="hidden md:block md:col-span-4 space-y-6">
-          
-          {/* 签到卡片 */}
-          <div className="rounded-xl border border-slate-100 bg-gradient-to-br from-blue-50 to-white p-5 shadow-sm">
-            <div className="flex items-center gap-3 mb-3">
-               <div className="h-10 w-10 rounded-full bg-white flex items-center justify-center shadow-sm text-xl">☀️</div>
-               <div>
-                 <h4 className="font-bold text-slate-900">下午好，架构师</h4>
-                 <p className="text-xs text-slate-500">点亮你的知识图谱</p>
-               </div>
-            </div>
-            <button className="w-full rounded-lg bg-blue-600 py-2.5 text-sm font-medium text-white shadow-sm hover:bg-blue-700 transition-colors">
-              立即签到 +5 积分
-            </button>
-          </div>
+              {/* 保存按钮区域 */}
+              <button 
+                type="submit" 
+                disabled={saving}
+                className="w-full py-4 bg-slate-900 hover:bg-slate-800 text-white rounded-2xl text-sm font-bold shadow-xl flex items-center justify-center gap-2 active:scale-95 transition-all"
+              >
+                {saving ? <Loader2 size={18} className="animate-spin"/> : <Save size={18}/>}
+                保存所有修改
+              </button>
 
-          {/* 热门榜单 */}
-          <div className="rounded-xl border border-slate-100 bg-white shadow-sm">
-            <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
-              <h4 className="font-bold text-slate-800 flex items-center gap-2">
-                <Flame size={16} className="text-red-500" /> 热门资源榜
-              </h4>
-              <a href="#" className="text-xs text-slate-400 hover:text-blue-600">更多 &gt;</a>
-            </div>
-            <div className="p-2">
-              {[1, 2, 3, 4, 5].map((i) => (
-                <div key={i} className="flex items-center gap-3 p-3 hover:bg-slate-50 rounded-lg transition-colors cursor-pointer group">
-                  <span className={`flex h-5 w-5 items-center justify-center rounded-sm text-xs font-bold ${
-                    i <= 3 ? 'bg-red-100 text-red-600' : 'bg-slate-100 text-slate-500'
-                  }`}>{i}</span>
-                  <p className="truncate text-sm text-slate-600 group-hover:text-blue-600 font-medium">
-                    AI大模型微调技术实战手册 2026版...
-                  </p>
-                </div>
-              ))}
-            </div>
           </div>
-
-          {/* 广告/公告位 */}
-          <div className="rounded-xl bg-slate-100 p-4 text-center border border-slate-200 border-dashed">
-             <p className="text-sm text-slate-500 font-medium">📢 平台公告</p>
-             <p className="text-xs text-slate-400 mt-1">知阁 2.0 版本即将上线，敬请期待！</p>
-          </div>
-        </div>
-
-      </main>
+        </form>
+      </div>
     </div>
   );
 }

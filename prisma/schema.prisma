@@ -1,110 +1,83 @@
+// prisma/schema.prisma
+
 generator client {
   provider = "prisma-client-js"
 }
 
 datasource db {
-  provider = "mysql"
+  provider = "mysql" // 或 sqlite
   url      = env("DATABASE_URL")
 }
 
-model order {
-  id        String   @id
-  orderNo   String   @unique(map: "Order_orderNo_key")
-  amount    Decimal  @db.Decimal(10, 2)
-  status    String   @default("PENDING")
-  userId    String
-  createdAt DateTime @default(now())
-  updatedAt DateTime
-  payMethod String?
-}
-
-/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
-model post {
-  id            Int       @id @default(autoincrement())
-  title         String    @db.VarChar(255)
-  description   String?   @db.VarChar(500)
-  author        String    @db.VarChar(100)
-  avatar_color  String?   @default("bg-blue-500") @db.VarChar(50)
-  author_letter String?   @db.VarChar(10)
-  views         Int?      @default(0)
-  likes         Int?      @default(0)
-  bookmarks     Int?      @default(0)
-  is_new        Boolean?  @default(false)
-  created_at    DateTime? @default(now()) @db.DateTime(0)
-}
-
-
-
-model user {
-  id            String    @id
-  username      String    @unique(map: "User_username_key")
-  email         String?   @unique(map: "User_email_key")
+// 1. 用户
+model User {
+  id            String    @id @default(cuid())
+  username      String    @unique
   password      String
-  avatar        String?
-  balance       Decimal   @default(0.00) @db.Decimal(10, 2)
-  vipLevel      Int       @default(0)
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime
-  bio           String?   @db.Text
-  job           String?
-  emailVerified DateTime?
-  idCard        String?
-  isDeleted     Boolean   @default(false)
-  isVerified    Boolean   @default(false)
-  lastLoginAt   DateTime?
-  lastLoginIp   String?
-  location      String?
-  nickname      String?
-  phone         String?   @unique(map: "User_phone_key")
-  phoneVerified DateTime?
-  points        Int       @default(0)
-  qqOpenId      String?   @unique(map: "User_qqOpenId_key")
-  realName      String?
-  role          String    @default("user")
-  skills        String?
-  status        Int       @default(1)
-  vipExpireAt   DateTime?
-  website       String?
-  wxOpenId      String?   @unique(map: "User_wxOpenId_key")
-  
+  role          String    @default("USER")
+  profile       UserProfile?
   resources     Resource[]
-  transactions  Transaction[]
+  purchases     Purchase[]
+  favorites     Favorite[]
+  downloads     DownloadRecord[]
+  createdAt     DateTime  @default(now())
 }
 
-// 交易/收益表
-model Transaction {
-  id          String   @id @default(cuid())
-  amount      Decimal  @db.Decimal(10, 2)
-  type        String   // deposit, withdrawal, purchase, sale
-  status      String   @default("PENDING") // PENDING, COMPLETED, FAILED
-  userId      String
-  user        user     @relation(fields: [userId], references: [id])
-  resourceId  String?
-  resource    Resource? @relation(fields: [resourceId], references: [id])
-  createdAt   DateTime @default(now())
+model UserProfile {
+  id            String    @id @default(cuid())
+  userId        String    @unique
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  nickname      String?
+  avatar        String?   @db.LongText
+  level         Int       @default(1)
 }
 
-// 资源表
+// 2. 资源
 model Resource {
-  id          String   @id @default(cuid())
-  title       String
-  description String?  @db.Text
-  fileUrl     String   // 文件的存储地址
-  fileSize    String?
-  fileType    String?  // PDF, ZIP 等
-  price       Int      @default(0) // 积分价格
-  status      String   @default("pending") // pending, approved, rejected
-  downloads   Int      @default(0)
-  views       Int      @default(0)
-  
-  userId      String
-  user        user     @relation(fields: [userId], references: [id])
-  
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-  
-  transactions Transaction[]
+  id            String    @id @default(cuid())
+  title         String
+  description   String?   @db.Text
+  price         Int       @default(0)
+  resourceType  String    @default("FILE")
+  status        String    @default("APPROVED")
+  views         Int       @default(0)
+  downloads     Int       @default(0)
+  sales         Int       @default(0)
+  authorId      String
+  author        User      @relation(fields: [authorId], references: [id])
+  purchases     Purchase[]
+  favorites     Favorite[]
+  downloadRecords DownloadRecord[]
+  createdAt     DateTime  @default(now())
 }
 
-// 扩展 User 表 (如果有 User 表的话，请把下面这行加到 User 模型里)
-// resources Resource[ ]
+// 3. 资产关联 (解决红字报错)
+model Purchase {
+  id          String    @id @default(cuid())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  resourceId  String
+  resource    Resource  @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+  cost        Int
+  createdAt   DateTime  @default(now())
+}
+
+model Favorite {
+  id          String    @id @default(cuid())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  resourceId  String
+  resource    Resource  @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+  createdAt   DateTime  @default(now())
+  @@unique([userId, resourceId])
+}
+
+model DownloadRecord {
+  id          String    @id @default(cuid())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  resourceId  String
+  resource    Resource  @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+  ip          String?
+  createdAt   DateTime  @default(now())
+}
