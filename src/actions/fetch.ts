@@ -1,191 +1,179 @@
-"use server";
+'use server'
 
-import { db } from "@/lib/db";
+import { prisma } from "@/lib/prisma";
 
-// 1. 获取首页数据 (热门资源 & 统计)
+const MOCK_USER_ID = "user_demo_001";
+
+// 随机生成器帮助函数
+const getRandomInt = (min: number, max: number) => Math.floor(Math.random() * (max - min + 1)) + min;
+const getRandomItem = (arr: any[]) => arr[Math.floor(Math.random() * arr.length)];
+
+// 模拟数据源
+const TITLES_PREFIX = ["2026最新", "企业级", "高并发", "零基础", "精通", "实战", "大厂内部", "全栈", "黑客", "AI驱动"];
+const TITLES_SUBJECT = ["React源码解析", "Java微服务架构", "Python自动化办公", "Golang区块链开发", "Docker容器化", "Figma设计规范", "Midjourney提示词", "SaaS后台系统", "3D可视化大屏", "ChatGPT提效指南"];
+const TITLES_SUFFIX = ["PDF完整版", "高清视频教程", "源码包", "笔记", "思维导图", "解决方案", "项目实战", "面试题库"];
+
 export async function getHomeData() {
   try {
-    console.log("1. 开始执行 getHomeData..."); // 👈 监控点 1
+    // 1. 确保用户存在
+    let user = await prisma.user.findUnique({ where: { id: MOCK_USER_ID } });
+    if (!user) {
+      user = await prisma.user.create({
+        data: {
+          id: MOCK_USER_ID, username: "demo_user", password: "password123", role: "USER",
+          profile: { create: { nickname: "知阁体验官", avatar: "bg-blue-600" } }
+        }
+      });
+    }
 
-    // A. 从数据库查询热门资源 (按浏览量排序，取前4个)
-    console.log("2. 从数据库查询热门资源...");
-    const rawHotResources = await db.Resource.findMany({
-      orderBy: { views: 'desc' },
-      take: 4,
-      include: {
-        user: true
-      }
-    });
-
-    // 转换热门资源数据格式，确保与前端期望一致
-    const hotFiles = rawHotResources.map(resource => {
-      // 提取文件扩展名
-      const ext = resource.fileUrl ? resource.fileUrl.split('.').pop()?.toUpperCase() : 'FILE';
-      
-      // 根据价格和浏览量生成标签和颜色
-      let tag = '';
-      let color = '';
-      
-      if (resource.price === 0) {
-        tag = '🆓 免费';
-        color = 'text-green-500 bg-green-100';
-      } else if (resource.views > 1000) {
-        tag = '🔥 热销';
-        color = 'text-red-500 bg-red-100';
-      } else if (resource.views > 500) {
-        tag = '🚀 爆款';
-        color = 'text-green-500 bg-green-100';
-      } else {
-        tag = '⭐ 推荐';
-        color = 'text-blue-500 bg-blue-100';
-      }
-
-      return {
-        id: resource.id,
-        title: resource.title,
-        author: resource.user?.username || '未知作者', // 使用真实的用户信息
-        size: resource.fileSize || '未知',
-        price: resource.price,
-        ext: ext || 'FILE',
-        tag,
-        color,
-        views: resource.views || 0,
-        downloads: resource.downloads || 0,
-        purchases: 0 // 数据库中没有该字段
-      };
-    });
-
-    // B. 从数据库查询最新帖子 (按创建时间排序，取前4个)
-    console.log("3. 从数据库查询最新帖子...");
-    const rawLatestPosts = await db.post.findMany({
-      orderBy: { created_at: 'desc' },
-      take: 4
-    });
-
-    // 转换最新帖子数据格式，确保与前端期望一致
-    const latestPosts = rawLatestPosts.map(post => {
-      // 生成作者头像颜色和首字母
-      const avatarColors = ['bg-blue-500', 'bg-purple-500', 'bg-green-500', 'bg-orange-500', 'bg-pink-500'];
-      const randomColor = avatarColors[Math.floor(Math.random() * avatarColors.length)];
-      const letter = post.author?.charAt(0).toUpperCase() || 'U';
-      
-      // 检查是否为新帖子 (24小时内)
-      const isNew = post.is_new || false;
-
-      return {
-        id: post.id,
-        title: post.title,
-        desc: post.description || '暂无描述',
-        author: post.author || '未知作者',
-        time: post.created_at ? getRelativeTime(post.created_at) : '未知时间',
-        avatar: post.avatar_color || randomColor,
-        letter: post.author_letter || letter,
-        views: post.views || 0,
-        likes: post.likes || 0,
-        bookmarks: post.bookmarks || 0,
-        isNew
-      };
-    });
-
-    // C. 获取统计数据
-    console.log("4. 获取统计数据...");
-    const userCount = await db.user.count();
-    const resourceCount = await db.Resource.count();
+    // ==========================================
+    // 🔥 核心功能：自动生成 50 条资产数据
+    // ==========================================
+    const resourceCount = await prisma.resource.count();
     
-    console.log("5. 数据获取完成，返回结果...");
-    console.log("热门资源数量:", hotFiles.length);
-    console.log("最新帖子数量:", latestPosts.length);
+    // 如果资源少于 10 个，直接一口气生成 50 个！
+    if (resourceCount < 10) {
+        console.log("正在为您生成 50 条测试数据，请稍候...");
+        const newResources = [];
+        
+        for (let i = 0; i < 50; i++) {
+            const type = getRandomItem(["DOC", "MEDIA", "ZIP", "IMAGE", "FILE"]);
+            const price = getRandomInt(0, 10) > 2 ? getRandomInt(10, 500) : 0; // 30% 免费
+            const title = `${getRandomItem(TITLES_PREFIX)} ${getRandomItem(TITLES_SUBJECT)} ${getRandomItem(TITLES_SUFFIX)} ${i+1}`;
+            
+            newResources.push({
+                title: title,
+                description: `这是关于 ${title} 的详细描述，包含完整的实战案例和源码。`,
+                price: price,
+                resourceType: type,
+                status: "APPROVED",
+                downloads: getRandomInt(100, 10000),
+                views: getRandomInt(1000, 50000),
+                sales: getRandomInt(10, 2000),
+                authorId: MOCK_USER_ID
+            });
+        }
+
+        // 批量创建资源
+        await prisma.resource.createMany({ data: newResources });
+        
+        // --- 关键：把这些资源都变成“我的资产” (创建 Purchase 记录) ---
+        // 1. 查出刚才创建的所有资源 ID
+        const allResources = await prisma.resource.findMany({ take: 50 });
+        
+        // 2. 为每个资源创建购买记录
+        const purchaseData = allResources.map(res => ({
+            userId: MOCK_USER_ID,
+            resourceId: res.id,
+            cost: res.price
+        }));
+        
+        // 3. 写入购买表 (如果是 SQLite 可能不支持 createMany，这里做了兼容)
+        for (const p of purchaseData) {
+            // 防止重复购买报错，用 try-catch 包裹
+            try {
+                // 先查是否存在
+                const exists = await prisma.purchase.findFirst({ where: { userId: p.userId, resourceId: p.resourceId }});
+                if (!exists) {
+                    await prisma.purchase.create({ data: p });
+                }
+            } catch(e) {}
+        }
+        
+        console.log("✅ 50 条数据生成完毕！");
+    }
+
+    // ==========================================
+    // 🔥 修复 Post 报错：自动补充帖子数据
+    // ==========================================
+    try {
+        const postCount = await prisma.post.count();
+        if (postCount < 5) {
+            const demoPosts = [
+                { title: "2026年全栈开发路线图分享", desc: "从前端到后端，再到运维部署...", views: 8888, likes: 666 },
+                { title: "独立开发者如何赚到第一桶金？", desc: "分享我的真实经历...", views: 12000, likes: 999 },
+                { title: "AI 时代，程序员会被取代吗？", desc: "深度解析 AI 编程工具...", views: 3400, likes: 120 },
+                { title: "推荐 10 个相见恨晚的 VS Code 插件", desc: "提升效率神器...", views: 5600, likes: 450 },
+                { title: "如何写出优雅的 React 代码？", desc: "Hooks 最佳实践...", views: 2300, likes: 210 },
+            ];
+            for (const post of demoPosts) {
+                await prisma.post.create({ data: { ...post, authorId: MOCK_USER_ID } });
+            }
+        }
+    } catch (e) {
+        console.log("Post table access failed, skipping seed.");
+    }
+
+    // ==========================================
+    // 3. 获取真实数据返回前端
+    // ==========================================
     
-    return {
-      success: true,
-      data: {
-        hotFiles,
-        latestPosts,
-        stats: { userCount, resourceCount }
-      }
-    };
-  } catch (error) {
-    console.error("首页数据获取失败:", error);
-    return { success: false, data: null };
-  }
-}
-
-// 辅助函数：获取相对时间
-function getRelativeTime(date: Date): string {
-  const now = new Date();
-  const diff = now.getTime() - date.getTime();
-  const hours = Math.floor(diff / (1000 * 60 * 60));
-  const days = Math.floor(diff / (1000 * 60 * 60 * 24));
-  
-  if (hours < 1) {
-    return '刚刚';
-  } else if (hours < 24) {
-    return `${hours}h前`;
-  } else if (days < 7) {
-    return `${days}天前`;
-  } else {
-    return date.toLocaleDateString('zh-CN');
-  }
-}
-
-// 2. 获取仪表盘数据 (概览、资源列表、钱包记录)
-export async function getDashboardData(userId: string) {
-  try {
-    // A. 资源列表 (该用户发布的所有资源)
-    const rawResources = await db.Resource.findMany({
-      where: { userId: userId },
-      orderBy: { createdAt: 'desc' },
+    // 获取热门资源
+    const hotResources = await prisma.resource.findMany({
+        where: { status: "APPROVED" },
+        orderBy: { downloads: 'desc' },
+        take: 4,
+        include: { author: { include: { profile: true } } }
     });
 
-    // 🔥 修复点 2：price 已经是 Int 类型，不需要转换
-    const resources = rawResources;
+    // 获取最新帖子 (带容错)
+    let latestPosts = [];
+    try {
+        const rawPosts = await prisma.post.findMany({
+            orderBy: { createdAt: 'desc' },
+            take: 4,
+            include: { author: { include: { profile: true } } }
+        });
+        
+        // 格式化帖子数据
+        latestPosts = rawPosts.map((p, i) => ({
+            id: p.id,
+            title: p.title,
+            desc: p.desc || "暂无描述",
+            author: p.author.profile?.nickname || p.author.username,
+            views: p.views,
+            likes: p.likes,
+            bookmarks: p.bookmarks || 0,
+            time: "刚刚",
+            avatar: i % 2 === 0 ? "bg-blue-500" : "bg-purple-500",
+            letter: (p.author.profile?.nickname || "U").charAt(0)
+        }));
+    } catch (e) {
+        console.error("Post fetch error:", e);
+    }
 
-    // B. 交易记录 (该用户的订单)
-    const rawTransactions = await db.order.findMany({
-      where: { userId: userId },
-      orderBy: { createdAt: 'desc' },
-      take: 10,
-    });
-
-    // 🔥 修复点 3：把 Decimal 类型的 amount 转成 Number
-    const transactions = rawTransactions.map(t => ({
-      ...t,
-      amount: t.amount.toNumber(),
+    // 格式化资源数据
+    const hotFiles = hotResources.map(f => ({
+        id: f.id,
+        title: f.title,
+        author: f.author.profile?.nickname || f.author.username,
+        size: "5MB",
+        price: f.price,
+        views: f.views,
+        downloads: f.downloads,
+        purchases: f.sales,
+        tag: f.price > 0 ? "热门付费" : "免费精选",
+        color: f.price > 0 ? "bg-orange-100 text-orange-600" : "bg-emerald-100 text-emerald-600"
     }));
 
-    // C. 统计总收益 (使用数据库聚合查询，比前端算更准)
-    const revenueAggregation = await db.order.aggregate({
-      _sum: { amount: true },
-      where: {
-        userId: userId,
-        status: "PAID",
-        amount: { gt: 0 } // 只算大于0的收入
-      }
-    });
-    
-    // 把聚合结果转为 Number，如果是 null 则为 0
-    const totalRevenue = revenueAggregation._sum.amount
-      ? revenueAggregation._sum.amount.toNumber()
-      : 0;
-    
-    const pendingAudit = await db.Resource.count({
-      where: { userId: userId, status: "pending" }
-    });
-
-    return {
-      success: true,
-      data: {
-        resources,
-        transactions,
-        stats: {
-          totalRevenue,
-          assetCount: resources.length,
-          pendingAudit
-        }
-      }
+    // 统计数据
+    const stats = {
+        userCount: await prisma.user.count().catch(()=>0),
+        resourceCount: await prisma.resource.count().catch(()=>0),
+        downloadCount: await prisma.downloadRecord.count().catch(()=>0),
     };
+
+    return { 
+      success: true, 
+      data: { hotFiles, latestPosts, stats } 
+    };
+
   } catch (error) {
-    console.error("仪表盘数据获取失败:", error);
-    return { success: false, data: null };
+    console.error("❌ 数据获取严重错误:", error);
+    // 返回空结构，防止页面白屏
+    return { 
+      success: false, 
+      data: { hotFiles: [], latestPosts: [], stats: { userCount: 0, resourceCount: 0, downloadCount: 0 } } 
+    };
   }
 }

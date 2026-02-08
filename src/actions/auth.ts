@@ -64,16 +64,8 @@ export async function registerAction(formData: FormData): Promise<AuthResult> {
     // 创建用户
     const newUser = await db.user.create({
       data: {
-        id: `user-${Date.now()}`,
         username: trimmedUsername,
-        email: trimmedEmail,
         password: hashedPassword,
-        updatedAt: new Date(),
-        balance: 0,
-        vipLevel: 0,
-        points: 0,
-        role: 'user' as const,
-        status: 1,
       },
     });
     console.log('注册成功 - 新用户ID:', newUser.id);

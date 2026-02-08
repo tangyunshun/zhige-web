@@ -2,12 +2,14 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation'; 
+
 import { 
   Search, ChevronRight, Sparkles, Users, Layers, X, Phone, PlayCircle, 
   MessageCircle, QrCode, Zap, Shield, Database, Mail, Clock, ThumbsUp, Eye, EyeOff, 
   Download, Activity, Flame, User, Briefcase, Lock, Check, ArrowUpRight,
   Send, Bot, UploadCloud, LogOut, LayoutDashboard, HelpCircle, FileQuestion, Bell,
-  Wallet, FileText, Globe, CheckCircle2, AlertCircle, ShieldAlert, Minimize2, MessageSquare, ChevronDown, Book
+  Wallet, FileText, Globe, CheckCircle2, AlertCircle, ShieldAlert, Minimize2, MessageSquare, ChevronDown, Book,
+  Package // ✅ 已添加 Package 图标
 } from "lucide-react";
 import { toast } from 'sonner';
 // 引入后端逻辑
@@ -26,7 +28,7 @@ type Message = {
 // 定义用户类型
 type UserType = {
   username: string;
-  role: 'user' | 'creator' | 'admin' | 'super_admin'; // 👈 在这里加上
+  role: 'user' | 'creator' | 'admin' | 'super_admin'; 
   token: string;
   id: string;
   avatarColor?: string;
@@ -47,7 +49,7 @@ type SystemSettings = {
 };
 
 // ==========================================
-// 💬 智能客服组件 (增强版：含快捷回复 + 服务信息 + 底部快速关闭)
+// 💬 智能客服组件
 // ==========================================
 const SmartChatWidget = ({ 
   isOpen, 
@@ -184,13 +186,13 @@ const SmartChatWidget = ({
                               {/* 快捷问题 Chips */}
                               <div className="flex flex-wrap gap-2">
                                   {quickQuestions.map((q, idx) => (
-                                      <button 
-                                        key={idx}
-                                        onClick={() => handleSend(q)}
-                                        className="text-xs bg-indigo-50 text-indigo-600 border border-indigo-100 px-3 py-1.5 rounded-full hover:bg-indigo-100 hover:border-indigo-200 transition-colors text-left"
-                                      >
-                                          {q}
-                                      </button>
+                                    <button 
+                                      key={idx}
+                                      onClick={() => handleSend(q)}
+                                      className="text-xs bg-indigo-50 text-indigo-600 border border-indigo-100 px-3 py-1.5 rounded-full hover:bg-indigo-100 hover:border-indigo-200 transition-colors text-left"
+                                    >
+                                      {q}
+                                    </button>
                                   ))}
                               </div>
                           </div>
@@ -624,6 +626,12 @@ export default function Home() {
                              <div className="px-3 py-2 text-xs text-slate-400 border-b border-slate-50 mb-1 truncate">
                                  {user.username}
                              </div>
+                             
+                             {/* ✅ 完美插入：我的资产入口 */}
+                             <button onClick={() => router.push('/demo/assets')} className="w-full text-left px-3 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50 rounded-lg flex items-center gap-2 transition-colors">
+                                 <Package size={12}/> 我的资产
+                             </button>
+
                              <button onClick={() => router.push('/dashboard')} className="w-full text-left px-3 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50 rounded-lg flex items-center gap-2 transition-colors">
                                  <User size={12}/> 个人中心
                              </button>
@@ -982,14 +990,14 @@ export default function Home() {
                            {authType === 'register' && (
                                <div className="flex items-start gap-2 text-[10px] text-slate-500 text-left px-1 py-1">
                                    <input 
-                                       type="checkbox" 
-                                       id="agreement" 
-                                       checked={formData.agreement} 
-                                       onChange={(e) => handleInputChange('agreement', e.target.checked)}
-                                       className="mt-0.5 accent-indigo-600 cursor-pointer"
+                                      type="checkbox" 
+                                      id="agreement" 
+                                      checked={formData.agreement} 
+                                      onChange={(e) => handleInputChange('agreement', e.target.checked)}
+                                      className="mt-0.5 accent-indigo-600 cursor-pointer"
                                    />
                                    <label htmlFor="agreement" className="cursor-pointer leading-tight scale-90 origin-top-left">
-                                       我已阅读并同意 <a href="#" className="text-indigo-600 font-bold hover:underline">《用户服务协议》</a> 和 <a href="#" className="text-indigo-600 font-bold hover:underline">《隐私政策》</a>
+                                      我已阅读并同意 <a href="#" className="text-indigo-600 font-bold hover:underline">《用户服务协议》</a> 和 <a href="#" className="text-indigo-600 font-bold hover:underline">《隐私政策》</a>
                                    </label>
                                </div>
                            )}
@@ -1002,16 +1010,16 @@ export default function Home() {
                         <div className="my-3 flex items-center gap-3"><div className="h-[1px] bg-slate-100 flex-1"></div><span className="text-[10px] text-slate-400 font-bold">{authType === 'login' ? '快捷登录' : '快捷注册'}</span><div className="h-[1px] bg-slate-100 flex-1"></div></div>
                         
                         <div className="flex justify-center gap-6">
-                            <button onClick={() => setLoginMethod('wechat')} className="group flex flex-col items-center gap-1"><div className="w-10 h-10 rounded-full border border-slate-100 flex items-center justify-center group-hover:scale-110 transition-all bg-white p-[6px]"><img src="/微信图标.jpg" alt="WeChat" className="w-full h-full object-cover rounded-md" /></div><span className="text-[10px] text-slate-400">微信</span></button>
-                            <button onClick={() => setLoginMethod('qq')} className="group flex flex-col items-center gap-1"><div className="w-10 h-10 rounded-full border border-slate-100 flex items-center justify-center group-hover:scale-110 transition-all bg-white p-[4px]"><img src="/QQ图标.jpeg" alt="QQ" className="w-full h-full object-contain" /></div><span className="text-[10px] text-slate-400">QQ</span></button>
+                           <button onClick={() => setLoginMethod('wechat')} className="group flex flex-col items-center gap-1"><div className="w-10 h-10 rounded-full border border-slate-100 flex items-center justify-center group-hover:scale-110 transition-all bg-white p-[6px]"><img src="/微信图标.jpg" alt="WeChat" className="w-full h-full object-cover rounded-md" /></div><span className="text-[10px] text-slate-400">微信</span></button>
+                           <button onClick={() => setLoginMethod('qq')} className="group flex flex-col items-center gap-1"><div className="w-10 h-10 rounded-full border border-slate-100 flex items-center justify-center group-hover:scale-110 transition-all bg-white p-[4px]"><img src="/QQ图标.jpeg" alt="QQ" className="w-full h-full object-contain" /></div><span className="text-[10px] text-slate-400">QQ</span></button>
                         </div>
                      </div>
                    )}
                    {(loginMethod === 'wechat' || loginMethod === 'qq') && (
                      <div className="animate-zoom-in py-2">
                         <div className="w-36 h-36 bg-slate-100 mx-auto rounded-xl flex items-center justify-center border border-slate-200 mb-4 relative overflow-hidden group cursor-pointer">
-                            <QrCode size={80} className="text-slate-800 group-hover:opacity-10 transition-opacity" />
-                            <div className="absolute inset-0 flex items-center justify-center bg-slate-900/80 text-white font-bold opacity-0 group-hover:opacity-100 transition-opacity backdrop-blur-sm text-xs">点击模拟扫码成功</div>
+                           <QrCode size={80} className="text-slate-800 group-hover:opacity-10 transition-opacity" />
+                           <div className="absolute inset-0 flex items-center justify-center bg-slate-900/80 text-white font-bold opacity-0 group-hover:opacity-100 transition-opacity backdrop-blur-sm text-xs">点击模拟扫码成功</div>
                         </div>
                         <button onClick={() => setLoginMethod('form')} className="text-xs text-indigo-600 font-bold hover:underline">&larr; 返回账号密码登录</button>
                         <div className="mt-3 pt-3 border-t border-slate-100 flex justify-center gap-2 text-xs text-slate-500">
@@ -1037,41 +1045,41 @@ export default function Home() {
                    </div>
 
                    <div className="space-y-3 px-2">
-                      <div>
-                          <label className="text-[10px] font-bold text-slate-500 mb-1 block">您的职业 (奖励20积分)</label>
-                          <div className="relative">
-                              <Briefcase className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={14}/>
-                              <select 
-                                value={onboardingData.job}
-                                onChange={(e) => setOnboardingData({...onboardingData, job: e.target.value})}
-                                className="w-full h-9 pl-9 bg-slate-50 border border-slate-200 rounded-lg outline-none text-xs font-bold text-slate-800 focus:border-indigo-500 transition-all appearance-none"
-                              >
-                                  <option value="">请选择职业...</option>
-                                  <option value="developer">程序员 / 开发者</option>
-                                  <option value="designer">设计师 / 美工</option>
-                                  <option value="product">产品经理 / 运营</option>
-                                  <option value="student">学生 / 研究生</option>
-                                  <option value="other">其他</option>
-                              </select>
-                          </div>
-                      </div>
+                     <div>
+                         <label className="text-[10px] font-bold text-slate-500 mb-1 block">您的职业 (奖励20积分)</label>
+                         <div className="relative">
+                             <Briefcase className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={14}/>
+                             <select 
+                               value={onboardingData.job}
+                               onChange={(e) => setOnboardingData({...onboardingData, job: e.target.value})}
+                               className="w-full h-9 pl-9 bg-slate-50 border border-slate-200 rounded-lg outline-none text-xs font-bold text-slate-800 focus:border-indigo-500 transition-all appearance-none"
+                             >
+                                 <option value="">请选择职业...</option>
+                                 <option value="developer">程序员 / 开发者</option>
+                                 <option value="designer">设计师 / 美工</option>
+                                 <option value="product">产品经理 / 运营</option>
+                                 <option value="student">学生 / 研究生</option>
+                                 <option value="other">其他</option>
+                             </select>
+                         </div>
+                     </div>
 
-                      <div>
-                          <label className="text-[10px] font-bold text-slate-500 mb-1 block">一句话介绍 (奖励30积分)</label>
-                          <textarea 
-                              value={onboardingData.bio}
-                              onChange={(e) => setOnboardingData({...onboardingData, bio: e.target.value})}
-                              placeholder="例如：专注Java后端的全栈开发者..."
-                              className="w-full h-16 p-3 bg-slate-50 border border-slate-200 rounded-lg outline-none text-xs text-slate-800 focus:border-indigo-500 transition-all resize-none"
-                          />
-                      </div>
+                     <div>
+                         <label className="text-[10px] font-bold text-slate-500 mb-1 block">一句话介绍 (奖励30积分)</label>
+                         <textarea 
+                             value={onboardingData.bio}
+                             onChange={(e) => setOnboardingData({...onboardingData, bio: e.target.value})}
+                             placeholder="例如：专注Java后端的全栈开发者..."
+                             className="w-full h-16 p-3 bg-slate-50 border border-slate-200 rounded-lg outline-none text-xs text-slate-800 focus:border-indigo-500 transition-all resize-none"
+                         />
+                     </div>
 
-                      <div className="bg-orange-50 rounded-lg p-2 flex items-center justify-between">
-                          <span className="text-[10px] text-orange-600 font-bold">当前预计奖励</span>
-                          <span className="text-sm font-black text-orange-600 flex items-center gap-1">
-                             <Wallet size={14}/> +{calculateReward()}
-                          </span>
-                      </div>
+                     <div className="bg-orange-50 rounded-lg p-2 flex items-center justify-between">
+                         <span className="text-[10px] text-orange-600 font-bold">当前预计奖励</span>
+                         <span className="text-sm font-black text-orange-600 flex items-center gap-1">
+                            <Wallet size={14}/> +{calculateReward()}
+                         </span>
+                     </div>
                    </div>
 
                    <div className="mt-6 flex gap-3">

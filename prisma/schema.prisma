@@ -1,25 +1,34 @@
-// prisma/schema.prisma
-
+// 1. 基础配置
 generator client {
   provider = "prisma-client-js"
 }
 
 datasource db {
-  provider = "mysql" // 或 sqlite
+  // 👇 关键修改：这里改成 "mysql"
+  provider = "mysql"
   url      = env("DATABASE_URL")
 }
 
-// 1. 用户
+// ... 下面的模型代码保持不变 (V15.0 版本的模型完全兼容 MySQL)
+// (为了保险起见，建议您确认 UserProfile 和 Resource 里的 @db.LongText 和 @db.Text 依然保留，这在 MySQL 中是必须的)
+
+// ==========================================
+// 2. 核心模型
+// ==========================================
+
 model User {
   id            String    @id @default(cuid())
   username      String    @unique
   password      String
   role          String    @default("USER")
+  
   profile       UserProfile?
   resources     Resource[]
+  
   purchases     Purchase[]
   favorites     Favorite[]
   downloads     DownloadRecord[]
+  
   createdAt     DateTime  @default(now())
 }
 
@@ -28,30 +37,33 @@ model UserProfile {
   userId        String    @unique
   user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   nickname      String?
-  avatar        String?   @db.LongText
+  avatar        String?   @db.LongText // MySQL 支持长文本
   level         Int       @default(1)
 }
 
-// 2. 资源
 model Resource {
   id            String    @id @default(cuid())
   title         String
-  description   String?   @db.Text
+  description   String?   @db.Text // MySQL 支持文本类型
   price         Int       @default(0)
   resourceType  String    @default("FILE")
   status        String    @default("APPROVED")
+  
   views         Int       @default(0)
   downloads     Int       @default(0)
   sales         Int       @default(0)
+
   authorId      String
   author        User      @relation(fields: [authorId], references: [id])
+
   purchases     Purchase[]
   favorites     Favorite[]
   downloadRecords DownloadRecord[]
+
   createdAt     DateTime  @default(now())
 }
 
-// 3. 资产关联 (解决红字报错)
+// ... 剩下的 Purchase, Favorite, DownloadRecord 模型保持不变
 model Purchase {
   id          String    @id @default(cuid())
   userId      String

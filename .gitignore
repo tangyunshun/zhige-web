@@ -37,3 +37,6 @@ lerna-debug.log*
 
 # OS generated files
 Thumbs.db
+
+# Database files
+prisma/dev.db
