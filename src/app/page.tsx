@@ -9,13 +9,15 @@ import {
   Download, Activity, Flame, User, Briefcase, Lock, Check, ArrowUpRight,
   Send, Bot, UploadCloud, LogOut, LayoutDashboard, HelpCircle, FileQuestion, Bell,
   Wallet, FileText, Globe, CheckCircle2, AlertCircle, ShieldAlert, Minimize2, MessageSquare, ChevronDown, Book,
-  Package // ✅ 已添加 Package 图标
+  Package,Settings  // ✅ 已添加 Package 图标
 } from "lucide-react";
 import { toast } from 'sonner';
 // 引入后端逻辑
 import { registerAction, loginAction, logoutAction } from "@/actions/auth";
 // 引入后端数据获取函数
 import { getHomeData } from "@/actions/fetch";
+// 引入个人资料获取函数
+import { getUserProfile } from "@/actions/profile";
 
 // 定义客服消息类型
 type Message = {
@@ -34,6 +36,9 @@ type UserType = {
   avatarColor?: string;
   job?: string;
   bio?: string;
+  avatar?: string;
+  nickname?: string;
+  level?: number;
 };
 
 // 定义系统设置类型
@@ -334,8 +339,32 @@ export default function Home() {
     const storedUser = localStorage.getItem('zhige_user');
     if (storedUser) {
         try {
-            setUser(JSON.parse(storedUser));
-        } catch(e) {}
+            const userData = JSON.parse(storedUser);
+            setUser(userData);
+            
+            // 同步用户头像数据
+            const syncUserAvatar = async () => {
+                try {
+                    const profileRes = await getUserProfile();
+                    if (profileRes.success && profileRes.data && profileRes.data.avatar) {
+                        // 更新用户对象，添加头像数据
+                        const updatedUser = {
+                            ...userData,
+                            avatar: profileRes.data.avatar
+                        };
+                        setUser(updatedUser);
+                        localStorage.setItem('zhige_user', JSON.stringify(updatedUser));
+                    }
+                } catch (error) {
+                    console.error('同步用户头像失败:', error);
+                }
+            };
+            
+            syncUserAvatar();
+        } catch(e) {
+            console.error('解析用户数据失败:', e);
+            localStorage.removeItem('zhige_user');
+        }
     }
   }, []);
   
@@ -453,7 +482,10 @@ export default function Home() {
                 role: result.user.role as any, 
                 token: "mock-token", 
                 id: result.user.id,
-                avatarColor: "bg-blue-600"
+                avatarColor: "bg-blue-600",
+                avatar: result.user.avatar,
+                nickname: result.user.nickname,
+                level: result.user.level
             };
             localStorage.setItem('zhige_user', JSON.stringify(userData));
             localStorage.setItem('zhige_token', result.user.id);
@@ -560,15 +592,16 @@ export default function Home() {
   return (
     <div className="min-h-screen font-sans selection:bg-indigo-500 selection:text-white relative overflow-x-hidden bg-[#FAFAFA]">
       
-      {/* ================= 1. 导航栏 (已完全恢复) ================= */}
+      {/* ================= 1. 导航栏 (🚑 修复版：路由分流) ================= */}
       <nav className={`fixed top-0 z-50 w-full transition-all duration-300 ${scrolled ? 'bg-white/90 backdrop-blur-md shadow-sm py-2' : 'bg-transparent py-4'}`}>
         <div className="max-w-7xl mx-auto px-6 flex items-center justify-between">
           <div className="flex items-center gap-10">
+            {/* Logo */}
             <div className="flex items-center gap-2 text-2xl font-black tracking-tight cursor-pointer">
               <span className={`w-8 h-8 rounded-lg flex items-center justify-center text-lg shadow-md transition-colors ${scrolled ? 'bg-indigo-600 text-white' : 'bg-white text-indigo-600'}`}>阁</span>
               <span className={`transition-colors font-bold ${scrolled ? 'text-slate-800' : 'text-white'}`}>知阁 ZhiGe</span>
             </div>
-            {/* 🌟 恢复了所有导航菜单 */}
+            {/* 菜单 */}
             <div className={`hidden md:flex items-center gap-8 text-[15px] font-bold transition-colors ${scrolled ? 'text-slate-600' : 'text-white/90'}`}>
               <a href="#" className="hover:opacity-75 transition-opacity">首页</a>
               <a href="#" className="hover:opacity-75 transition-opacity">数据仪表</a>
@@ -576,76 +609,69 @@ export default function Home() {
               <a href="#" className="hover:opacity-75 transition-opacity">社区互动</a>
               <a href="#" className="hover:opacity-75 transition-opacity">版块广场</a>
               <a href="#" className="hover:opacity-75 transition-opacity">充值中心</a>
-              <a href="#" className="hover:opacity-75 transition-opacity">更多功能</a>
               <a href="#" className="flex items-center gap-1 text-yellow-400 hover:text-yellow-300 font-bold"><Sparkles size={14}/> 会员</a>
             </div>
           </div>
-          <div className="flex items-center gap-4">
-            
-            {/* 引流功能：发布需求 */}
-            <button 
-                onClick={() => handleAuthCheck(() => setIsRequestOpen(true), "登录后才能发布需求")}
-                className={`hidden md:flex items-center gap-1 text-xs font-bold px-3 py-1.5 rounded-full border transition-all ${scrolled ? 'border-orange-200 text-orange-600 hover:bg-orange-50' : 'border-white/30 text-white hover:bg-white/10'}`}
-            >
-                <FileQuestion size={14} /> 发布需求
-            </button>
 
-            {/* 核心功能：上传投稿 */}
-            <button 
-                onClick={() => handleAuthCheck(() => setIsUploadOpen(true), "登录后才能上传资源")}
-                className={`h-9 px-5 rounded-full text-xs font-bold flex items-center gap-2 transition-all shadow-lg hover:scale-105 active:scale-95 ${scrolled ? 'bg-indigo-600 text-white hover:bg-indigo-700' : 'bg-white text-indigo-600 hover:bg-indigo-50'}`}
-            >
-                <UploadCloud size={14} /> 上传投稿
-            </button>
+          <div className="flex items-center gap-4">
+            {/* 功能按钮 */}
+            <button onClick={() => handleAuthCheck(() => setIsRequestOpen(true), "登录后才能发布需求")} className={`hidden md:flex items-center gap-1 text-xs font-bold px-3 py-1.5 rounded-full border transition-all ${scrolled ? 'border-orange-200 text-orange-600 hover:bg-orange-50' : 'border-white/30 text-white hover:bg-white/10'}`}><FileQuestion size={14} /> 发布需求</button>
+            <button onClick={() => handleAuthCheck(() => setIsUploadOpen(true), "登录后才能上传资源")} className={`h-9 px-5 rounded-full text-xs font-bold flex items-center gap-2 transition-all shadow-lg hover:scale-105 active:scale-95 ${scrolled ? 'bg-indigo-600 text-white hover:bg-indigo-700' : 'bg-white text-indigo-600 hover:bg-indigo-50'}`}><UploadCloud size={14} /> 上传投稿</button>
 
             {user ? (
                <div className="flex items-center gap-4 animate-fade-in ml-2">
                  
-                 {/* 🚨 管理员/创作者专属入口 */}
-               {(user.role === 'admin' || user.role === 'creator' || user.role === 'super_admin') && (
-              <button 
-                    onClick={() => router.push('/dashboard')}
-                  // ... 其他样式代码保持不变
-                  >
-                  <LayoutDashboard size={14}/> 
-                  {/* 让超级管理员也显示为“管理后台” */}
-                  {(user.role === 'admin' || user.role === 'super_admin') ? '管理后台' : '创作中心'}
-               </button>
-   )}
+                 {/* 🚨 修复点 1：管理后台/创作中心 -> 去 Dashboard 首页 */}
+                 {(user.role === 'admin' || user.role === 'creator' || user.role === 'super_admin') && (
+                    <button 
+                      onClick={() => router.push('/dashboard')} 
+                      className={`flex items-center gap-1 text-xs font-bold transition-colors ${scrolled ? 'text-slate-600 hover:text-indigo-600' : 'text-white hover:text-indigo-200'}`}
+                    >
+                        <LayoutDashboard size={14}/> 
+                        {(user.role === 'admin' || user.role === 'super_admin') ? '管理后台' : '创作中心'}
+                    </button>
+                 )}
 
                  {/* 用户下拉菜单 */}
                  <div className="relative group py-2">
                      <div className="flex items-center gap-2 cursor-pointer">
-                         <div className={`w-9 h-9 ${user.avatarColor || 'bg-blue-600'} rounded-full flex items-center justify-center text-white text-xs font-bold border-2 border-white shadow-sm`}>
-                             {user.username.charAt(0)}
-                         </div>
+                         {user.avatar ? (<div className="w-9 h-9 rounded-full flex items-center justify-center border-2 border-white shadow-sm overflow-hidden"><img src={user.avatar} alt="用户头像" className="w-full h-full object-cover" /></div>) : (<div className={`w-9 h-9 ${user.avatarColor || 'bg-blue-600'} rounded-full flex items-center justify-center text-white text-xs font-bold border-2 border-white shadow-sm`}>{(user.nickname || user.username).charAt(0)}</div>)}
                      </div>
                      
-                     <div className="absolute right-0 top-full pt-2 w-32 hidden group-hover:block animate-fade-in z-50">
-                         <div className="bg-white rounded-xl shadow-xl border border-slate-100 p-1">
-                             <div className="px-3 py-2 text-xs text-slate-400 border-b border-slate-50 mb-1 truncate">
-                                 {user.username}
-                             </div>
-                             
-                             {/* ✅ 完美插入：我的资产入口 */}
-                             <button onClick={() => router.push('/demo/assets')} className="w-full text-left px-3 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50 rounded-lg flex items-center gap-2 transition-colors">
-                                 <Package size={12}/> 我的资产
-                             </button>
+                     <div className="absolute right-0 top-full pt-2 w-40 hidden group-hover:block animate-fade-in z-50">
+    <div className="bg-white rounded-xl shadow-xl border border-slate-100 p-1">
+        {/* 1. 用户信息区 */}
+        <div className="px-3 py-2 text-xs text-slate-400 border-b border-slate-50 mb-1 truncate flex items-center gap-1">
+            {user.nickname || user.username}
+            {(user.role === 'admin' || user.role === 'super_admin') && (
+                <span className="text-yellow-500 font-bold">👑</span>
+            )}
+        </div>
+        
+        {/* 2. 消费入口 (所有人都有) */}
+        <button onClick={() => router.push('/demo/assets')} className="w-full text-left px-3 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 rounded-lg flex items-center gap-2 transition-colors">
+            <Package size={14} className="text-indigo-500"/> 我的资产
+            {/* 解释：这里去前台，看我买的东西 */}
+        </button>
 
-                             <button onClick={() => router.push('/dashboard')} className="w-full text-left px-3 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50 rounded-lg flex items-center gap-2 transition-colors">
-                                 <User size={12}/> 个人中心
-                             </button>
-                             <button onClick={handleLogout} className="w-full text-left px-3 py-2 text-xs font-bold text-slate-500 hover:bg-red-50 hover:text-red-600 rounded-lg flex items-center gap-2 transition-colors">
-                                 <LogOut size={12}/> 退出登录
-                             </button>
-                         </div>
-                     </div>
+        {/* 3. 账号设置 (所有人都有) */}
+        <button onClick={() => router.push('/dashboard/settings')} className="w-full text-left px-3 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 rounded-lg flex items-center gap-2 transition-colors">
+            <Settings size={14} className="text-slate-400"/> 个人设置
+            {/* 解释：这里去改头像密码 */}
+        </button>
+
+        
+        <div className="h-px bg-slate-100 my-1"></div>
+        
+        <button onClick={handleLogout} className="w-full text-left px-3 py-2.5 text-xs font-bold text-slate-400 hover:bg-red-50 hover:text-red-600 rounded-lg flex items-center gap-2 transition-colors">
+            <LogOut size={14}/> 退出登录
+        </button>
+           </div>
+             </div>
                  </div>
                </div>
             ) : (
-               <>
-                 <button onClick={() => openAuth('login')} className={`font-bold transition-colors ml-2 ${scrolled ? 'text-slate-500 hover:text-indigo-600' : 'text-white/90 hover:text-white'}`}>登录</button>
-               </>
+               <><button onClick={() => openAuth('login')} className={`font-bold transition-colors ml-2 ${scrolled ? 'text-slate-500 hover:text-indigo-600' : 'text-white/90 hover:text-white'}`}>登录</button></>
             )}
           </div>
         </div>
@@ -782,18 +808,28 @@ export default function Home() {
                      {/* 使用从后端获取的真实数据进行渲染 */}
                      {latestPosts.length > 0 ? (
                        latestPosts.map((post) => {
+                        // 判断头像类型：如果是 Base64 图片则显示图片，否则显示背景色
+                        const isBase64Avatar = post.avatar && post.avatar.startsWith('data:');
+                        const avatarColorClass = post.avatar && !post.avatar.startsWith('data:') ? post.avatar : 'bg-blue-500';
+                        
                         // 根据头像颜色设置悬浮颜色
-                        const hoverBgClass = post.avatar === 'bg-blue-500' ? 'hover:bg-blue-100' : 
-                                             post.avatar === 'bg-purple-500' ? 'hover:bg-purple-100' : 
-                                             post.avatar === 'bg-green-500' ? 'hover:bg-green-100' : 
+                        const hoverBgClass = avatarColorClass === 'bg-blue-500' ? 'hover:bg-blue-100' : 
+                                             avatarColorClass === 'bg-purple-500' ? 'hover:bg-purple-100' : 
+                                             avatarColorClass === 'bg-green-500' ? 'hover:bg-green-100' : 
                                              'hover:bg-orange-100';
-                        const titleHoverColor = post.avatar === 'bg-blue-500' ? 'group-hover:text-blue-600' : 
-                                                post.avatar === 'bg-purple-500' ? 'group-hover:text-purple-600' : 
-                                                post.avatar === 'bg-green-500' ? 'group-hover:text-green-600' : 
+                        const titleHoverColor = avatarColorClass === 'bg-blue-500' ? 'group-hover:text-blue-600' : 
+                                                avatarColorClass === 'bg-purple-500' ? 'group-hover:text-purple-600' : 
+                                                avatarColorClass === 'bg-green-500' ? 'group-hover:text-green-600' : 
                                                 'group-hover:text-orange-600';
                         return (
                         <div key={post.id} className={`flex gap-4 items-start p-4 rounded-xl cursor-pointer group transition-all duration-300 ${hoverBgClass}`}>
-                           <div className={`w-8 h-8 rounded-full ${post.avatar} text-white flex items-center justify-center font-bold text-xs group-hover:scale-110 transition-transform duration-300 flex-shrink-0`}>{post.letter}</div>
+                           <div className="w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs group-hover:scale-110 transition-transform duration-300 flex-shrink-0 overflow-hidden">
+                              {isBase64Avatar ? (
+                                 <img src={post.avatar} alt="用户头像" className="w-full h-full object-cover" />
+                              ) : (
+                                 <div className={`w-full h-full ${avatarColorClass} text-white flex items-center justify-center`}>{post.letter}</div>
+                              )}
+                           </div>
                            <div className="flex-1 min-w-0 group-hover:translate-x-1 transition-all duration-300">
                               <h4 className={`font-bold text-slate-800 text-sm mb-1 transition-colors ${titleHoverColor}`}>{post.title}</h4>
                               <p className="text-xs text-slate-500 mb-2 group-hover:text-slate-600 transition-colors line-clamp-2">{post.desc}</p>

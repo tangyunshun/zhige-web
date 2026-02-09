@@ -2,25 +2,33 @@
 
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
-
-// 模拟当前登录用户 (真实项目中这里会从 Session 获取 user.id)
-const MOCK_USER_ID = "user_demo_001";
+import { cookies } from "next/headers";
 
 export async function getUserProfile() {
   try {
+    // 从 cookies 获取用户 ID
+    const cookieStore = await cookies();
+    const userId = cookieStore.get("zhige_token")?.value;
+    
+    if (!userId) {
+      return { success: false, message: "用户未登录" };
+    }
+
     let user = await prisma.user.findUnique({
-      where: { id: MOCK_USER_ID },
+      where: { id: userId },
       include: { profile: true }
     });
 
-    // 如果用户不存在，初始化一个默认的
+    // 如果用户不存在，返回错误
     if (!user) {
-      user = await prisma.user.create({
+      return { success: false, message: "用户不存在" };
+    }
+    
+    // 如果用户存在但没有个人资料，创建一个默认的
+    if (!user.profile) {
+      const updatedUser = await prisma.user.update({
+        where: { id: userId },
         data: {
-          id: MOCK_USER_ID,
-          username: "demo_user",
-          password: "password123",
-          role: "USER",
           profile: {
             create: {
               nickname: "新用户_" + Math.floor(Math.random() * 100),
@@ -35,7 +43,9 @@ export async function getUserProfile() {
         },
         include: { profile: true }
       });
+      return { success: true, data: updatedUser.profile };
     }
+    
     return { success: true, data: user.profile };
   } catch (error) {
     console.error("❌ 获取资料失败:", error);
@@ -45,6 +55,14 @@ export async function getUserProfile() {
 
 export async function updateProfile(formData: FormData) {
   try {
+    // 从 cookies 获取用户 ID
+    const cookieStore = await cookies();
+    const userId = cookieStore.get("zhige_token")?.value;
+    
+    if (!userId) {
+      return { success: false, message: "用户未登录" };
+    }
+
     // 1. 获取所有表单数据
     const rawData = {
       nickname: formData.get("nickname") as string,
@@ -80,15 +98,14 @@ export async function updateProfile(formData: FormData) {
 
     // 3. 真实写入数据库
     await prisma.userProfile.upsert({
-      where: { userId: MOCK_USER_ID },
+      where: { userId: userId },
       update: { 
         ...rawData, 
         experience: newExp, 
-        level: newLevel,
-        updatedAt: new Date() 
+        level: newLevel
       },
       create: { 
-        userId: MOCK_USER_ID, 
+        userId: userId, 
         ...rawData, 
         experience: newExp, 
         level: newLevel 
@@ -101,6 +118,22 @@ export async function updateProfile(formData: FormData) {
     return { success: true, message: `保存成功！当前经验值 ${newExp}，等级 Lv.${newLevel}` };
   } catch (error) {
     console.error("❌ 更新资料失败:", error);
-    return { success: false, message: "保存失败，数据过长或数据库连接异常" };
+    
+    // 更详细的错误处理
+    if (error instanceof Error) {
+      console.error("错误详情:", error.message);
+      console.error("错误堆栈:", error.stack);
+      
+      // 根据错误类型返回更具体的错误信息
+      if (error.message.includes('connection') || error.message.includes('connect')) {
+        return { success: false, message: "保存失败，数据库连接异常，请检查数据库服务是否正常运行" };
+      } else if (error.message.includes('length') || error.message.includes('size')) {
+        return { success: false, message: "保存失败，数据过长，请尝试上传更小的头像图片" };
+      } else if (error.message.includes('column') || error.message.includes('field')) {
+        return { success: false, message: "保存失败，数据库字段错误，请联系管理员" };
+      }
+    }
+    
+    return { success: false, message: "保存失败，请稍后再试" };
   }
 }

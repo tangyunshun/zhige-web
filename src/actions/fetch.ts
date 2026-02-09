@@ -135,7 +135,7 @@ export async function getHomeData() {
             likes: p.likes,
             bookmarks: p.bookmarks || 0,
             time: "刚刚",
-            avatar: i % 2 === 0 ? "bg-blue-500" : "bg-purple-500",
+            avatar: p.author.profile?.avatar || (i % 2 === 0 ? "bg-blue-500" : "bg-purple-500"),
             letter: (p.author.profile?.nickname || "U").charAt(0)
         }));
     } catch (e) {

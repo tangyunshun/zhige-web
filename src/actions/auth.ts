@@ -3,6 +3,7 @@
 import { db } from "@/lib/db";
 import bcrypt from "bcryptjs";
 import { cookies } from "next/headers"; // 引入 cookies
+import { prisma } from "@/lib/prisma";
 
 // 定义返回类型
 interface AuthResult {
@@ -158,6 +159,13 @@ export async function loginAction(formData: FormData): Promise<AuthResult> {
     
     console.log('=== 登录尝试成功 ===');
 
+    // 获取用户的个人资料
+    const userWithProfile = await prisma.user.findUnique({
+      where: { id: user.id },
+      include: { profile: true }
+    });
+
+    console.log('登录查询 - 用户完整信息:', userWithProfile);
 
     // 🔥 修复点 1：必须 await cookies()
     const cookieStore = await cookies();
@@ -169,8 +177,11 @@ export async function loginAction(formData: FormData): Promise<AuthResult> {
       user: {
         id: user.id,
         username: user.username,
-        role: 'user',
+        role: user.role as 'user' | 'creator' | 'admin',
         token: user.id,
+        avatar: userWithProfile?.profile?.avatar,
+        nickname: userWithProfile?.profile?.nickname,
+        level: userWithProfile?.profile?.level
       }
     };
 

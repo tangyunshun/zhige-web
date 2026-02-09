@@ -108,6 +108,7 @@ export async function getMyAssets(
     }
 
     return { success: true, data, total: totalCount, totalCost, page, pageSize };
+
   } catch (error) {
     console.error("API Error:", error);
     return { success: false, message: "Error", data: [], total: 0, totalCost: 0 };
