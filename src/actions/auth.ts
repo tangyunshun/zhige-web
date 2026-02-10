@@ -169,7 +169,7 @@ export async function loginAction(formData: FormData): Promise<AuthResult> {
 
     // 🔥 修复点 1：必须 await cookies()
     const cookieStore = await cookies();
-    cookieStore.set("zhige_token", user.id, { httpOnly: true, maxAge: 60 * 60 * 24 });
+    cookieStore.set("zhige_token", user.id, { httpOnly: true, maxAge: 60 * 60 * 24, path: "/" });
 
     return { 
       success: true, 

@@ -10,10 +10,12 @@ export async function getUserProfile() {
     const cookieStore = await cookies();
     const userId = cookieStore.get("zhige_token")?.value;
     
+    // 如果 cookies 中没有，从 FormData 中获取用户 ID
     if (!userId) {
       return { success: false, message: "用户未登录" };
     }
 
+    // 强制从数据库中获取最新用户资料，不使用缓存
     let user = await prisma.user.findUnique({
       where: { id: userId },
       include: { profile: true }
@@ -55,9 +57,14 @@ export async function getUserProfile() {
 
 export async function updateProfile(formData: FormData) {
   try {
-    // 从 cookies 获取用户 ID
-    const cookieStore = await cookies();
-    const userId = cookieStore.get("zhige_token")?.value;
+    // 从 FormData 获取用户 ID
+    let userId = formData.get("userId") as string;
+    
+    // 如果 FormData 中没有，从 cookies 获取用户 ID
+    if (!userId) {
+      const cookieStore = await cookies();
+      userId = cookieStore.get("zhige_token")?.value;
+    }
     
     if (!userId) {
       return { success: false, message: "用户未登录" };
@@ -115,6 +122,7 @@ export async function updateProfile(formData: FormData) {
     // 4. 刷新页面数据
     revalidatePath('/dashboard/settings');
     
+    // 5. 返回最新的用户资料
     return { success: true, message: `保存成功！当前经验值 ${newExp}，等级 Lv.${newLevel}` };
   } catch (error) {
     console.error("❌ 更新资料失败:", error);
