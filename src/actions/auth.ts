@@ -20,16 +20,22 @@ interface AuthResult {
 // 1. 注册功能
 export async function registerAction(formData: FormData): Promise<AuthResult> {
   const username = formData.get("username") as string;
-  const email = formData.get("email") as string;
+  const account = formData.get("account") as string;
   const password = formData.get("password") as string;
+  const smsCode = formData.get("smsCode") as string;
+  const loginMode = formData.get("loginMode") as 'password' | 'sms';
   
   // 去除用户名中的空格
   const trimmedUsername = username.trim();
-  // 去除邮箱中的空格
-  const trimmedEmail = email ? email.trim() : null;
+  // 去除账号中的空格
+  const trimmedAccount = account ? account.trim() : null;
 
-  if (!username || !password) {
-    return { success: false, message: "用户名和密码不能为空" };
+  if (!username) {
+    return { success: false, message: "用户名不能为空" };
+  }
+
+  if (!account) {
+    return { success: false, message: "手机号或邮箱不能为空" };
   }
 
   // 用户名格式验证
@@ -37,15 +43,32 @@ export async function registerAction(formData: FormData): Promise<AuthResult> {
     return { success: false, message: "用户名长度应在3-20个字符之间" };
   }
 
-  // 密码格式验证
-  if (password.length < 6) {
-    return { success: false, message: "密码长度不能少于6位" };
+  // 验证登录方式
+  if (loginMode === 'sms') {
+    if (!smsCode) {
+      return { success: false, message: "请输入验证码" };
+    }
+    if (smsCode.length !== 6) {
+      return { success: false, message: "验证码格式错误" };
+    }
+    // 模拟验证码验证
+    if (smsCode !== '123456') {
+      return { success: false, message: "验证码错误" };
+    }
+  } else {
+    if (!password) {
+      return { success: false, message: "密码不能为空" };
+    }
+    if (password.length < 6) {
+      return { success: false, message: "密码长度不能少于6位" };
+    }
   }
 
   try {
     console.log('=== 注册尝试开始 ===');
     console.log('注册尝试 - 用户名:', trimmedUsername);
-    console.log('注册尝试 - 邮箱:', trimmedEmail);
+    console.log('注册尝试 - 账号:', trimmedAccount);
+    console.log('注册尝试 - 登录方式:', loginMode);
     
     // 检查用户名是否已存在
     const existingUser = await db.user.findUnique({
@@ -58,18 +81,44 @@ export async function registerAction(formData: FormData): Promise<AuthResult> {
       return { success: false, message: "用户名已存在" };
     }
 
-    // 加密密码
-    const hashedPassword = await bcrypt.hash(password, 10);
-    console.log('注册过程 - 密码加密完成');
+    // 准备用户数据
+    const userData: any = {
+      username: trimmedUsername,
+    };
+
+    // 如果是密码登录，加密密码
+    if (loginMode === 'password') {
+      const hashedPassword = await bcrypt.hash(password, 10);
+      console.log('注册过程 - 密码加密完成');
+      userData.password = hashedPassword;
+    } else {
+      // 验证码登录，设置默认密码
+      const hashedPassword = await bcrypt.hash('123456', 10);
+      userData.password = hashedPassword;
+    }
 
     // 创建用户
     const newUser = await db.user.create({
-      data: {
-        username: trimmedUsername,
-        password: hashedPassword,
-      },
+      data: userData,
     });
     console.log('注册成功 - 新用户ID:', newUser.id);
+
+    // 创建用户资料
+    const profileData: any = {
+      userId: newUser.id,
+    };
+
+    // 根据账号类型设置手机号或邮箱
+    if (/^\d{11}$/.test(trimmedAccount)) {
+      profileData.phone = trimmedAccount;
+    } else if (trimmedAccount.includes('@')) {
+      profileData.email = trimmedAccount;
+    }
+
+    await db.userProfile.create({
+      data: profileData,
+    });
+    console.log('注册成功 - 用户资料创建完成');
 
     console.log('=== 注册尝试成功 ===');
     return { success: true, message: "注册成功，请去登录" };
@@ -144,9 +193,12 @@ export async function loginAction(formData: FormData): Promise<AuthResult> {
     let user;
     if (trimmedInput.includes('@')) {
       console.log('登录尝试 - 通过邮箱查询');
-      user = await db.user.findUnique({
-        where: { username: trimmedInput },
+      // 邮箱在 UserProfile 表中，需要通过 findFirst 查询
+      const profile = await db.userProfile.findFirst({
+        where: { email: trimmedInput },
+        include: { user: true }
       });
+      user = profile?.user;
     } else if (/^\d{11}$/.test(trimmedInput)) {
       console.log('登录尝试 - 通过手机号查询');
       // 手机号在 UserProfile 表中，需要通过 findFirst 查询

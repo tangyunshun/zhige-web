@@ -5,7 +5,7 @@ import {
   User, Briefcase, Camera, Sparkles, Phone, Smartphone, Zap, 
   ArrowLeft, Check, Upload, Hash, LayoutGrid, ChevronDown, 
   Award, Crown, Palette, CheckCircle2, Save, Loader2, Mail, Wallet,
-  Info, X, ChevronRight, Trophy, Star
+  Info, X, ChevronRight, Trophy, Star, Search
 } from "lucide-react";
 import { getUserProfile, updateProfile } from "@/actions/profile";
 import { toast } from "sonner"; 
@@ -57,6 +57,7 @@ export default function SettingsPage() {
   const [completeness, setCompleteness] = useState(0);
   const [currentXP, setCurrentXP] = useState(0); 
   const [showLevelModal, setShowLevelModal] = useState(false);
+  const [showAvatarModal, setShowAvatarModal] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -392,6 +393,17 @@ export default function SettingsPage() {
       </div>
   );
 
+  const AvatarModal = () => (
+      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/80 backdrop-blur-sm animate-fade-in" onClick={() => setShowAvatarModal(false)}>
+          <div className="bg-white rounded-[1rem] p-4 shadow-2xl animate-zoom-in relative max-w-2xl w-full" onClick={e => e.stopPropagation()}>
+              <button onClick={() => setShowAvatarModal(false)} className="absolute top-4 right-4 p-2 hover:bg-slate-100 rounded-full text-slate-400 z-10"><X size={20}/></button>
+              <div className="flex items-center justify-center">
+                  <img src={avatarUrl} alt="放大头像" className="max-w-full max-h-[80vh] object-contain rounded-lg"/>
+              </div>
+          </div>
+      </div>
+  );
+
   if (loading) return <div className="h-screen flex items-center justify-center text-indigo-500"><Loader2 className="animate-spin" size={40}/></div>;
 
   return (
@@ -411,16 +423,16 @@ export default function SettingsPage() {
           <div className="lg:col-span-4 space-y-6">
               <div className="bg-white rounded-[2rem] p-8 border border-slate-100 shadow-sm flex flex-col items-center relative overflow-hidden">
                   <div className="absolute top-0 left-0 w-full h-24 bg-gradient-to-b from-slate-50 to-transparent"></div>
-                  <div className="relative w-32 h-32 mb-4 group cursor-pointer" onClick={() => fileInputRef.current?.click()}>
+                  <div className="relative w-32 h-32 mb-4 group cursor-pointer" onClick={() => setShowAvatarModal(true)}>
                       <img src={avatarUrl} alt="avatar" className={`w-full h-full rounded-full object-cover border-4 border-white shadow-xl group-hover:scale-105 transition-transform ${curLvl.lv >= 5 ? 'ring-2 ring-amber-400 ring-offset-2' : ''}`}/>
                       {curLvl.lv >= 5 && <div className="absolute -top-2 -right-2 bg-amber-500 text-white p-1.5 rounded-full border-2 border-white shadow-lg z-10 animate-bounce"><Crown size={14}/></div>}
-                      <div className="absolute bottom-0 right-0 bg-slate-900 text-white p-2 rounded-full border-2 border-white"><Camera size={14}/></div>
+                      <div className="absolute bottom-0 right-0 bg-slate-900 text-white p-2 rounded-full border-2 border-white" onClick={(e) => { e.stopPropagation(); fileInputRef.current?.click(); }}><Search size={14}/></div>
                       <input type="file" ref={fileInputRef} className="hidden" accept="image/*" onChange={handleFileChange} />
                   </div>
                   <h3 className="text-xl font-black text-slate-800">{profile?.nickname || '新用户'}</h3>
                   <div className="flex gap-2 mt-6 w-full">
                       <button type="button" onClick={() => setAvatarUrl(SYSTEM_AVATARS[Math.floor(Math.random()*SYSTEM_AVATARS.length)])} className="flex-1 py-2 bg-slate-50 hover:bg-slate-100 text-slate-600 text-xs font-bold rounded-xl transition-colors"><Palette size={14} className="inline mr-1"/> 随机</button>
-                      <button type="button" onClick={() => fileInputRef.current?.click()} className="flex-1 py-2 bg-slate-900 hover:bg-black text-white text-xs font-bold rounded-xl transition-colors"><Upload size={14} className="inline mr-1"/> 上传</button>
+                      <button type="button" onClick={() => fileInputRef.current?.click()} className="flex-1 py-2 bg-slate-900 hover:bg-black text-white text-xs font-bold rounded-xl transition-colors"><Upload size={14} className="inline mr-1"/> 上传图像</button>
                   </div>
               </div>
 
@@ -451,10 +463,11 @@ export default function SettingsPage() {
              <div className="space-y-1.5 mb-8"><label className="text-xs font-bold text-slate-500 ml-1">个人简介</label><textarea name="bio" value={profile?.bio || ''} onChange={handleInputChange} className="w-full p-4 bg-slate-50 border-none rounded-xl text-sm font-medium text-slate-700 focus:ring-2 focus:ring-indigo-100 transition-all h-24 resize-none placeholder:font-normal" placeholder="简单介绍一下自己..."/></div>
              <div className="space-y-1.5 mb-8"><label className="text-xs font-bold text-slate-500 ml-1">标签 (回车添加)</label><div className="flex flex-wrap gap-2 p-3 bg-slate-50 rounded-xl min-h-[50px]">{tags.map((t, i) => (<span key={i} className="px-2 py-1 bg-white border border-slate-200 text-indigo-600 text-xs font-bold rounded-lg flex items-center gap-1 shadow-sm">{t} <button type="button" onClick={() => setTags(tags.filter(x => x!==t))} className="hover:text-red-500">×</button></span>))}<input type="text" value={tagInput} onChange={e=>setTagInput(e.target.value)} onKeyDown={handleAddTag} className="flex-1 bg-transparent outline-none text-sm font-bold text-slate-700 min-w-[80px]" placeholder="输入标签..."/></div></div>
              <div className="border-t border-slate-100 pt-6"><label className="text-xs font-bold text-slate-400 uppercase mb-4 block">社交账号绑定 (提升账号安全分)</label><div className="grid grid-cols-2 md:grid-cols-4 gap-4">{[{ k: 'wechat', n: '微信', icon: '/icons/wechat.png', c: 'text-green-600', b: 'bg-green-50' }, { k: 'alipay', n: '支付宝', icon: '/icons/alipay.png', c: 'text-blue-600', b: 'bg-blue-50' }, { k: 'weibo', n: '微博', icon: '/icons/xinlang.png', c: 'text-red-600', b: 'bg-red-50' }, { k: 'qq', n: 'QQ', icon: '/icons/qq.png', c: 'text-sky-600', b: 'bg-sky-50' }].map((item) => { const isBound = socials[item.k as keyof typeof socials]; return (<div key={item.k} onClick={() => toggleSocial(item.k as keyof typeof socials)} className={`flex items-center gap-3 p-3 rounded-xl border cursor-pointer transition-all ${isBound ? 'border-indigo-200 bg-indigo-50/50' : 'border-slate-100 hover:border-slate-300'}`}><img src={item.icon} alt={item.n} className="w-8 h-8 rounded-lg"/><div className="flex flex-col"><span className="text-xs font-bold text-slate-700">{item.n}</span><span className={`text-[10px] ${isBound ? 'text-indigo-500' : 'text-slate-400'}`}>{isBound ? '已绑定' : '去绑定'}</span></div></div>)})}</div></div>
-             <div className="flex justify-end mt-10"><button disabled={saving} className="flex items-center gap-2 px-8 py-3.5 bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white rounded-2xl font-bold shadow-lg shadow-emerald-200 transition-all active:scale-95 disabled:opacity-70 disabled:cursor-not-allowed">{saving ? <Loader2 className="animate-spin" size={18}/> : <Save size={18}/>}{saving ? "正在保存..." : "保存所有更改"}</button></div>
+             <div className="flex justify-end mt-10"><button disabled={saving} className="flex items-center gap-2 px-8 py-3.5 bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white rounded-2xl font-bold shadow-lg shadow-emerald-200 transition-all active:scale-95 disabled:opacity-70 disabled:cursor-not-allowed">{saving ? <Loader2 className="animate-spin" size={18}/> : <Save size={18/>}{saving ? "正在保存..." : "保存所有更改"}</button></div>
           </div>
       </form>
       {showLevelModal && <LevelRulesModal />}
+      {showAvatarModal && <AvatarModal />}
     </div>
   );
 }

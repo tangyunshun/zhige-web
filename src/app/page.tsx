@@ -307,8 +307,18 @@ export default function Home() {
   const [error, setError] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loginMode, setLoginMode] = useState<'password' | 'sms'>('password');
+  const [registerLoginMode, setRegisterLoginMode] = useState<'password' | 'sms'>('password');
   const [smsCode, setSmsCode] = useState('');
+  const [registerSmsCode, setRegisterSmsCode] = useState('');
   const [countdown, setCountdown] = useState(0);
+  const [registerCountdown, setRegisterCountdown] = useState(0);
+  const [passwordStrength, setPasswordStrength] = useState<{strength: 'weak' | 'medium' | 'strong', message: string}>({strength: 'weak', message: ''});
+  const [validation, setValidation] = useState({
+    username: { valid: false, message: '' },
+    account: { valid: false, message: '' },
+    password: { valid: false, message: '' },
+    confirmPassword: { valid: false, message: '' }
+  });
 
   // --- 系统设置 ---
   const [systemSettings, setSystemSettings] = useState<SystemSettings>({
@@ -433,28 +443,94 @@ export default function Home() {
       action(); 
   };
 
-  // --- 交互: 表单处理 ---
+  // --- 交互: 表单处理 ---  
   const handleInputChange = (field: string, value: any) => {
     setFormData(prev => ({ ...prev, [field]: value }));
     setError('');
+
+    if (field === 'username') {
+      if (value.length < 3) {
+        setValidation(prev => ({ ...prev, username: { valid: false, message: '用户名至少3个字符' } }));
+      } else if (value.length > 20) {
+        setValidation(prev => ({ ...prev, username: { valid: false, message: '用户名最多20个字符' } }));
+      } else {
+        setValidation(prev => ({ ...prev, username: { valid: true, message: '' } }));
+      }
+    }
+
+    if (field === 'account') {
+      if (!value) {
+        setValidation(prev => ({ ...prev, account: { valid: false, message: '请输入用户名、手机号或邮箱' } }));
+      } else if (/^\d{11}$/.test(value)) {
+        setValidation(prev => ({ ...prev, account: { valid: true, message: '' } }));
+      } else if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
+        setValidation(prev => ({ ...prev, account: { valid: true, message: '' } }));
+      } else {
+        // 用户名验证：3-20个字符，支持字母、数字、下划线
+        if (value.length >= 3 && value.length <= 20 && /^[a-zA-Z0-9_]+$/.test(value)) {
+          setValidation(prev => ({ ...prev, account: { valid: true, message: '' } }));
+        } else {
+          setValidation(prev => ({ ...prev, account: { valid: false, message: '请输入有效的用户名、手机号或邮箱' } }));
+        }
+      }
+    }
+
+    if (field === 'password') {
+      if (value.length < 6) {
+        setValidation(prev => ({ ...prev, password: { valid: false, message: '密码至少6位' } }));
+        setPasswordStrength({ strength: 'weak', message: '密码强度：弱' });
+      } else if (value.length < 8) {
+        setValidation(prev => ({ ...prev, password: { valid: true, message: '' } }));
+        setPasswordStrength({ strength: 'medium', message: '密码强度：中' });
+      } else if (/[A-Z]/.test(value) && /[0-9]/.test(value) && /[^A-Za-z0-9]/.test(value)) {
+        setValidation(prev => ({ ...prev, password: { valid: true, message: '' } }));
+        setPasswordStrength({ strength: 'strong', message: '密码强度：强' });
+      } else {
+        setValidation(prev => ({ ...prev, password: { valid: true, message: '' } }));
+        setPasswordStrength({ strength: 'medium', message: '密码强度：中' });
+      }
+    }
+
+    if (field === 'confirmPassword') {
+      if (!value) {
+        setValidation(prev => ({ ...prev, confirmPassword: { valid: false, message: '请确认密码' } }));
+      } else if (value !== formData.password) {
+        setValidation(prev => ({ ...prev, confirmPassword: { valid: false, message: '两次密码不一致' } }));
+      } else {
+        setValidation(prev => ({ ...prev, confirmPassword: { valid: true, message: '' } }));
+      }
+    }
   };
 
-  // --- 1. 登录/注册核心逻辑 (整合版) ---
+  // --- 1. 登录/注册核心逻辑 (整合版) ---  
   const handleSendSms = async () => {
     if (!formData.account || !/^\d{11}$/.test(formData.account)) {
       return setError('请输入有效的手机号');
     }
     
-    setCountdown(60);
-    const timer = setInterval(() => {
-      setCountdown(prev => {
-        if (prev <= 1) {
-          clearInterval(timer);
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
+    if (authType === 'login') {
+      setCountdown(60);
+      const timer = setInterval(() => {
+        setCountdown(prev => {
+          if (prev <= 1) {
+            clearInterval(timer);
+            return 0;
+          }
+          return prev - 1;
+        });
+      }, 1000);
+    } else {
+      setRegisterCountdown(60);
+      const timer = setInterval(() => {
+        setRegisterCountdown(prev => {
+          if (prev <= 1) {
+            clearInterval(timer);
+            return 0;
+          }
+          return prev - 1;
+        });
+      }, 1000);
+    }
     
     // 模拟发送验证码
     toast.info('验证码已发送，测试验证码：123456');
@@ -465,19 +541,34 @@ export default function Home() {
     
     if (authType === 'login' && !formData.account) return setError('请输入账号');
     
-    // 验证码登录验证
-    if (loginMode === 'sms' && authType === 'login' && /^\d{11}$/.test(formData.account)) {
-      if (!smsCode) return setError('请输入验证码');
-      if (smsCode.length !== 6) return setError('验证码格式错误');
+    // 登录验证
+    if (authType === 'login') {
+      // 验证码登录验证
+      if (loginMode === 'sms' && /^\d{11}$/.test(formData.account)) {
+        if (!smsCode) return setError('请输入验证码');
+        if (smsCode.length !== 6) return setError('验证码格式错误');
+      } else {
+        // 密码登录验证
+        if (!formData.password) return setError('请输入密码');
+      }
     } else {
-      // 密码登录验证
-      if (!formData.password) return setError('请输入密码');
-    }
-    
-    if (authType === 'register') {
-       if (!formData.username) return setError('请输入用户名');
-       if (formData.password !== formData.confirmPassword) return setError('两次密码不一致');
-       if (!formData.agreement) return setError('请阅读并同意用户协议');
+      // 注册验证
+      if (!formData.username) return setError('请输入用户名');
+      if (!formData.account) return setError('请输入手机号或邮箱');
+      
+      // 验证码注册验证
+      if (registerLoginMode === 'sms' && /^\d{11}$/.test(formData.account)) {
+        if (!registerSmsCode) return setError('请输入验证码');
+        if (registerSmsCode.length !== 6) return setError('验证码格式错误');
+      } else {
+        // 密码注册验证
+        if (!formData.password) return setError('请输入密码');
+        if (formData.password.length < 6) return setError('密码长度不能少于6位');
+        if (!formData.confirmPassword) return setError('请确认密码');
+        if (formData.password !== formData.confirmPassword) return setError('两次密码不一致');
+      }
+      
+      if (!formData.agreement) return setError('请阅读并同意用户协议');
     }
 
     setIsLoading(true);
@@ -486,17 +577,29 @@ export default function Home() {
       const authFormData = new FormData();
       if (authType === 'register') {
         authFormData.append('username', formData.username);
+        authFormData.append('account', formData.account);
       } else {
         authFormData.append('username', formData.account);
       }
       
       // 验证码登录或密码登录
-      if (loginMode === 'sms' && authType === 'login' && /^\d{11}$/.test(formData.account)) {
-        authFormData.append('smsCode', smsCode);
-        authFormData.append('loginMode', 'sms');
+      if (authType === 'login') {
+        if (loginMode === 'sms' && /^\d{11}$/.test(formData.account)) {
+          authFormData.append('smsCode', smsCode);
+          authFormData.append('loginMode', 'sms');
+        } else {
+          authFormData.append('password', formData.password);
+          authFormData.append('loginMode', 'password');
+        }
       } else {
-        authFormData.append('password', formData.password);
-        authFormData.append('loginMode', 'password');
+        // 注册
+        if (registerLoginMode === 'sms' && /^\d{11}$/.test(formData.account)) {
+          authFormData.append('smsCode', registerSmsCode);
+          authFormData.append('loginMode', 'sms');
+        } else {
+          authFormData.append('password', formData.password);
+          authFormData.append('loginMode', 'password');
+        }
       }
 
       let result;
@@ -1024,7 +1127,7 @@ export default function Home() {
       {/* ================= 10. 登录/注册/完善信息 核心弹窗 (UI紧凑版) ================= */}
       {isLoginOpen && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fade-in" onClick={() => setIsLoginOpen(false)}>
-          <div className="bg-white rounded-[1.5rem] p-5 w-full max-w-[340px] text-center shadow-2xl relative animate-zoom-in" onClick={e => e.stopPropagation()}>
+          <div className="bg-white rounded-[1.5rem] p-4 w-full max-w-[300px] text-center shadow-2xl relative animate-zoom-in" onClick={e => e.stopPropagation()}>
              <div className="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-indigo-500 to-purple-500"></div>
              <button onClick={() => setIsLoginOpen(false)} className="absolute top-4 right-4 text-slate-400 hover:text-slate-800 p-1 rounded-full bg-slate-50 hover:bg-slate-100"><X size={18}/></button>
              
@@ -1039,48 +1142,60 @@ export default function Home() {
                    {loginMethod === 'form' && (
                      <div className="animate-fade-in">
                         <div className="space-y-2">
+                           {/* 用户名输入 */}
                            {authType === 'register' && (
-                             <div className="relative">
-                                 <User className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16}/>
-                                 <input type="text" placeholder="用户名" value={formData.username} onChange={e => handleInputChange('username', e.target.value)} className="w-full h-10 pl-9 bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-100 focus:border-indigo-500 outline-none transition-all font-bold text-slate-800 placeholder:font-medium text-xs" />
+                             <div>
+                               <div className="relative">
+                                   <User className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16}/>
+                                   <input type="text" placeholder="用户名" value={formData.username} onChange={e => handleInputChange('username', e.target.value)} className="w-full h-9 pl-9 bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-100 focus:border-indigo-500 outline-none transition-all font-bold text-slate-800 placeholder:font-medium text-xs" />
+                               </div>
+                               {formData.username && validation.username.message && (
+                                 <div className="text-red-500 text-[10px] flex items-center justify-center gap-1 bg-red-50 p-1 rounded mt-1">
+                                   <AlertCircle size={10}/> {validation.username.message}
+                                 </div>
+                               )}
                              </div>
                            )}
+                            
+                           {/* 账号输入（手机号/邮箱） */}
                            <div className="relative">
-                               <User className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16}/>
-                               <input type="text" placeholder="用户名 / 手机号 / 邮箱" value={formData.account} onChange={e => handleInputChange('account', e.target.value)} className="w-full h-10 pl-9 bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-100 focus:border-indigo-500 outline-none transition-all font-bold text-slate-800 placeholder:font-medium text-xs" />
+                             <User className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={14}/>
+                             <input type="text" placeholder={authType === 'login' ? "用户名 / 手机号 / 邮箱" : "手机号 / 邮箱"} value={formData.account} onChange={e => handleInputChange('account', e.target.value)} className="w-full h-9 pl-9 bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-100 focus:border-indigo-500 outline-none transition-all font-bold text-slate-800 placeholder:font-medium text-xs" />
                            </div>
+                           {formData.account && validation.account.message && (
+                             <div className="text-red-500 text-[10px] flex items-center justify-center gap-1 bg-red-50 p-1 rounded mt-1">
+                               <AlertCircle size={10}/> {validation.account.message}
+                             </div>
+                           )}
                            
-                           {/* 密码/验证码切换 */}
-                           {/^\d{11}$/.test(formData.account) && authType === 'login' && (
+                           {/* 密码/验证码切换 - 只在登录页面显示 */}
+                           {authType === 'login' && /^\d{11}$/.test(formData.account) && (
                              <div className="flex justify-end mb-2">
                                <button 
                                  onClick={() => setLoginMode(loginMode === 'password' ? 'sms' : 'password')}
                                  className="text-xs text-indigo-600 font-medium hover:text-indigo-700 transition-colors"
                                >
-                                 {loginMode === 'password' ? '使用验证码登录' : '使用密码登录'}
+                                 {loginMode === 'password' ? '使用验证码' : '使用密码'}
                                </button>
                              </div>
                            )}
                            
-                           {/* 密码输入 */}
-                           {loginMode === 'password' && (
+                           {/* 登录页面的验证码输入 - 只在输入手机号且选择验证码模式时显示 */}
+                           {authType === 'login' && /^\d{11}$/.test(formData.account) && loginMode === 'sms' && (
                              <div className="relative">
-                               <Lock className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16}/>
-                               <input type={showPassword ? "text" : "password"} placeholder="密码" value={formData.password} onChange={e => handleInputChange('password', e.target.value)} className="w-full h-10 pl-9 pr-9 bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-100 focus:border-indigo-500 outline-none transition-all font-bold text-slate-800 placeholder:font-medium text-xs" />
-                               <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">{showPassword ? <EyeOff size={14}/> : <Eye size={14}/>}</button>
-                             </div>
-                           )}
-                           
-                           {/* 验证码输入 */}
-                           {loginMode === 'sms' && authType === 'login' && /^\d{11}$/.test(formData.account) && (
-                             <div className="relative">
-                               <MessageSquare className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16}/>
-                               <div className="flex gap-2">
-                                 <input type="text" placeholder="验证码" value={smsCode} onChange={e => setSmsCode(e.target.value)} className="flex-1 h-10 pl-9 bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-100 focus:border-indigo-500 outline-none transition-all font-bold text-slate-800 placeholder:font-medium text-xs" />
+                               <MessageSquare className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={14}/>
+                               <div className="flex gap-1">
+                                 <input 
+                                   type="text" 
+                                   placeholder="验证码" 
+                                   value={smsCode} 
+                                   onChange={e => setSmsCode(e.target.value)} 
+                                   className="flex-1 h-9 pl-8 bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-100 focus:border-indigo-500 outline-none transition-all font-bold text-slate-800 placeholder:font-medium text-xs"
+                                 />
                                  <button 
                                    onClick={() => handleSendSms()}
                                    disabled={countdown > 0}
-                                   className="whitespace-nowrap px-4 h-10 bg-indigo-50 hover:bg-indigo-100 text-indigo-600 rounded-lg font-medium text-xs transition-all disabled:bg-slate-100 disabled:text-slate-400"
+                                   className="whitespace-nowrap px-1.5 h-9 bg-indigo-50 hover:bg-indigo-100 text-indigo-600 rounded-lg font-medium text-[10px] transition-all disabled:bg-slate-100 disabled:text-slate-400"
                                  >
                                    {countdown > 0 ? `${countdown}s后重发` : '获取验证码'}
                                  </button>
@@ -1088,18 +1203,70 @@ export default function Home() {
                              </div>
                            )}
                            
-                           {/* 非手机号登录时只显示密码输入 */}
-                           {!(/^\d{11}$/.test(formData.account)) && authType === 'login' && loginMode === 'sms' && (
+                           {/* 密码输入 - 登录页面只在非手机号或密码模式下显示 */}
+                           {authType === 'login' && (!/^\d{11}$/.test(formData.account) || loginMode === 'password') && (
                              <div className="relative">
-                               <Lock className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16}/>
-                               <input type={showPassword ? "text" : "password"} placeholder="密码" value={formData.password} onChange={e => handleInputChange('password', e.target.value)} className="w-full h-10 pl-9 pr-9 bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-100 focus:border-indigo-500 outline-none transition-all font-bold text-slate-800 placeholder:font-medium text-xs" />
+                               <Lock className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={14}/>
+                               <input type={showPassword ? "text" : "password"} placeholder="密码" value={formData.password} onChange={e => handleInputChange('password', e.target.value)} className="w-full h-9 pl-9 pr-9 bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-100 focus:border-indigo-500 outline-none transition-all font-bold text-slate-800 placeholder:font-medium text-xs" />
                                <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">{showPassword ? <EyeOff size={14}/> : <Eye size={14}/>}</button>
                              </div>
                            )}
+                           
+                           {/* 注册页面的验证码输入 - 只在输入手机号时显示 */}
+                           {authType === 'register' && /^\d{11}$/.test(formData.account) && (
+                             <div className="relative">
+                               <MessageSquare className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={14}/>
+                               <div className="flex gap-1">
+                                 <input 
+                                   type="text" 
+                                   placeholder="验证码" 
+                                   value={registerSmsCode} 
+                                   onChange={e => setRegisterSmsCode(e.target.value)} 
+                                   className="flex-1 h-9 pl-8 bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-100 focus:border-indigo-500 outline-none transition-all font-bold text-slate-800 placeholder:font-medium text-xs"
+                                 />
+                                 <button 
+                                   onClick={() => handleSendSms()}
+                                   disabled={registerCountdown > 0}
+                                   className="whitespace-nowrap px-1.5 h-9 bg-indigo-50 hover:bg-indigo-100 text-indigo-600 rounded-lg font-medium text-[10px] transition-all disabled:bg-slate-100 disabled:text-slate-400"
+                                 >
+                                   {registerCountdown > 0 ? `${registerCountdown}s后重发` : '获取验证码'}
+                                 </button>
+                               </div>
+                             </div>
+                           )}
+                           
+                           {/* 密码输入 - 注册页面总是显示 */}
                            {authType === 'register' && (
                              <div className="relative">
-                                 <CheckCircle2 className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16}/>
-                                 <input type="password" placeholder="确认密码" value={formData.confirmPassword} onChange={e => handleInputChange('confirmPassword', e.target.value)} className="w-full h-10 pl-9 bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-100 focus:border-indigo-500 outline-none transition-all font-bold text-slate-800 placeholder:font-medium text-xs" />
+                               <Lock className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={14}/>
+                               <input type={showPassword ? "text" : "password"} placeholder="密码" value={formData.password} onChange={e => handleInputChange('password', e.target.value)} className="w-full h-9 pl-9 pr-9 bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-100 focus:border-indigo-500 outline-none transition-all font-bold text-slate-800 placeholder:font-medium text-xs" />
+                               <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">{showPassword ? <EyeOff size={14}/> : <Eye size={14}/>}</button>
+                             </div>
+                           )}
+                            
+                           {/* 密码强度检测 */}
+                           {authType === 'register' && formData.password && (
+                             <div className={`text-[10px] text-left px-1 ${
+                               passwordStrength.strength === 'weak' ? 'text-red-500' : 
+                               passwordStrength.strength === 'medium' ? 'text-yellow-500' : 'text-green-500'
+                             }`}>
+                               {passwordStrength.message}
+                             </div>
+                           )}
+                           
+                           {/* 非手机号登录时只显示密码输入 */}
+                           {!(/^\d{11}$/.test(formData.account)) && authType === 'login' && loginMode === 'sms' && (
+                             <div className="relative">
+                               <Lock className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={14}/>
+                               <input type={showPassword ? "text" : "password"} placeholder="密码" value={formData.password} onChange={e => handleInputChange('password', e.target.value)} className="w-full h-9 pl-9 pr-9 bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-100 focus:border-indigo-500 outline-none transition-all font-bold text-slate-800 placeholder:font-medium text-xs" />
+                               <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">{showPassword ? <EyeOff size={14}/> : <Eye size={14}/>}</button>
+                             </div>
+                           )}
+                           {/* 确认密码 */}
+                           {authType === 'register' && registerLoginMode === 'password' && (
+                             <div className="relative">
+                                 <Lock className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={14}/>
+                                 <input type={showPassword ? "text" : "password"} placeholder="确认密码" value={formData.confirmPassword} onChange={e => handleInputChange('confirmPassword', e.target.value)} className="w-full h-9 pl-9 bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-100 focus:border-indigo-500 outline-none transition-all font-bold text-slate-800 placeholder:font-medium text-xs" />
                              </div>
                            )}
 
@@ -1120,8 +1287,8 @@ export default function Home() {
                            )}
 
                            {error && <div className="text-red-500 text-[10px] flex items-center justify-center gap-1 bg-red-50 p-1.5 rounded"><AlertCircle size={10}/> {error}</div>}
-                           
-                           <button onClick={handleAuthSubmit} disabled={isLoading} className="w-full h-10 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-bold shadow-lg mt-1 text-sm transition-all active:scale-95">{isLoading ? '处理中...' : (authType === 'login' ? '立即登录' : '注册账号')}</button>
+                            
+                           <button onClick={handleAuthSubmit} disabled={isLoading} className="w-full h-9 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-bold shadow-lg mt-1 text-sm transition-all active:scale-95">{isLoading ? '处理中...' : (authType === 'login' ? (loginMode === 'sms' ? '验证码登录' : '立即登录') : (registerLoginMode === 'sms' ? '验证码注册' : '注册账号'))}</button>
                         </div>
 
                         <div className="my-3 flex items-center gap-3"><div className="h-[1px] bg-slate-100 flex-1"></div><span className="text-[10px] text-slate-400 font-bold">{authType === 'login' ? '快捷登录' : '快捷注册'}</span><div className="h-[1px] bg-slate-100 flex-1"></div></div>
@@ -1239,14 +1406,14 @@ export default function Home() {
       {/* ================= 12. 模拟弹窗 (上传 & 求资源) ================= */}
       {isUploadOpen && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fade-in" onClick={() => setIsUploadOpen(false)}>
-           <div className="bg-white rounded-2xl w-full max-w-md p-8 relative animate-zoom-in" onClick={e => e.stopPropagation()}>
+           <div className="bg-white rounded-2xl w-full max-w-[360px] p-6 relative animate-zoom-in" onClick={e => e.stopPropagation()}>
               <button onClick={() => setIsUploadOpen(false)} className="absolute top-4 right-4 text-slate-400 hover:text-slate-800"><X size={20}/></button>
-              <div className="text-center mb-8">
-                 <div className="w-16 h-16 bg-blue-50 text-blue-600 rounded-full flex items-center justify-center mx-auto mb-4"><UploadCloud size={32} /></div>
-                 <h2 className="text-2xl font-black text-slate-800 mb-2">上传资源</h2>
-                 <p className="text-slate-500 text-sm">上传您的首个资源，即刻解锁<span className="text-indigo-600 font-bold">「创作中心」</span>权限！</p>
+              <div className="text-center mb-6">
+                 <div className="w-12 h-12 bg-blue-50 text-blue-600 rounded-full flex items-center justify-center mx-auto mb-3"><UploadCloud size={24} /></div>
+                 <h2 className="text-xl font-black text-slate-800 mb-2">上传资源</h2>
+                 <p className="text-slate-500 text-xs">上传您的首个资源，即刻解锁<span className="text-indigo-600 font-bold">「创作中心」</span>权限！</p>
               </div>
-              <div className="border-2 border-dashed border-slate-300 rounded-2xl p-10 text-center hover:bg-slate-50 transition-colors cursor-pointer group" onClick={handleMockUpload}>
+              <div className="border-2 border-dashed border-slate-300 rounded-2xl p-6 text-center hover:bg-slate-50 transition-colors cursor-pointer group" onClick={handleMockUpload}>
                  {uploadProgress > 0 ? (
                     <div className="space-y-3">
                        <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden"><div className="h-full bg-blue-600 transition-all duration-300" style={{ width: `${uploadProgress}%` }}></div></div>
@@ -1254,8 +1421,8 @@ export default function Home() {
                     </div>
                  ) : (
                     <>
-                       <UploadCloud size={40} className="mx-auto text-slate-300 group-hover:text-blue-500 transition-colors mb-3" />
-                       <p className="font-bold text-slate-700">点击选择文件</p>
+                       <UploadCloud size={32} className="mx-auto text-slate-300 group-hover:text-blue-500 transition-colors mb-2" />
+                       <p className="font-bold text-slate-700 text-sm">点击选择文件</p>
                        <p className="text-xs text-slate-400 mt-1">支持 PDF, PPT, Word (Max 50MB)</p>
                     </>
                  )}
@@ -1266,18 +1433,18 @@ export default function Home() {
 
       {isRequestOpen && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fade-in" onClick={() => setIsRequestOpen(false)}>
-           <div className="bg-white rounded-2xl w-full max-w-md p-8 relative animate-zoom-in" onClick={e => e.stopPropagation()}>
+           <div className="bg-white rounded-2xl w-full max-w-[360px] p-6 relative animate-zoom-in" onClick={e => e.stopPropagation()}>
               <button onClick={() => setIsRequestOpen(false)} className="absolute top-4 right-4 text-slate-400 hover:text-slate-800"><X size={20}/></button>
-              <div className="text-center mb-6">
-                 <div className="w-12 h-12 bg-orange-50 text-orange-600 rounded-full flex items-center justify-center mx-auto mb-3"><FileQuestion size={24} /></div>
-                 <h2 className="text-xl font-black text-slate-800">发布求资源需求</h2>
+              <div className="text-center mb-5">
+                 <div className="w-10 h-10 bg-orange-50 text-orange-600 rounded-full flex items-center justify-center mx-auto mb-2"><FileQuestion size={20} /></div>
+                 <h2 className="text-lg font-black text-slate-800">发布求资源需求</h2>
                  <p className="text-slate-500 text-xs">找不到想要的？让万能的网友来帮你！</p>
               </div>
-              <div className="space-y-4">
-                 <div className="space-y-1"><label className="text-xs font-bold text-slate-700">需求标题</label><input type="text" placeholder="例如：2026年一级建造师考试真题..." className="w-full h-10 px-3 bg-slate-50 border border-slate-200 rounded-lg text-sm outline-none focus:border-orange-500 focus:bg-white transition-all" /></div>
-                 <div className="space-y-1"><label className="text-xs font-bold text-slate-700">详细描述</label><textarea placeholder="请详细描述您需要的资源类型、格式等要求..." className="w-full h-24 p-3 bg-slate-50 border border-slate-200 rounded-lg text-sm outline-none focus:border-orange-500 focus:bg-white transition-all resize-none"></textarea></div>
-                 <div className="space-y-1"><label className="text-xs font-bold text-slate-700">悬赏积分 (选填)</label><div className="flex gap-2">{[0, 10, 20, 50].map(score => (<button key={score} className="flex-1 py-2 rounded-lg border border-slate-200 text-xs font-bold text-slate-600 hover:border-orange-500 hover:text-orange-600 hover:bg-orange-50 transition-all">{score === 0 ? '无悬赏' : `${score} 积分`}</button>))}</div></div>
-                 <button onClick={handleRequestSubmit} disabled={isLoading} className="w-full h-10 bg-orange-600 hover:bg-orange-700 text-white rounded-lg font-bold shadow-lg shadow-orange-200 mt-2 text-sm transition-all">{isLoading ? '提交中...' : '立即发布'}</button>
+              <div className="space-y-3">
+                 <div className="space-y-1"><label className="text-xs font-bold text-slate-700">需求标题</label><input type="text" placeholder="例如：2026年一级建造师考试真题..." className="w-full h-9 px-3 bg-slate-50 border border-slate-200 rounded-lg text-sm outline-none focus:border-orange-500 focus:bg-white transition-all" /></div>
+                 <div className="space-y-1"><label className="text-xs font-bold text-slate-700">详细描述</label><textarea placeholder="请详细描述您需要的资源类型、格式等要求..." className="w-full h-20 p-3 bg-slate-50 border border-slate-200 rounded-lg text-sm outline-none focus:border-orange-500 focus:bg-white transition-all resize-none"></textarea></div>
+                 <div className="space-y-1"><label className="text-xs font-bold text-slate-700">悬赏积分 (选填)</label><div className="flex gap-2">{[0, 10, 20, 50].map(score => (<button key={score} className="flex-1 py-1.5 rounded-lg border border-slate-200 text-xs font-bold text-slate-600 hover:border-orange-500 hover:text-orange-600 hover:bg-orange-50 transition-all">{score === 0 ? '无悬赏' : `${score} 积分`}</button>))}</div></div>
+                 <button onClick={handleRequestSubmit} disabled={isLoading} className="w-full h-9 bg-orange-600 hover:bg-orange-700 text-white rounded-lg font-bold shadow-lg shadow-orange-200 mt-2 text-sm transition-all">{isLoading ? '提交中...' : '立即发布'}</button>
               </div>
            </div>
         </div>
