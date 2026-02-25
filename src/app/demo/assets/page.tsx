@@ -48,7 +48,8 @@ export default function MyAssetsPage() {
   });
   
   const [currentPage, setCurrentPage] = useState(1);
-  const pageSize = 9;
+  const [pageSize, setPageSize] = useState(9);
+  const [goPage, setGoPage] = useState("");
 
   const [previewItem, setPreviewItem] = useState<any>(null);
   const [activeMenuId, setActiveMenuId] = useState<string | null>(null);
@@ -170,6 +171,21 @@ export default function MyAssetsPage() {
   }, []);
 
   const totalPages = Math.ceil(total / pageSize);
+  // 生成页码数组
+  const generatePageNumbers = () => {
+    const pages = [];
+    const showPages = 5; // 最多显示5个页码
+    let start = Math.max(1, currentPage - Math.floor(showPages / 2));
+    let end = Math.min(totalPages, start + showPages - 1);
+    if (end - start < showPages - 1) {
+      start = Math.max(1, end - showPages + 1);
+    }
+    for (let i = start; i <= end; i++) {
+      pages.push(i);
+    }
+    return pages;
+  };
+  const pageNumbers = generatePageNumbers();
 
   const getTabColor = (tabId: string, isActive: boolean) => {
       if (!isActive) return 'bg-white text-slate-500 hover:bg-slate-50';
@@ -478,30 +494,79 @@ export default function MyAssetsPage() {
                 
                 {/* 分页器 */}
                 {totalPages > 1 && (
-                    <div className="mt-12 flex flex-col md:flex-row justify-center items-center gap-4 pb-10">
-                        <div className="flex gap-2">
-                            <button onClick={() => setCurrentPage(p => Math.max(1, p - 1))} disabled={currentPage === 1} className="w-10 h-10 flex items-center justify-center rounded-xl bg-white border border-slate-200 hover:bg-slate-50 disabled:opacity-50 transition-all text-slate-600 shadow-sm"><ChevronLeft size={18}/></button>
-                            <span className="text-sm font-black text-slate-600 bg-white px-6 py-2.5 rounded-xl border border-slate-200 shadow-sm flex items-center">
-                                第 <span className="text-orange-500 text-lg mx-1">{currentPage}</span> / {totalPages} 页
-                            </span>
-                            <button onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages} className="w-10 h-10 flex items-center justify-center rounded-xl bg-white border border-slate-200 hover:bg-slate-50 disabled:opacity-50 transition-all text-slate-600 shadow-sm"><ChevronRight size={18}/></button>
+                    <div className="mt-12 flex flex-wrap justify-center items-center gap-4 pb-10">
+                        <div className="flex items-center gap-3 text-xs font-bold text-slate-500">
+                          <span>共 {total} 条</span>
+                          <select 
+                            value={pageSize} 
+                            onChange={(e) => { setPageSize(Number(e.target.value)); setCurrentPage(1); }}
+                            className="px-3 py-2 bg-white border border-slate-200 rounded-lg outline-none focus:border-orange-500 text-sm font-bold"
+                          >
+                            <option value={9}>9条/页</option>
+                            <option value={18}>18条/页</option>
+                            <option value={36}>36条/页</option>
+                            <option value={72}>72条/页</option>
+                          </select>
                         </div>
                         
                         <div className="flex items-center gap-2">
-                            <span className="text-xs font-bold text-slate-400">跳至</span>
-                            <input 
-                                type="number" 
-                                min={1} 
-                                max={totalPages}
-                                className="w-12 h-10 rounded-xl border border-slate-200 text-center text-sm font-bold outline-none focus:border-orange-400"
-                                onKeyDown={(e: any) => {
-                                    if (e.key === 'Enter') {
-                                        const p = parseInt(e.target.value);
-                                        if (p >= 1 && p <= totalPages) setCurrentPage(p);
-                                    }
-                                }}
-                            />
-                            <span className="text-xs font-bold text-slate-400">页</span>
+                          <button onClick={() => setCurrentPage(p => Math.max(1, p - 1))} disabled={currentPage === 1} className="w-10 h-10 flex items-center justify-center rounded-lg bg-white border border-slate-200 text-slate-500 hover:text-orange-600 hover:border-orange-300 disabled:opacity-50 transition-all"><ChevronLeft size={16}/></button>
+                          
+                          {pageNumbers.map((p) => (
+                            <button 
+                              key={p} 
+                              onClick={() => setCurrentPage(p)} 
+                              className={`w-10 h-10 flex items-center justify-center rounded-lg border font-bold transition-all ${
+                                currentPage === p 
+                                  ? 'bg-orange-500 text-white border-orange-500' 
+                                  : 'bg-white text-slate-600 border-slate-200 hover:border-orange-300 hover:text-orange-600'
+                              }`}
+                            >
+                              {p}
+                            </button>
+                          ))}
+                          
+                          {totalPages > 6 && currentPage < totalPages - 2 && (
+                            <span className="w-10 h-10 flex items-center justify-center text-slate-500 font-bold">...</span>
+                          )}
+                          
+                          {totalPages > 6 && currentPage < totalPages - 1 && (
+                            <button 
+                              onClick={() => setCurrentPage(totalPages)} 
+                              className={`w-10 h-10 flex items-center justify-center rounded-lg border font-bold transition-all ${
+                                currentPage === totalPages 
+                                  ? 'bg-orange-500 text-white border-orange-500' 
+                                  : 'bg-white text-slate-600 border-slate-200 hover:border-orange-300 hover:text-orange-600'
+                              }`}
+                            >
+                              {totalPages}
+                            </button>
+                          )}
+                          
+                          <button onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages} className="w-10 h-10 flex items-center justify-center rounded-lg bg-white border border-slate-200 text-slate-500 hover:text-orange-600 hover:border-orange-300 disabled:opacity-50 transition-all"><ChevronRight size={16}/></button>
+                        </div>
+                        
+                        <div className="flex items-center gap-2 text-xs font-bold text-slate-500">
+                          <span>前往</span>
+                          <input 
+                            type="number" 
+                            min={1} 
+                            max={totalPages}
+                            value={goPage}
+                            onChange={(e) => setGoPage(e.target.value)}
+                            onKeyDown={(e: any) => {
+                              if (e.key === 'Enter') {
+                                const p = parseInt(e.target.value);
+                                if (p >= 1 && p <= totalPages) {
+                                  setCurrentPage(p);
+                                  setGoPage("");
+                                }
+                              }
+                            }}
+                            className="w-16 h-10 rounded-lg border border-slate-200 text-center text-sm font-bold outline-none focus:border-orange-500"
+                            placeholder="页码"
+                          />
+                          <span>页</span>
                         </div>
                     </div>
                 )}

@@ -89,6 +89,8 @@ export default function FinancePage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [filterType, setFilterType] = useState<'ALL' | TransactionType>('ALL');
   const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(6);
+  const [goPage, setGoPage] = useState("");
 
   const [isTopUpOpen, setIsTopUpOpen] = useState(false);
   const [isWithdrawOpen, setIsWithdrawOpen] = useState(false);
@@ -126,8 +128,24 @@ export default function FinancePage() {
     const matchType = filterType === 'ALL' || t.type === filterType;
     return matchSearch && matchType;
   });
-  const totalPages = Math.ceil(filteredData.length / PAGE_SIZE);
-  const currentData = filteredData.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+  const totalRecords = filteredData.length;
+  const totalPages = Math.ceil(totalRecords / pageSize);
+  const currentData = filteredData.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+  // 生成页码数组
+  const generatePageNumbers = () => {
+    const pages = [];
+    const showPages = 5; // 最多显示5个页码
+    let start = Math.max(1, currentPage - Math.floor(showPages / 2));
+    let end = Math.min(totalPages, start + showPages - 1);
+    if (end - start < showPages - 1) {
+      start = Math.max(1, end - showPages + 1);
+    }
+    for (let i = start; i <= end; i++) {
+      pages.push(i);
+    }
+    return pages;
+  };
+  const pageNumbers = generatePageNumbers();
 
   // --- 弹窗组件 ---
   
@@ -461,11 +479,79 @@ export default function FinancePage() {
 
           {/* Footer */}
           {filteredData.length > 0 && (
-              <div className="p-4 border-t border-slate-100 flex justify-between items-center bg-slate-50/50 mt-auto">
-                  <span className="text-xs text-slate-500 font-bold">第 {currentPage} 页 / 共 {totalPages} 页</span>
-                  <div className="flex gap-2">
-                      <button onClick={() => setCurrentPage(p => Math.max(1, p - 1))} disabled={currentPage === 1} className="p-2 rounded-lg bg-white border border-slate-200 text-slate-500 hover:text-indigo-600 disabled:opacity-50"><ChevronLeft size={16}/></button>
-                      <button onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages} className="p-2 rounded-lg bg-white border border-slate-200 text-slate-500 hover:text-indigo-600 disabled:opacity-50"><ChevronRight size={16}/></button>
+              <div className="p-4 border-t border-slate-100 flex flex-wrap justify-between items-center bg-slate-50/50 mt-auto gap-3">
+                  <div className="flex items-center gap-3 text-xs font-bold text-slate-500">
+                    <span>共 {totalRecords} 条</span>
+                    <select 
+                      value={pageSize} 
+                      onChange={(e) => { setPageSize(Number(e.target.value)); setCurrentPage(1); }}
+                      className="px-3 py-2 bg-white border border-slate-200 rounded-lg outline-none focus:border-indigo-500 text-sm font-bold"
+                    >
+                      <option value={6}>6条/页</option>
+                      <option value={12}>12条/页</option>
+                      <option value={24}>24条/页</option>
+                      <option value={48}>48条/页</option>
+                    </select>
+                  </div>
+                  
+                  <div className="flex items-center gap-2">
+                    <button onClick={() => setCurrentPage(p => Math.max(1, p - 1))} disabled={currentPage === 1} className="w-10 h-10 flex items-center justify-center rounded-lg bg-white border border-slate-200 text-slate-500 hover:text-indigo-600 hover:border-indigo-300 disabled:opacity-50 transition-all"><ChevronLeft size={16}/></button>
+                    
+                    {pageNumbers.map((p) => (
+                      <button 
+                        key={p} 
+                        onClick={() => setCurrentPage(p)} 
+                        className={`w-10 h-10 flex items-center justify-center rounded-lg border font-bold transition-all ${
+                          currentPage === p 
+                            ? 'bg-indigo-600 text-white border-indigo-600' 
+                            : 'bg-white text-slate-600 border-slate-200 hover:border-indigo-300 hover:text-indigo-600'
+                        }`}
+                      >
+                        {p}
+                      </button>
+                    ))}
+                    
+                    {totalPages > 6 && currentPage < totalPages - 2 && (
+                      <span className="w-10 h-10 flex items-center justify-center text-slate-500 font-bold">...</span>
+                    )}
+                    
+                    {totalPages > 6 && currentPage < totalPages - 1 && (
+                      <button 
+                        onClick={() => setCurrentPage(totalPages)} 
+                        className={`w-10 h-10 flex items-center justify-center rounded-lg border font-bold transition-all ${
+                          currentPage === totalPages 
+                            ? 'bg-indigo-600 text-white border-indigo-600' 
+                            : 'bg-white text-slate-600 border-slate-200 hover:border-indigo-300 hover:text-indigo-600'
+                        }`}
+                      >
+                        {totalPages}
+                      </button>
+                    )}
+                    
+                    <button onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages} className="w-10 h-10 flex items-center justify-center rounded-lg bg-white border border-slate-200 text-slate-500 hover:text-indigo-600 hover:border-indigo-300 disabled:opacity-50 transition-all"><ChevronRight size={16}/></button>
+                  </div>
+                  
+                  <div className="flex items-center gap-2 text-xs font-bold text-slate-500">
+                    <span>前往</span>
+                    <input 
+                      type="number" 
+                      min={1} 
+                      max={totalPages}
+                      value={goPage}
+                      onChange={(e) => setGoPage(e.target.value)}
+                      onKeyDown={(e: any) => {
+                        if (e.key === 'Enter') {
+                          const p = parseInt(e.target.value);
+                          if (p >= 1 && p <= totalPages) {
+                            setCurrentPage(p);
+                            setGoPage("");
+                          }
+                        }
+                      }}
+                      className="w-16 h-10 rounded-lg border border-slate-200 text-center text-sm font-bold outline-none focus:border-indigo-500"
+                      placeholder="页码"
+                    />
+                    <span>页</span>
                   </div>
               </div>
           )}

@@ -5,7 +5,8 @@ import { useRouter } from 'next/navigation';
 import { 
   User,
   Mail,
-  Lock,
+  // 🔴 严格遵守知阁规范：使用别名防止 Illegal constructor 报错
+  Lock as LockIcon,
   Check,
   AlertCircle,
   X,
@@ -110,164 +111,182 @@ export default function RegisterPage() {
   };
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fade-in">
-      <div className="bg-white rounded-[1.5rem] p-2.5 w-full max-w-[250px] text-center shadow-2xl relative animate-zoom-in">
+    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-gradient-to-br from-indigo-50 via-purple-50 to-blue-50 animate-fade-in">
+      <div className="bg-white rounded-3xl p-8 w-full max-w-md shadow-2xl relative animate-zoom-in border border-white/30 backdrop-blur">
         
         <button 
           onClick={() => router.back()}
-          className="absolute top-1.5 right-1.5 w-4 h-4 flex items-center justify-center rounded-full bg-slate-100 hover:bg-slate-200 transition-colors z-10"
+          className="absolute top-4 right-4 w-8 h-8 flex items-center justify-center rounded-full bg-slate-100 hover:bg-slate-200 transition-colors z-10"
         >
-          <X size={10} className="text-slate-600" />
+          <X size={16} className="text-slate-600" />
         </button>
 
-        <div className="mb-1 mt-0.5">
-          <h2 className="text-xs font-black text-slate-900">
+        <div className="text-center mb-8">
+          <div className="w-16 h-16 bg-gradient-to-br from-indigo-500 to-purple-600 rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-lg shadow-indigo-500/30">
+            <User size={32} className="text-white"/>
+          </div>
+          <h2 className="text-2xl font-black text-slate-900 mb-2">
             开启知识变现之旅
           </h2>
+          <p className="text-sm text-slate-500">创建您的账号，开启全新体验</p>
         </div>
 
         {error && (
-          <div className="mb-1 bg-red-50 text-red-600 text-[8px] px-1.5 py-0.5 rounded-lg flex items-center gap-0.5 animate-fade-in border border-red-100">
-            <AlertCircle size={7} /> {error}
+          <div className="mb-6 bg-red-50 text-red-600 text-sm px-4 py-3 rounded-xl flex items-center gap-2 animate-fade-in border border-red-100">
+            <AlertCircle size={16} /> {error}
           </div>
         )}
 
-        <form onSubmit={handleRegister} className="space-y-0.5">
+        <form onSubmit={handleRegister} className="space-y-5">
            
-          <div className="space-y-0.5 animate-fade-in-down">
+          <div className="space-y-2 animate-fade-in-down">
             <div className="relative group">
-              <User className={`absolute left-1.5 top-1/2 -translate-y-1/2 transition-colors ${validation.username.valid ? 'text-green-500' : 'text-slate-400 group-focus-within:text-indigo-600'}`} size={9}/>
+              <User className={`absolute left-4 top-1/2 -translate-y-1/2 transition-colors ${validation.username.valid ? 'text-green-500' : 'text-slate-400 group-focus-within:text-indigo-600'}`} size={18}/>
               <input 
                 type="text" 
                 placeholder="用户名"
                 value={formData.username}
                 onChange={(e) => handleInputChange('username', e.target.value)}
-                className={`w-full h-5 pl-5 pr-4 bg-[#F8FAFC] border rounded-lg outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/10 transition-all text-[9px] font-medium text-slate-800 ${
+                className={`w-full h-14 pl-12 pr-4 bg-slate-50 border-2 rounded-2xl outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 transition-all text-base font-medium text-slate-800 ${
                   validation.username.valid 
                     ? 'border-green-500' 
                     : formData.username 
                       ? 'border-red-500' 
-                      : 'border-slate-200'
+                      : 'border-transparent'
                 }`}
               />
+              {validation.username.valid && (
+                <Check size={16} className="absolute right-4 top-1/2 -translate-y-1/2 text-green-500"/>
+              )}
             </div>
             {formData.username && validation.username.message && (
-              <div className="text-red-500 text-[7px] ml-1 text-left">{validation.username.message}</div>
+              <div className="text-red-500 text-xs ml-2 text-left">{validation.username.message}</div>
             )}
           </div>
 
-          <div className="space-y-0.5">
+          <div className="space-y-2">
             <div className="relative group">
-              <Mail className={`absolute left-1.5 top-1/2 -translate-y-1/2 transition-colors ${validation.email.valid ? 'text-green-500' : 'text-slate-400 group-focus-within:text-indigo-600'}`} size={9}/>
+              <Mail className={`absolute left-4 top-1/2 -translate-y-1/2 transition-colors ${validation.email.valid ? 'text-green-500' : 'text-slate-400 group-focus-within:text-indigo-600'}`} size={18}/>
               <input 
                 type="email" 
                 placeholder="手机号 / 邮箱"
                 value={formData.email}
                 onChange={(e) => handleInputChange('email', e.target.value)}
-                className={`w-full h-5 pl-5 pr-4 bg-[#F8FAFC] border rounded-lg outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/10 transition-all text-[9px] font-medium text-slate-800 ${
+                className={`w-full h-14 pl-12 pr-4 bg-slate-50 border-2 rounded-2xl outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 transition-all text-base font-medium text-slate-800 ${
                   validation.email.valid 
                     ? 'border-green-500' 
                     : formData.email 
                       ? 'border-red-500' 
-                      : 'border-slate-200'
+                      : 'border-transparent'
                 }`}
               />
+              {validation.email.valid && (
+                <Check size={16} className="absolute right-4 top-1/2 -translate-y-1/2 text-green-500"/>
+              )}
             </div>
             {formData.email && validation.email.message && (
-              <div className="text-red-500 text-[7px] ml-1 text-left">{validation.email.message}</div>
+              <div className="text-red-500 text-xs ml-2 text-left">{validation.email.message}</div>
             )}
           </div>
 
-          <div className="space-y-0.5">
+          <div className="space-y-2">
             <div className="relative group">
-              <Lock className={`absolute left-1.5 top-1/2 -translate-y-1/2 transition-colors ${validation.password.valid ? 'text-green-500' : 'text-slate-400 group-focus-within:text-indigo-600'}`} size={9}/>
+              {/* 🔴 使用重命名后的 LockIcon */}
+              <LockIcon className={`absolute left-4 top-1/2 -translate-y-1/2 transition-colors ${validation.password.valid ? 'text-green-500' : 'text-slate-400 group-focus-within:text-indigo-600'}`} size={18}/>
               <input 
                 type={showPassword ? "text" : "password"}
                 placeholder="密码"
                 value={formData.password}
                 onChange={(e) => handleInputChange('password', e.target.value)}
-                className={`w-full h-5 pl-5 pr-10 bg-[#F8FAFC] border rounded-lg outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/10 transition-all text-[9px] font-medium text-slate-800 ${
+                className={`w-full h-14 pl-12 pr-12 bg-slate-50 border-2 rounded-2xl outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 transition-all text-base font-medium text-slate-800 ${
                   validation.password.valid 
                     ? 'border-green-500' 
                     : formData.password 
                       ? 'border-red-500' 
-                      : 'border-slate-200'
+                      : 'border-transparent'
                 }`}
               />
-              <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-1 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
-                {showPassword ? <EyeOff size={9}/> : <Eye size={9}/>}
+              <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
+                {showPassword ? <EyeOff size={18}/> : <Eye size={18}/>}
               </button>
+              {validation.password.valid && (
+                <Check size={16} className="absolute right-10 top-1/2 -translate-y-1/2 text-green-500"/>
+              )}
             </div>
             {formData.password && validation.password.message && (
-              <div className="text-red-500 text-[7px] ml-1 text-left">{validation.password.message}</div>
+              <div className="text-red-500 text-xs ml-2 text-left">{validation.password.message}</div>
+            )}
+            {formData.password && (
+              <div className={`text-xs ml-2 text-left ${
+                passwordStrength.strength === 'weak' ? 'text-red-500' : 
+                passwordStrength.strength === 'medium' ? 'text-yellow-500' : 'text-green-500'
+              }`}>
+                {passwordStrength.message}
+              </div>
             )}
           </div>
 
-          <div className="flex items-start gap-1 cursor-pointer group mt-0.5">
+          <div className="flex items-start gap-3 cursor-pointer group">
             <div 
-              className={`w-3 h-3 rounded border flex items-center justify-center transition-all mt-0.5 flex-shrink-0 ${formData.agreement ? 'bg-indigo-600 border-indigo-600' : 'bg-white border-slate-300 group-hover:border-indigo-400'}`}
+              className={`w-6 h-6 rounded-lg border flex items-center justify-center transition-all mt-0.5 flex-shrink-0 ${formData.agreement ? 'bg-indigo-600 border-indigo-600' : 'bg-white border-slate-300 group-hover:border-indigo-400'}`}
               onClick={() => handleInputChange('agreement', !formData.agreement)}
             >
-              {formData.agreement && <Check size={7} className="text-white"/>}
+              {formData.agreement && <Check size={14} className="text-white"/>}
             </div>
-            <span className="text-slate-500 leading-tight text-[8px] text-left">
-              我已阅读并同意 <a href="#" className="text-indigo-600 hover:underline">《用户协议》</a> 与 <a href="#" className="text-indigo-600 hover:underline">《隐私政策》</a>
+            <span className="text-slate-600 leading-tight text-sm text-left">
+              我已阅读并同意 <a href="#" className="text-indigo-600 hover:underline font-medium">《用户协议》</a> 与 <a href="#" className="text-indigo-600 hover:underline font-medium">《隐私政策》</a>
             </span>
           </div>
 
           <button 
             type="submit"
             disabled={isLoading}
-            className="w-full h-5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-bold shadow-lg shadow-indigo-500/30 hover:shadow-indigo-500/50 hover:-translate-y-0.5 transition-all flex items-center justify-center gap-1 text-[9px] mt-0.5"
+            className="w-full h-14 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white rounded-2xl font-bold shadow-xl shadow-indigo-500/30 hover:shadow-indigo-500/50 hover:-translate-y-1 transition-all flex items-center justify-center gap-2 text-base mt-2"
           >
             {isLoading ? (
-              <div className="w-1.5 h-1.5 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
+              <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
             ) : (
-              "注册账号"
+              "创建账号"
             )}
           </button>
 
         </form>
 
-        <div className="my-0.5 relative">
+        <div className="my-8 relative">
           <div className="absolute inset-0 flex items-center">
             <div className="w-full border-t border-slate-200"></div>
           </div>
           <div className="relative flex justify-center">
-            <span className="bg-white px-1.5 text-[7px] text-slate-500">快速注册</span>
+            <span className="bg-white px-4 text-sm text-slate-500">其他注册方式</span>
           </div>
         </div>
 
-        <div className="flex justify-center gap-1.5 mb-0.5">
-          <button className="flex flex-col items-center gap-0.5">
-            <div className="w-5 h-5 bg-green-100 rounded-full flex items-center justify-center">
-              <svg width="10" height="10" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <path d="M16.5 13.5C16.5 14.0523 16.0523 14.5 15.5 14.5C14.9477 14.5 14.5 14.0523 14.5 13.5C14.5 12.9477 14.9477 12.5 15.5 12.5C16.0523 12.5 16.5 12.9477 16.5 13.5Z" fill="#07C160"/>
-                <path d="M20.5 8.5C20.5 13.1944 16.6944 17 12 17C7.30558 17 3.5 13.1944 3.5 8.5C3.5 3.80558 7.30558 0 12 0C16.6944 0 20.5 3.80558 20.5 8.5Z" fill="#07C160"/>
-                <path d="M20.5 8.5C20.5 9.21908 20.3353 9.91399 20.031 10.5481L23.5 12V8.5H20.5Z" fill="#07C160"/>
-              </svg>
+       {/* --- 请覆盖原来底部的“其他注册方式”按钮组 --- */}
+        <div className="flex justify-center gap-6 mb-6">
+          <button className="flex flex-col items-center gap-2 hover:scale-110 transition-transform">
+            <div className="w-16 h-16 bg-emerald-50 hover:bg-emerald-100 rounded-2xl flex items-center justify-center shadow-lg shadow-emerald-500/10 border border-emerald-100 transition-all">
+              {/* 🟢 修复：使用全英文小写路径，避免 URI 乱码编译 */}
+              <img src="/icons/wechat.png" alt="微信注册" className="w-8 h-8 object-contain" />
             </div>
-            <span className="text-[7px] text-slate-500">微信</span>
+            <span className="text-xs text-slate-600 font-medium">微信</span>
           </button>
-          <button className="flex flex-col items-center gap-0.5">
-            <div className="w-5 h-5 bg-blue-100 rounded-full flex items-center justify-center">
-              <svg width="10" height="10" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <path d="M19 1H5C3.89543 1 3 1.89543 3 3V21C3 22.1046 3.89543 23 5 23H19C20.1046 23 21 22.1046 21 21V3C21 1.89543 20.1046 1 19 1Z" fill="#12B7F5"/>
-                <path d="M16.5 7.5C17.8807 7.5 19 8.61929 19 10C19 11.3807 17.8807 12.5 16.5 12.5C15.1193 12.5 14 11.3807 14 10C14 8.61929 15.1193 7.5 16.5 7.5Z" fill="white"/>
-                <path d="M12.5 17.5C12.5 15.567 10.933 14 9 14C7.06701 14 5.5 15.567 5.5 17.5" stroke="white" strokeWidth="2" strokeLinecap="round"/>
-              </svg>
+          
+          <button className="flex flex-col items-center gap-2 hover:scale-110 transition-transform">
+            <div className="w-16 h-16 bg-blue-50 hover:bg-blue-100 rounded-2xl flex items-center justify-center shadow-lg shadow-blue-500/10 border border-blue-100 transition-all">
+              {/* 🟢 修复：使用全英文小写路径 */}
+              <img src="/icons/qq.png" alt="QQ注册" className="w-8 h-8 object-contain" />
             </div>
-            <span className="text-[7px] text-slate-500">QQ</span>
+            <span className="text-xs text-slate-600 font-medium">QQ</span>
           </button>
         </div>
 
-        <div className="text-[9px]">
+        <div className="text-sm text-center">
           <span className="text-slate-500">已有账号？</span>
           <a
             href="/auth/login"
-            className="font-medium text-indigo-600 hover:text-indigo-700 hover:underline ml-0.5"
+            className="font-bold text-indigo-600 hover:text-indigo-700 hover:underline ml-1"
           >
-            去登录
+            立即登录
           </a>
         </div>
 

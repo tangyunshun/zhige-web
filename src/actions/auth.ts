@@ -104,9 +104,25 @@ export async function registerAction(formData: FormData): Promise<AuthResult> {
 export async function loginAction(formData: FormData): Promise<AuthResult> {
   const username = formData.get("username") as string;
   const password = formData.get("password") as string;
+  const smsCode = formData.get("smsCode") as string;
+  const loginMode = formData.get("loginMode") as 'password' | 'sms';
 
-  if (!username || !password) {
-    return { success: false, message: "请输入用户名和密码" };
+  if (!username) {
+    return { success: false, message: "请输入账号" };
+  }
+
+  // 验证登录方式
+  if (loginMode === 'sms') {
+    if (!smsCode) {
+      return { success: false, message: "请输入验证码" };
+    }
+    if (smsCode.length !== 6) {
+      return { success: false, message: "验证码格式错误" };
+    }
+  } else {
+    if (!password) {
+      return { success: false, message: "请输入密码" };
+    }
   }
 
   try {
@@ -124,13 +140,21 @@ export async function loginAction(formData: FormData): Promise<AuthResult> {
     const allUsers = await db.user.findMany();
     console.log('登录查询 - 数据库中所有用户:', allUsers.map(u => ({ username: u.username, email: u.email })));
     
-    // 逻辑判断：如果输入包含 '@'，则尝试通过邮箱查询；否则通过用户名查询
+    // 逻辑判断：支持用户名、手机号、邮箱三种登录方式
     let user;
     if (trimmedInput.includes('@')) {
       console.log('登录尝试 - 通过邮箱查询');
       user = await db.user.findUnique({
-        where: { email: trimmedInput },
+        where: { username: trimmedInput },
       });
+    } else if (/^\d{11}$/.test(trimmedInput)) {
+      console.log('登录尝试 - 通过手机号查询');
+      // 手机号在 UserProfile 表中，需要通过 findFirst 查询
+      const profile = await db.userProfile.findFirst({
+        where: { phone: trimmedInput },
+        include: { user: true }
+      });
+      user = profile?.user;
     } else {
       console.log('登录尝试 - 通过用户名查询');
       user = await db.user.findUnique({
@@ -148,13 +172,22 @@ export async function loginAction(formData: FormData): Promise<AuthResult> {
       return { success: false, message: "用户不存在" };
     }
 
-    const isPasswordValid = await bcrypt.compare(password, user.password);
-
-    console.log('登录查询 - 密码验证:', isPasswordValid);
-
-    if (!isPasswordValid) {
-      console.log('=== 登录失败 - 密码错误 ===');
-      return { success: false, message: "密码错误" };
+    // 验证码登录验证
+    if (loginMode === 'sms') {
+      console.log('登录尝试 - 验证码登录');
+      // 模拟验证码验证，实际项目中应该从缓存或数据库中获取
+      if (smsCode !== '123456') {
+        console.log('=== 登录失败 - 验证码错误 ===');
+        return { success: false, message: "验证码错误" };
+      }
+    } else {
+      // 密码登录验证
+      console.log('登录尝试 - 密码登录');
+      const isPasswordValid = await bcrypt.compare(password, user.password);
+      if (!isPasswordValid) {
+        console.log('=== 登录失败 - 密码错误 ===');
+        return { success: false, message: "密码错误" };
+      }
     }
     
     console.log('=== 登录尝试成功 ===');
