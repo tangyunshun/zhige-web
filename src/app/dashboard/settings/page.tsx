@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 import { getUserProfile, updateProfile } from "@/actions/profile";
 import { toast } from "sonner"; 
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 
 // --- 静态配置 ---
 const INDUSTRIES = [ "互联网 / AI", "金融 / 投资", "教育 / 科研", "文化 / 传媒", "自由职业", "其他行业" ];
@@ -35,11 +35,12 @@ const LEVEL_RULES = [
 ];
 
 export default function SettingsPage() {
+  const router = useRouter();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [profile, setProfile] = useState<any>({
     nickname: '',
-    gender: '0',
+    gender: 0,
     position: '',
     industry: '',
     bio: '',
@@ -80,58 +81,48 @@ export default function SettingsPage() {
   }, [profile, tags, socials]);
 
   async function loadData(forceUpdate = false) {
-    // ✅ 修复 1：优先读取本地缓存，并终止后续请求
-    // 只有当本地没有数据时，才去请求服务器。防止服务器旧数据覆盖本地新修改的数据。
-    const storedUser = localStorage.getItem('zhige_user');
-    
-    if (storedUser) {
-      try {
-        const user = JSON.parse(storedUser);
-        console.log('✅ [Cache] 已加载本地缓存:', user);
-        
-        if (user.avatar) setAvatarUrl(user.avatar);
-        setProfile(prev => ({ ...prev, ...user }));
-        
-        if (user.tags) {
-          setTags(typeof user.tags === 'string' ? user.tags.split(",") : user.tags || []);
-        }
-        
-        setSocials({
-          wechat: !!user.wechatId, 
-          alipay: !!user.alipayId, 
-          weibo: !!user.weiboId, 
-          qq: !!user.qqId,
-        });
-        
-        setLoading(false);
-        
-        // 如果是强制更新模式，不 return，继续执行
-        if (!forceUpdate) return;
-      } catch (e) {
-        console.error("Local storage parse error", e);
-      }
-    }
-    
-    // 2. 如果本地没有，再请求服务器
+    setLoading(true);
     try {
+      // 从服务器获取最新用户资料
       const res = await getUserProfile();
       if (res.success && res.data) {
-        setProfile(res.data);
-        setAvatarUrl(res.data.avatar || SYSTEM_AVATARS[0]);
-        setTags(res.data.tags ? res.data.tags.split(",") : []);
+        console.log('✅ [Server] 已加载服务器最新数据:', res.data);
+        const userData = res.data;
+        
+        // 更新状态
+        if (userData.avatar) setAvatarUrl(userData.avatar);
+        setProfile(prev => ({ ...prev, ...userData }));
+        
+        if (userData.tags) {
+          setTags(typeof userData.tags === 'string' ? userData.tags.split(",") : userData.tags || []);
+        }
+        
+        // 从数据库读取社交账号绑定状态
         setSocials({
-          wechat: !!res.data.wechatId, 
-          alipay: !!res.data.alipayId, 
-          weibo: !!res.data.weiboId, 
-          qq: !!res.data.qqId,
+          wechat: !!userData.wechatId, 
+          alipay: !!userData.alipayId, 
+          weibo: !!userData.weiboId, 
+          qq: !!userData.qqId
         });
-        // 首次加载，同步到本地
-        localStorage.setItem('zhige_user', JSON.stringify(res.data));
+        
+        // 更新本地缓存
+        const storedUser = localStorage.getItem('zhige_user');
+        if (storedUser) {
+          const localUser = JSON.parse(storedUser);
+          localStorage.setItem('zhige_user', JSON.stringify({ ...localUser, ...userData }));
+        }
+      } else {
+        // 用户未登录或资料不存在，跳转到登录页
+        toast.error(res.message || "加载用户资料失败，请先登录");
+        router.push('/auth/login');
+        return;
       }
-    } catch (e) {
-      console.error("加载失败", e);
+    } catch (error) {
+      console.error("❌ 加载数据失败:", error);
+      toast.error("网络请求失败，请检查网络连接");
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   }
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -190,7 +181,7 @@ export default function SettingsPage() {
     formData.set("avatar", submitData.avatar);
     formData.set("tags", submitData.tags);
     formData.set("nickname", submitData.nickname);
-    formData.set("gender", submitData.gender);
+    formData.set("gender", Number(submitData.gender).toString());
     formData.set("position", submitData.position);
     formData.set("industry", submitData.industry);
     formData.set("bio", submitData.bio);
@@ -201,12 +192,21 @@ export default function SettingsPage() {
     formData.set("qqId", submitData.qqId);
     
     // 确保 UserId 存在
-    let userId = "demo-user-123";
     const storedUser = localStorage.getItem('zhige_user');
-    if (storedUser) {
-      const user = JSON.parse(storedUser);
-      if (user.id) userId = user.id;
+    if (!storedUser) {
+      toast.error("用户未登录，请重新登录");
+      router.push('/auth/login');
+      setSaving(false);
+      return;
     }
+    const user = JSON.parse(storedUser);
+    if (!user.id) {
+      toast.error("用户信息不完整，请重新登录");
+      router.push('/auth/login');
+      setSaving(false);
+      return;
+    }
+    const userId = user.id;
     formData.set("userId", userId);
     
     // 立即更新 React 状态
@@ -228,19 +228,17 @@ export default function SettingsPage() {
             isSuccess = true;
             toast.success(res.message);
         } else {
-            console.warn("Server update failed:", res.message);
-            toast.success("已更新本地缓存 (演示模式)");
-            isSuccess = true;
+            console.error("Server update failed:", res.message);
+            toast.error(res.message || "保存失败，请稍后重试");
         }
     } catch (error) {
         console.error("Request failed", error);
-        toast.success("已更新本地缓存 (离线模式)");
-        isSuccess = true;
+        toast.error("网络请求失败，请检查网络连接");
     }
 
     setSaving(false);
     
-    // 强制更新 LocalStorage
+    // 只有服务器更新成功后，才更新本地缓存
     if (isSuccess) {
       const stored = localStorage.getItem('zhige_user');
       let baseUser = stored ? JSON.parse(stored) : { id: userId };
@@ -251,7 +249,7 @@ export default function SettingsPage() {
         id: userId
       };
       
-      console.log('💾 强制持久化到本地:', updatedUser);
+      console.log('💾 持久化到本地:', updatedUser);
       localStorage.setItem('zhige_user', JSON.stringify(updatedUser));
       
       // 强制更新状态，使用新对象触发 React 重新渲染
@@ -263,16 +261,51 @@ export default function SettingsPage() {
       
       // 触发全局事件，通知 Header 等组件更新头像
       window.dispatchEvent(new Event("storage"));
+      
+      // 重新加载服务器最新数据
+      loadData(true);
     }
   }
 
-  const calcLevelInfo = (xp: number) => {
+  const calcLevelInfo = (xp: number, role: string = 'USER') => {
+      if (role === 'ADMIN' || role === 'SUPER_ADMIN') {
+        // 管理员直接返回最高等级
+        return { 
+          cur: LEVEL_RULES[4], // 最高等级
+          next: null 
+        };
+      }
       const cur = [...LEVEL_RULES].reverse().find(r => xp >= r.xp) || LEVEL_RULES[0];
       const next = LEVEL_RULES.find(r => r.lv === cur.lv + 1);
       return { cur, next };
   };
 
-  const { cur: curLvl, next: nextLvl } = calcLevelInfo(currentXP);
+  // 使用 useState 和 useEffect 来安全获取用户角色
+  const [userRole, setUserRole] = useState('USER');
+  const [levelInfo, setLevelInfo] = useState({ cur: LEVEL_RULES[0], next: LEVEL_RULES[1] });
+  
+  useEffect(() => {
+    // 只在浏览器环境中访问 localStorage
+    if (typeof window !== 'undefined') {
+      const storedUser = localStorage.getItem('zhige_user');
+      if (storedUser) {
+        try {
+          const user = JSON.parse(storedUser);
+          setUserRole(user.role || 'USER');
+        } catch (error) {
+          console.error('解析用户信息失败:', error);
+        }
+      }
+    }
+  }, []);
+  
+  useEffect(() => {
+    const info = calcLevelInfo(currentXP, userRole);
+    setLevelInfo(info);
+  }, [currentXP, userRole]);
+  
+  const curLvl = levelInfo.cur;
+  const nextLvl = levelInfo.next;
   const progressPercent = nextLvl 
     ? Math.min(100, Math.max(0, ((currentXP - curLvl.xp) / (nextLvl.xp - curLvl.xp)) * 100)) 
     : 100;
@@ -286,18 +319,71 @@ export default function SettingsPage() {
                   <h3 className="text-xl font-black text-slate-800">知阁等级权益体系</h3>
                   <p className="text-xs text-slate-500 mt-1">通过发布资源、消费积分、完善资料获取 XP 经验值</p>
               </div>
-              <div className="space-y-3 overflow-y-auto custom-scrollbar pr-2 flex-1">
-                  {LEVEL_RULES.map((rule) => (
-                      <div key={rule.lv} className={`flex items-center p-4 rounded-xl border transition-all ${currentXP >= rule.xp ? 'bg-slate-50 border-indigo-200 ring-1 ring-indigo-100' : 'bg-white border-slate-100 opacity-60'}`}>
-                          <div className={`w-12 h-12 rounded-full flex items-center justify-center text-white font-black text-sm shrink-0 shadow-md ${rule.bg}`}>Lv.{rule.lv}</div>
-                          <div className="ml-4 flex-1">
-                              <div className="flex justify-between items-center mb-1"><h4 className={`font-bold ${rule.color}`}>{rule.title}</h4><span className="text-[10px] bg-white border px-2 py-0.5 rounded text-slate-500 font-mono">{rule.xp} XP</span></div>
-                              <div className="flex flex-wrap gap-2">{rule.privileges.map((p, i) => (<span key={i} className="text-[10px] px-1.5 py-0.5 border rounded-md text-slate-600 bg-white font-medium">{p}</span>))}</div>
+              
+              {/* 等级规则 */}
+              <div className="space-y-3 overflow-y-auto custom-scrollbar pr-2 flex-1 mb-4">
+                  <h4 className="text-sm font-bold text-slate-700 mb-2">等级规则</h4>
+                  {LEVEL_RULES.map((rule, index) => {
+                      const nextLevel = LEVEL_RULES[index + 1];
+                      const xpRange = nextLevel ? `${rule.xp} - ${nextLevel.xp - 1} XP` : `${rule.xp}+ XP`;
+                      return (
+                          <div key={rule.lv} className={`flex items-center p-4 rounded-xl border transition-all ${currentXP >= rule.xp ? 'bg-slate-50 border-indigo-200 ring-1 ring-indigo-100' : 'bg-white border-slate-100 opacity-60'}`}>
+                              <div className={`w-12 h-12 rounded-full flex items-center justify-center text-white font-black text-sm shrink-0 shadow-md ${rule.bg}`}>Lv.{rule.lv}</div>
+                              <div className="ml-4 flex-1">
+                                  <div className="flex justify-between items-center mb-1">
+                                      <h4 className={`font-bold ${rule.color}`}>{rule.title}</h4>
+                                      <span className="text-[10px] bg-white border px-2 py-0.5 rounded text-slate-500 font-mono">{xpRange}</span>
+                                  </div>
+                                  <div className="flex flex-wrap gap-2">
+                                      {rule.privileges.map((p, i) => (
+                                          <span key={i} className="text-[10px] px-1.5 py-0.5 border rounded-md text-slate-600 bg-white font-medium">{p}</span>
+                                      ))}
+                                  </div>
+                              </div>
+                              {currentXP >= rule.xp && <div className="ml-2 text-emerald-500"><CheckCircle2 size={16}/></div>}
                           </div>
-                          {currentXP >= rule.xp && <div className="ml-2 text-emerald-500"><CheckCircle2 size={16}/></div>}
-                      </div>
-                  ))}
+                      );
+                  })}
               </div>
+              
+              {/* 经验值获取途径 */}
+              <div className="space-y-2 mb-4">
+                  <h4 className="text-sm font-bold text-slate-700">经验值获取途径</h4>
+                  <div className="bg-slate-50 p-3 rounded-xl">
+                      <div className="grid grid-cols-2 gap-2 text-xs">
+                          <div className="flex justify-between">
+                              <span className="text-slate-600">完善个人资料</span>
+                              <span className="font-bold text-indigo-600">50-200 XP</span>
+                          </div>
+                          <div className="flex justify-between">
+                              <span className="text-slate-600">发布资源</span>
+                              <span className="font-bold text-indigo-600">100-500 XP/篇</span>
+                          </div>
+                          <div className="flex justify-between">
+                              <span className="text-slate-600">资源被下载</span>
+                              <span className="font-bold text-indigo-600">10-50 XP/次</span>
+                          </div>
+                          <div className="flex justify-between">
+                              <span className="text-slate-600">每日签到</span>
+                              <span className="font-bold text-indigo-600">5-10 XP</span>
+                          </div>
+                          <div className="flex justify-between">
+                              <span className="text-slate-600">社交账号绑定</span>
+                              <span className="font-bold text-indigo-600">100-150 XP/个</span>
+                          </div>
+                      </div>
+                  </div>
+              </div>
+              
+              {/* 等级调整规则 */}
+              <div className="space-y-2 mb-4">
+                  <h4 className="text-sm font-bold text-slate-700">等级调整规则</h4>
+                  <div className="bg-slate-50 p-3 rounded-xl text-xs text-slate-600">
+                      <p className="mb-1"><strong>升级：</strong>经验值达到对应等级要求自动升级</p>
+                      <p><strong>降级：</strong>30天不活跃或违规行为将导致等级下降</p>
+                  </div>
+              </div>
+              
               <div className="mt-6 pt-4 border-t border-slate-100 text-center shrink-0">
                   <p className="text-xs text-slate-400">您当前经验值：<span className="font-bold text-indigo-600 text-lg mx-1">{currentXP} XP</span></p>
                   <div className="w-full bg-slate-100 h-2 rounded-full mt-2 overflow-hidden"><div className="bg-indigo-500 h-full transition-all duration-1000" style={{width: `${Math.min(100, (currentXP / 20000) * 100)}%`}}></div></div>
@@ -364,7 +450,7 @@ export default function SettingsPage() {
              </div>
              <div className="space-y-1.5 mb-8"><label className="text-xs font-bold text-slate-500 ml-1">个人简介</label><textarea name="bio" value={profile?.bio || ''} onChange={handleInputChange} className="w-full p-4 bg-slate-50 border-none rounded-xl text-sm font-medium text-slate-700 focus:ring-2 focus:ring-indigo-100 transition-all h-24 resize-none placeholder:font-normal" placeholder="简单介绍一下自己..."/></div>
              <div className="space-y-1.5 mb-8"><label className="text-xs font-bold text-slate-500 ml-1">标签 (回车添加)</label><div className="flex flex-wrap gap-2 p-3 bg-slate-50 rounded-xl min-h-[50px]">{tags.map((t, i) => (<span key={i} className="px-2 py-1 bg-white border border-slate-200 text-indigo-600 text-xs font-bold rounded-lg flex items-center gap-1 shadow-sm">{t} <button type="button" onClick={() => setTags(tags.filter(x => x!==t))} className="hover:text-red-500">×</button></span>))}<input type="text" value={tagInput} onChange={e=>setTagInput(e.target.value)} onKeyDown={handleAddTag} className="flex-1 bg-transparent outline-none text-sm font-bold text-slate-700 min-w-[80px]" placeholder="输入标签..."/></div></div>
-             <div className="border-t border-slate-100 pt-6"><label className="text-xs font-bold text-slate-400 uppercase mb-4 block">社交账号绑定 (提升账号安全分)</label><div className="grid grid-cols-2 md:grid-cols-4 gap-4">{[{ k: 'wechat', n: '微信', icon: '/icons/微信.png', c: 'text-green-600', b: 'bg-green-50' }, { k: 'alipay', n: '支付宝', icon: '/icons/支付宝.png', c: 'text-blue-600', b: 'bg-blue-50' }, { k: 'weibo', n: '微博', icon: '/icons/新浪微博.png', c: 'text-red-600', b: 'bg-red-50' }, { k: 'qq', n: 'QQ', icon: '/icons/QQ.png', c: 'text-sky-600', b: 'bg-sky-50' }].map((item) => { const isBound = socials[item.k as keyof typeof socials]; return (<div key={item.k} onClick={() => toggleSocial(item.k as keyof typeof socials)} className={`flex items-center gap-3 p-3 rounded-xl border cursor-pointer transition-all ${isBound ? 'border-indigo-200 bg-indigo-50/50' : 'border-slate-100 hover:border-slate-300'}`}><img src={item.icon} alt={item.n} className="w-8 h-8 rounded-lg"/><div className="flex flex-col"><span className="text-xs font-bold text-slate-700">{item.n}</span><span className={`text-[10px] ${isBound ? 'text-indigo-500' : 'text-slate-400'}`}>{isBound ? '已绑定' : '去绑定'}</span></div></div>)})}</div></div>
+             <div className="border-t border-slate-100 pt-6"><label className="text-xs font-bold text-slate-400 uppercase mb-4 block">社交账号绑定 (提升账号安全分)</label><div className="grid grid-cols-2 md:grid-cols-4 gap-4">{[{ k: 'wechat', n: '微信', icon: '/icons/wechat.png', c: 'text-green-600', b: 'bg-green-50' }, { k: 'alipay', n: '支付宝', icon: '/icons/alipay.png', c: 'text-blue-600', b: 'bg-blue-50' }, { k: 'weibo', n: '微博', icon: '/icons/xinlang.png', c: 'text-red-600', b: 'bg-red-50' }, { k: 'qq', n: 'QQ', icon: '/icons/qq.png', c: 'text-sky-600', b: 'bg-sky-50' }].map((item) => { const isBound = socials[item.k as keyof typeof socials]; return (<div key={item.k} onClick={() => toggleSocial(item.k as keyof typeof socials)} className={`flex items-center gap-3 p-3 rounded-xl border cursor-pointer transition-all ${isBound ? 'border-indigo-200 bg-indigo-50/50' : 'border-slate-100 hover:border-slate-300'}`}><img src={item.icon} alt={item.n} className="w-8 h-8 rounded-lg"/><div className="flex flex-col"><span className="text-xs font-bold text-slate-700">{item.n}</span><span className={`text-[10px] ${isBound ? 'text-indigo-500' : 'text-slate-400'}`}>{isBound ? '已绑定' : '去绑定'}</span></div></div>)})}</div></div>
              <div className="flex justify-end mt-10"><button disabled={saving} className="flex items-center gap-2 px-8 py-3.5 bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white rounded-2xl font-bold shadow-lg shadow-emerald-200 transition-all active:scale-95 disabled:opacity-70 disabled:cursor-not-allowed">{saving ? <Loader2 className="animate-spin" size={18}/> : <Save size={18}/>}{saving ? "正在保存..." : "保存所有更改"}</button></div>
           </div>
       </form>
