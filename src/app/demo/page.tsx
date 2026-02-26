@@ -1,321 +1,273 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
-import { 
-  User, Briefcase, Globe, FileText, Save, Loader2, 
-  Camera, Sparkles, Phone, Smartphone, Hash, 
-  Image as ImageIcon, Upload, Palette, CheckCircle2
+import React, { useState } from "react";
+import {
+  Wallet,
+  Eye,
+  Download,
+  Users,
+  TrendingUp,
+  TrendingDown,
+  Calendar,
+  MoreHorizontal,
+  FileText,
+  Activity,
+  ArrowUpRight,
+  ArrowDownRight,
+  Sparkles,
+  Search
 } from "lucide-react";
-import { getUserProfile, updateProfile } from "@/actions/profile";
-import { toast } from "sonner"; 
 
-// 模拟头像库
-const PRESET_AVATARS = [
-  "https://api.dicebear.com/7.x/avataaars/svg?seed=Felix",
-  "https://api.dicebear.com/7.x/avataaars/svg?seed=Aneka",
-  "https://api.dicebear.com/7.x/avataaars/svg?seed=Zack",
-  "https://api.dicebear.com/7.x/avataaars/svg?seed=Molly"
+// ==========================================
+// 📊 Mock 数据 (Demo 模式)
+// ==========================================
+const MOCK_STATS = [
+  { title: "总计收益", value: "¥ 12,840.50", percent: "+12.5%", isUp: true, icon: Wallet, color: "text-indigo-600", bg: "bg-indigo-50", ring: "ring-indigo-100" },
+  { title: "资源浏览量", value: "84,392", percent: "+5.2%", isUp: true, icon: Eye, color: "text-blue-600", bg: "bg-blue-50", ring: "ring-blue-100" },
+  { title: "累计下载", value: "3,205", percent: "-1.1%", isUp: false, icon: Download, color: "text-emerald-600", bg: "bg-emerald-50", ring: "ring-emerald-100" },
+  { title: "新增粉丝", value: "1,204", percent: "+18.4%", isUp: true, icon: Users, color: "text-amber-600", bg: "bg-amber-50", ring: "ring-amber-100" },
 ];
 
-export default function ProfileDemoPage() {
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [profile, setProfile] = useState<any>(null);
-  
-  // 头像相关状态
-  const [avatarUrl, setAvatarUrl] = useState(PRESET_AVATARS[0]);
-  const [showAvatarOptions, setShowAvatarOptions] = useState(false);
+const MOCK_CHART_DATA = [
+  { day: "周一", value: 45, label: "¥450" },
+  { day: "周二", value: 60, label: "¥600" },
+  { day: "周三", value: 35, label: "¥350" },
+  { day: "周四", value: 85, label: "¥850" },
+  { day: "周五", value: 70, label: "¥700" },
+  { day: "周六", value: 95, label: "¥950" },
+  { day: "周日", value: 110, label: "¥1100" },
+];
 
-  // 标签相关状态
-  const [tags, setTags] = useState<string[]>([]);
-  const [tagInput, setTagInput] = useState("");
+const MOCK_HOT_RESOURCES = [
+  { id: 1, name: "2026年全栈开发进阶指南.pdf", sales: 128, revenue: "¥ 1,280", trend: "+12%" },
+  { id: 2, name: "高级UI设计师面试题库.docx", sales: 96, revenue: "¥ 864", trend: "+5%" },
+  { id: 3, name: "自媒体运营从0到1拆解.pptx", sales: 75, revenue: "¥ 675", trend: "-2%" },
+  { id: 4, name: "知阁开源项目部署文档.md", sales: 54, revenue: "¥ 0 (免费)", trend: "+20%" },
+];
 
-  useEffect(() => {
-    loadData();
-  }, []);
+const MOCK_RECENT_ORDERS = [
+  { id: "ORD-001", user: "张三", avatar: "bg-blue-500", resource: "高级UI设计师面试题库", time: "10分钟前", amount: "+¥ 9.00", status: "success" },
+  { id: "ORD-002", user: "李四", avatar: "bg-emerald-500", resource: "2026年全栈开发进阶指南", time: "半小时前", amount: "+¥ 10.00", status: "success" },
+  { id: "ORD-003", user: "王五", avatar: "bg-amber-500", resource: "自媒体运营从0到1拆解", time: "2小时前", amount: "+¥ 9.00", status: "success" },
+  { id: "ORD-004", user: "赵六", avatar: "bg-purple-500", resource: "知阁开源项目部署文档", time: "5小时前", amount: "免费", status: "download" },
+];
 
-  async function loadData() {
-    const res = await getUserProfile();
-    if (res.success && res.data) {
-      setProfile(res.data);
-      setAvatarUrl(res.data.avatar || PRESET_AVATARS[0]);
-      setTags(res.data.tags ? res.data.tags.split(",") : []);
-    }
-    setLoading(false);
-  }
-
-  // 计算资料完成度
-  const calculateCompletion = () => {
-    if (!profile) return 0;
-    const fields = ['nickname', 'phone', 'industry', 'position', 'bio', 'tags'];
-    let filled = 0;
-    fields.forEach(f => {
-       if (profile[f] && profile[f].length > 0) filled++;
-    });
-    // 绑定状态 (模拟)
-    if (profile.wechatId) filled++; 
-    
-    // 简单算一下百分比 (总分 8 项)
-    return Math.floor((filled / 8) * 100); 
-  };
-  const completionRate = calculateCompletion();
-
-  // 处理标签添加
-  const handleAddTag = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter' && tagInput.trim()) {
-      e.preventDefault();
-      if (!tags.includes(tagInput.trim())) {
-        setTags([...tags, tagInput.trim()]);
-      }
-      setTagInput("");
-    }
-  };
-  const removeTag = (tagToRemove: string) => {
-    setTags(tags.filter(t => t !== tagToRemove));
-  };
-
-  // 模拟 AI 生成头像
-  const handleAiGenerate = () => {
-    toast.info("正在调用 AI 生成头像...");
-    setTimeout(() => {
-      const randomSeed = Math.random().toString(36).substring(7);
-      setAvatarUrl(`https://api.dicebear.com/7.x/bottts/svg?seed=${randomSeed}`);
-      toast.success("AI 头像生成完毕！");
-    }, 1000);
-  };
-
-  async function handleSubmit(formData: FormData) {
-    setSaving(true);
-    
-    // 把当前状态里的 avatar 和 tags 塞进 formData
-    formData.set("avatar", avatarUrl);
-    formData.set("tags", tags.join(","));
-
-    const res = await updateProfile(formData);
-    setSaving(false);
-
-    if (res.success) {
-      toast.success(res.message);
-      loadData(); // 刷新数据
-    } else {
-      toast.error(res.message);
-    }
-  }
-
-  if (loading) {
-    return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-[#F7F8FA] space-y-4">
-        <Loader2 className="animate-spin text-indigo-600" size={32}/> 
-        <p className="text-slate-400 text-sm font-medium">正在加载用户档案...</p>
-      </div>
-    );
-  }
+export default function DataDashboard() {
+  const [timeRange, setTimeRange] = useState("7days");
 
   return (
-    <div className="min-h-screen bg-[#F7F8FA] py-8 px-4 md:px-8 pb-20">
-      <div className="max-w-5xl mx-auto space-y-6">
+    <div className="min-h-screen bg-[#F8FAFC] pb-20 font-sans text-slate-800 selection:bg-indigo-500 selection:text-white">
+      
+      {/* ================= 1. 顶部 Header ================= */}
+      <div className="sticky top-0 z-40 bg-white/80 backdrop-blur-md border-b border-slate-200/60 shadow-sm">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="w-8 h-8 bg-gradient-to-br from-indigo-500 to-purple-600 rounded-lg flex items-center justify-center text-white shadow-md">
+              <Activity size={18} />
+            </div>
+            <h1 className="text-xl font-black tracking-tight text-slate-900">数据仪表</h1>
+          </div>
+          
+          <div className="flex items-center gap-2">
+            <div className="hidden sm:flex items-center bg-slate-100 rounded-lg p-1">
+              {[
+                { id: "today", label: "今日" },
+                { id: "7days", label: "近7天" },
+                { id: "30days", label: "近30天" },
+              ].map((tab) => (
+                <button
+                  key={tab.id}
+                  onClick={() => setTimeRange(tab.id)}
+                  className={`px-4 py-1.5 text-xs font-bold rounded-md transition-all ${
+                    timeRange === tab.id 
+                      ? "bg-white text-indigo-600 shadow-sm" 
+                      : "text-slate-500 hover:text-slate-700"
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+            <button className="flex items-center justify-center w-9 h-9 rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50 transition-colors">
+              <Calendar size={16} />
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* ================= 主体内容区 ================= */}
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-8 space-y-8 animate-fade-in-up">
         
-        {/* 顶部：资料完成度卡片 */}
-        <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-100 flex items-center gap-6">
-           <div className="relative w-16 h-16 flex items-center justify-center">
-              <svg className="w-full h-full transform -rotate-90" viewBox="0 0 36 36">
-                <path className="text-slate-100" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="currentColor" strokeWidth="4" />
-                <path className="text-indigo-600 transition-all duration-1000 ease-out" strokeDasharray={`${completionRate}, 100`} d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="currentColor" strokeWidth="4" />
-              </svg>
-              <span className="absolute text-sm font-black text-slate-800">{completionRate}%</span>
-           </div>
-           <div className="flex-1">
-              <h3 className="text-lg font-bold text-slate-800">个人资料完成度</h3>
-              <p className="text-sm text-slate-500 mt-1">完善资料可提升账号信誉度，更容易获得优质资源推荐。</p>
-           </div>
-           <button className="px-4 py-2 bg-indigo-50 text-indigo-600 rounded-lg text-sm font-bold hover:bg-indigo-100 transition-colors">
-              去完善
-           </button>
+        {/* --- 2. 核心数据指标卡片 (Grid 布局) --- */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
+          {MOCK_STATS.map((stat, idx) => (
+            <div 
+              key={idx} 
+              className="bg-white rounded-2xl p-5 border border-slate-100 shadow-sm hover:shadow-md transition-all hover:-translate-y-1 group"
+            >
+              <div className="flex justify-between items-start mb-4">
+                <div className={`w-12 h-12 rounded-xl flex items-center justify-center ring-4 ring-white shadow-inner ${stat.bg} ${stat.color}`}>
+                  <stat.icon size={24} strokeWidth={2.5} />
+                </div>
+                <div className={`flex items-center gap-1 text-xs font-bold px-2 py-1 rounded-full ${stat.isUp ? 'bg-emerald-50 text-emerald-600' : 'bg-rose-50 text-rose-600'}`}>
+                  {stat.isUp ? <TrendingUp size={12}/> : <TrendingDown size={12}/>}
+                  {stat.percent}
+                </div>
+              </div>
+              <div>
+                <p className="text-sm font-bold text-slate-500 mb-1">{stat.title}</p>
+                <h3 className="text-2xl md:text-3xl font-black text-slate-800 tracking-tight group-hover:text-indigo-600 transition-colors">
+                  {stat.value}
+                </h3>
+              </div>
+            </div>
+          ))}
         </div>
 
-        <form action={handleSubmit} className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+        {/* --- 3. 图表与排行榜区域 --- */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           
-          {/* 左侧：核心资料 (8列) */}
-          <div className="lg:col-span-8 space-y-6">
-             <div className="bg-white rounded-3xl shadow-sm border border-slate-100 p-8">
-                
-                {/* 1. 头像设置区域 */}
-                <div className="flex flex-col items-center mb-10">
-                   <div className="relative group">
-                      <img src={avatarUrl} alt="avatar" className="w-28 h-28 rounded-full border-4 border-slate-50 shadow-md object-cover bg-white"/>
-                      <button type="button" onClick={() => setShowAvatarOptions(!showAvatarOptions)} className="absolute bottom-0 right-0 p-2 bg-slate-900 text-white rounded-full hover:bg-black transition-colors shadow-lg">
-                        <Camera size={16} />
-                      </button>
-                   </div>
-                   
-                   {/* 头像操作面板 (点击相机后显示) */}
-                   {showAvatarOptions && (
-                     <div className="mt-4 flex gap-3 animate-fade-in-down">
-                        <button type="button" className="flex items-center gap-2 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 rounded-lg text-xs font-bold text-slate-700 transition-colors">
-                           <Upload size={14}/> 本地上传
-                        </button>
-                        <button type="button" onClick={handleAiGenerate} className="flex items-center gap-2 px-3 py-1.5 bg-gradient-to-r from-purple-500 to-indigo-500 hover:opacity-90 rounded-lg text-xs font-bold text-white transition-colors shadow-md">
-                           <Sparkles size={14}/> AI 生成
-                        </button>
-                        <button type="button" onClick={() => setAvatarUrl(PRESET_AVATARS[Math.floor(Math.random()*PRESET_AVATARS.length)])} className="flex items-center gap-2 px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 rounded-lg text-xs font-bold text-indigo-600 transition-colors">
-                           <Palette size={14}/> 系统内置
-                        </button>
-                     </div>
-                   )}
-                </div>
-
-                {/* 2. 基础表单 */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    {/* 昵称 */}
-                    <div className="space-y-1.5">
-                        <label className="text-xs font-bold text-slate-500 ml-1">昵称</label>
-                        <input name="nickname" defaultValue={profile?.nickname} type="text" className="w-full h-11 px-4 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:border-indigo-500 transition-all font-medium" placeholder="您的昵称"/>
-                    </div>
-                    
-                    {/* 性别 (Select) */}
-                    <div className="space-y-1.5">
-                        <label className="text-xs font-bold text-slate-500 ml-1">性别</label>
-                        <select name="gender" defaultValue={profile?.gender || 0} className="w-full h-11 px-4 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:border-indigo-500 transition-all font-medium text-slate-700">
-                           <option value="0">保密</option>
-                           <option value="1">男</option>
-                           <option value="2">女</option>
-                        </select>
-                    </div>
-
-                    {/* 电话 */}
-                    <div className="space-y-1.5">
-                        <label className="text-xs font-bold text-slate-500 ml-1">联系电话</label>
-                        <div className="relative">
-                            <Phone className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={16}/>
-                            <input name="phone" defaultValue={profile?.phone} type="text" className="w-full h-11 pl-10 pr-4 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:border-indigo-500 transition-all font-medium" placeholder="仅用于展示，非登录手机号"/>
-                        </div>
-                    </div>
-
-                    {/* 个人主页 */}
-                    <div className="space-y-1.5">
-                        <label className="text-xs font-bold text-slate-500 ml-1">个人主页 / 博客</label>
-                        <div className="relative">
-                            <Globe className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={16}/>
-                            <input name="website" defaultValue={profile?.website} type="url" className="w-full h-11 pl-10 pr-4 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:border-indigo-500 transition-all font-medium" placeholder="https://"/>
-                        </div>
-                    </div>
-
-                    {/* 行业 */}
-                    <div className="space-y-1.5">
-                        <label className="text-xs font-bold text-slate-500 ml-1">所在行业</label>
-                        <input name="industry" defaultValue={profile?.industry} type="text" className="w-full h-11 px-4 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:border-indigo-500 transition-all font-medium" placeholder="例如：人工智能、教育"/>
-                    </div>
-
-                    {/* 岗位 */}
-                    <div className="space-y-1.5">
-                        <label className="text-xs font-bold text-slate-500 ml-1">当前岗位</label>
-                        <div className="relative">
-                            <Briefcase className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={16}/>
-                            <input name="position" defaultValue={profile?.position} type="text" className="w-full h-11 pl-10 pr-4 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:border-indigo-500 transition-all font-medium" placeholder="例如：高级架构师"/>
-                        </div>
-                    </div>
-                </div>
-
-                {/* 个人简介 */}
-                <div className="space-y-1.5 mt-6">
-                    <label className="text-xs font-bold text-slate-500 ml-1">个人简介</label>
-                    <textarea name="bio" defaultValue={profile?.bio} rows={3} className="w-full p-4 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:border-indigo-500 transition-all font-medium resize-none" placeholder="简单介绍一下您的专业背景和兴趣..."/>
-                </div>
-
-                {/* 个人标签 (Interactive) */}
-                <div className="space-y-1.5 mt-6">
-                    <label className="text-xs font-bold text-slate-500 ml-1">个人标签 (回车添加)</label>
-                    <div className="flex flex-wrap gap-2 p-3 bg-slate-50 border border-slate-200 rounded-xl focus-within:border-indigo-500 focus-within:ring-1 focus-within:ring-indigo-500 transition-all">
-                        {tags.map((tag, idx) => (
-                           <span key={idx} className="px-2 py-1 bg-white border border-slate-200 rounded-md text-xs font-bold text-slate-600 flex items-center gap-1 shadow-sm">
-                              {tag}
-                              <button type="button" onClick={() => removeTag(tag)} className="text-slate-400 hover:text-red-500">×</button>
-                           </span>
-                        ))}
-                        <input 
-                           type="text" 
-                           value={tagInput}
-                           onChange={(e) => setTagInput(e.target.value)}
-                           onKeyDown={handleAddTag}
-                           className="flex-1 bg-transparent outline-none text-sm min-w-[100px]"
-                           placeholder="如：摄影, Java, 登山..."
-                        />
-                    </div>
-                </div>
-             </div>
-          </div>
-
-          {/* 右侧：社交绑定 (4列) */}
-          <div className="lg:col-span-4 space-y-6">
-              
-              {/* 社交账号绑定 */}
-              <div className="bg-white rounded-3xl shadow-sm border border-slate-100 p-6">
-                 <h3 className="text-sm font-black text-slate-900 mb-4 flex items-center gap-2">
-                    <Smartphone size={18}/> 社交账号绑定
-                 </h3>
-                 <div className="space-y-3">
-                    {/* 微信 */}
-                    <div className="flex items-center justify-between p-3 rounded-xl bg-[#F6FFFA] border border-green-100">
-                       <div className="flex items-center gap-3">
-                          <div className="w-9 h-9 bg-[#07C160] rounded-lg flex items-center justify-center text-white"><span className="font-bold">微</span></div>
-                          <div>
-                             <p className="text-xs font-bold text-slate-800">微信</p>
-                             <p className="text-[10px] text-green-600">已绑定</p>
-                          </div>
-                       </div>
-                       <button type="button" className="text-xs font-bold text-slate-400">解绑</button>
-                    </div>
-
-                    {/* 支付宝 */}
-                    <div className="flex items-center justify-between p-3 rounded-xl bg-[#F5F8FF] border border-blue-100">
-                       <div className="flex items-center gap-3">
-                          <div className="w-9 h-9 bg-[#1677FF] rounded-lg flex items-center justify-center text-white"><span className="font-bold">支</span></div>
-                          <div>
-                             <p className="text-xs font-bold text-slate-800">支付宝</p>
-                             <p className="text-[10px] text-slate-400">未绑定</p>
-                          </div>
-                       </div>
-                       <button type="button" className="text-xs font-bold text-blue-600">去绑定</button>
-                    </div>
-
-                    {/* 微博 */}
-                    <div className="flex items-center justify-between p-3 rounded-xl bg-[#FFFBF7] border border-orange-100">
-                       <div className="flex items-center gap-3">
-                          <div className="w-9 h-9 bg-[#E6162D] rounded-lg flex items-center justify-center text-white"><span className="font-bold">博</span></div>
-                          <div>
-                             <p className="text-xs font-bold text-slate-800">新浪微博</p>
-                             <p className="text-[10px] text-slate-400">未绑定</p>
-                          </div>
-                       </div>
-                       <button type="button" className="text-xs font-bold text-blue-600">去绑定</button>
-                    </div>
-
-                    {/* QQ */}
-                    <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-100">
-                       <div className="flex items-center gap-3">
-                          <div className="w-9 h-9 bg-[#12B7F5] rounded-lg flex items-center justify-center text-white"><span className="font-bold">Q</span></div>
-                          <div>
-                             <p className="text-xs font-bold text-slate-800">腾讯 QQ</p>
-                             <p className="text-[10px] text-slate-400">未绑定</p>
-                          </div>
-                       </div>
-                       <button type="button" className="text-xs font-bold text-blue-600">去绑定</button>
-                    </div>
-                 </div>
+          {/* 左侧：收益趋势图 (纯 CSS 实现，告别三方库依赖) */}
+          <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-6 lg:col-span-2 flex flex-col">
+            <div className="flex items-center justify-between mb-8">
+              <div>
+                <h3 className="text-base font-black text-slate-800">收益趋势</h3>
+                <p className="text-xs text-slate-500 mt-1">展示您在选定时间内的收入波动</p>
               </div>
-
-              {/* 保存按钮区域 */}
-              <button 
-                type="submit" 
-                disabled={saving}
-                className="w-full py-4 bg-slate-900 hover:bg-slate-800 text-white rounded-2xl text-sm font-bold shadow-xl flex items-center justify-center gap-2 active:scale-95 transition-all"
-              >
-                {saving ? <Loader2 size={18} className="animate-spin"/> : <Save size={18}/>}
-                保存所有修改
+              <button className="text-slate-400 hover:text-indigo-600 transition-colors">
+                <MoreHorizontal size={20} />
               </button>
-
+            </div>
+            
+            {/* CSS 柱状图 */}
+            <div className="flex-1 flex items-end justify-between gap-2 h-64 mt-auto">
+              {MOCK_CHART_DATA.map((item, idx) => (
+                <div key={idx} className="flex flex-col items-center gap-3 w-full group cursor-pointer">
+                  {/* 悬浮提示气泡 */}
+                  <div className="opacity-0 group-hover:opacity-100 transition-opacity bg-slate-800 text-white text-[10px] py-1 px-2 rounded font-bold whitespace-nowrap mb-1">
+                    {item.label}
+                  </div>
+                  {/* 柱子 */}
+                  <div className="w-full max-w-[40px] bg-indigo-50 rounded-t-lg relative overflow-hidden group-hover:bg-indigo-100 transition-colors h-[200px] flex items-end">
+                    <div 
+                      className="w-full bg-gradient-to-t from-indigo-600 to-purple-500 rounded-t-lg transition-all duration-1000 ease-out group-hover:opacity-90"
+                      style={{ height: `${item.value}%` }}
+                    ></div>
+                  </div>
+                  {/* 底部标签 */}
+                  <span className="text-xs font-bold text-slate-500 group-hover:text-indigo-600 transition-colors">{item.day}</span>
+                </div>
+              ))}
+            </div>
           </div>
-        </form>
+
+          {/* 右侧：热门资源排行榜 */}
+          <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-6 flex flex-col">
+            <div className="flex items-center justify-between mb-6">
+              <h3 className="text-base font-black text-slate-800 flex items-center gap-2">
+                <Sparkles size={18} className="text-amber-500" />
+                热销资源榜
+              </h3>
+            </div>
+            
+            <div className="flex-1 space-y-5">
+              {MOCK_HOT_RESOURCES.map((res, idx) => (
+                <div key={res.id} className="flex items-center gap-4 group cursor-pointer">
+                  <div className={`w-8 h-8 rounded-lg flex items-center justify-center font-black text-sm shrink-0 ${
+                    idx === 0 ? "bg-amber-100 text-amber-600" :
+                    idx === 1 ? "bg-slate-100 text-slate-600" :
+                    idx === 2 ? "bg-orange-50 text-orange-700" :
+                    "bg-slate-50 text-slate-400"
+                  }`}>
+                    {idx + 1}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <h4 className="text-sm font-bold text-slate-700 truncate group-hover:text-indigo-600 transition-colors">
+                      {res.name}
+                    </h4>
+                    <div className="flex items-center justify-between mt-1">
+                      <span className="text-xs text-slate-500">{res.sales} 次下载</span>
+                      <span className="text-xs font-bold text-emerald-600">{res.revenue}</span>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+            
+            <button className="w-full mt-6 py-2.5 rounded-xl border border-slate-200 text-sm font-bold text-slate-600 hover:bg-slate-50 hover:text-indigo-600 transition-all">
+              查看完整榜单
+            </button>
+          </div>
+        </div>
+
+        {/* --- 4. 最新动态/交易明细 --- */}
+        <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
+          <div className="p-6 border-b border-slate-100 flex items-center justify-between">
+            <h3 className="text-base font-black text-slate-800">最新动态</h3>
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={14} />
+              <input 
+                type="text" 
+                placeholder="搜索交易记录..." 
+                className="pl-9 pr-4 py-2 bg-slate-50 border-none rounded-lg text-xs font-medium focus:ring-2 focus:ring-indigo-100 focus:bg-white transition-all w-48 sm:w-64 outline-none"
+              />
+            </div>
+          </div>
+          
+          <div className="overflow-x-auto custom-scrollbar">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="bg-slate-50/50 text-slate-500 text-xs uppercase tracking-wider">
+                  <th className="px-6 py-4 font-bold rounded-tl-xl">订单号</th>
+                  <th className="px-6 py-4 font-bold">用户</th>
+                  <th className="px-6 py-4 font-bold">购买资源</th>
+                  <th className="px-6 py-4 font-bold">金额</th>
+                  <th className="px-6 py-4 font-bold">时间</th>
+                  <th className="px-6 py-4 font-bold text-right">操作</th>
+                </tr>
+              </thead>
+              <tbody className="text-sm">
+                {MOCK_RECENT_ORDERS.map((order) => (
+                  <tr key={order.id} className="border-b border-slate-50 hover:bg-slate-50/80 transition-colors group">
+                    <td className="px-6 py-4 font-mono text-xs text-slate-400">{order.id}</td>
+                    <td className="px-6 py-4">
+                      <div className="flex items-center gap-2">
+                        <div className={`w-7 h-7 rounded-full text-white flex items-center justify-center text-xs font-bold ${order.avatar}`}>
+                          {order.user.charAt(0)}
+                        </div>
+                        <span className="font-bold text-slate-700">{order.user}</span>
+                      </div>
+                    </td>
+                    <td className="px-6 py-4">
+                      <div className="flex items-center gap-2 text-slate-600 font-medium">
+                        <FileText size={14} className="text-indigo-400" />
+                        {order.resource}
+                      </div>
+                    </td>
+                    <td className="px-6 py-4">
+                      <span className={`font-black ${order.status === 'success' ? 'text-emerald-600' : 'text-slate-500'}`}>
+                        {order.amount}
+                      </span>
+                    </td>
+                    <td className="px-6 py-4 text-xs text-slate-400 font-medium">
+                      {order.time}
+                    </td>
+                    <td className="px-6 py-4 text-right">
+                      <button className="text-indigo-500 hover:text-indigo-700 text-xs font-bold px-3 py-1.5 rounded-lg hover:bg-indigo-50 transition-colors opacity-0 group-hover:opacity-100">
+                        查看详情
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {/* 表格底部 */}
+          <div className="p-4 border-t border-slate-100 flex items-center justify-center text-xs text-slate-500">
+             仅展示最近 50 条记录
+          </div>
+        </div>
+
       </div>
     </div>
   );

@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { 
   User,
   Mail,
+  Phone,
   Lock as LockIcon,
   Check,
   AlertCircle,
@@ -57,6 +58,9 @@ export default function AuthPage() {
     password: { valid: false, message: '' },
     confirmPassword: { valid: false, message: '' }
   });
+  // 邮箱下拉选项
+  const [emailSuggestions, setEmailSuggestions] = useState<string[]>([]);
+  const [showEmailSuggestions, setShowEmailSuggestions] = useState(false);
 
   // 登录输入处理
   const handleLoginInputChange = (field: string, value: any) => {
@@ -65,9 +69,25 @@ export default function AuthPage() {
 
     if (field === 'username') {
       if (!value) {
-        setLoginValidation(prev => ({ ...prev, username: { valid: false, message: '请输入账号' } }));
+        setLoginValidation(prev => ({ ...prev, username: { valid: false, message: '请输入用户名、手机号或邮箱' } }));
+      } else if (/^\d{11}$/.test(value)) {
+        setLoginValidation(prev => ({ ...prev, username: { valid: true, message: '手机号格式正确' } }));
+      } else if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
+        setLoginValidation(prev => ({ ...prev, username: { valid: true, message: '邮箱格式正确' } }));
+      } else if (value.includes('@')) {
+        // 如果包含@符号，认为用户正在输入邮箱，不应用用户名验证规则
+        setLoginValidation(prev => ({ ...prev, username: { valid: false, message: '请输入完整的邮箱地址' } }));
       } else {
-        setLoginValidation(prev => ({ ...prev, username: { valid: true, message: '' } }));
+        // 用户名验证：3-20个字符，支持字母、数字、下划线
+        if (value.length >= 3 && value.length <= 20 && /^[a-zA-Z0-9_]+$/.test(value)) {
+          setLoginValidation(prev => ({ ...prev, username: { valid: true, message: '用户名格式正确' } }));
+        } else if (value.length < 3) {
+          setLoginValidation(prev => ({ ...prev, username: { valid: false, message: '用户名至少3个字符' } }));
+        } else if (value.length > 20) {
+          setLoginValidation(prev => ({ ...prev, username: { valid: false, message: '用户名最多20个字符' } }));
+        } else {
+          setLoginValidation(prev => ({ ...prev, username: { valid: false, message: '用户名只能包含字母、数字和下划线' } }));
+        }
       }
     }
 
@@ -77,7 +97,7 @@ export default function AuthPage() {
       } else if (value.length < 6) {
         setLoginValidation(prev => ({ ...prev, password: { valid: false, message: '密码至少6位' } }));
       } else {
-        setLoginValidation(prev => ({ ...prev, password: { valid: true, message: '' } }));
+        setLoginValidation(prev => ({ ...prev, password: { valid: true, message: '密码格式正确' } }));
       }
     }
   };
@@ -86,6 +106,20 @@ export default function AuthPage() {
   const handleRegisterInputChange = (field: string, value: any) => {
     setRegisterFormData(prev => ({ ...prev, [field]: value }));
     if (error) setError('');
+    
+    // 邮箱下拉选项逻辑
+    if (field === 'account') {
+      if (value.includes('@')) {
+        const emailPrefix = value.split('@')[0];
+        const commonEmailDomains = ['qq.com', '163.com', 'gmail.com', '126.com', 'sina.com'];
+        const suggestions = commonEmailDomains.map(domain => `${emailPrefix}@${domain}`);
+        setEmailSuggestions(suggestions);
+        setShowEmailSuggestions(true);
+      } else {
+        setShowEmailSuggestions(false);
+        setEmailSuggestions([]);
+      }
+    }
 
     if (field === 'username') {
       if (value.length < 3) {
@@ -100,11 +134,16 @@ export default function AuthPage() {
     if (field === 'account') {
       if (!value) {
         setRegisterValidation(prev => ({ ...prev, account: { valid: false, message: '请输入手机号或邮箱' } }));
-      } else if (/^\d{11}$/.test(value)) {
-        setRegisterValidation(prev => ({ ...prev, account: { valid: true, message: '' } }));
+      } else if (/^1[3-9]\d{9}$/.test(value)) {
+        // 验证手机号格式：1开头，第二位3-9，共11位
+        setRegisterValidation(prev => ({ ...prev, account: { valid: true, message: '手机号格式正确' } }));
       } else if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
-        setRegisterValidation(prev => ({ ...prev, account: { valid: true, message: '' } }));
+        setRegisterValidation(prev => ({ ...prev, account: { valid: true, message: '邮箱格式正确' } }));
+      } else if (value.includes('@')) {
+        // 如果包含@符号，认为用户正在输入邮箱
+        setRegisterValidation(prev => ({ ...prev, account: { valid: false, message: '请输入完整的邮箱地址' } }));
       } else {
+        // 其他情况，不做类型判断，只提示输入有效的手机号或邮箱
         setRegisterValidation(prev => ({ ...prev, account: { valid: false, message: '请输入有效的手机号或邮箱' } }));
       }
     }
@@ -341,7 +380,11 @@ export default function AuthPage() {
                 )}
               </div>
               {loginFormData.username && loginValidation.username.message && (
-                <div className="text-red-500 text-xs ml-2 text-left">{loginValidation.username.message}</div>
+                <div className={`text-xs ml-2 text-left ${
+                  loginValidation.username.valid 
+                    ? 'text-green-500' 
+                    : 'text-red-500'
+                }`}>{loginValidation.username.message}</div>
               )}
             </div>
 
@@ -384,8 +427,12 @@ export default function AuthPage() {
                   )}
                 </div>
                 {loginFormData.password && loginValidation.password.message && (
-                  <div className="text-red-500 text-xs ml-2 text-left">{loginValidation.password.message}</div>
-                )}
+                <div className={`text-xs ml-2 text-left ${
+                  loginValidation.password.valid 
+                    ? 'text-green-500' 
+                    : 'text-red-500'
+                }`}>{loginValidation.password.message}</div>
+              )}
               </div>
             )}
 
@@ -423,7 +470,7 @@ export default function AuthPage() {
 
             <button 
               type="submit"
-              disabled={isLoading}
+              disabled={isLoading || (loginFormData.username && !loginValidation.username.valid) || (loginMode === 'sms' && /^\d{11}$/.test(loginFormData.username) && !smsCode) || (loginMode === 'password' && loginFormData.username && !loginFormData.password)}
               className="w-full h-14 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white rounded-2xl font-bold shadow-xl shadow-indigo-500/30 hover:shadow-indigo-500/50 hover:-translate-y-1 transition-all flex items-center justify-center gap-2 text-base mt-2"
             >
               {isLoading ? (
@@ -467,7 +514,7 @@ export default function AuthPage() {
 
             <div className="space-y-2">
               <div className="relative group">
-                <Mail className={`absolute left-4 top-1/2 -translate-y-1/2 transition-colors ${registerValidation.account.valid ? 'text-green-500' : 'text-slate-400 group-focus-within:text-indigo-600'}`} size={18}/>
+                <Phone className={`absolute left-4 top-1/2 -translate-y-1/2 transition-colors ${registerValidation.account.valid ? 'text-green-500' : 'text-slate-400 group-focus-within:text-indigo-600'}`} size={18}/>
                 <input 
                   type="text" 
                   placeholder="手机号 / 邮箱"
@@ -485,8 +532,33 @@ export default function AuthPage() {
                   <Check size={16} className="absolute right-4 top-1/2 -translate-y-1/2 text-green-500"/>
                 )}
               </div>
+              {showEmailSuggestions && emailSuggestions.length > 0 && (
+                <div className="absolute z-10 w-full mt-1 bg-white border border-slate-200 rounded-lg shadow-lg overflow-hidden">
+                  {emailSuggestions.map((suggestion, index) => (
+                    <div 
+                      key={index} 
+                      className="px-3 py-2 text-sm text-slate-700 hover:bg-slate-100 cursor-pointer"
+                      onClick={() => {
+                        setRegisterFormData(prev => ({ ...prev, account: suggestion }));
+                        handleRegisterInputChange('account', suggestion);
+                        // 延迟设置，确保handleRegisterInputChange执行完成
+                        setTimeout(() => {
+                          setShowEmailSuggestions(false);
+                          setEmailSuggestions([]);
+                        }, 0);
+                      }}
+                    >
+                      {suggestion}
+                    </div>
+                  ))}
+                </div>
+              )}
               {registerFormData.account && registerValidation.account.message && (
-                <div className="text-red-500 text-xs ml-2 text-left">{registerValidation.account.message}</div>
+                <div className={`text-xs ml-2 text-left ${
+                  registerValidation.account.valid 
+                    ? 'text-green-500' 
+                    : 'text-red-500'
+                }`}>{registerValidation.account.message}</div>
               )}
             </div>
 
@@ -656,7 +728,14 @@ export default function AuthPage() {
         <div className="text-sm text-center">
           <span className="text-slate-500">{activeTab === 'login' ? '还没有账号？' : '已有账号？'}</span>
           <button
-            onClick={() => setActiveTab(activeTab === 'login' ? 'register' : 'login')}
+            onClick={() => {
+              if (activeTab === 'login') {
+                setActiveTab('register');
+                setRegisterFormData(prev => ({...prev, username: loginFormData.username, account: ''}));
+              } else {
+                setActiveTab('login');
+              }
+            }}
             className="font-bold text-indigo-600 hover:text-indigo-700 hover:underline ml-1"
           >
             {activeTab === 'login' ? '立即注册' : '去登录'}

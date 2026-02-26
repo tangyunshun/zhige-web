@@ -115,6 +115,10 @@ export async function registerAction(formData: FormData): Promise<AuthResult> {
       profileData.email = trimmedAccount;
     }
 
+    // 所有用户都按照普通用户的等级规则升级
+    profileData.level = 1; // 默认等级
+    profileData.experience = 0;
+
     await db.userProfile.create({
       data: profileData,
     });
@@ -245,12 +249,14 @@ export async function loginAction(formData: FormData): Promise<AuthResult> {
     console.log('=== 登录尝试成功 ===');
 
     // 获取用户的个人资料
-    const userWithProfile = await prisma.user.findUnique({
+    let userWithProfile = await prisma.user.findUnique({
       where: { id: user.id },
       include: { profile: true }
     });
 
     console.log('登录查询 - 用户完整信息:', userWithProfile);
+
+    // 所有用户都按照普通用户的等级规则升级，不再强制设置最高等级
 
     // 🔥 修复点 1：必须 await cookies()
     const cookieStore = await cookies();

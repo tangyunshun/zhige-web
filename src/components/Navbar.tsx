@@ -10,51 +10,51 @@ export default function Navbar() {
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false)
 
   return (
-    <nav className="fixed top-0 w-full z-50 bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 backdrop-blur-md shadow-md shadow-purple-500/10">
+    <nav className="fixed top-0 w-full z-50 bg-white border-b border-slate-200 backdrop-blur-md shadow-sm">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex justify-between h-16">
           {/* 左侧 Logo */}
           <div className="flex items-center">
             <Link href="/" className="flex items-center">
-              <span className="text-2xl font-bold text-white">
+              <span className="text-2xl font-bold text-slate-800">
                 知阁 <span className="font-normal">ZhiGe</span>
               </span>
             </Link>
           </div>
 
           {/* 中间导航链接（桌面端） */}
-          <div className="hidden md:flex items-center space-x-8">
+          <div className="hidden md:flex items-center gap-6">
             <Link
               href="/"
-              className="flex items-center text-white/90 hover:text-white font-medium transition-colors"
+              className="relative py-6 px-2 text-sm font-semibold text-slate-600 hover:text-indigo-500 transition-all duration-300"
             >
-              <Home className="w-4 h-4 mr-2 text-white/80" />
+              <Home className="w-4 h-4 mr-2 text-slate-400" />
               首页
             </Link>
             <Link
-              href="/"
-              className="flex items-center text-white/90 hover:text-white font-medium transition-colors"
+              href="/data-board"
+              className="relative py-6 px-2 text-sm font-semibold text-slate-600 hover:text-indigo-500 transition-all duration-300"
             >
-              <BarChart3 className="w-4 h-4 mr-2 text-white/80" />
+              <BarChart3 className="w-4 h-4 mr-2 text-slate-400" />
               数据仪表
             </Link>
             <Link
-              href="/"
-              className="flex items-center text-white/90 hover:text-white font-medium transition-colors"
+              href="/market"
+              className="relative py-6 px-2 text-sm font-semibold text-slate-600 hover:text-indigo-500 transition-all duration-300"
             >
-              <FileText className="w-4 h-4 mr-2 text-white/80" />
+              <FileText className="w-4 h-4 mr-2 text-slate-400" />
               文件市场
             </Link>
             <Link
-              href="/"
-              className="flex items-center text-white/90 hover:text-white font-medium transition-colors"
+              href="/community"
+              className="relative py-6 px-2 text-sm font-semibold text-slate-600 hover:text-indigo-500 transition-all duration-300"
             >
-              <MessageSquare className="w-4 h-4 mr-2 text-white/80" />
+              <MessageSquare className="w-4 h-4 mr-2 text-slate-400" />
               社区讨论
             </Link>
             <Link
-              href="/"
-              className="flex items-center text-white/90 hover:text-white font-medium transition-colors"
+              href="/forums"
+              className="relative py-6 px-2 text-sm font-semibold text-slate-600 hover:text-indigo-500 transition-all duration-300"
             >
               更多
             </Link>
@@ -65,12 +65,12 @@ export default function Navbar() {
             {/* 搜索框 */}
             <div className="hidden md:block relative">
               <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                <Search className="w-4 h-4 text-white/80" />
+                <Search className="w-4 h-4 text-slate-400" />
               </div>
               <input
                 type="text"
                 placeholder="搜索..."
-                className="pl-10 pr-4 py-2 rounded-full bg-white/20 text-white placeholder-white/60 focus:outline-none focus:ring-2 focus:ring-white/30 focus:bg-white/30"
+                className="pl-10 pr-4 py-2 rounded-full bg-slate-100 text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-200 focus:bg-white"
               />
             </div>
 
@@ -78,9 +78,9 @@ export default function Navbar() {
             <div className="relative">
               <button
                 onClick={() => setIsNotificationsOpen(!isNotificationsOpen)}
-                className="p-2 rounded-full hover:bg-white/10 transition-colors"
+                className="p-2 rounded-full hover:bg-slate-100 transition-colors"
               >
-                <Bell className="w-5 h-5 text-white/80" />
+                <Bell className="w-5 h-5 text-slate-600" />
                 <span className="absolute top-1 right-1 w-2 h-2 bg-red-500 rounded-full"></span>
               </button>
               {isNotificationsOpen && (
@@ -104,10 +104,10 @@ export default function Navbar() {
             <div className="relative">
               <button
                 onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}
-                className="flex items-center space-x-2 p-2 rounded-full hover:bg-white/10 transition-colors"
+                className="flex items-center space-x-2 p-2 rounded-full hover:bg-slate-100 transition-colors"
               >
-                <div className="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center">
-                  <User className="w-4 h-4 text-white/80" />
+                <div className="w-8 h-8 rounded-full bg-indigo-100 flex items-center justify-center">
+                  <User className="w-4 h-4 text-indigo-600" />
                 </div>
               </button>
               {isUserMenuOpen && (
@@ -141,12 +141,12 @@ export default function Navbar() {
             <div className="md:hidden">
               <button
                 onClick={() => setIsMenuOpen(!isMenuOpen)}
-                className="p-2 rounded-md hover:bg-white/10 transition-colors"
+                className="p-2 rounded-md hover:bg-slate-100 transition-colors"
               >
                 {isMenuOpen ? (
-                  <X className="w-6 h-6 text-white/80" />
+                  <X className="w-6 h-6 text-slate-600" />
                 ) : (
-                  <Menu className="w-6 h-6 text-white/80" />
+                  <Menu className="w-6 h-6 text-slate-600" />
                 )}
               </button>
             </div>
@@ -155,49 +155,49 @@ export default function Navbar() {
 
         {/* 移动端菜单 */}
         {isMenuOpen && (
-          <div className="md:hidden py-4 space-y-4 border-t border-white/20">
+          <div className="md:hidden py-4 space-y-4 border-t border-slate-200">
             <div className="relative">
               <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                <Search className="w-4 h-4 text-white/80" />
+                <Search className="w-4 h-4 text-slate-400" />
               </div>
               <input
                 type="text"
                 placeholder="搜索..."
-                className="w-full pl-10 pr-4 py-2 rounded-full bg-white/20 text-white placeholder-white/60 focus:outline-none focus:ring-2 focus:ring-white/30 focus:bg-white/30"
+                className="w-full pl-10 pr-4 py-2 rounded-full bg-slate-100 text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-200 focus:bg-white"
               />
             </div>
             <div className="space-y-2">
               <Link
                 href="/"
-                className="block px-4 py-2 text-white/90 hover:text-white rounded-md transition-colors"
+                className="block px-4 py-2 text-slate-600 hover:text-indigo-600 rounded-md transition-colors"
                 onClick={() => setIsMenuOpen(false)}
               >
                 首页
               </Link>
               <Link
-                href="/"
-                className="block px-4 py-2 text-white/90 hover:text-white rounded-md transition-colors"
+                href="/data-board"
+                className="block px-4 py-2 text-slate-600 hover:text-indigo-600 rounded-md transition-colors"
                 onClick={() => setIsMenuOpen(false)}
               >
                 数据仪表
               </Link>
               <Link
-                href="/"
-                className="block px-4 py-2 text-white/90 hover:text-white rounded-md transition-colors"
+                href="/market"
+                className="block px-4 py-2 text-slate-600 hover:text-indigo-600 rounded-md transition-colors"
                 onClick={() => setIsMenuOpen(false)}
               >
                 文件市场
               </Link>
               <Link
-                href="/"
-                className="block px-4 py-2 text-white/90 hover:text-white rounded-md transition-colors"
+                href="/community"
+                className="block px-4 py-2 text-slate-600 hover:text-indigo-600 rounded-md transition-colors"
                 onClick={() => setIsMenuOpen(false)}
               >
                 社区讨论
               </Link>
               <Link
-                href="/"
-                className="block px-4 py-2 text-white/90 hover:text-white rounded-md transition-colors"
+                href="/forums"
+                className="block px-4 py-2 text-slate-600 hover:text-indigo-600 rounded-md transition-colors"
                 onClick={() => setIsMenuOpen(false)}
               >
                 更多
