@@ -1,0 +1,1 @@
+SELECT COUNT(*) FROM asset_record;

@@ -1,4 +1,3 @@
-// 1. 基础配置
 generator client {
   provider = "prisma-client-js"
 }
@@ -8,122 +7,267 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-// ==========================================
-// 2. 核心模型
-// ==========================================
-
-model User {
-  id            String    @id @default(cuid())
-  username      String    @unique
-  password      String
-  role          String    @default("USER")
-  
-  profile       UserProfile?
-  resources     Resource[]
-  posts         Post[]    // 🌟 新增：帖子关联
-  
-  purchases     Purchase[]
-  favorites     Favorite[]
-  downloads     DownloadRecord[]
-  
-  createdAt     DateTime  @default(now())
-}
-
-model UserProfile {
-  id        String   @id @default(cuid())
-  userId    String   @unique
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  
-  nickname  String?
-  avatar    String?  @db.LongText // ✅ 关键：支持 Base64 长图片
-  level     Int      @default(1)
-  
-  // 🌟 新增：适配【个人设置】页面的详细字段
-  bio       String?  @db.Text     // 个人简介 (支持长文本)
-  industry  String?               // 行业
-  position  String?               // 职位
-  phone     String?               // 手机号
-  gender    Int      @default(0)  // 性别 (0:保密, 1:男, 2:女)
-  tags      String?  @db.Text             // 个人标签 (逗号分隔存储)
-  
-  // 社交账号绑定
-  wechatId  String?
-  alipayId  String?
-  weiboId   String?
-  qqId      String?
-  
-  // 时间戳
-  createdAt DateTime @default(now())
-  updatedAt DateTime @default(now()) @updatedAt
-  
-  // 经验值
-  experience Int @default(0)
-}
+// ================= 1. 核心资源模块 =================
 
 model Resource {
-  id            String    @id @default(cuid())
-  title         String
-  description   String?   @db.LongText // ✅ 关键：资源描述也可能很长
-  price         Int       @default(0)
-  resourceType  String    @default("FILE")
-  status        String    @default("APPROVED")
-  
-  views         Int       @default(0)
-  downloads     Int       @default(0)
-  sales         Int       @default(0)
+  id           Int      @id @default(autoincrement())
+  title        String
+  description  String?  @db.Text
+  price        Decimal  @default(0.00) @db.Decimal(10, 2)
+  views        Int      @default(0)
+  downloads    Int      @default(0)
+  purchases    Int      @default(0)
+  authorName   String   @map("author_name")
+  fileType     String   @map("file_type")
+  fileSize     String   @map("file_size")
+  currencyType String   @default("points") @map("currency_type")
+  isFlashSale  Boolean  @default(false) @map("is_flash_sale")
+  tags         String?  @db.Text
+  uiColor      String   @default("blue") @map("ui_color")
+  createdAt    DateTime @default(now()) @map("created_at")
 
-  authorId      String
-  author        User      @relation(fields: [authorId], references: [id])
+  // 外键与关联
+  userId String? @map("user_id")
+  user   User?   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  purchases     Purchase[]
-  favorites     Favorite[]
+  // 这里的命名为了防止和上面的 purchases 字段冲突，改成了 purchasesList
+  purchasesList   Purchase[]
+  favorites       Favorite[]
   downloadRecords DownloadRecord[]
 
-  createdAt     DateTime  @default(now())
+  @@index([userId])
+  @@map("resource")
 }
 
-// 🌟 新增：帖子模型 (防止首页报错)
+// ================= 2. 社区与悬赏模块 =================
+
 model Post {
-  id        String   @id @default(cuid())
-  title     String
-  desc      String?  @db.Text
-  views     Int      @default(0)
-  likes     Int      @default(0)
-  bookmarks Int      @default(0)
-  
-  authorId  String
-  author    User     @relation(fields: [authorId], references: [id])
-  
-  createdAt DateTime @default(now())
+  id                Int      @id @default(autoincrement())
+  type              String   @default("experience")
+  title             String
+  content           String?  @db.Text
+  authorName        String   @map("author_name")
+  authorAvatarColor String?  @default("bg-blue-500") @map("author_avatar_color")
+  bountyAmount      Decimal  @default(0.00) @map("bounty_amount") @db.Decimal(10, 2)
+  bountyCurrency    String   @default("points") @map("bounty_currency")
+  bountyJoined      Int      @default(0) @map("bounty_joined")
+  status            String   @default("open")
+  views             Int      @default(0)
+  likes             Int      @default(0)
+  bookmarks         Int      @default(0)
+  createdAt         DateTime @default(now()) @map("created_at")
+
+  // 外键与关联
+  userId String? @map("user_id")
+  user   User?   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("post")
 }
 
-model Purchase {
-  id          String    @id @default(cuid())
-  userId      String
-  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  resourceId  String
-  resource    Resource  @relation(fields: [resourceId], references: [id], onDelete: Cascade)
-  cost        Int
-  createdAt   DateTime  @default(now())
+// ================= 3. 资产流水模块 =================
+
+model AssetRecord {
+  id            Int      @id @default(autoincrement())
+  // 🌟 修复: userId 必须是 String，为了和 User.id (uuid) 类型完美匹配
+  userId        String   @map("user_id")
+  assetType     String   @map("asset_type")
+  tradeType     String   @map("trade_type")
+  actionName    String   @map("action_name")
+  amountDisplay String   @map("amount_display")
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("asset_record")
+}
+
+// ================= 4. 用户行为记录模块 =================
+
+model DownloadRecord {
+  id         String   @id @default(uuid())
+  userId     String   @map("user_id")
+  resourceId Int      @map("resource_id")
+  ip         String?
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  resource Resource @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([resourceId])
+  @@index([userId])
+  @@map("download_record")
 }
 
 model Favorite {
-  id          String    @id @default(cuid())
-  userId      String
-  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  resourceId  String
-  resource    Resource  @relation(fields: [resourceId], references: [id], onDelete: Cascade)
-  createdAt   DateTime  @default(now())
-  
+  id         String   @id @default(uuid())
+  userId     String   @map("user_id")
+  resourceId Int      @map("resource_id")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  resource Resource @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
   @@unique([userId, resourceId])
+  @@index([resourceId])
+  @@map("favorite")
 }
 
-model DownloadRecord {
-  id          String    @id @default(cuid())
-  userId      String
-  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  resourceId  String
-  resource    Resource  @relation(fields: [resourceId], references: [id], onDelete: Cascade)
-  ip          String?
-  createdAt   DateTime  @default(now())
+model Purchase {
+  id         String   @id @default(uuid())
+  userId     String   @map("user_id")
+  resourceId Int      @map("resource_id")
+  cost       Int
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  resource Resource @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([resourceId])
+  @@index([userId])
+  @@map("purchase")
+}
+
+// ================= 5. 全局用户系统 =================
+
+model User {
+  id        String   @id @default(uuid())
+  username  String   @unique
+  password  String
+  role      String   @default("user") // user, creator, admin
+  createdAt DateTime @default(now()) @map("created_at")
+
+  // 🌟 修复: 这里补齐了所有的反向关联数组，且强校验大驼峰命名
+  userProfile     UserProfile?
+  resources       Resource[]
+  posts           Post[]
+  favorites       Favorite[]
+  purchases       Purchase[]
+  downloadRecords DownloadRecord[]
+  assetRecords    AssetRecord[]
+  agreements      Agreement[]
+  helpArticles    HelpArticle[]
+  loginLogs       LoginLog[]
+  loginDevices    LoginDevice[]
+
+  @@map("user")
+}
+
+model UserProfile {
+  id                  String    @id @default(uuid())
+  userId              String    @unique
+  nickname            String?
+  avatar              String?   @db.LongText
+  level               Int       @default(1)
+  experience          Int       @default(0)
+  points              Int       @default(0)
+  bio                 String?   @db.Text
+  job                 String?   @map("industry")
+  position            String?
+  phone               String?   @unique
+  email               String?   @unique
+  gender              Int?
+  tags                String?
+  wechatId            String?   @map("wechatId")
+  alipayId            String?   @map("alipayId")
+  weiboId             String?   @map("weiboId")
+  qqId                String?   @map("qqId")
+  twoFAEnabled        Boolean   @default(false) @map("two_fa_enabled")
+  twoFASecret         String?   @map("two_fa_secret")
+  deletionRequestedAt DateTime? @map("deletion_requested_at")
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("userprofile")
+}
+
+// 密码重置令牌表
+model PasswordResetToken {
+  id        String   @id @default(uuid())
+  email     String
+  token     String   @unique
+  expiresAt DateTime @map("expires_at")
+  used      Boolean  @default(false)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([email])
+  @@index([token])
+  @@map("password_reset_token")
+}
+
+// ================= 6. 系统配置模块 =================
+
+model Agreement {
+  id        Int      @id @default(autoincrement())
+  type      String   @unique
+  title     String
+  content   String   @db.Text
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @default(now()) @map("updated_at")
+  updatedBy String?  @map("updated_by")
+
+  user User? @relation(fields: [updatedBy], references: [id])
+
+  @@map("agreement")
+}
+
+model HelpArticle {
+  id        Int      @id @default(autoincrement())
+  title     String
+  content   String   @db.Text
+  category  String
+  views     Int      @default(0)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @default(now()) @map("updated_at")
+  updatedBy String?  @map("updated_by")
+
+  user User? @relation(fields: [updatedBy], references: [id])
+
+  @@map("help_article")
+}
+
+// ================= 7. 安全模块 =================
+
+// 登录日志
+model LoginLog {
+  id        Int      @id @default(autoincrement())
+  userId    String   @map("user_id")
+  ip        String
+  location  String?
+  device    String
+  browser   String?
+  os        String?
+  status    String   @default("success") // success, failed
+  message   String?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([createdAt])
+  @@map("login_log")
+}
+
+// 登录设备
+model LoginDevice {
+  id         String   @id @default(uuid())
+  userId     String   @map("user_id")
+  deviceId   String   @map("device_id")
+  deviceName String   @map("device_name")
+  browser    String?
+  os         String?
+  ip         String
+  location   String?
+  lastActive DateTime @default(now()) @map("last_active")
+  isActive   Boolean  @default(true) @map("is_active")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, deviceId])
+  @@index([userId])
+  @@map("login_device")
 }

@@ -15,6 +15,7 @@ import {
   Bell,
   Package,
   ChevronLeft,
+  Shield,
 } from "lucide-react";
 import UserBadge from "@/components/UserBadge";
 import { toast } from "sonner";
@@ -35,18 +36,29 @@ export default function DashboardLayout({
   const router = useRouter();
 
   // 从数据库获取用户信息
-  useEffect(() => {
-    async function loadUserInfo() {
-      const res = await getUserProfile();
-      if (res.success && res.data) {
-        setUser({
-          avatar: res.data.avatar || "",
-          name: res.data.nickname || "",
-          role: "创作者",
-        });
-      }
+  const loadUserInfo = async () => {
+    const res = await getUserProfile();
+    if (res.success && res.data) {
+      setUser({
+        avatar: res.data.avatar || "",
+        name: res.data.nickname || "",
+        role: res.data.role || "user", // 使用从数据库获取的角色
+      });
     }
+  };
+
+  useEffect(() => {
     loadUserInfo();
+  }, []); // 只在组件挂载时获取一次
+
+  // 监听 storage 事件，当设置页面更新头像时重新获取
+  useEffect(() => {
+    const handleStorageChange = () => {
+      loadUserInfo();
+    };
+
+    window.addEventListener("storage", handleStorageChange);
+    return () => window.removeEventListener("storage", handleStorageChange);
   }, []);
 
   // src/app/dashboard/layout.tsx
@@ -55,10 +67,9 @@ export default function DashboardLayout({
     { label: "数据概览", icon: LayoutDashboard, href: "/dashboard" },
     { label: "内容管理", icon: FileText, href: "/dashboard/content" },
     { label: "用户管理", icon: Users, href: "/dashboard/users" },
-    // ❌ 删除这行： { label: "我的资产", icon: Package, href: "/demo/assets" },
-    // ❌ 资产是前台功能，不要混进后台侧边栏
     { label: "财务中心", icon: Wallet, href: "/dashboard/finance" },
-    { label: "个人设置", icon: Settings, href: "/dashboard/settings" }, // 设置留在后台没问题，这是“账号配置”
+    { label: "个人设置", icon: Settings, href: "/dashboard/settings" },
+    { label: "账号安全", icon: Shield, href: "/dashboard/security" },
   ];
 
   const handleLogout = () => {
@@ -67,49 +78,79 @@ export default function DashboardLayout({
     router.push("/");
   };
 
+  // 角色代码转汉字
+  const getRoleDisplayName = (role: string) => {
+    const roleMap: { [key: string]: string } = {
+      admin: "管理员",
+      ADMIN: "管理员",
+      super_admin: "超级管理员",
+      SUPER_ADMIN: "超级管理员",
+      superadmin: "超级管理员",
+      creator: "创作者",
+      CREATOR: "创作者",
+      user: "普通用户",
+      USER: "普通用户",
+    };
+    return roleMap[role] || role;
+  };
+
   return (
-    <div className="flex min-h-screen bg-[#F8F9FC] font-sans text-slate-800">
+    <div className="flex min-h-screen bg-gradient-to-br from-slate-50 via-indigo-50/30 to-purple-50/20 font-sans text-slate-800">
       {/* 1. 侧边栏 (Sidebar) - PC端常驻 */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 w-64 border-r border-slate-100 bg-white shadow-[4px_0_24px_rgba(0,0,0,0.02)] transition-transform duration-300 ease-in-out ${isMobileMenuOpen ? "translate-x-0" : "-translate-x-full"} flex flex-col md:translate-x-0`}
+        className={`fixed inset-y-0 left-0 z-50 w-64 border-r border-indigo-100/50 bg-gradient-to-b from-white via-white to-indigo-50/30 shadow-[4px_0_24px_rgba(99,102,241,0.08)] transition-transform duration-300 ease-in-out ${isMobileMenuOpen ? "translate-x-0" : "-translate-x-full"} flex flex-col md:translate-x-0`}
       >
         {/* Logo 区 */}
-        <div className="flex h-20 items-center border-b border-slate-50 px-8">
-          <Link href="/" className="group flex items-center gap-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 text-lg font-black text-white shadow-lg shadow-indigo-200 transition-transform group-hover:scale-110">
-              阁
+        <div className="flex h-20 items-center border-b border-indigo-100/50 bg-gradient-to-r from-white to-indigo-50/20 px-8">
+          <Link href="/" className="group flex items-center gap-3">
+            <div className="relative">
+              <img
+                src="/icons/zhige.png"
+                alt="知阁 Logo"
+                className="h-9 w-9 rounded-xl bg-white object-cover shadow-lg shadow-indigo-200/50 ring-2 ring-indigo-100 transition-all duration-300 group-hover:shadow-indigo-300/50 group-hover:ring-indigo-200"
+              />
+              <div className="absolute -bottom-1 -right-1 h-3 w-3 rounded-full bg-emerald-400 ring-2 ring-white"></div>
             </div>
-            <span className="text-xl font-black tracking-tight text-slate-800">
-              创作中心
-            </span>
+            <div className="flex flex-col">
+              <span className="text-lg font-black tracking-tight bg-gradient-to-r from-slate-800 to-indigo-600 bg-clip-text text-transparent">
+                创作中心
+              </span>
+              <span className="text-[10px] font-medium text-indigo-400">Creator Studio</span>
+            </div>
           </Link>
         </div>
 
         {/* 菜单区 */}
-        <div className="flex-1 space-y-2 overflow-y-auto px-4 py-6">
-          {MENU_ITEMS.map((item) => {
+        <div className="flex-1 space-y-1 overflow-y-auto px-3 py-6">
+          {MENU_ITEMS.map((item, index) => {
             const isActive = pathname === item.href;
             return (
               <Link
                 key={item.href}
                 href={item.href}
-                className={`group flex items-center gap-3 rounded-xl px-4 py-3.5 text-sm font-bold transition-all duration-200 ${
+                className={`group relative flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-bold transition-all duration-300 ${
                   isActive
-                    ? "bg-indigo-50 text-indigo-600 shadow-sm"
-                    : "text-slate-500 hover:bg-slate-50 hover:text-slate-900"
+                    ? "bg-gradient-to-r from-indigo-500 to-purple-500 text-white shadow-lg shadow-indigo-200"
+                    : "text-slate-500 hover:bg-white hover:text-indigo-600 hover:shadow-md"
                 }`}
               >
+                {/* 活跃指示器 */}
+                {isActive && (
+                  <div className="absolute left-0 top-1/2 -translate-y-1/2 h-8 w-1 rounded-r-full bg-white/50"></div>
+                )}
                 <item.icon
                   size={18}
                   className={
                     isActive
-                      ? "text-indigo-600"
-                      : "text-slate-400 group-hover:text-slate-600"
+                      ? "text-white"
+                      : "text-slate-400 group-hover:text-indigo-500 transition-colors"
                   }
                 />
-                {item.label}
+                <span className="relative z-10">{item.label}</span>
                 {isActive && (
-                  <div className="ml-auto h-1.5 w-1.5 rounded-full bg-indigo-600"></div>
+                  <div className="ml-auto flex items-center gap-1">
+                    <div className="h-1.5 w-1.5 rounded-full bg-white animate-pulse"></div>
+                  </div>
                 )}
               </Link>
             );
@@ -117,50 +158,56 @@ export default function DashboardLayout({
         </div>
 
         {/* 底部用户信息 */}
-        <div className="m-2 rounded-2xl border-t border-slate-50 bg-slate-50/50 p-4">
+        <div className="m-3 rounded-2xl border border-indigo-100/50 bg-gradient-to-br from-white to-indigo-50/30 p-4 shadow-lg shadow-indigo-100/50">
           <div className="mb-3 flex items-center justify-between">
             <UserBadge
               avatar={user.avatar}
               name={user.name}
-              subText={user.role}
+              subText={getRoleDisplayName(user.role)}
               size="md"
             />
           </div>
-          <button
-            onClick={handleLogout}
-            className="flex w-full items-center justify-center gap-2 rounded-lg py-2 text-xs font-bold text-slate-400 transition-colors hover:bg-red-50 hover:text-red-500"
-          >
-            <LogOut size={14} /> 退出登录
-          </button>
+          <div className="space-y-2">
+            <button
+              onClick={handleLogout}
+              className="flex w-full items-center justify-center gap-2 rounded-xl py-2.5 text-xs font-bold text-slate-500 transition-all duration-300 hover:bg-white hover:text-indigo-600 hover:shadow-md"
+            >
+              <LogOut size={14} /> 退出登录
+            </button>
+          </div>
         </div>
       </aside>
 
       {/* 2. 主内容区 */}
       <div className="flex min-h-screen flex-1 flex-col md:ml-64">
         {/* 顶部通栏 (Mobile Toggle + Breadcrumb/Actions) */}
-        <header className="sticky top-0 z-40 flex h-16 items-center justify-between border-b border-slate-200 bg-white/80 px-6 backdrop-blur-xl">
+        <header className="sticky top-0 z-40 flex h-16 items-center justify-between border-b border-indigo-100/50 bg-white/90 px-6 backdrop-blur-xl shadow-sm shadow-indigo-100/30">
           <div className="flex items-center gap-4">
             <button
               onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-              className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 md:hidden"
+              className="rounded-xl p-2 text-slate-500 transition-all hover:bg-indigo-50 hover:text-indigo-600 md:hidden"
             >
-              {isMobileMenuOpen ? <X /> : <Menu />}
+              {isMobileMenuOpen ? <X size={20} /> : <Menu size={20} />}
             </button>
-            <h2 className="hidden text-sm font-bold text-slate-500 md:block">
-              欢迎回来，开始今天的创作吧！
-            </h2>
+            <div className="hidden items-center gap-2 md:flex">
+              <div className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse"></div>
+              <h2 className="text-sm font-bold bg-gradient-to-r from-slate-600 to-indigo-600 bg-clip-text text-transparent">
+                欢迎回来，开始今天的创作吧！
+              </h2>
+            </div>
           </div>
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-3">
             <Link
               href="/"
-              className="flex items-center gap-1 text-xs font-bold text-slate-400 transition-colors hover:text-indigo-600"
+              className="group flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold text-slate-500 transition-all hover:bg-indigo-50 hover:text-indigo-600"
             >
-              <ChevronLeft size={14} /> 返回首页
+              <ChevronLeft size={14} className="transition-transform group-hover:-translate-x-0.5" /> 
+              返回首页
             </Link>
-            <div className="h-4 w-px bg-slate-200"></div>
-            <button className="relative rounded-full p-2 text-slate-400 transition-all hover:bg-slate-100 hover:text-slate-600">
+            <div className="h-5 w-px bg-indigo-100"></div>
+            <button className="relative rounded-xl p-2.5 text-slate-400 transition-all hover:bg-indigo-50 hover:text-indigo-600">
               <Bell size={18} />
-              <span className="absolute right-2 top-2 h-2 w-2 rounded-full border-2 border-white bg-red-500"></span>
+              <span className="absolute right-1.5 top-1.5 h-2.5 w-2.5 rounded-full border-2 border-white bg-gradient-to-r from-red-400 to-pink-500 animate-pulse"></span>
             </button>
           </div>
         </header>

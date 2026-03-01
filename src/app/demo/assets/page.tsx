@@ -385,7 +385,7 @@ export default function MyAssetsPage() {
                             
                             const displayPrice = activeTab === 'purchased' ? item.cost : res.price;
                             const isFree = displayPrice === 0 || displayPrice === null;
-                            const itemDate = new Date(item.createdAt).toLocaleDateString();
+                            const itemDate = new Date(item.createdAt).toLocaleDateString('zh-CN', { timeZone: 'Asia/Shanghai' });
 
                             const zIndexClass = isMenuOpen ? "z-[100] relative" : "z-0 relative";
 

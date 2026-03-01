@@ -9,6 +9,7 @@ import {
   ScanLine, Lock, ArrowDownLeft
 } from "lucide-react";
 import { toast } from "sonner";
+import { getUserProfile, getFinanceData } from "@/actions/profile";
 
 // --- 静态配置 ---
 const EXCHANGE_RATE = 10; 
@@ -102,17 +103,21 @@ export default function FinancePage() {
   const fetchRealData = async () => {
     setLoadingData(true);
     try {
-      await new Promise(resolve => setTimeout(resolve, 600));
-      setBalance(MOCK_DATABASE.balance);
-      setRevenue(MOCK_DATABASE.revenue);
-      setFrozen(MOCK_DATABASE.frozen);
-      setMonthIncome(MOCK_DATABASE.monthIncome);
-      setMonthExpense(MOCK_DATABASE.monthExpense);
-      setCurrentUser(MOCK_DATABASE.user);
-      setBindings(MOCK_DATABASE.bindings);
-      setTransactions([...MOCK_DATABASE.list]); 
+      const res = await getFinanceData();
+      if (res.success && res.data) {
+        setBalance(res.data.balance);
+        setRevenue(res.data.revenue);
+        setFrozen(res.data.frozen);
+        setMonthIncome(res.data.monthIncome);
+        setMonthExpense(res.data.monthExpense);
+        setCurrentUser(res.data.user);
+        setBindings(res.data.bindings);
+        setTransactions(res.data.list);
+      } else {
+        toast.error('加载财务数据失败');
+      }
     } catch (error) {
-      toast.error("数据加载失败");
+      toast.error('加载财务数据失败');
     } finally {
       setLoadingData(false);
     }
@@ -166,14 +171,14 @@ export default function FinancePage() {
       
       return (
         <div className="fixed inset-0 z-[80] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fade-in">
-            <div className="bg-white rounded-[2rem] w-full max-w-sm p-6 shadow-2xl animate-zoom-in relative flex flex-col max-h-[85vh]">
-                <div className="flex justify-between items-center mb-6 shrink-0"><h3 className="text-lg font-black text-slate-800">修改提现账号</h3><button onClick={() => setIsEditAccountOpen(false)} className="p-1 hover:bg-slate-100 rounded-full"><X size={20}/></button></div>
-                <div className="space-y-4 overflow-y-auto custom-scrollbar flex-1">
-                    <div className="space-y-1"><label className="text-xs font-bold text-slate-500">支付宝账号</label><input value={ali} onChange={e=>setAli(e.target.value)} className="w-full p-3 bg-slate-50 rounded-xl text-sm font-bold border border-slate-200 focus:border-indigo-500 outline-none"/></div>
-                    <div className="space-y-1"><label className="text-xs font-bold text-slate-500">微信账号</label><input value={wx} onChange={e=>setWx(e.target.value)} className="w-full p-3 bg-slate-50 rounded-xl text-sm font-bold border border-slate-200 focus:border-indigo-500 outline-none"/></div>
+            <div className="bg-white rounded-2xl w-full max-w-[340px] p-5 shadow-xl animate-zoom-in relative flex flex-col max-h-[85vh]">
+                <div className="flex justify-between items-center mb-4 shrink-0"><h3 className="text-base font-bold text-slate-800">修改提现账号</h3><button onClick={() => setIsEditAccountOpen(false)} className="p-1 hover:bg-slate-100 rounded-full"><X size={16}/></button></div>
+                <div className="space-y-3 overflow-y-auto custom-scrollbar flex-1">
+                    <div className="space-y-1"><label className="text-xs font-medium text-slate-500">支付宝账号</label><input value={ali} onChange={e=>setAli(e.target.value)} className="w-full h-9 px-3 bg-slate-50 rounded-lg text-sm border border-slate-200 focus:border-indigo-500 outline-none"/></div>
+                    <div className="space-y-1"><label className="text-xs font-medium text-slate-500">微信账号</label><input value={wx} onChange={e=>setWx(e.target.value)} className="w-full h-9 px-3 bg-slate-50 rounded-lg text-sm border border-slate-200 focus:border-indigo-500 outline-none"/></div>
                 </div>
-                <div className="mt-6 shrink-0">
-                    <button onClick={handleSave} disabled={loading} className="w-full py-3 bg-indigo-600 text-white rounded-xl font-bold hover:bg-indigo-700 transition-all flex items-center justify-center gap-2">{loading ? <Loader2 className="animate-spin" size={16}/> : <CheckCircle2 size={16}/>} 保存修改</button>
+                <div className="mt-4 shrink-0">
+                    <button onClick={handleSave} disabled={loading} className="w-full h-9 bg-indigo-500 text-white rounded-lg text-xs font-medium hover:bg-indigo-600 transition-colors flex items-center justify-center gap-1">{loading ? <Loader2 className="animate-spin" size={14}/> : <CheckCircle2 size={14}/>} 保存修改</button>
                 </div>
             </div>
         </div>
@@ -198,15 +203,15 @@ export default function FinancePage() {
     };
     return (
         <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fade-in">
-            <div className="bg-white rounded-[2rem] w-full max-w-md shadow-2xl relative flex flex-col max-h-[85vh] overflow-hidden animate-zoom-in">
-                <div className="p-5 border-b border-slate-100 flex justify-between items-center bg-white shrink-0"><h3 className="text-xl font-black text-slate-800 flex items-center gap-2"><div className="w-8 h-8 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center"><Plus size={18}/></div>积分充值</h3><button onClick={() => setIsTopUpOpen(false)} className="p-2 hover:bg-slate-100 rounded-full"><X size={20}/></button></div>
-                <div className="p-6 overflow-y-auto custom-scrollbar flex-1">
-                    <div className="flex items-center justify-between p-3 bg-slate-50 rounded-2xl border border-slate-100 mb-5"><div className="flex items-center gap-3"><img src={currentUser.avatar} className="w-10 h-10 rounded-full border-2 border-white shadow-sm"/><div><p className="text-[10px] text-slate-400 font-bold uppercase">当前账户</p><p className="text-sm font-bold text-slate-800">{currentUser.nickname}</p></div></div></div>
-                    <div className="bg-emerald-50 border border-emerald-100 rounded-xl p-3 mb-5 flex gap-3 items-start"><Coins className="text-emerald-600 shrink-0 mt-0.5" size={16}/><p className="text-xs text-emerald-800 font-medium"><span className="font-bold">1 元 = {EXCHANGE_RATE} 积分</span><br/>虚拟商品充值后不支持退款。</p></div>
-                    <div className="grid grid-cols-3 gap-3 mb-6">{[10, 30, 50, 100, 200, 500].map(val => (<button key={val} onClick={() => setAmount(val)} className={`py-3 rounded-xl border-2 transition-all flex flex-col items-center justify-center ${amount === val ? 'border-emerald-500 bg-emerald-50 text-emerald-700 shadow-sm' : 'border-slate-100 hover:border-emerald-200 text-slate-600'}`}><span className="text-lg font-black">¥{val}</span><span className="text-[10px] opacity-60 font-bold">{val * EXCHANGE_RATE} 积分</span></button>))}</div>
-                    <div className="space-y-3"><label className="text-xs font-bold text-slate-500">支付方式</label><div className="grid grid-cols-2 gap-3"><button onClick={() => setPayMethod('wechat')} className={`p-3 rounded-xl border flex items-center justify-center gap-2 transition-all ${payMethod === 'wechat' ? 'border-emerald-500 bg-emerald-50 text-emerald-700 ring-1 ring-emerald-500' : 'border-slate-100 hover:bg-slate-50'}`}><img src="/icons/微信支付.png" alt="微信" className="w-5 h-5"/> 微信</button><button onClick={() => setPayMethod('alipay')} className={`p-3 rounded-xl border flex items-center justify-center gap-2 transition-all ${payMethod === 'alipay' ? 'border-blue-500 bg-blue-50 text-blue-700 ring-1 ring-blue-500' : 'border-slate-100 hover:bg-slate-50'}`}><img src="/icons/支付宝.png" alt="支付宝" className="w-5 h-5"/> 支付宝</button></div></div>
+            <div className="bg-white rounded-2xl w-full max-w-[360px] shadow-xl relative flex flex-col max-h-[85vh] overflow-hidden animate-zoom-in">
+                <div className="px-4 py-3 border-b border-slate-100 flex justify-between items-center bg-white shrink-0"><h3 className="text-base font-bold text-slate-800 flex items-center gap-2"><div className="w-7 h-7 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center"><Plus size={14}/></div>积分充值</h3><button onClick={() => setIsTopUpOpen(false)} className="p-1 hover:bg-slate-100 rounded-full"><X size={16}/></button></div>
+                <div className="p-4 overflow-y-auto custom-scrollbar flex-1">
+                    <div className="flex items-center justify-between p-2.5 bg-slate-50 rounded-xl border border-slate-100 mb-4"><div className="flex items-center gap-2"><img src={currentUser.avatar} className="w-8 h-8 rounded-full border border-white shadow-sm"/><div><p className="text-[10px] text-slate-400 font-medium">当前账户</p><p className="text-xs font-medium text-slate-800">{currentUser.nickname}</p></div></div></div>
+                    <div className="bg-emerald-50 border border-emerald-100 rounded-lg p-2.5 mb-4 flex gap-2 items-start"><Coins className="text-emerald-600 shrink-0 mt-0.5" size={14}/><p className="text-xs text-emerald-800"><span className="font-medium">1 元 = {EXCHANGE_RATE} 积分</span><br/>虚拟商品充值后不支持退款。</p></div>
+                    <div className="grid grid-cols-3 gap-2 mb-4">{[10, 30, 50, 100, 200, 500].map(val => (<button key={val} onClick={() => setAmount(val)} className={`py-2 rounded-lg border transition-all flex flex-col items-center justify-center ${amount === val ? 'border-emerald-500 bg-emerald-50 text-emerald-700' : 'border-slate-100 hover:border-emerald-200 text-slate-600'}`}><span className="text-base font-bold">¥{val}</span><span className="text-[10px] opacity-60">{val * EXCHANGE_RATE} 积分</span></button>))}</div>
+                    <div className="space-y-2"><label className="text-xs font-medium text-slate-500">支付方式</label><div className="grid grid-cols-2 gap-2"><button onClick={() => setPayMethod('wechat')} className={`py-2 rounded-lg border flex items-center justify-center gap-1.5 transition-all text-xs ${payMethod === 'wechat' ? 'border-emerald-500 bg-emerald-50 text-emerald-700' : 'border-slate-100 hover:bg-slate-50'}`}><img src="/icons/微信支付.png" alt="微信" className="w-4 h-4"/> 微信</button><button onClick={() => setPayMethod('alipay')} className={`py-2 rounded-lg border flex items-center justify-center gap-1.5 transition-all text-xs ${payMethod === 'alipay' ? 'border-blue-500 bg-blue-50 text-blue-700' : 'border-slate-100 hover:bg-slate-50'}`}><img src="/icons/支付宝.png" alt="支付宝" className="w-4 h-4"/> 支付宝</button></div></div>
                 </div>
-                <div className="p-6 border-t border-slate-100 bg-slate-50/50 mt-auto sticky bottom-0 shrink-0"><div className="flex justify-between items-center mb-4"><span className="text-sm font-bold text-slate-500">实付金额</span><span className="text-3xl font-black text-slate-900">¥ {amount}.00</span></div><button onClick={handlePay} disabled={loading} className="w-full py-3.5 bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white rounded-xl font-bold shadow-lg shadow-emerald-200 transition-all active:scale-95 disabled:opacity-70 flex items-center justify-center gap-2">{loading ? <Loader2 className="animate-spin" size={18}/> : <CheckCircle2 size={18}/>}{loading ? "处理中..." : `立即支付 ¥${amount}`}</button></div>
+                <div className="p-4 border-t border-slate-100 bg-slate-50/50 mt-auto sticky bottom-0 shrink-0"><div className="flex justify-between items-center mb-3"><span className="text-xs font-medium text-slate-500">实付金额</span><span className="text-2xl font-bold text-slate-900">¥ {amount}.00</span></div><button onClick={handlePay} disabled={loading} className="w-full h-9 bg-emerald-500 hover:bg-emerald-600 text-white rounded-lg text-xs font-medium transition-colors active:scale-95 disabled:opacity-70 flex items-center justify-center gap-1">{loading ? <Loader2 className="animate-spin" size={14}/> : <CheckCircle2 size={14}/>}{loading ? "处理中..." : `立即支付 ¥${amount}`}</button></div>
             </div>
         </div>
     );
@@ -219,11 +224,11 @@ export default function FinancePage() {
     if (!bindings.alipay && !bindings.wechat) {
         return (
             <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fade-in">
-                <div className="bg-white rounded-[2rem] w-full max-w-sm p-8 text-center shadow-2xl border-t-4 border-orange-500 animate-zoom-in">
-                    <div className="w-20 h-20 bg-orange-50 text-orange-500 rounded-full flex items-center justify-center mx-auto mb-5"><AlertTriangle size={36}/></div>
-                    <h3 className="text-xl font-black text-slate-800 mb-2">未绑定提现账号</h3>
-                    <p className="text-sm text-slate-500 mb-8 leading-relaxed">为了您的资金安全，提现前请先绑定<br/>支付宝或微信账号。</p>
-                    <div className="flex gap-3"><button onClick={() => setIsWithdrawOpen(false)} className="flex-1 py-3 border border-slate-200 rounded-xl text-sm font-bold text-slate-600 hover:bg-slate-50 transition-colors">取消</button><button onClick={() => setIsEditAccountOpen(true)} className="flex-1 py-3 bg-orange-500 hover:bg-orange-600 text-white rounded-xl text-sm font-bold flex items-center justify-center gap-2 shadow-lg shadow-orange-200 transition-all">去绑定 <ArrowUpRight size={16}/></button></div>
+                <div className="bg-white rounded-2xl w-full max-w-[320px] p-6 text-center shadow-xl animate-zoom-in">
+                    <div className="w-14 h-14 bg-orange-100 text-orange-500 rounded-full flex items-center justify-center mx-auto mb-4"><AlertTriangle size={24}/></div>
+                    <h3 className="text-base font-bold text-slate-800 mb-2">未绑定提现账号</h3>
+                    <p className="text-xs text-slate-500 mb-5">为了您的资金安全，提现前请先绑定支付宝或微信账号。</p>
+                    <div className="flex gap-2"><button onClick={() => setIsWithdrawOpen(false)} className="flex-1 h-8 border border-slate-200 rounded-lg text-xs font-medium text-slate-600 hover:bg-slate-50 transition-colors">取消</button><button onClick={() => setIsEditAccountOpen(true)} className="flex-1 h-8 bg-orange-500 hover:bg-orange-600 text-white rounded-lg text-xs font-medium flex items-center justify-center gap-1 transition-colors">去绑定 <ArrowUpRight size={14}/></button></div>
                 </div>
             </div>
         );
@@ -250,126 +255,125 @@ export default function FinancePage() {
     
     return (
         <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fade-in">
-            <div className="bg-white rounded-[2rem] w-full max-w-md shadow-2xl relative flex flex-col max-h-[85vh] overflow-hidden animate-zoom-in">
-                <div className="p-5 border-b border-slate-100 flex justify-between items-center bg-white rounded-t-[2rem] shrink-0"><h3 className="text-xl font-black text-slate-800 flex items-center gap-2 text-orange-600"><ArrowUpRight size={24}/> 收益提现</h3><button onClick={() => setIsWithdrawOpen(false)} className="p-2 hover:bg-slate-100 rounded-full"><X size={20}/></button></div>
-                <div className="p-6 overflow-y-auto custom-scrollbar flex-1">
-                    <div className="flex items-center justify-between p-4 bg-orange-50/50 border border-orange-100 rounded-2xl mb-6"><div className="flex items-center gap-3"><img src={bindings.alipay ? "/icons/支付宝.png" : "/icons/微信.png"} alt={bindings.alipay ? "支付宝" : "微信"} className="w-10 h-10 rounded-xl border-2 border-white shadow-sm"/><div className="flex flex-col"><span className="text-[10px] font-bold text-orange-400 uppercase">到账账户 ({bindings.alipay ? "支付宝" : "微信"})</span><span className="text-sm font-bold text-slate-800 tracking-wide">{bindings.alipay || bindings.wechat}</span></div></div><button onClick={() => setIsEditAccountOpen(true)} className="px-3 py-1.5 bg-white border border-orange-400 text-orange-500 rounded-lg text-xs font-bold hover:bg-orange-50 transition-colors flex items-center gap-1"><Edit3 size={12}/> 修改</button></div>
-                    <div className="space-y-3"><div className="flex justify-between text-xs font-bold"><span className="text-slate-500">提现积分</span><span className="text-orange-500">可提: {balance}</span></div><div className="relative group"><input type="number" value={pts} onChange={e => setPts(e.target.value)} placeholder="最低 1000" className="w-full pl-4 pr-20 py-4 bg-slate-50 border border-slate-200 rounded-xl text-2xl font-black outline-none focus:bg-white focus:border-orange-500 focus:ring-4 focus:ring-orange-500/10 transition-all placeholder:text-slate-300"/><div className="absolute right-4 top-1/2 -translate-y-1/2 flex items-center gap-2"><span className="text-xs font-bold text-slate-400">积分</span><button onClick={() => setPts(balance.toString())} className="text-xs font-bold text-orange-600 hover:text-orange-700 bg-orange-100 px-2 py-1 rounded transition-colors">全部</button></div></div><div className="h-2 w-full bg-slate-100 rounded-full overflow-hidden"><div className={`h-full transition-all duration-500 ${isValid ? 'bg-orange-500' : 'bg-red-400'}`} style={{ width: `${percentage}%` }}></div></div><div className="flex justify-between items-center text-xs"><span className="text-slate-400">预计到账 (10:1)</span><span className="text-xl font-black text-orange-600">¥ {rmb.toFixed(2)}</span></div></div>
-                    <div className="bg-slate-50 p-4 rounded-xl text-xs text-slate-500 space-y-2 border border-slate-100 mt-6"><p className="flex items-center gap-2"><CheckCircle2 size={12} className="text-emerald-500"/> 最低提现额度：<span className="font-bold">1000 积分 (¥100)</span></p><p className="flex items-center gap-2"><History size={12} className="text-orange-500"/> 预计到账时间：<span className="font-bold">T+1 工作日</span></p><p className="flex items-center gap-2"><AlertCircle size={12} className="text-slate-400"/> 提现将扣除 1% 平台手续费</p></div>
+            <div className="bg-white rounded-2xl w-full max-w-[360px] shadow-xl relative flex flex-col max-h-[85vh] overflow-hidden animate-zoom-in">
+                <div className="px-4 py-3 border-b border-slate-100 flex justify-between items-center bg-white shrink-0"><h3 className="text-base font-bold text-slate-800 flex items-center gap-2 text-orange-600"><ArrowUpRight size={18}/> 收益提现</h3><button onClick={() => setIsWithdrawOpen(false)} className="p-1 hover:bg-slate-100 rounded-full"><X size={16}/></button></div>
+                <div className="p-4 overflow-y-auto custom-scrollbar flex-1">
+                    <div className="flex items-center justify-between p-3 bg-orange-50/50 border border-orange-100 rounded-xl mb-4"><div className="flex items-center gap-2"><img src={bindings.alipay ? "/icons/支付宝.png" : "/icons/微信.png"} alt={bindings.alipay ? "支付宝" : "微信"} className="w-8 h-8 rounded-lg border border-white shadow-sm"/><div className="flex flex-col"><span className="text-[10px] font-medium text-orange-400">到账账户 ({bindings.alipay ? "支付宝" : "微信"})</span><span className="text-xs font-medium text-slate-800">{bindings.alipay || bindings.wechat}</span></div></div><button onClick={() => setIsEditAccountOpen(true)} className="px-2 py-1 bg-white border border-orange-400 text-orange-500 rounded text-xs font-medium hover:bg-orange-50 transition-colors flex items-center gap-1"><Edit3 size={10}/> 修改</button></div>
+                    <div className="space-y-2"><div className="flex justify-between text-xs font-medium"><span className="text-slate-500">提现积分</span><span className="text-orange-500">可提: {balance}</span></div><div className="relative group"><input type="number" value={pts} onChange={e => setPts(e.target.value)} placeholder="最低 1000" className="w-full pl-3 pr-16 py-3 bg-slate-50 border border-slate-200 rounded-lg text-xl font-bold outline-none focus:bg-white focus:border-orange-500 focus:ring-2 focus:ring-orange-500/10 transition-all placeholder:text-slate-300"/><div className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-1"><span className="text-xs font-medium text-slate-400">积分</span><button onClick={() => setPts(balance.toString())} className="text-xs font-medium text-orange-600 hover:text-orange-700 bg-orange-100 px-1.5 py-0.5 rounded transition-colors">全部</button></div></div><div className="h-1.5 w-full bg-slate-100 rounded-full overflow-hidden"><div className={`h-full transition-all duration-500 ${isValid ? 'bg-orange-500' : 'bg-red-400'}`} style={{ width: `${percentage}%` }}></div></div><div className="flex justify-between items-center text-xs"><span className="text-slate-400">预计到账 (10:1)</span><span className="text-lg font-bold text-orange-600">¥ {rmb.toFixed(2)}</span></div></div>
+                    <div className="bg-slate-50 p-3 rounded-lg text-xs text-slate-500 space-y-1.5 border border-slate-100 mt-4"><p className="flex items-center gap-1.5"><CheckCircle2 size={12} className="text-emerald-500"/> 最低提现额度：<span className="font-medium">1000 积分 (¥100)</span></p><p className="flex items-center gap-1.5"><History size={12} className="text-orange-500"/> 预计到账时间：<span className="font-medium">T+1 工作日</span></p><p className="flex items-center gap-1.5"><AlertCircle size={12} className="text-slate-400"/> 提现将扣除 1% 平台手续费</p></div>
                 </div>
-                <div className="p-6 border-t border-slate-100 bg-white rounded-b-[2rem] shrink-0"><button onClick={handleWithdraw} disabled={!isValid || loading} className="w-full py-3.5 bg-gradient-to-r from-orange-400 to-red-500 hover:from-orange-500 hover:to-red-600 text-white rounded-xl font-bold shadow-lg shadow-orange-200 transition-all active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2">{loading ? <Loader2 className="animate-spin" size={18}/> : <ArrowUpRight size={18}/>}{loading ? "申请提交中..." : "确认提现"}</button></div>
+                <div className="p-4 border-t border-slate-100 bg-white shrink-0"><button onClick={handleWithdraw} disabled={!isValid || loading} className="w-full h-9 bg-orange-500 hover:bg-orange-600 text-white rounded-lg text-xs font-medium transition-colors active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-1">{loading ? <Loader2 className="animate-spin" size={14}/> : <ArrowUpRight size={14}/>}{loading ? "申请提交中..." : "确认提现"}</button></div>
             </div>
         </div>
     );
   };
 
-  // ✅ 核心样式修复：详情弹窗
-  // 使用 flex flex-col 和 flex-1 overflow-y-auto 确保内容滚动，底部按钮固定
+  // 详情弹窗
   const ResourcePreviewModal = () => {
       if (!previewResource) return null;
       
       const isFinancial = ['TOPUP', 'WITHDRAW'].includes(previewResource.type);
       
       return (
-        <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-slate-900/70 backdrop-blur-md animate-zoom-in" onClick={() => setPreviewResource(null)}>
-            <div className="bg-white rounded-[2rem] w-full max-w-sm shadow-2xl relative flex flex-col max-h-[85vh] overflow-hidden" onClick={e => e.stopPropagation()}>
+        <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fade-in" onClick={() => setPreviewResource(null)}>
+            <div className="bg-white rounded-2xl w-full max-w-[340px] shadow-xl relative flex flex-col max-h-[85vh] overflow-hidden animate-zoom-in" onClick={e => e.stopPropagation()}>
                 
-                {/* --- 顶部视觉区域 (固定高度，不缩放) --- */}
+                {/* 顶部视觉区域 */}
                 <div className="shrink-0">
                     {isFinancial ? (
-                        <div className={`h-32 relative flex flex-col items-center justify-center ${previewResource.type === 'TOPUP' ? 'bg-emerald-50' : 'bg-orange-50'}`}>
-                            <div className={`p-4 rounded-2xl mb-2 ${previewResource.type === 'TOPUP' ? 'bg-emerald-100 text-emerald-600' : 'bg-orange-100 text-orange-600'}`}>
-                                {previewResource.type === 'TOPUP' ? <Banknote size={32}/> : <ArrowUpRight size={32}/>}
+                        <div className={`h-24 relative flex flex-col items-center justify-center ${previewResource.type === 'TOPUP' ? 'bg-emerald-50' : 'bg-orange-50'}`}>
+                            <div className={`p-3 rounded-xl mb-1.5 ${previewResource.type === 'TOPUP' ? 'bg-emerald-100 text-emerald-600' : 'bg-orange-100 text-orange-600'}`}>
+                                {previewResource.type === 'TOPUP' ? <Banknote size={24}/> : <ArrowUpRight size={24}/>}
                             </div>
                             <div className="text-[10px] text-slate-400 font-mono">NO. {previewResource.id}</div>
                         </div>
                     ) : (
-                        <div className="h-40 bg-slate-100 relative group overflow-hidden">
-                            {previewResource.resourceCover ? (<img src={previewResource.resourceCover} className="w-full h-full object-cover"/>) : (<div className="w-full h-full flex items-center justify-center bg-slate-50"><FileText size={48} className="text-slate-300"/></div>)}
-                            <div className="absolute top-4 right-4 bg-black/60 text-white text-[10px] px-2 py-1 rounded-lg backdrop-blur font-bold uppercase">{previewResource.resourceType || 'FILE'}</div>
+                        <div className="h-32 bg-slate-100 relative group overflow-hidden">
+                            {previewResource.resourceCover ? (<img src={previewResource.resourceCover} className="w-full h-full object-cover"/>) : (<div className="w-full h-full flex items-center justify-center bg-slate-50"><FileText size={36} className="text-slate-300"/></div>)}
+                            <div className="absolute top-3 right-3 bg-black/60 text-white text-[10px] px-2 py-0.5 rounded backdrop-blur font-medium uppercase">{previewResource.resourceType || 'FILE'}</div>
                             <div className="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent"></div>
-                            <div className="absolute bottom-4 left-4 text-white"><p className="text-[10px] opacity-80">交易单号</p><p className="text-xs font-mono font-bold">{previewResource.id}</p></div>
+                            <div className="absolute bottom-3 left-3 text-white"><p className="text-[10px] opacity-80">交易单号</p><p className="text-xs font-mono font-medium">{previewResource.id}</p></div>
                         </div>
                     )}
                 </div>
 
-                {/* --- 内容区域 (可滚动) --- */}
-                <div className="p-6 flex-1 overflow-y-auto custom-scrollbar">
-                    <h3 className="text-lg font-black text-slate-800 leading-tight mb-6 text-center">{previewResource.title}</h3>
+                {/* 内容区域 */}
+                <div className="p-4 flex-1 overflow-y-auto custom-scrollbar">
+                    <h3 className="text-sm font-bold text-slate-800 leading-tight mb-4 text-center">{previewResource.title}</h3>
                     
-                    <div className="space-y-4">
-                        {/* 💰 金额显示 */}
-                        <div className="flex flex-col items-center border-b border-slate-100 pb-4 mb-4">
-                            <span className={`text-3xl font-black ${previewResource.amount > 0 ? 'text-emerald-600' : 'text-slate-900'}`}>
+                    <div className="space-y-3">
+                        {/* 金额显示 */}
+                        <div className="flex flex-col items-center border-b border-slate-100 pb-3 mb-3">
+                            <span className={`text-2xl font-bold ${previewResource.amount > 0 ? 'text-emerald-600' : 'text-slate-900'}`}>
                                 {previewResource.amount > 0 ? '+' : ''}{previewResource.amount} 积分
                             </span>
-                            <span className="text-xs text-slate-400 mt-1 font-bold">≈ ¥ {Math.abs(previewResource.moneyEquivalent).toFixed(2)}</span>
+                            <span className="text-xs text-slate-400 mt-1 font-medium">≈ ¥ {Math.abs(previewResource.moneyEquivalent).toFixed(2)}</span>
                         </div>
 
-                        {/* 📊 财务类字段 */}
+                        {/* 财务类字段 */}
                         {isFinancial && (
                             <>
                                 <div className="flex justify-between text-xs items-center">
-                                    <span className="text-slate-400 font-bold">交易渠道</span>
-                                    <div className="flex items-center gap-2">
+                                    <span className="text-slate-400 font-medium">交易渠道</span>
+                                    <div className="flex items-center gap-1.5">
                                         {previewResource.method?.includes('微信') ? (
-                                            <img src="/icons/微信支付.png" alt="微信" className="w-4 h-4"/>
+                                            <img src="/icons/微信支付.png" alt="微信" className="w-3.5 h-3.5"/>
                                         ) : previewResource.method?.includes('支付宝') ? (
-                                            <img src="/icons/支付宝.png" alt="支付宝" className="w-4 h-4"/>
-                                        ) : <CreditCard size={14} className="text-slate-400"/>}
-                                        <span className="font-bold text-slate-700">{previewResource.method || '系统结算'}</span>
+                                            <img src="/icons/支付宝.png" alt="支付宝" className="w-3.5 h-3.5"/>
+                                        ) : <CreditCard size={12} className="text-slate-400"/>}
+                                        <span className="font-medium text-slate-700">{previewResource.method || '系统结算'}</span>
                                     </div>
                                 </div>
-                                <div className="flex justify-between text-xs items-center border-t border-dashed border-slate-100 pt-3">
-                                    <span className="text-slate-400 font-bold">关联账号</span>
-                                    <span className="font-bold text-slate-700 font-mono">{previewResource.account || 'System'}</span>
+                                <div className="flex justify-between text-xs items-center border-t border-dashed border-slate-100 pt-2">
+                                    <span className="text-slate-400 font-medium">关联账号</span>
+                                    <span className="font-medium text-slate-700 font-mono">{previewResource.account || 'System'}</span>
                                 </div>
                             </>
                         )}
 
-                        {/* 📦 资源类字段 */}
+                        {/* 资源类字段 */}
                         {!isFinancial && (
                             <>
                                 <div className="flex justify-between text-xs items-center">
-                                    <span className="text-slate-400 font-bold">资源名称</span>
-                                    <span className="font-bold text-slate-700 truncate max-w-[150px]">{previewResource.resourceName}</span>
+                                    <span className="text-slate-400 font-medium">资源名称</span>
+                                    <span className="font-medium text-slate-700 truncate max-w-[120px]">{previewResource.resourceName}</span>
                                 </div>
-                                <div className="flex justify-between text-xs items-center border-t border-dashed border-slate-100 pt-3">
-                                    <span className="text-slate-400 font-bold">资源作者</span>
-                                    <span className="font-bold text-slate-700">{previewResource.resourceAuthor || 'Unknown'}</span>
+                                <div className="flex justify-between text-xs items-center border-t border-dashed border-slate-100 pt-2">
+                                    <span className="text-slate-400 font-medium">资源作者</span>
+                                    <span className="font-medium text-slate-700">{previewResource.resourceAuthor || 'Unknown'}</span>
                                 </div>
-                                <div className="flex justify-between text-xs items-center border-t border-dashed border-slate-100 pt-3">
-                                    <span className="text-slate-400 font-bold">文件大小</span>
-                                    <span className="font-bold text-slate-700 bg-slate-100 px-2 py-0.5 rounded">{previewResource.resourceSize || '未知'}</span>
+                                <div className="flex justify-between text-xs items-center border-t border-dashed border-slate-100 pt-2">
+                                    <span className="text-slate-400 font-medium">文件大小</span>
+                                    <span className="font-medium text-slate-700 bg-slate-100 px-1.5 py-0.5 rounded text-[10px]">{previewResource.resourceSize || '未知'}</span>
                                 </div>
-                                <div className="flex justify-between text-xs items-center border-t border-dashed border-slate-100 pt-3">
-                                    <span className="text-slate-400 font-bold">支付方式</span>
-                                    <span className="font-bold text-slate-700">{previewResource.method}</span>
+                                <div className="flex justify-between text-xs items-center border-t border-dashed border-slate-100 pt-2">
+                                    <span className="text-slate-400 font-medium">支付方式</span>
+                                    <span className="font-medium text-slate-700">{previewResource.method}</span>
                                 </div>
                             </>
                         )}
 
-                        {/* 🕒 通用字段 */}
-                        <div className="flex justify-between text-xs items-center border-t border-dashed border-slate-100 pt-3">
-                            <span className="text-slate-400 font-bold">交易时间</span>
-                            <span className="font-bold text-slate-700 font-mono">{previewResource.date}</span>
+                        {/* 通用字段 */}
+                        <div className="flex justify-between text-xs items-center border-t border-dashed border-slate-100 pt-2">
+                            <span className="text-slate-400 font-medium">交易时间</span>
+                            <span className="font-medium text-slate-700 font-mono">{previewResource.date}</span>
                         </div>
                         
-                        <div className="flex justify-between text-xs items-center border-t border-dashed border-slate-100 pt-3">
-                            <span className="text-slate-400 font-bold">当前状态</span>
-                            <span className={`font-bold ${previewResource.status === 'SUCCESS' ? 'text-emerald-500' : 'text-orange-500'}`}>
+                        <div className="flex justify-between text-xs items-center border-t border-dashed border-slate-100 pt-2">
+                            <span className="text-slate-400 font-medium">当前状态</span>
+                            <span className={`font-medium ${previewResource.status === 'SUCCESS' ? 'text-emerald-500' : 'text-orange-500'}`}>
                                 {previewResource.status === 'SUCCESS' ? '交易成功' : '处理中'}
                             </span>
                         </div>
                     </div>
                 </div>
 
-                {/* --- 底部按钮 (固定) --- */}
-                <div className="p-6 pt-0 shrink-0 flex gap-3 bg-white">
-                    <button onClick={() => setPreviewResource(null)} className="flex-1 py-3 border border-slate-200 text-slate-600 text-xs font-bold rounded-xl hover:bg-slate-50 transition-colors">关闭</button>
+                {/* 底部按钮 */}
+                <div className="p-4 pt-0 shrink-0 flex gap-2 bg-white">
+                    <button onClick={() => setPreviewResource(null)} className="flex-1 h-8 border border-slate-200 text-slate-600 text-xs font-medium rounded-lg hover:bg-slate-50 transition-colors">关闭</button>
                     {!isFinancial && (
-                        <button className="flex-1 py-3 bg-indigo-600 text-white text-xs font-bold rounded-xl hover:bg-indigo-700 shadow-md flex items-center justify-center gap-2 transition-all active:scale-95">
-                            <Download size={16}/> 重新下载
+                        <button className="flex-1 h-8 bg-indigo-500 text-white text-xs font-medium rounded-lg hover:bg-indigo-600 flex items-center justify-center gap-1 transition-colors">
+                            <Download size={14}/> 重新下载
                         </button>
                     )}
                 </div>

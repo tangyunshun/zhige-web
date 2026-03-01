@@ -12,6 +12,7 @@ export async function POST(request: NextRequest) {
 
     // 清除用户 cookie
     response.cookies.delete('user_id')
+    response.cookies.delete('zhige_token')
 
     return response
   } catch (error) {

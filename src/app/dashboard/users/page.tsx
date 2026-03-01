@@ -1,88 +1,793 @@
 "use client";
 
-import React, { useState } from "react";
-import { Search, MoreVertical, Shield, Ban, Check, Mail } from "lucide-react";
-import UserBadge from "@/components/UserBadge";
+import React, { useState, useEffect } from "react";
+import {
+  Users,
+  Search,
+  Filter,
+  MoreHorizontal,
+  Shield,
+  User,
+  UserCheck,
+  UserX,
+  Mail,
+  Calendar,
+  ChevronDown,
+  ChevronRight,
+  Edit3,
+  Ban,
+  CheckCircle2,
+  Loader2,
+  Download,
+  Plus,
+  Key,
+  History,
+  X,
+  Clock,
+  Award,
+  DollarSign,
+  AlertCircle,
+  Trash2,
+  RefreshCw,
+  Lock,
+  Home
+} from "lucide-react";
 import { toast } from "sonner";
+import { getUserProfile, getUsers } from "@/actions/profile";
+
+// 用户类型
+type UserRole = 'super_admin' | 'admin' | 'creator' | 'user';
+type UserStatus = 'active' | 'inactive' | 'banned';
+
+interface UserItem {
+  id: string;
+  nickname: string;
+  email: string;
+  phone?: string;
+  role: UserRole;
+  status: UserStatus;
+  avatar?: string;
+  createdAt: string;
+  lastLoginAt?: string;
+  contentCount: number;
+  experience: number;
+  points?: number; // 积分
+}
+
+// 封禁原因
+type BanReason = 'spam' | 'malicious' | 'other';
+
+// 封禁时长
+type BanDuration = '3days' | '7days' | 'forever';
+
+// 模拟数据
+const MOCK_USERS: UserItem[] = [
+    {
+      id: '1',
+      nickname: '系统管理员',
+      email: 'admin@zhige.com',
+      phone: '13800138000',
+      role: 'super_admin',
+      status: 'active',
+      avatar: 'https://api.dicebear.com/9.x/avataaars/svg?seed=admin',
+      createdAt: '2024-01-01',
+      lastLoginAt: '2024-03-21 14:30',
+      contentCount: 0,
+      experience: 99999,
+      points: 0
+    },
+    {
+      id: '2',
+      nickname: '张三',
+      email: 'zhangsan@qq.com',
+      phone: '13912345678',
+      role: 'admin',
+      status: 'active',
+      avatar: 'https://api.dicebear.com/9.x/avataaars/svg?seed=zhangsan',
+      createdAt: '2024-02-15',
+      lastLoginAt: '2024-03-20 09:15',
+      contentCount: 12,
+      experience: 3500,
+      points: 1280
+    },
+    {
+      id: '3',
+      nickname: '李四',
+      email: 'lisi@163.com',
+      role: 'creator',
+      status: 'active',
+      avatar: 'https://api.dicebear.com/9.x/avataaars/svg?seed=lisi',
+      createdAt: '2024-02-20',
+      lastLoginAt: '2024-03-19 16:45',
+      contentCount: 8,
+      experience: 2100,
+      points: 850
+    },
+    {
+      id: '4',
+      nickname: '王五',
+      email: 'wangwu@gmail.com',
+      role: 'user',
+      status: 'banned',
+      avatar: 'https://api.dicebear.com/9.x/avataaars/svg?seed=wangwu',
+      createdAt: '2024-03-01',
+      lastLoginAt: '2024-03-10 11:20',
+      contentCount: 2,
+      experience: 150,
+      points: 200
+    },
+    {
+      id: '5',
+      nickname: '赵六',
+      email: 'zhaoliu@qq.com',
+      role: 'user',
+      status: 'active',
+      createdAt: '2024-03-05',
+      lastLoginAt: '2024-03-21 10:00',
+      contentCount: 0,
+      experience: 50,
+      points: 50
+    }
+  ];
 
 export default function UserManagementPage() {
-  const [users, setUsers] = useState([
-    { id: 1, name: "Admin User", email: "admin@zhige.com", role: "admin", status: "ACTIVE", avatar: "https://api.dicebear.com/7.x/notionists/svg?seed=Felix" },
-    { id: 2, name: "张三", email: "zhangsan@qq.com", role: "user", status: "ACTIVE", avatar: "" },
-    { id: 3, name: "李四", email: "lisi@163.com", role: "creator", status: "BANNED", avatar: "bg-blue-500" },
-    { id: 4, name: "王五", email: "wangwu@gmail.com", role: "user", status: "ACTIVE", avatar: "bg-orange-500" },
-  ]);
+  const [users, setUsers] = useState<UserItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [roleFilter, setRoleFilter] = useState<UserRole | 'all'>('all');
+  const [statusFilter, setStatusFilter] = useState<UserStatus | 'all'>('all');
+  const [selectedUsers, setSelectedUsers] = useState<string[]>([]);
+  const [selectedUser, setSelectedUser] = useState<UserItem | null>(null);
+  const [showDetailPanel, setShowDetailPanel] = useState(false);
+  const [showBanModal, setShowBanModal] = useState(false);
+  const [banUserId, setBanUserId] = useState<string>('');
+  const [banReason, setBanReason] = useState<BanReason>('spam');
+  const [banDuration, setBanDuration] = useState<BanDuration>('3days');
+  const [banRemark, setBanRemark] = useState('');
 
-  const toggleStatus = (id: number) => {
-    setUsers(prev => prev.map(u => {
-        if (u.id === id) {
-            const newStatus = u.status === 'ACTIVE' ? 'BANNED' : 'ACTIVE';
-            toast.success(newStatus === 'BANNED' ? `已封禁用户 ${u.name}` : `已解封用户 ${u.name}`);
-            return { ...u, status: newStatus };
-        }
-        return u;
-    }));
+  // 加载数据
+  useEffect(() => {
+    loadUsers();
+  }, []);
+
+  const loadUsers = async () => {
+    setLoading(true);
+    try {
+      const res = await getUsers();
+      if (res.success && res.data) {
+        setUsers(res.data);
+      } else {
+        toast.error("加载用户数据失败");
+      }
+    } catch (error) {
+      toast.error("加载用户数据失败");
+    } finally {
+      setLoading(false);
+    }
   };
 
+  // 筛选用户
+  const filteredUsers = users.filter(user => {
+    const matchSearch = user.nickname.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                       user.email.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                       (user.phone && user.phone.includes(searchQuery));
+    const matchRole = roleFilter === 'all' || user.role === roleFilter;
+    const matchStatus = statusFilter === 'all' || user.status === statusFilter;
+    return matchSearch && matchRole && matchStatus;
+  });
+
+  // 角色配置
+  const roleConfig: Record<UserRole, { label: string; color: string; icon: any }> = {
+    super_admin: { label: '超级管理员', color: 'bg-rose-50 text-rose-600 border-rose-200', icon: Shield },
+    admin: { label: '管理员', color: 'bg-purple-50 text-purple-600 border-purple-200', icon: Shield },
+    creator: { label: '创作者', color: 'bg-blue-50 text-blue-600 border-blue-200', icon: UserCheck },
+    user: { label: '普通用户', color: 'bg-slate-50 text-slate-600 border-slate-200', icon: User }
+  };
+
+  // 状态配置
+  const statusConfig = {
+    active: { label: '正常', color: 'bg-emerald-50 text-emerald-600 border-emerald-200' },
+    inactive: { label: '未激活', color: 'bg-slate-50 text-slate-500 border-slate-200' },
+    banned: { label: '已封禁', color: 'bg-rose-50 text-rose-600 border-rose-200' }
+  };
+
+  // 切换用户状态
+  const toggleUserStatus = async (userId: string, currentStatus: UserStatus) => {
+    const newStatus = currentStatus === 'banned' ? 'active' : 'banned';
+    try {
+      setUsers(users.map(u => u.id === userId ? { ...u, status: newStatus } : u));
+      toast.success(newStatus === 'banned' ? '用户已封禁' : '用户已解封');
+    } catch (error) {
+      toast.error('操作失败');
+    }
+  };
+
+  // 打开封禁弹窗
+  const openBanModal = (userId: string) => {
+    setBanUserId(userId);
+    setBanReason('spam');
+    setBanDuration('3days');
+    setBanRemark('');
+    setShowBanModal(true);
+  };
+
+  // 执行封禁
+  const handleBanUser = async () => {
+    try {
+      setUsers(users.map(u => u.id === banUserId ? { ...u, status: 'banned' as UserStatus } : u));
+      setShowBanModal(false);
+      toast.success('用户已封禁');
+    } catch (error) {
+      toast.error('操作失败');
+    }
+  };
+
+  // 重置密码
+  const handleResetPassword = (userId: string) => {
+    if (confirm('确定要重置该用户的密码吗？重置后将向用户邮箱发送重置链接。')) {
+      toast.success('已向用户邮箱发送重置链接');
+    }
+  };
+
+  // 强制下线
+  const handleForceLogout = (userId: string) => {
+    if (confirm('确定要强制该用户下线吗？')) {
+      toast.success('用户已被强制下线');
+    }
+  };
+
+  // 切换选中
+  const toggleSelect = (id: string) => {
+    setSelectedUsers(prev => 
+      prev.includes(id) ? prev.filter(i => i !== id) : [...prev, id]
+    );
+  };
+
+  // 全选
+  const toggleSelectAll = () => {
+    if (selectedUsers.length === filteredUsers.length) {
+      setSelectedUsers([]);
+    } else {
+      setSelectedUsers(filteredUsers.map(u => u.id));
+    }
+  };
+
+  // 批量封禁
+  const handleBatchBan = async () => {
+    if (!confirm(`确定要封禁选中的 ${selectedUsers.length} 个用户吗？`)) return;
+    try {
+      setUsers(users.map(u => selectedUsers.includes(u.id) ? { ...u, status: 'banned' as UserStatus } : u));
+      setSelectedUsers([]);
+      toast.success('批量封禁成功');
+    } catch (error) {
+      toast.error('操作失败');
+    }
+  };
+
+  // 打开详情面板
+  const openDetailPanel = (user: UserItem) => {
+    setSelectedUser(user);
+    setShowDetailPanel(true);
+  };
+
+  // 关闭详情面板
+  const closeDetailPanel = () => {
+    setShowDetailPanel(false);
+    setSelectedUser(null);
+  };
+
+  if (loading) {
+    return (
+      <div className="flex h-64 items-center justify-center">
+        <Loader2 className="h-8 w-8 animate-spin text-indigo-500" />
+      </div>
+    );
+  }
+
   return (
-    <div className="space-y-6 animate-fade-in-up">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-black text-slate-800">用户管理</h1>
-          <p className="text-sm text-slate-500 mt-1">管理平台注册用户，设置权限与状态。</p>
-        </div>
-        <div className="relative group">
-             <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16}/>
-             <input type="text" placeholder="搜索用户名/邮箱..." className="pl-9 pr-4 py-2 bg-white border border-slate-200 rounded-xl text-sm outline-none focus:border-indigo-500 transition-all w-72"/>
+    <div className="relative animate-fade-in-up">
+      {/* 页面标题 */}
+      <div className="relative overflow-hidden rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 p-5 text-white shadow-md">
+        <div className="relative z-10 flex items-center justify-between">
+          <div>
+            <h1 className="text-xl font-black">用户管理</h1>
+            <p className="mt-0.5 text-xs text-indigo-100">管理平台所有用户</p>
+          </div>
+          <Users className="h-12 w-12 text-white/20" />
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
-        {users.map(user => (
-            <div key={user.id} className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm hover:shadow-md transition-all group relative overflow-hidden">
-                <div className={`absolute top-0 right-0 w-20 h-20 bg-gradient-to-bl from-slate-50 to-transparent rounded-bl-full -mr-10 -mt-10 transition-transform group-hover:scale-150`}></div>
-                
-                <div className="flex items-start justify-between relative z-10">
-                    <UserBadge avatar={user.avatar} name={user.name} size="lg" />
-                    <button className="text-slate-300 hover:text-slate-600"><MoreVertical size={18}/></button>
-                </div>
-
-                <div className="mt-4 space-y-2 relative z-10">
-                    <div className="flex items-center gap-2 text-xs text-slate-500">
-                        <Mail size={12}/> {user.email}
-                    </div>
-                    <div className="flex items-center gap-2 mt-2">
-                        {user.role === 'admin' ? (
-                            <span className="px-2 py-1 bg-purple-50 text-purple-600 rounded-lg text-[10px] font-bold border border-purple-100 flex items-center gap-1"><Shield size={10}/> 超级管理员</span>
-                        ) : user.role === 'creator' ? (
-                            <span className="px-2 py-1 bg-blue-50 text-blue-600 rounded-lg text-[10px] font-bold border border-blue-100">认证创作者</span>
-                        ) : (
-                            <span className="px-2 py-1 bg-slate-50 text-slate-500 rounded-lg text-[10px] font-bold border border-slate-100">普通用户</span>
-                        )}
-                        
-                        <span className={`px-2 py-1 rounded-lg text-[10px] font-bold border ${user.status === 'ACTIVE' ? 'bg-emerald-50 text-emerald-600 border-emerald-100' : 'bg-red-50 text-red-600 border-red-100'}`}>
-                            {user.status === 'ACTIVE' ? '状态正常' : '已封禁'}
-                        </span>
-                    </div>
-                </div>
-
-                <div className="mt-6 pt-4 border-t border-slate-50 flex gap-3 relative z-10">
-                    <button className="flex-1 py-2 text-xs font-bold text-slate-600 bg-slate-50 hover:bg-slate-100 rounded-lg transition-colors">
-                        编辑资料
-                    </button>
-                    {user.status === 'ACTIVE' ? (
-                        <button onClick={() => toggleStatus(user.id)} className="flex-1 py-2 text-xs font-bold text-red-600 bg-red-50 hover:bg-red-100 rounded-lg transition-colors flex items-center justify-center gap-1">
-                            <Ban size={12}/> 封禁
-                        </button>
-                    ) : (
-                        <button onClick={() => toggleStatus(user.id)} className="flex-1 py-2 text-xs font-bold text-emerald-600 bg-emerald-50 hover:bg-emerald-100 rounded-lg transition-colors flex items-center justify-center gap-1">
-                            <Check size={12}/> 解封
-                        </button>
-                    )}
-                </div>
+      {/* 统计卡片 */}
+      <div className="grid grid-cols-5 gap-3 mt-4">
+        <div className="rounded-xl border border-slate-100 bg-white p-4 text-center shadow-sm">
+          <div className="flex items-center justify-center gap-2 mb-1">
+            <div className="h-6 w-6 rounded-full bg-indigo-100 flex items-center justify-center">
+              <Users size={14} className="text-indigo-600" />
             </div>
-        ))}
+            <p className="text-lg font-black text-slate-800">{users.length}</p>
+          </div>
+          <p className="text-[10px] text-slate-500">总用户数</p>
+        </div>
+        <div className="rounded-xl border border-slate-100 bg-white p-4 text-center shadow-sm">
+          <div className="flex items-center justify-center gap-2 mb-1">
+            <div className="h-6 w-6 rounded-full bg-emerald-100 flex items-center justify-center">
+              <CheckCircle2 size={14} className="text-emerald-600" />
+            </div>
+            <p className="text-lg font-black text-emerald-600">{users.filter(u => u.status === 'active').length}</p>
+          </div>
+          <p className="text-[10px] text-slate-500">正常用户</p>
+        </div>
+        <div className="rounded-xl border border-slate-100 bg-white p-4 text-center shadow-sm">
+          <div className="flex items-center justify-center gap-2 mb-1">
+            <div className="h-6 w-6 rounded-full bg-blue-100 flex items-center justify-center">
+              <UserCheck size={14} className="text-blue-600" />
+            </div>
+            <p className="text-lg font-black text-blue-600">{users.filter(u => u.role === 'creator').length}</p>
+          </div>
+          <p className="text-[10px] text-slate-500">创作者</p>
+        </div>
+        <div className="rounded-xl border border-slate-100 bg-white p-4 text-center shadow-sm">
+          <div className="flex items-center justify-center gap-2 mb-1">
+            <div className="h-6 w-6 rounded-full bg-purple-100 flex items-center justify-center">
+              <Shield size={14} className="text-purple-600" />
+            </div>
+            <p className="text-lg font-black text-purple-600">{users.filter(u => u.role === 'admin' || u.role === 'super_admin').length}</p>
+          </div>
+          <p className="text-[10px] text-slate-500">管理员</p>
+        </div>
+        <div className="rounded-xl border border-slate-100 bg-white p-4 text-center shadow-sm">
+          <div className="flex items-center justify-center gap-2 mb-1">
+            <div className="h-6 w-6 rounded-full bg-rose-100 flex items-center justify-center">
+              <Ban size={14} className="text-rose-600" />
+            </div>
+            <p className="text-lg font-black text-rose-600">{users.filter(u => u.status === 'banned').length}</p>
+          </div>
+          <p className="text-[10px] text-slate-500">已封禁</p>
+        </div>
       </div>
+
+      {/* 工具栏 */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between mt-4">
+        <div className="flex items-center gap-2">
+          {/* 搜索 */}
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={14} />
+            <input 
+              type="text" 
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="搜索用户..." 
+              className="h-9 w-48 rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-sm outline-none focus:border-indigo-500"
+            />
+          </div>
+          
+          {/* 角色筛选 */}
+          <select 
+            value={roleFilter}
+            onChange={(e) => setRoleFilter(e.target.value as any)}
+            className="h-9 rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-600 outline-none"
+          >
+            <option value="all">全部角色</option>
+            <option value="super_admin">超级管理员</option>
+            <option value="admin">管理员</option>
+            <option value="creator">创作者</option>
+            <option value="user">普通用户</option>
+          </select>
+
+          {/* 状态筛选 */}
+          <select 
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value as any)}
+            className="h-9 rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-600 outline-none"
+          >
+            <option value="all">全部状态</option>
+            <option value="active">正常</option>
+            <option value="inactive">未激活</option>
+            <option value="banned">已封禁</option>
+          </select>
+        </div>
+
+        <div className="flex items-center gap-2">
+          {/* 批量操作 */}
+          {selectedUsers.length > 0 && (
+            <button 
+              onClick={handleBatchBan}
+              className="flex h-9 items-center gap-1.5 rounded-lg bg-rose-50 px-3 text-xs font-bold text-rose-600 hover:bg-rose-100"
+            >
+              <Ban size={14} /> 封禁({selectedUsers.length})
+            </button>
+          )}
+          
+          {/* 导出按钮 */}
+          <button className="flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-bold text-slate-600 hover:bg-slate-50">
+            <Download size={14} /> 导出
+          </button>
+          
+          {/* 新建按钮 */}
+          <button className="flex h-9 items-center gap-1.5 rounded-lg bg-indigo-600 px-4 text-sm font-bold text-white hover:bg-indigo-700">
+            <Plus size={16} /> 添加用户
+          </button>
+        </div>
+      </div>
+
+      {/* 用户列表 */}
+      <div className="rounded-xl border border-slate-100 bg-white shadow-sm overflow-hidden mt-4">
+        {/* 表头 */}
+        <div className="flex items-center gap-3 border-b border-slate-100 bg-slate-50 px-4 py-3">
+          <input 
+            type="checkbox" 
+            checked={selectedUsers.length === filteredUsers.length && filteredUsers.length > 0}
+            onChange={toggleSelectAll}
+            className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+          />
+          <span className="w-48 text-xs font-bold text-slate-600">用户信息</span>
+          <span className="w-24 text-center text-xs font-bold text-slate-600">角色</span>
+          <span className="w-20 text-center text-xs font-bold text-slate-600">状态</span>
+          <span className="w-24 text-center text-xs font-bold text-slate-600">内容数</span>
+          <span className="w-24 text-center text-xs font-bold text-slate-600">经验值</span>
+          <span className="w-24 text-center text-xs font-bold text-slate-600">积分</span>
+          <span className="w-32 text-center text-xs font-bold text-slate-600">注册时间</span>
+          <span className="w-24 text-center text-xs font-bold text-slate-600">操作</span>
+        </div>
+
+        {/* 列表内容 */}
+        <div>
+          {filteredUsers.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-12 text-slate-400">
+              <Users size={48} className="mb-3 opacity-30" />
+              <p className="text-sm">暂无用户</p>
+            </div>
+          ) : (
+            filteredUsers.map((user) => {
+              const role = roleConfig[user.role];
+              const status = statusConfig[user.status];
+              const RoleIcon = role.icon;
+              const isActive = user.status === 'active' && user.lastLoginAt;
+              
+              return (
+                <div 
+                  key={user.id} 
+                  className="group flex items-center gap-3 px-4 py-3 hover:bg-indigo-50/30 cursor-pointer"
+                  onClick={() => openDetailPanel(user)}
+                >
+                  <input 
+                    type="checkbox" 
+                    checked={selectedUsers.includes(user.id)}
+                    onChange={() => toggleSelect(user.id)}
+                    className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                    onClick={(e) => e.stopPropagation()}
+                  />
+                  
+                  {/* 用户信息 */}
+                  <div className="flex w-48 items-center gap-3 min-w-0">
+                    <div className="relative">
+                      <img 
+                        src={user.avatar || `https://api.dicebear.com/9.x/avataaars/svg?seed=${user.id}`} 
+                        alt={user.nickname}
+                        className="h-9 w-9 shrink-0 rounded-full bg-slate-100"
+                      />
+                      <div className={`absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-white ${isActive ? 'bg-emerald-500' : 'bg-slate-300'}`} />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <h3 className="truncate text-sm font-bold text-slate-800">
+                        {user.nickname}
+                      </h3>
+                      <p className="truncate text-xs text-slate-500">{user.email}</p>
+                    </div>
+                  </div>
+
+                  {/* 角色 */}
+                  <div className="w-24 text-center">
+                    <span className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[10px] font-bold ${role.color}`}>
+                      <RoleIcon size={10} />
+                      {role.label}
+                    </span>
+                  </div>
+
+                  {/* 状态 */}
+                  <div className="w-20 text-center">
+                    <span className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[10px] font-bold ${status.color}`}>
+                      {status.label}
+                    </span>
+                  </div>
+
+                  {/* 内容数 */}
+                  <div className="w-24 text-center">
+                    <span className="text-xs text-slate-600">{user.contentCount} 篇</span>
+                  </div>
+
+                  {/* 经验值 */}
+                  <div className="w-24 text-center">
+                    <span className="text-xs text-slate-600">{user.experience.toLocaleString()} XP</span>
+                  </div>
+
+                  {/* 积分 */}
+                  <div className="w-24 text-center">
+                    <span className="text-xs text-slate-600">{user.points?.toLocaleString() || 0} 积分</span>
+                  </div>
+
+                  {/* 注册时间 */}
+                  <div className="w-32 text-center">
+                    <span className="text-xs text-slate-500">{user.createdAt}</span>
+                  </div>
+
+                  {/* 操作 */}
+                  <div className="w-24 text-center">
+                    <div className="flex items-center justify-center gap-2">
+                      <button 
+                        className="flex items-center gap-1 rounded p-1.5 text-xs text-slate-600 hover:bg-indigo-50 hover:text-indigo-600"
+                        title="编辑"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <Edit3 size={14} />
+                        <span>编辑</span>
+                      </button>
+                      <button 
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (user.status === 'banned') {
+                            toggleUserStatus(user.id, user.status);
+                          } else {
+                            openBanModal(user.id);
+                          }
+                        }}
+                        className={`flex items-center gap-1 rounded p-1.5 text-xs ${user.status === 'banned' ? 'text-emerald-600 hover:bg-emerald-50' : 'text-rose-600 hover:bg-rose-50'}`}
+                        title={user.status === 'banned' ? '解封' : '封禁'}
+                      >
+                        {user.status === 'banned' ? <CheckCircle2 size={14} /> : <Ban size={14} />}
+                        <span>{user.status === 'banned' ? '解封' : '封禁'}</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+      </div>
+
+      {/* 分页 */}
+      {filteredUsers.length > 0 && (
+        <div className="flex items-center justify-between mt-4">
+          <p className="text-xs text-slate-500">
+            共 {filteredUsers.length} 位用户
+          </p>
+          <div className="flex items-center gap-2">
+            <button className="h-8 rounded-lg border border-slate-200 px-3 text-xs font-bold text-slate-600 hover:bg-slate-50 disabled:opacity-50" disabled>
+              上一页
+            </button>
+            <span className="text-xs text-slate-600">第 1 页</span>
+            <button className="h-8 rounded-lg border border-slate-200 px-3 text-xs font-bold text-slate-600 hover:bg-slate-50 disabled:opacity-50" disabled>
+              下一页
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* 右侧详情抽屉 */}
+      {showDetailPanel && selectedUser && (
+        <div className="fixed inset-0 z-50 flex">
+          {/* 遮罩层 */}
+          <div 
+            className="absolute inset-0 bg-black/30"
+            onClick={closeDetailPanel}
+          />
+          
+          {/* 抽屉 */}
+          <div className="relative ml-auto flex h-full w-full max-w-md flex-col bg-white shadow-2xl transition-transform duration-300 ease-in-out lg:max-w-lg">
+            {/* 抽屉头部 */}
+            <div className="flex items-center justify-between border-b border-slate-100 p-4">
+              <h3 className="text-base font-bold text-slate-800">用户详情</h3>
+              <button 
+                onClick={closeDetailPanel}
+                className="rounded-full p-2 hover:bg-slate-100"
+              >
+                <X size={18} className="text-slate-400" />
+              </button>
+            </div>
+            
+            {/* 抽屉内容 */}
+            <div className="flex-1 overflow-y-auto p-4">
+              {/* 基础信息 */}
+              <div className="mb-6">
+                <h4 className="mb-4 text-sm font-bold text-slate-700">基础信息</h4>
+                <div className="flex items-center gap-4 mb-4">
+                  <img 
+                    src={selectedUser.avatar || `https://api.dicebear.com/9.x/avataaars/svg?seed=${selectedUser.id}`} 
+                    alt={selectedUser.nickname}
+                    className="h-20 w-20 rounded-full bg-slate-100"
+                  />
+                  <div>
+                    <h5 className="text-lg font-bold text-slate-800">{selectedUser.nickname}</h5>
+                    <p className="text-xs text-slate-500">{selectedUser.email}</p>
+                    {selectedUser.phone && (
+                      <p className="text-xs text-slate-500">{selectedUser.phone}</p>
+                    )}
+                  </div>
+                </div>
+                
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <p className="text-xs text-slate-500 mb-1">注册时间</p>
+                    <p className="text-sm text-slate-800">{selectedUser.createdAt}</p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-slate-500 mb-1">最后活跃</p>
+                    <p className="text-sm text-slate-800">{selectedUser.lastLoginAt || '未知'}</p>
+                  </div>
+                </div>
+              </div>
+              
+              {/* 资产摘要 */}
+              <div className="mb-6">
+                <h4 className="mb-4 text-sm font-bold text-slate-700">资产摘要</h4>
+                <div className="grid grid-cols-3 gap-3">
+                  <div className="rounded-lg border border-slate-100 bg-slate-50 p-3 text-center">
+                    <div className="flex items-center justify-center gap-1 mb-1">
+                      <Award size={14} className="text-amber-500" />
+                      <p className="text-xs font-bold text-slate-700">经验值</p>
+                    </div>
+                    <p className="text-lg font-black text-slate-800">{selectedUser.experience.toLocaleString()}</p>
+                  </div>
+                  <div className="rounded-lg border border-slate-100 bg-slate-50 p-3 text-center">
+                    <div className="flex items-center justify-center gap-1 mb-1">
+                      <History size={14} className="text-blue-500" />
+                      <p className="text-xs font-bold text-slate-700">发帖数</p>
+                    </div>
+                    <p className="text-lg font-black text-slate-800">{selectedUser.contentCount}</p>
+                  </div>
+                  <div className="rounded-lg border border-slate-100 bg-slate-50 p-3 text-center">
+                    <div className="flex items-center justify-center gap-1 mb-1">
+                      <DollarSign size={14} className="text-green-500" />
+                      <p className="text-xs font-bold text-slate-700">积分</p>
+                    </div>
+                    <p className="text-lg font-black text-slate-800">{selectedUser.balance || 0}</p>
+                  </div>
+                </div>
+              </div>
+              
+              {/* 一键操作区 */}
+              <div>
+                <h4 className="mb-4 text-sm font-bold text-slate-700">快捷操作</h4>
+                <div className="space-y-2">
+                  <button 
+                    onClick={() => handleResetPassword(selectedUser.id)}
+                    className="flex w-full items-center justify-between rounded-lg border border-slate-200 bg-white p-3 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                  >
+                    <div className="flex items-center gap-2">
+                      <Key size={16} className="text-indigo-500" />
+                      <span>重置密码</span>
+                    </div>
+                    <ChevronRight size={16} className="text-slate-400" />
+                  </button>
+                  <button 
+                    onClick={() => handleForceLogout(selectedUser.id)}
+                    className="flex w-full items-center justify-between rounded-lg border border-slate-200 bg-white p-3 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                  >
+                    <div className="flex items-center gap-2">
+                      <RefreshCw size={16} className="text-amber-500" />
+                      <span>强制下线</span>
+                    </div>
+                    <ChevronRight size={16} className="text-slate-400" />
+                  </button>
+                  <button 
+                    onClick={() => {
+                      closeDetailPanel();
+                      openBanModal(selectedUser.id);
+                    }}
+                    className="flex w-full items-center justify-between rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm font-medium text-rose-600 hover:bg-rose-100"
+                  >
+                    <div className="flex items-center gap-2">
+                      <Ban size={16} className="text-rose-600" />
+                      <span>{selectedUser.status === 'banned' ? '解封用户' : '封禁用户'}</span>
+                    </div>
+                    <ChevronRight size={16} className="text-rose-400" />
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 封禁弹窗 */}
+      {showBanModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center">
+          {/* 遮罩层 */}
+          <div 
+            className="absolute inset-0 bg-black/30"
+            onClick={() => setShowBanModal(false)}
+          />
+          
+          {/* 弹窗 */}
+          <div className="relative rounded-xl border border-slate-200 bg-white shadow-lg p-5 max-w-md w-full mx-4">
+            <h3 className="text-lg font-bold text-slate-800 mb-4">封禁用户</h3>
+            
+            <div className="space-y-4">
+              {/* 封禁原因 */}
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-2">封禁原因</label>
+                <select 
+                  value={banReason}
+                  onChange={(e) => setBanReason(e.target.value as BanReason)}
+                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                >
+                  <option value="spam">违规发帖</option>
+                  <option value="malicious">恶意刷赞</option>
+                  <option value="other">其他原因</option>
+                </select>
+              </div>
+              
+              {/* 封禁时长 */}
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-2">封禁时长</label>
+                <div className="space-y-2">
+                  <label className="flex items-center gap-2">
+                    <input 
+                      type="radio" 
+                      name="banDuration" 
+                      value="3days"
+                      checked={banDuration === '3days'}
+                      onChange={() => setBanDuration('3days')}
+                      className="h-4 w-4 text-indigo-600"
+                    />
+                    <span className="text-sm text-slate-700">3天</span>
+                  </label>
+                  <label className="flex items-center gap-2">
+                    <input 
+                      type="radio" 
+                      name="banDuration" 
+                      value="7days"
+                      checked={banDuration === '7days'}
+                      onChange={() => setBanDuration('7days')}
+                      className="h-4 w-4 text-indigo-600"
+                    />
+                    <span className="text-sm text-slate-700">7天</span>
+                  </label>
+                  <label className="flex items-center gap-2">
+                    <input 
+                      type="radio" 
+                      name="banDuration" 
+                      value="forever"
+                      checked={banDuration === 'forever'}
+                      onChange={() => setBanDuration('forever')}
+                      className="h-4 w-4 text-indigo-600"
+                    />
+                    <span className="text-sm text-slate-700">永久</span>
+                  </label>
+                </div>
+              </div>
+              
+              {/* 备注 */}
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-2">封禁备注（可选）</label>
+                <textarea 
+                  value={banRemark}
+                  onChange={(e) => setBanRemark(e.target.value)}
+                  placeholder="请输入封禁原因的详细说明..."
+                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm h-20"
+                />
+              </div>
+            </div>
+            
+            {/* 按钮 */}
+            <div className="flex gap-3 mt-5">
+              <button 
+                onClick={() => setShowBanModal(false)}
+                className="flex-1 rounded-lg border border-slate-200 bg-white py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              >
+                取消
+              </button>
+              <button 
+                onClick={handleBanUser}
+                className="flex-1 rounded-lg bg-rose-600 py-2 text-sm font-medium text-white hover:bg-rose-700"
+              >
+                确认封禁
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -21,9 +21,9 @@ export default function ProfilePage() {
     const userInfo = getUserFromCookie()
     setUser(userInfo)
 
-    // 如果用户未登录，跳转到登录页面
+    // 如果用户未登录，跳转到首页
     if (!userInfo) {
-      router.push('/auth/login')
+      router.push('/')
       return
     }
 

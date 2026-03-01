@@ -34,6 +34,7 @@ import {
   Loader2,
 } from "lucide-react";
 import { toast } from "sonner";
+import { getUserProfile } from "@/actions/profile";
 
 // 定义用户类型
 type UserType = {
@@ -96,24 +97,33 @@ export default function DataDashboard() {
   const [feedData, setFeedData] = useState<FeedItem[]>([]);
 
   useEffect(() => {
-    const storedUser = localStorage.getItem("zhige_user");
-    if (storedUser) {
-      try {
-        setUser(JSON.parse(storedUser));
-      } catch (e) {
-        console.error("解析用户数据失败:", e);
+    // 从数据库获取最新用户信息
+    const fetchUserData = async () => {
+      const userRes = await getUserProfile();
+      if (userRes.success && userRes.data) {
+        setUser({
+          username: userRes.data.nickname || "知阁用户",
+          nickname: userRes.data.nickname || "知阁用户",
+          role: userRes.data.role || "user",
+          token: "mock",
+          id: userRes.data.userId,
+          avatar: userRes.data.avatar,
+          balance: "2,350.00",
+        });
+      } else {
+        // 演示用模拟用户
+        setUser({
+          username: "zhige_creator",
+          nickname: "知阁引路人",
+          role: "creator",
+          token: "mock",
+          id: "1",
+          balance: "2,350.00",
+        });
       }
-    } else {
-      // 演示用模拟用户
-      setUser({
-        username: "zhige_creator",
-        nickname: "知阁引路人",
-        role: "creator",
-        token: "mock",
-        id: "1",
-        balance: "2,350.00",
-      });
-    }
+    };
+    
+    fetchUserData();
 
     // 模拟从数据库获取数据
     fetchDashboardData();
@@ -301,7 +311,7 @@ export default function DataDashboard() {
   ) => {
     if (!user) {
       toast.error(unauthorizedMsg);
-      router.push("/auth/login");
+      router.push("/");
       return;
     }
     action();
@@ -419,7 +429,7 @@ export default function DataDashboard() {
                       <div
                         className={`h-9 w-9 ${user.avatarColor || "bg-indigo-600"} flex items-center justify-center rounded-full border border-slate-200 text-xs font-bold text-white shadow-sm transition-all group-hover:border-indigo-300`}
                       >
-                        {(user.nickname || user.username || "U").charAt(0)}
+                        {(user.nickname || "未设置").charAt(0)}
                       </div>
                     )}
                   </div>
@@ -427,7 +437,7 @@ export default function DataDashboard() {
                   <div className="absolute right-0 top-full z-50 hidden w-40 animate-fade-in pt-1 group-hover:block">
                     <div className="rounded-xl border border-slate-100 bg-white p-1 shadow-xl">
                       <div className="mb-1 flex items-center gap-1 truncate border-b border-slate-50 px-3 py-2 text-xs text-slate-400">
-                        {user.nickname || user.username}
+                        {user.nickname || "未设置"}
                         {(user.role === "admin" ||
                           user.role === "super_admin") && (
                           <span className="font-bold text-amber-500">👑</span>

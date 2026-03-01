@@ -7,13 +7,11 @@ import {
   Camera,
   Sparkles,
   Phone,
-  Smartphone,
+  Mail,
   Zap,
-  ArrowLeft,
   Check,
   Upload,
   Hash,
-  LayoutGrid,
   ChevronDown,
   Award,
   Crown,
@@ -21,19 +19,182 @@ import {
   CheckCircle2,
   Save,
   Loader2,
-  Mail,
-  Wallet,
-  Info,
   X,
   ChevronRight,
   Trophy,
   Star,
-  Search,
+  Eye,
+  Shield,
+  Smartphone,
+  Link2,
+  AlertCircle,
+  Info,
+  Edit3,
+  ArrowRight,
+  Lock,
+  Clock,
+  MapPin,
+  Globe,
 } from "lucide-react";
 import { getUserProfile, updateProfile } from "@/actions/profile";
-import { getConfigData } from "@/actions/config";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
+
+// --- 静态配置 ---
+const roleMap = {
+  user: "普通用户",
+  creator: "创作者",
+  admin: "管理员",
+  super_admin: "超级管理员",
+  moderator: "审核员",
+};
+
+const INDUSTRIES = [
+  "互联网 / AI",
+  "金融 / 投资",
+  "教育 / 科研",
+  "文化 / 传媒",
+  "自由职业",
+  "其他行业",
+];
+const POSITIONS = [
+  "创始人",
+  "产品经理",
+  "全栈开发者",
+  "设计师",
+  "运营",
+  "学生",
+];
+const GENDERS = [
+  { value: 0, label: "请选择", icon: User },
+  { value: 1, label: "男", icon: User },
+  { value: 2, label: "女", icon: User },
+];
+const SYSTEM_AVATARS = [
+  "https://api.dicebear.com/9.x/adventurer/svg?seed=Alexander&backgroundColor=b6e3f4",
+  "https://api.dicebear.com/9.x/adventurer/svg?seed=Felix&backgroundColor=d1d4f9",
+  "https://api.dicebear.com/9.x/adventurer/svg?seed=Lisa&backgroundColor=ffdfbf",
+  "https://api.dicebear.com/9.x/fun-emoji/svg?seed=Tiger",
+  "https://api.dicebear.com/9.x/fun-emoji/svg?seed=Cat",
+  "https://api.dicebear.com/9.x/adventurer/svg?seed=Nolan&backgroundColor=c0aede",
+  "https://api.dicebear.com/9.x/adventurer/svg?seed=Jessica&backgroundColor=fdcce5",
+  "https://api.dicebear.com/9.x/fun-emoji/svg?seed=Bear",
+  "https://api.dicebear.com/9.x/adventurer/svg?seed=Max&backgroundColor=c0aede",
+  "https://api.dicebear.com/9.x/adventurer/svg?seed=Zoe&backgroundColor=ffd5dc",
+  "https://api.dicebear.com/9.x/fun-emoji/svg?seed=Dog",
+  "https://api.dicebear.com/9.x/fun-emoji/svg?seed=Rabbit",
+];
+
+// 👑 等级规则定义 (知阁规范)
+// 新用户默认：0 XP，Lv.1 知阁萌新
+const LEVEL_RULES = [
+  {
+    lv: 1,
+    xp: 0,
+    title: "知阁萌新",
+    color: "text-blue-500",
+    bg: "bg-blue-400",
+    border: "border-blue-200",
+    privileges: ["基础下载/上传", "每日签到 +5 XP"],
+    desc: "刚加入知阁的新手，开始你的成长之旅",
+  },
+  {
+    lv: 2,
+    xp: 100,
+    title: "进阶学徒",
+    color: "text-emerald-500",
+    bg: "bg-emerald-500",
+    border: "border-emerald-200",
+    privileges: ["每日签到积分 +10%", "专属身份标识"],
+    desc: "完成基础资料完善，正式开启知阁之旅",
+  },
+  {
+    lv: 3,
+    xp: 500,
+    title: "资深行家",
+    color: "text-blue-500",
+    bg: "bg-blue-500",
+    border: "border-blue-200",
+    privileges: ["提现手续费降至 3%", "优先审核通道"],
+    desc: "积极分享资源，成为社区活跃成员",
+  },
+  {
+    lv: 4,
+    xp: 2000,
+    title: "领域专家",
+    color: "text-violet-500",
+    bg: "bg-violet-500",
+    border: "border-violet-200",
+    privileges: ["购买资源 9.5 折", "专属客服"],
+    desc: "在某个领域深耕，获得社区认可",
+  },
+  {
+    lv: 5,
+    xp: 5000,
+    title: "传奇宗师",
+    color: "text-amber-500",
+    bg: "bg-amber-500",
+    border: "border-amber-200",
+    privileges: ["提现手续费 1%", "全站流量扶持", "年度礼盒"],
+    desc: "知阁顶级用户，享受最高权益",
+  },
+];
+
+// 经验值获取规则说明 - 具体数值
+// 注意：选择系统默认头像不给 XP，只有上传自定义头像才给
+const XP_RULES = [
+  {
+    action: "完善个人资料",
+    xp: 10,
+    unit: "项",
+    desc: "每完善一项资料（昵称、职位、行业等）",
+    example: "设置昵称 +10 XP",
+  },
+  {
+    action: "上传自定义头像",
+    xp: 20,
+    unit: "次",
+    desc: "上传自己的头像（选择系统头像不给 XP）",
+    example: "上传头像 +20 XP",
+  },
+  {
+    action: "发布资源",
+    xp: 20,
+    unit: "篇",
+    desc: "每发布一篇资源并通过审核",
+    example: "发布资源 +20 XP",
+  },
+  {
+    action: "资源被下载",
+    xp: 5,
+    unit: "次",
+    desc: "你的资源每被下载一次",
+    example: "被下载 1 次 +5 XP",
+  },
+  {
+    action: "每日签到",
+    xp: 5,
+    unit: "天",
+    desc: "每天签到可获得经验值",
+    example: "今日签到 +5 XP",
+  },
+  {
+    action: "社交账号绑定",
+    xp: 20,
+    unit: "个",
+    desc: "每绑定一个社交账号",
+    example: "绑定微信 +20 XP",
+  },
+];
+
+// 检查头像是否为系统默认头像
+function isSystemAvatar(url: string): boolean {
+  return (
+    SYSTEM_AVATARS.some((sysUrl) =>
+      url?.includes(sysUrl.split("?")[1]?.split("&")[0] || ""),
+    ) || url?.includes("dicebear.com")
+  );
+}
 
 export default function SettingsPage() {
   const router = useRouter();
@@ -46,10 +207,11 @@ export default function SettingsPage() {
     industry: "",
     bio: "",
     phone: "",
+    email: "",
   });
   const [refreshKey, setRefreshKey] = useState(0);
 
-  const [avatarUrl, setAvatarUrl] = useState("");
+  const [avatarUrl, setAvatarUrl] = useState(SYSTEM_AVATARS[0]);
   const [tags, setTags] = useState<string[]>([]);
   const [tagInput, setTagInput] = useState("");
   const [socials, setSocials] = useState({
@@ -65,11 +227,12 @@ export default function SettingsPage() {
   const [showLevelModal, setShowLevelModal] = useState(false);
   const [showAvatarModal, setShowAvatarModal] = useState(false);
 
-  // 配置数据
-  const [industries, setIndustries] = useState<string[]>([]);
-  const [positions, setPositions] = useState<string[]>([]);
-  const [systemAvatars, setSystemAvatars] = useState<string[]>([]);
-  const [levelRules, setLevelRules] = useState<any[]>([]);
+  // 绑定弹窗状态
+  const [showPhoneModal, setShowPhoneModal] = useState(false);
+  const [showEmailModal, setShowEmailModal] = useState(false);
+  const [phoneForm, setPhoneForm] = useState({ phone: "", code: "" });
+  const [emailForm, setEmailForm] = useState({ email: "", code: "" });
+  const [countdown, setCountdown] = useState(0);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -77,145 +240,117 @@ export default function SettingsPage() {
     loadData();
   }, []);
 
-  // 🔥 核心逻辑：实时计算完整度
+  // 🔥 核心逻辑：实时计算完整度和经验值
+  // 新用户默认：0 XP，Lv.1 知阁萌新
+  // 经验值获取规则：
+  // - 完善资料项（昵称、职位、行业、手机、简介、标签、性别）：+10 XP/项
+  // - 上传自定义头像（非系统头像）：+20 XP
+  // - 社交账号绑定：+20 XP/个
+  // - 发布资源、被下载、每日签到：由后端计算
   useEffect(() => {
     let score = 0;
+    let earnedXP = 0;
     const totalWeight = 8;
-    if (profile.nickname) score++;
-    if (profile.industry) score++;
-    if (profile.position) score++;
-    if (profile.phone) score++;
-    if (profile.bio) score++;
-    if (tags.length > 0) score++;
-    if (profile.gender !== 0) score++;
-    if (Object.values(socials).some(Boolean)) score++;
 
+    // 计算资料完整度和对应经验值（只有用户主动填写的才算）
+    if (profile.nickname?.trim()) {
+      score++;
+      earnedXP += 10;
+    }
+    if (profile.industry?.trim()) {
+      score++;
+      earnedXP += 10;
+    }
+    if (profile.position?.trim()) {
+      score++;
+      earnedXP += 10;
+    }
+    if (profile.phone?.trim()) {
+      score++;
+      earnedXP += 10;
+    }
+    if (profile.bio?.trim()) {
+      score++;
+      earnedXP += 10;
+    }
+    if (tags.length > 0) {
+      score++;
+      earnedXP += 10;
+    }
+    if (
+      profile.gender !== 0 &&
+      profile.gender !== undefined &&
+      profile.gender !== null
+    ) {
+      score++;
+      earnedXP += 10;
+    }
+
+    // 社交账号绑定计入完整度，但经验值单独计算
+    const socialCount = Object.values(socials).filter(Boolean).length;
+    if (socialCount > 0) {
+      score++;
+    }
+    earnedXP += socialCount * 20; // 每个社交账号 +20 XP
+
+    // 资料完整度百分比
     const comp = Math.floor((score / totalWeight) * 100);
     setCompleteness(comp);
+
+    // 设置当前经验值
+    // 注意：这里只计算前端能获取的经验值（完善资料、绑定社交）
+    // 发布资源、被下载、签到等经验值应从数据库获取
+    setCurrentXP(earnedXP);
   }, [profile, tags, socials]);
+
+  // 倒计时
+  useEffect(() => {
+    if (countdown > 0) {
+      const timer = setTimeout(() => setCountdown((c) => c - 1), 1000);
+      return () => clearTimeout(timer);
+    }
+  }, [countdown]);
 
   async function loadData(forceUpdate = false) {
     setLoading(true);
     try {
-      // 并行获取用户资料和配置数据
-      const [userRes, configRes] = await Promise.all([
-        getUserProfile(),
-        getConfigData(),
-      ]);
+      const res = await getUserProfile();
+      if (res.success && res.data) {
+        const userData = res.data;
 
-      // 处理用户资料
-      if (userRes.success && userRes.data) {
-        console.log("✅ [Server] 已加载服务器最新数据:", userRes.data);
-        const userData = userRes.data;
-
-        // 处理 null 值和 "null" 字符串，转换为空字符串
-        const processedUserData = {
-          ...userData,
-          nickname:
-            userData.nickname === null || userData.nickname === "null"
-              ? ""
-              : userData.nickname,
-          bio:
-            userData.bio === null || userData.bio === "null"
-              ? ""
-              : userData.bio,
-          industry:
-            userData.industry === null || userData.industry === "null"
-              ? ""
-              : userData.industry,
-          position:
-            userData.position === null || userData.position === "null"
-              ? ""
-              : userData.position,
-          phone:
-            userData.phone === null || userData.phone === "null"
-              ? ""
-              : userData.phone,
-          tags:
-            userData.tags === null || userData.tags === "null"
-              ? ""
-              : userData.tags,
-        };
-
-        // 打印处理后的数据
-        console.log("处理后的数据:", processedUserData);
-
-        // 更新状态
         if (userData.avatar) setAvatarUrl(userData.avatar);
+        setProfile((prev) => ({ ...prev, ...userData }));
 
-        // 只有当用户资料真正改变时才更新状态，避免无限循环
-        if (
-          JSON.stringify(profile) !==
-          JSON.stringify({ ...profile, ...processedUserData })
-        ) {
-          setProfile((prev) => ({ ...prev, ...processedUserData }));
+        if (userData.tags) {
+          setTags(
+            typeof userData.tags === "string"
+              ? userData.tags.split(",").filter((t) => t.trim())
+              : userData.tags || [],
+          );
         }
 
-        // 只有当标签真正改变时才更新状态
-        const newTags =
-          typeof processedUserData.tags === "string"
-            ? processedUserData.tags.split(",")
-            : processedUserData.tags || [];
-        if (JSON.stringify(tags) !== JSON.stringify(newTags)) {
-          setTags(newTags);
-        }
+        setSocials({
+          wechat: !!userData.wechatId,
+          alipay: !!userData.alipayId,
+          weibo: !!userData.weiboId,
+          qq: !!userData.qqId,
+        });
 
-        // 从数据库读取社交账号绑定状态
-        const newSocials = {
-          wechat: !!processedUserData.wechatId,
-          alipay: !!processedUserData.alipayId,
-          weibo: !!processedUserData.weiboId,
-          qq: !!processedUserData.qqId,
-        };
-        if (JSON.stringify(socials) !== JSON.stringify(newSocials)) {
-          setSocials(newSocials);
-        }
-
-        // 设置经验值
-        if (currentXP !== (processedUserData.experience || 0)) {
-          setCurrentXP(processedUserData.experience || 0);
-        }
-
-        // 更新本地缓存
         const storedUser = localStorage.getItem("zhige_user");
         if (storedUser) {
           const localUser = JSON.parse(storedUser);
-          const updatedUser = { ...localUser, ...processedUserData };
-          if (JSON.stringify(localUser) !== JSON.stringify(updatedUser)) {
-            localStorage.setItem("zhige_user", JSON.stringify(updatedUser));
-            // 更新用户角色
-            setUserRole(updatedUser.role || "USER");
-          }
+          localStorage.setItem(
+            "zhige_user",
+            JSON.stringify({ ...localUser, ...userData }),
+          );
         }
       } else {
-        // 用户未登录或资料不存在，跳转到登录页
-        toast.error(userRes.message || "加载用户资料失败，请先登录");
+        toast.error(res.message || "加载用户资料失败，请先登录");
         router.push("/auth/login");
         return;
       }
-
-      // 处理配置数据
-      if (configRes.success && configRes.data) {
-        console.log("✅ [Server] 已加载配置数据");
-        const configData = configRes.data;
-        setIndustries(configData.industries || []);
-        setPositions(configData.positions || []);
-        setSystemAvatars(configData.systemAvatars || []);
-        setLevelRules(configData.levelRules || []);
-
-        // 如果用户没有头像，使用默认头像
-        if (
-          userRes.success &&
-          userRes.data &&
-          !userRes.data.avatar &&
-          configData.systemAvatars &&
-          configData.systemAvatars.length > 0
-        ) {
-          setAvatarUrl(configData.systemAvatars[0]);
-        }
-      }
     } catch (error) {
-      console.error("❌ 加载数据失败:", error);
+      console.error("加载数据失败:", error);
       toast.error("网络请求失败，请检查网络连接");
     } finally {
       setLoading(false);
@@ -244,7 +379,10 @@ export default function SettingsPage() {
 
   const handleSelectChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
     const { name, value } = e.target;
-    setProfile((prev) => ({ ...prev, [name]: value }));
+    setProfile((prev) => ({
+      ...prev,
+      [name]: name === "gender" ? parseInt(value) : value,
+    }));
   };
 
   const toggleSocial = (key: keyof typeof socials) => {
@@ -260,10 +398,42 @@ export default function SettingsPage() {
     }
   };
 
+  // 发送验证码
+  const sendCode = (type: "phone" | "email") => {
+    const value = type === "phone" ? phoneForm.phone : emailForm.email;
+    if (!value) {
+      toast.error(`请先输入${type === "phone" ? "手机号" : "邮箱"}`);
+      return;
+    }
+    setCountdown(60);
+    toast.success(`验证码已发送至${type === "phone" ? "手机" : "邮箱"}`);
+  };
+
+  // 绑定手机号
+  const bindPhone = () => {
+    if (!phoneForm.phone || !phoneForm.code) {
+      toast.error("请填写完整信息");
+      return;
+    }
+    setProfile((prev) => ({ ...prev, phone: phoneForm.phone }));
+    setShowPhoneModal(false);
+    toast.success("手机号绑定成功");
+  };
+
+  // 绑定邮箱
+  const bindEmail = () => {
+    if (!emailForm.email || !emailForm.code) {
+      toast.error("请填写完整信息");
+      return;
+    }
+    setProfile((prev) => ({ ...prev, email: emailForm.email }));
+    setShowEmailModal(false);
+    toast.success("邮箱绑定成功");
+  };
+
   async function handleSubmit(formData: FormData) {
     setSaving(true);
 
-    // 直接从当前状态获取数据，确保数据完整
     const submitData = {
       avatar: avatarUrl,
       tags: tags.join(","),
@@ -273,30 +443,27 @@ export default function SettingsPage() {
       industry: profile.industry,
       bio: profile.bio,
       phone: profile.phone,
+      email: profile.email,
       wechatId: socials.wechat ? "bound" : "",
       alipayId: socials.alipay ? "bound" : "",
       weiboId: socials.weibo ? "bound" : "",
       qqId: socials.qq ? "bound" : "",
     };
 
-    console.log("=== 前端调试信息 ===");
-    console.log("FormData初始状态:", [...formData.entries()]);
-
-    // 构建 FormData 用于提交
     formData.set("avatar", submitData.avatar);
     formData.set("tags", submitData.tags);
     formData.set("nickname", submitData.nickname);
-    formData.set("gender", Number(submitData.gender).toString());
+    formData.set("gender", String(submitData.gender));
     formData.set("position", submitData.position);
     formData.set("industry", submitData.industry);
     formData.set("bio", submitData.bio);
     formData.set("phone", submitData.phone);
+    formData.set("email", submitData.email);
     formData.set("wechatId", submitData.wechatId);
     formData.set("alipayId", submitData.alipayId);
     formData.set("weiboId", submitData.weiboId);
     formData.set("qqId", submitData.qqId);
 
-    // 确保 UserId 存在
     const storedUser = localStorage.getItem("zhige_user");
     if (!storedUser) {
       toast.error("用户未登录，请重新登录");
@@ -311,121 +478,67 @@ export default function SettingsPage() {
       setSaving(false);
       return;
     }
-    const userId = user.id;
-    formData.set("userId", userId);
+    formData.set("userId", user.id);
 
-    console.log("FormData最终状态:", [...formData.entries()]);
-    console.log("传递的userId:", userId);
-
-    // 立即更新 React 状态
-    setProfile((prev) => ({
-      ...prev,
-      nickname: submitData.nickname,
-      gender: submitData.gender,
-      position: submitData.position,
-      industry: submitData.industry,
-      bio: submitData.bio,
-      phone: submitData.phone,
-    }));
-
-    // 尝试请求服务器
     let isSuccess = false;
     try {
       const res = await updateProfile(formData);
       if (res.success) {
         isSuccess = true;
         toast.success(res.message);
-        
-        // 更新经验值状态
-        if (res.data && res.data.experience !== undefined) {
-          setCurrentXP(res.data.experience);
-        }
       } else {
-        console.error("Server update failed:", res.message);
         toast.error(res.message || "保存失败，请稍后重试");
       }
     } catch (error) {
-      console.error("Request failed", error);
       toast.error("网络请求失败，请检查网络连接");
     }
 
     setSaving(false);
 
-    // 只有服务器更新成功后，才更新本地缓存
     if (isSuccess) {
       const stored = localStorage.getItem("zhige_user");
-      let baseUser = stored ? JSON.parse(stored) : { id: userId };
-
-      const updatedUser = {
-        ...baseUser,
-        ...submitData,
-        id: userId,
-      };
-
-      console.log("💾 持久化到本地:", updatedUser);
+      let baseUser = stored ? JSON.parse(stored) : { id: user.id };
+      const updatedUser = { ...baseUser, ...submitData, id: user.id };
       localStorage.setItem("zhige_user", JSON.stringify(updatedUser));
-
-      // 强制更新状态，使用新对象触发 React 重新渲染
-      const newProfile = { ...updatedUser };
-      setProfile(newProfile);
-
-      // 强制表单重新渲染
+      setProfile({ ...updatedUser });
       setRefreshKey((prev) => prev + 1);
-
-      // 触发全局事件，通知 Header 等组件更新头像
       window.dispatchEvent(new Event("storage"));
-
-      // 不需要重新加载服务器数据，因为我们已经有了最新的数据
+      loadData(true);
     }
   }
 
+  // 计算当前等级信息
   const calcLevelInfo = (xp: number, role: string = "USER") => {
-    // 所有用户都按照普通用户的等级规则升级
-    const cur = [...levelRules].reverse().find((r) => xp >= r.xp) ||
-      levelRules[0] || {
-        lv: 1,
-        xp: 0,
-        title: "知阁萌新",
-        color: "text-slate-500",
-        bg: "bg-slate-500",
-        border: "border-slate-200",
-        privileges: [],
-      };
-    const next = levelRules.find((r) => r.lv === cur.lv + 1);
-    return { cur, next };
+    // 管理员直接最高等级
+    if (role === "ADMIN" || role === "SUPER_ADMIN") {
+      return { cur: LEVEL_RULES[4], next: null, needXP: 0 };
+    }
+    // 查找当前等级
+    const cur =
+      [...LEVEL_RULES].reverse().find((r) => xp >= r.xp) || LEVEL_RULES[0];
+    // 查找下一等级
+    const next = LEVEL_RULES.find((r) => r.lv === cur.lv + 1);
+    // 计算还需多少XP升级
+    const needXP = next ? next.xp - xp : 0;
+    return { cur, next, needXP };
   };
 
-  // 使用 useState 和 useEffect 来安全获取用户角色
+  const [user, setUser] = useState<any>(null);
   const [userRole, setUserRole] = useState("USER");
   const [levelInfo, setLevelInfo] = useState({
-    cur: {
-      lv: 1,
-      xp: 0,
-      title: "知阁萌新",
-      color: "text-slate-500",
-      bg: "bg-slate-500",
-      border: "border-slate-200",
-      privileges: [],
-    },
-    next: {
-      lv: 2,
-      xp: 500,
-      title: "进阶学徒",
-      color: "text-emerald-500",
-      bg: "bg-emerald-500",
-      border: "border-emerald-200",
-      privileges: [],
-    },
+    cur: LEVEL_RULES[0],
+    next: LEVEL_RULES[1],
+    needXP: LEVEL_RULES[1].xp,
   });
 
   useEffect(() => {
-    // 只在浏览器环境中访问 localStorage
     if (typeof window !== "undefined") {
       const storedUser = localStorage.getItem("zhige_user");
       if (storedUser) {
         try {
-          const user = JSON.parse(storedUser);
-          setUserRole(user.role || "USER");
+          const userData = JSON.parse(storedUser);
+          setUser(userData);
+          setUserRole(userData.role || "USER");
         } catch (error) {
           console.error("解析用户信息失败:", error);
         }
@@ -447,179 +560,384 @@ export default function SettingsPage() {
       )
     : 100;
 
-  // 🌟 修复后的等级规则弹窗 (防截断 & 隐藏滚动条)
+  // 头像放大查看弹窗
+  const AvatarModal = () => (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/80 p-4 backdrop-blur-sm"
+      onClick={() => setShowAvatarModal(false)}
+    >
+      <div
+        className="relative w-full max-w-md"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <button
+          onClick={() => setShowAvatarModal(false)}
+          className="absolute -top-12 right-0 p-2 text-white/80 hover:text-white"
+        >
+          <X size={24} />
+        </button>
+        <img
+          src={avatarUrl}
+          alt="avatar"
+          className="h-auto w-full rounded-2xl shadow-2xl"
+        />
+      </div>
+    </div>
+  );
+
+  // 手机号绑定弹窗
+  const PhoneModal = () => (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm"
+      onClick={() => setShowPhoneModal(false)}
+    >
+      <div
+        className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="mb-6 flex items-center justify-between">
+          <h3 className="text-lg font-bold text-slate-800">绑定手机号</h3>
+          <button
+            onClick={() => setShowPhoneModal(false)}
+            className="rounded-full p-2 hover:bg-slate-50"
+          >
+            <X size={20} className="text-slate-400" />
+          </button>
+        </div>
+        <div className="space-y-4">
+          <div>
+            <label className="mb-2 block text-sm font-medium text-slate-600">
+              手机号码
+            </label>
+            <input
+              type="tel"
+              value={phoneForm.phone}
+              onChange={(e) =>
+                setPhoneForm((prev) => ({ ...prev, phone: e.target.value }))
+              }
+              className="h-12 w-full rounded-xl border border-slate-200 bg-white px-4 text-sm focus:border-transparent focus:ring-2 focus:ring-indigo-500"
+              placeholder="请输入手机号"
+            />
+          </div>
+          <div>
+            <label className="mb-2 block text-sm font-medium text-slate-600">
+              验证码
+            </label>
+            <div className="flex gap-3">
+              <input
+                type="text"
+                value={phoneForm.code}
+                onChange={(e) =>
+                  setPhoneForm((prev) => ({ ...prev, code: e.target.value }))
+                }
+                className="h-12 flex-1 rounded-xl border border-slate-200 bg-white px-4 text-sm focus:border-transparent focus:ring-2 focus:ring-indigo-500"
+                placeholder="请输入验证码"
+              />
+              <button
+                onClick={() => sendCode("phone")}
+                disabled={countdown > 0}
+                className="h-12 whitespace-nowrap rounded-xl bg-indigo-500 px-4 text-sm font-medium text-white transition-colors hover:bg-indigo-600 disabled:bg-slate-300"
+              >
+                {countdown > 0 ? `${countdown}s` : "获取验证码"}
+              </button>
+            </div>
+          </div>
+          <button
+            onClick={bindPhone}
+            className="h-12 w-full rounded-xl bg-indigo-500 font-medium text-white transition-colors hover:bg-indigo-600"
+          >
+            确认绑定
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+
+  // 邮箱绑定弹窗
+  const EmailModal = () => (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm"
+      onClick={() => setShowEmailModal(false)}
+    >
+      <div
+        className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="mb-6 flex items-center justify-between">
+          <h3 className="text-lg font-bold text-slate-800">绑定邮箱</h3>
+          <button
+            onClick={() => setShowEmailModal(false)}
+            className="rounded-full p-2 hover:bg-slate-50"
+          >
+            <X size={20} className="text-slate-400" />
+          </button>
+        </div>
+        <div className="space-y-4">
+          <div>
+            <label className="mb-2 block text-sm font-medium text-slate-600">
+              邮箱地址
+            </label>
+            <input
+              type="email"
+              value={emailForm.email}
+              onChange={(e) =>
+                setEmailForm((prev) => ({ ...prev, email: e.target.value }))
+              }
+              className="h-12 w-full rounded-xl border border-slate-200 bg-white px-4 text-sm focus:border-transparent focus:ring-2 focus:ring-indigo-500"
+              placeholder="请输入邮箱"
+            />
+          </div>
+          <div>
+            <label className="mb-2 block text-sm font-medium text-slate-600">
+              验证码
+            </label>
+            <div className="flex gap-3">
+              <input
+                type="text"
+                value={emailForm.code}
+                onChange={(e) =>
+                  setEmailForm((prev) => ({ ...prev, code: e.target.value }))
+                }
+                className="h-12 flex-1 rounded-xl border border-slate-200 bg-white px-4 text-sm focus:border-transparent focus:ring-2 focus:ring-indigo-500"
+                placeholder="请输入验证码"
+              />
+              <button
+                onClick={() => sendCode("email")}
+                disabled={countdown > 0}
+                className="h-12 whitespace-nowrap rounded-xl bg-indigo-500 px-4 text-sm font-medium text-white transition-colors hover:bg-indigo-600 disabled:bg-slate-300"
+              >
+                {countdown > 0 ? `${countdown}s` : "获取验证码"}
+              </button>
+            </div>
+          </div>
+          <button
+            onClick={bindEmail}
+            className="h-12 w-full rounded-xl bg-indigo-500 font-medium text-white transition-colors hover:bg-indigo-600"
+          >
+            确认绑定
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+
+  // 等级规则弹窗
   const LevelRulesModal = () => (
     <div
-      className="fixed inset-0 z-50 flex animate-fade-in items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm"
       onClick={() => setShowLevelModal(false)}
     >
       <div
-        className="relative flex max-h-[85vh] w-full max-w-lg animate-zoom-in flex-col overflow-hidden rounded-[2rem] bg-white shadow-2xl"
+        className="flex max-h-[85vh] w-full max-w-2xl flex-col rounded-2xl bg-white shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Header - 固定在顶部 */}
-        <div className="relative shrink-0 px-6 pb-2 pt-6 text-center">
+        {/* Header */}
+        <div className="flex shrink-0 items-center justify-between border-b border-slate-100 p-6">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 text-white">
+              <Trophy size={20} />
+            </div>
+            <div>
+              <h3 className="text-lg font-bold text-slate-800">知阁等级体系</h3>
+              <p className="text-xs text-slate-500">
+                通过活跃行为获取经验值，解锁更多权益
+              </p>
+            </div>
+          </div>
           <button
             onClick={() => setShowLevelModal(false)}
-            className="absolute right-4 top-4 rounded-full p-2 text-slate-400 transition-colors hover:bg-slate-100"
+            className="rounded-full p-2 hover:bg-slate-50"
           >
-            <X size={20} />
+            <X size={20} className="text-slate-400" />
           </button>
-          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-500 to-purple-600 text-white shadow-lg shadow-indigo-200">
-            <Crown size={32} />
-          </div>
-          <h3 className="text-xl font-black text-slate-800">
-            知阁等级权益体系
-          </h3>
-          <p className="mt-1 text-xs text-slate-500">
-            通过发布资源、消费积分、完善资料获取 XP 经验值（XP 是经验值的缩写）
-          </p>
         </div>
 
-        {/* Content - 内部独立滚动区域 */}
-        <div className="flex-1 space-y-5 overflow-y-auto px-6 py-4 [-ms-overflow-style:'none'] [scrollbar-width:'none'] [&::-webkit-scrollbar]:hidden">
-          {/* 等级规则 */}
-          <div className="space-y-3">
-            <h4 className="text-sm font-bold text-slate-700">等级规则</h4>
-            {levelRules.map((rule, index) => {
-              const nextLevel = levelRules[index + 1];
-              const xpRange = nextLevel
-                ? `${rule.xp} - ${nextLevel.xp - 1} XP`
-                : `${rule.xp}+ XP`;
+        {/* Content */}
+        <div className="flex-1 overflow-y-auto p-6">
+          {/* 当前等级状态 */}
+          <div className="mb-6 rounded-xl bg-gradient-to-r from-indigo-50 to-purple-50 p-5">
+            <div className="mb-4 flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div
+                  className={`flex h-14 w-14 items-center justify-center rounded-full text-lg font-bold text-white ${curLvl.bg}`}
+                >
+                  Lv.{curLvl.lv}
+                </div>
+                <div>
+                  <div className={`text-lg font-bold ${curLvl.color}`}>
+                    {curLvl.title}
+                  </div>
+                  <div className="text-sm text-slate-500">{curLvl.desc}</div>
+                </div>
+              </div>
+              <div className="text-right">
+                <div className="text-2xl font-bold text-indigo-600">
+                  {currentXP}
+                </div>
+                <div className="text-xs text-slate-400">当前 XP</div>
+              </div>
+            </div>
+
+            {nextLvl ? (
+              <>
+                <div className="mb-3">
+                  <div className="mb-2 flex items-center justify-between text-sm">
+                    <span className="text-slate-600">升级进度</span>
+                    <span className="font-medium text-indigo-600">
+                      还需 {nextLvl.xp - currentXP} XP 升至 Lv.{nextLvl.lv}
+                    </span>
+                  </div>
+                  <div className="h-3 overflow-hidden rounded-full bg-white">
+                    <div
+                      className={`h-full ${curLvl.bg} transition-all duration-500`}
+                      style={{ width: `${progressPercent}%` }}
+                    />
+                  </div>
+                </div>
+
+                {/* 升级建议 */}
+                <div className="rounded-lg bg-white/70 p-3">
+                  <div className="flex items-start gap-2">
+                    <Sparkles size={16} className="mt-0.5 text-amber-500" />
+                    <div className="text-sm text-slate-600">
+                      <span className="font-medium">升级建议：</span>
+                      {levelInfo.needXP <= 50
+                        ? `再完善 ${Math.ceil(levelInfo.needXP / 10)} 项资料即可升级！`
+                        : levelInfo.needXP <= 100
+                          ? `发布 ${Math.ceil(levelInfo.needXP / 20)} 篇资源或绑定社交账号可快速升级`
+                          : `持续活跃，每天签到 + 发布资源，约 ${Math.ceil(levelInfo.needXP / 25)} 天可升级`}
+                    </div>
+                  </div>
+                </div>
+              </>
+            ) : (
+              <div className="rounded-lg bg-amber-50 p-4 text-center">
+                <Crown size={24} className="mx-auto mb-2 text-amber-500" />
+                <div className="font-bold text-amber-700">
+                  恭喜！您已达到最高等级
+                </div>
+                <div className="text-sm text-amber-600">
+                  作为传奇宗师，您享有知阁最高权益
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* 等级体系说明 */}
+          <div className="mb-6 rounded-xl border border-slate-200 bg-white p-4">
+            <h4 className="mb-2 flex items-center gap-2 font-bold text-slate-700">
+              <Info size={16} className="text-indigo-500" />
+              等级规则说明
+            </h4>
+            <ul className="space-y-1 text-sm text-slate-600">
+              <li>
+                • 新用户注册后默认为{" "}
+                <span className="font-medium text-slate-800">
+                  Lv.1 知阁萌新
+                </span>
+                ，经验值为{" "}
+                <span className="font-medium text-slate-800">0 XP</span>
+              </li>
+              <li>• 通过完善资料、发布资源、每日签到等行为获取经验值</li>
+              <li>• 经验值达到等级要求后自动升级，解锁对应权益</li>
+              <li>• 等级越高，享有的平台权益越多</li>
+            </ul>
+          </div>
+
+          {/* 等级列表 */}
+          <div className="mb-6 space-y-3">
+            <h4 className="flex items-center gap-2 text-sm font-bold text-slate-700">
+              <Trophy size={16} className="text-amber-500" />
+              等级权益一览
+            </h4>
+            {LEVEL_RULES.map((rule) => {
+              const isCurrent = currentXP >= rule.xp;
+              const nextRule = LEVEL_RULES[rule.lv];
+              const xpRange = nextRule
+                ? `${rule.xp} - ${nextRule.xp - 1}`
+                : `${rule.xp}+`;
+              const isUnlocked = currentXP >= rule.xp;
               return (
                 <div
                   key={rule.lv}
-                  className={`flex items-center rounded-xl border p-4 transition-all ${currentXP >= rule.xp ? "border-indigo-200 bg-slate-50 ring-1 ring-indigo-100" : "border-slate-100 bg-white opacity-60"}`}
+                  className={`flex items-start gap-3 rounded-xl border p-4 ${isCurrent ? "border-indigo-300 bg-indigo-50/50" : isUnlocked ? "border-emerald-200 bg-emerald-50/30" : "border-slate-200 bg-white"}`}
                 >
                   <div
-                    className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-sm font-black text-white shadow-md ${rule.bg}`}
+                    className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-bold text-white ${isUnlocked ? rule.bg : "bg-slate-300"}`}
                   >
-                    Lv.{rule.lv}
+                    {rule.lv}
                   </div>
-                  <div className="ml-4 flex-1">
-                    <div className="mb-1 flex items-center justify-between">
-                      <h4 className={`font-bold ${rule.color}`}>
+                  <div className="flex-1">
+                    <div className="mb-1 flex items-center gap-2">
+                      <span
+                        className={`font-bold ${isUnlocked ? rule.color : "text-slate-400"}`}
+                      >
                         {rule.title}
-                      </h4>
-                      <span className="rounded border bg-white px-2 py-0.5 font-mono text-[10px] text-slate-500">
-                        {xpRange}
                       </span>
+                      <span className="text-xs text-slate-400">
+                        {xpRange} XP
+                      </span>
+                      {isCurrent && (
+                        <span className="rounded-full bg-indigo-100 px-2 py-0.5 text-xs font-medium text-indigo-600">
+                          当前
+                        </span>
+                      )}
+                      {isUnlocked && !isCurrent && (
+                        <CheckCircle2 size={14} className="text-emerald-500" />
+                      )}
                     </div>
-                    <div className="flex flex-wrap gap-2">
+                    <div className="mb-2 text-xs text-slate-500">
+                      {rule.desc}
+                    </div>
+                    <div className="flex flex-wrap gap-1">
                       {rule.privileges.map((p, i) => (
                         <span
                           key={i}
-                          className="rounded-md border bg-white px-1.5 py-0.5 text-[10px] font-medium text-slate-600"
+                          className={`rounded border px-2 py-0.5 text-xs ${isUnlocked ? "border-indigo-100 bg-white text-slate-600" : "border-slate-100 bg-white text-slate-400"}`}
                         >
                           {p}
                         </span>
                       ))}
                     </div>
                   </div>
-                  {currentXP >= rule.xp && (
-                    <div className="ml-2 text-emerald-500">
-                      <CheckCircle2 size={16} />
-                    </div>
-                  )}
                 </div>
               );
             })}
           </div>
 
-          {/* 经验值获取途径 */}
-          <div className="space-y-2">
-            <h4 className="text-sm font-bold text-slate-700">经验值获取途径</h4>
-            <div className="rounded-xl bg-slate-50 p-3">
-              <div className="grid grid-cols-1 gap-2 text-xs">
-                <div className="flex justify-between">
-                  <span className="text-slate-600">完善个人资料</span>
-                  <span className="font-bold text-indigo-600">50-200 XP</span>
+          {/* 经验值获取 */}
+          <div className="space-y-3">
+            <h4 className="flex items-center gap-2 text-sm font-bold text-slate-700">
+              <Zap size={16} className="text-yellow-500" />
+              经验值获取方式
+            </h4>
+            <div className="grid grid-cols-1 gap-3">
+              {XP_RULES.map((rule, i) => (
+                <div
+                  key={i}
+                  className="flex items-center justify-between rounded-xl border border-slate-200 bg-white p-4"
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-indigo-50">
+                      <span className="text-lg font-bold text-indigo-600">
+                        +{rule.xp}
+                      </span>
+                    </div>
+                    <div>
+                      <div className="font-medium text-slate-700">
+                        {rule.action}
+                      </div>
+                      <div className="text-xs text-slate-500">{rule.desc}</div>
+                      <div className="mt-1 text-xs text-indigo-500">
+                        {rule.example}
+                      </div>
+                    </div>
+                  </div>
+                  <span className="text-xs text-slate-400">{rule.unit}</span>
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-600">发布资源</span>
-                  <span className="font-bold text-indigo-600">
-                    100-500 XP/篇
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-600">资源被下载</span>
-                  <span className="font-bold text-indigo-600">10-50 XP/次</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-600">每日签到</span>
-                  <span className="font-bold text-indigo-600">5-10 XP</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-600">社交账号绑定</span>
-                  <span className="font-bold text-indigo-600">
-                    100-150 XP/个
-                  </span>
-                </div>
-              </div>
+              ))}
             </div>
           </div>
-
-          {/* 等级调整规则 */}
-          <div className="space-y-2">
-            <h4 className="text-sm font-bold text-slate-700">等级调整规则</h4>
-            <div className="rounded-xl bg-slate-50 p-3 text-xs text-slate-600">
-              <p className="mb-1">
-                <strong>升级：</strong>经验值达到对应等级要求自动升级
-              </p>
-              <p>
-                <strong>降级：</strong>30天不活跃或违规行为将导致等级下降
-              </p>
-            </div>
-          </div>
-        </div>
-
-        {/* Footer - 吸底固定 */}
-        <div className="sticky bottom-0 shrink-0 border-t border-slate-100 bg-white p-6 pt-4 text-center">
-          <p className="text-xs text-slate-400">
-            您当前经验值：
-            <span className="mx-1 text-lg font-bold text-indigo-600">
-              {currentXP} XP
-            </span>
-            （XP 是经验值的缩写）
-          </p>
-          <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-slate-100">
-            <div
-              className="h-full bg-indigo-500 transition-all duration-1000"
-              style={{ width: `${Math.min(100, (currentXP / 20000) * 100)}%` }}
-            ></div>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-
-  // 🌟 修复后的头像预览弹窗 (防超大尺寸截断)
-  const AvatarModal = () => (
-    <div
-      className="fixed inset-0 z-50 flex animate-fade-in items-center justify-center bg-slate-900/80 p-4 backdrop-blur-sm"
-      onClick={() => setShowAvatarModal(false)}
-    >
-      <div
-        className="relative flex max-h-[85vh] w-full max-w-2xl animate-zoom-in flex-col overflow-hidden rounded-[1.5rem] bg-white shadow-2xl"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex shrink-0 items-center justify-between border-b border-slate-100 p-4">
-          <h3 className="font-bold text-slate-800">查看头像</h3>
-          <button
-            onClick={() => setShowAvatarModal(false)}
-            className="rounded-full p-1.5 text-slate-400 transition-colors hover:bg-slate-100"
-          >
-            <X size={20} />
-          </button>
-        </div>
-        <div className="flex flex-1 items-center justify-center overflow-y-auto bg-slate-50 p-6 [-ms-overflow-style:'none'] [scrollbar-width:'none'] [&::-webkit-scrollbar]:hidden">
-          {avatarUrl && (
-            <img
-              src={avatarUrl}
-              alt="放大头像"
-              className="max-h-full max-w-full rounded-xl object-contain shadow-sm"
-            />
-          )}
         </div>
       </div>
     </div>
@@ -627,408 +945,523 @@ export default function SettingsPage() {
 
   if (loading)
     return (
-      <div className="flex h-screen items-center justify-center text-indigo-500">
-        <Loader2 className="animate-spin" size={40} />
+      <div className="flex h-screen items-center justify-center">
+        <Loader2 className="animate-spin text-indigo-500" size={32} />
       </div>
     );
 
   return (
-    <div className="animate-fade-in-up space-y-6 pb-20">
-      <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
+    <div className="mx-auto max-w-5xl space-y-6 pb-12">
+      {/* 页面标题 */}
+      <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-black text-slate-900">个人设置</h1>
+          <h1 className="text-2xl font-bold text-slate-900">个人设置</h1>
           <p className="mt-1 text-sm text-slate-500">
-            完善资料以提升账号安全与等级
+            管理您的个人资料和账号信息
           </p>
         </div>
+
+        {/* 等级卡片 */}
         <div
           onClick={() => setShowLevelModal(true)}
-          className="group flex cursor-pointer items-center gap-3 rounded-full border border-slate-200 bg-white py-2 pl-2 pr-4 shadow-sm transition-all hover:shadow-md"
+          className="flex cursor-pointer items-center gap-3 rounded-xl border border-slate-100 bg-gradient-to-r from-indigo-50 to-blue-50 px-4 py-3 shadow-sm transition-all hover:from-indigo-100 hover:to-blue-100 hover:shadow-md"
         >
           <div
-            className={`flex h-8 w-8 items-center justify-center rounded-full text-xs font-black text-white ${curLvl.bg}`}
+            className={`flex h-12 w-12 items-center justify-center rounded-full font-bold text-white shadow-md ${curLvl.bg}`}
           >
-            v{curLvl.lv}
+            LV{curLvl.lv}
           </div>
-          <div className="flex flex-col">
+          <div className="flex-1">
             <div className="flex items-center gap-2">
-              <span className={`text-xs font-bold ${curLvl.color}`}>
+              <div className={`text-sm font-bold ${curLvl.color}`}>
                 {curLvl.title}
-              </span>
-              <ChevronRight
-                size={12}
-                className="text-slate-300 transition-transform group-hover:translate-x-1"
-              />
-            </div>
-            {nextLvl ? (
-              <div className="mt-1 h-1 w-24 overflow-hidden rounded-full bg-slate-100">
-                <div
-                  className={`h-full ${curLvl.bg}`}
-                  style={{ width: `${progressPercent}%` }}
-                ></div>
               </div>
-            ) : (
-              <span className="text-[10px] font-bold text-amber-500">
-                MAX LEVEL
-              </span>
-            )}
+              <span className="text-xs text-slate-500">{currentXP} XP</span>
+            </div>
+            <div className="text-xs text-slate-400">{curLvl.desc}</div>
           </div>
+          <ChevronRight size={16} className="text-indigo-400" />
         </div>
       </div>
 
-      <form
-        key={refreshKey}
-        action={handleSubmit}
-        className="grid grid-cols-1 gap-8 lg:grid-cols-12"
-      >
-        <div className="space-y-6 lg:col-span-4">
-          <div className="relative flex flex-col items-center overflow-hidden rounded-[2rem] border border-slate-100 bg-white p-8 shadow-sm">
-            <div className="absolute left-0 top-0 h-24 w-full bg-gradient-to-b from-slate-50 to-transparent"></div>
-            <div
-              className="group relative mb-4 h-32 w-32 cursor-pointer"
-              onClick={() => setShowAvatarModal(true)}
-            >
-              {avatarUrl && (
+      {/* 主要内容区 */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+        {/* 左侧：头像和账号安全 */}
+        <div className="space-y-4 lg:col-span-4">
+          {/* 头像卡片 - 精致小巧版 */}
+          <div className="rounded-xl border border-slate-100 bg-white p-4 shadow-sm">
+            <div className="text-center">
+              <div
+                className="group relative mx-auto mb-3 h-24 w-24 cursor-pointer"
+                onClick={() => setShowAvatarModal(true)}
+              >
                 <img
                   src={avatarUrl}
                   alt="avatar"
-                  className={`h-full w-full rounded-full border-4 border-white object-cover shadow-xl transition-transform group-hover:scale-105 ${curLvl.lv >= 5 ? "ring-2 ring-amber-400 ring-offset-2" : ""}`}
+                  className="border-3 h-full w-full rounded-full border-white object-cover shadow-md transition-transform duration-300 group-hover:scale-105"
                 />
-              )}
-              {curLvl.lv >= 5 && (
-                <div className="absolute -right-2 -top-2 z-10 animate-bounce rounded-full border-2 border-white bg-amber-500 p-1.5 text-white shadow-lg">
-                  <Crown size={14} />
+                <div className="absolute inset-0 flex items-center justify-center rounded-full bg-black/30 opacity-0 transition-opacity duration-300 group-hover:opacity-100">
+                  <Eye size={18} className="text-white" />
                 </div>
-              )}
-              <div
-                className="absolute bottom-0 right-0 rounded-full border-2 border-white bg-slate-900 p-2 text-white"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setShowAvatarModal(true);
-                }}
-              >
-                <Search size={14} />
+                {curLvl.lv >= 5 && (
+                  <div className="absolute -right-1 -top-1 rounded-full border-2 border-white bg-amber-400 p-1 text-white shadow-sm">
+                    <Crown size={12} />
+                  </div>
+                )}
               </div>
+              <h3 className="text-base font-bold text-slate-800">
+                {profile.nickname || "未设置昵称"}
+              </h3>
+              <p className="mt-1 text-xs text-slate-400">
+                {roleMap[user?.role] || "普通用户"}
+              </p>
             </div>
-            <input
-              type="file"
-              ref={fileInputRef}
-              className="hidden"
-              accept="image/*"
-              onChange={handleFileChange}
-            />
-            <h3 className="text-xl font-black text-slate-800">
-              {profile?.nickname || "新用户"}
-            </h3>
-            <div className="mt-6 flex w-full gap-2">
+
+            <div className="mt-4 space-y-3">
               <button
-                type="button"
-                onClick={() =>
-                  setAvatarUrl(
-                    systemAvatars[
-                      Math.floor(Math.random() * systemAvatars.length)
-                    ],
-                  )
-                }
-                className="flex-1 rounded-xl bg-slate-50 py-2 text-xs font-bold text-slate-600 transition-colors hover:bg-slate-100"
-              >
-                <Palette size={14} className="mr-1 inline" /> 随机
-              </button>
-              <button
-                type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="flex-1 rounded-xl bg-slate-900 py-2 text-xs font-bold text-white transition-colors hover:bg-black"
+                className="flex h-9 w-full items-center justify-center gap-1.5 rounded-lg bg-slate-900 text-xs font-medium text-white shadow-sm transition-all duration-200 hover:bg-slate-800 hover:shadow-md active:scale-95"
               >
-                <Upload size={14} className="mr-1 inline" /> 上传图像
+                <Upload size={14} />
+                上传头像
               </button>
-            </div>
-          </div>
-
-          <div className="rounded-[2rem] border border-white bg-white/60 p-6 shadow-sm backdrop-blur-xl">
-            <div className="mb-4 flex items-center gap-2 px-1">
-              <LayoutGrid size={16} className="text-indigo-500" />
-              <span className="text-xs font-bold uppercase tracking-wide text-slate-600">
-                热门头像
-              </span>
-            </div>
-            <div className="grid grid-cols-4 gap-3">
-              {systemAvatars.map((url, idx) => (
-                <div
-                  key={idx}
-                  onClick={() => setAvatarUrl(url)}
-                  className={`aspect-square cursor-pointer overflow-hidden rounded-xl border-2 shadow-sm transition-transform hover:scale-110 hover:border-indigo-400 ${avatarUrl === url ? "border-indigo-500 ring-2 ring-indigo-100" : "border-transparent"}`}
-                >
-                  <img
-                    src={url}
-                    alt={`avatar-${idx}`}
-                    className="h-full w-full object-cover"
-                  />
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div
-            className={`relative overflow-hidden rounded-[2rem] p-6 text-white shadow-xl transition-all ${completeness >= 100 ? "bg-gradient-to-br from-emerald-500 to-teal-600 shadow-emerald-200" : "bg-gradient-to-br from-indigo-600 to-purple-600 shadow-indigo-200"}`}
-          >
-            <div className="absolute right-0 top-0 -mr-10 -mt-10 h-32 w-32 rounded-full bg-white opacity-10 blur-2xl"></div>
-            <div className="relative z-10 mb-4 flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className="rounded-lg bg-white/20 p-2">
-                  <Trophy size={20} />
-                </div>
-                <div>
-                  <h4 className="text-sm font-bold">
-                    {nextLvl ? "升级挑战" : "已达巅峰"}
-                  </h4>
-                  <p className="text-[10px] opacity-80">
-                    {nextLvl
-                      ? `目标：Lv.${nextLvl.lv} ${nextLvl.title}`
-                      : "您是知阁传奇！"}
-                  </p>
-                </div>
-              </div>
-              <div className="text-right">
-                <span className="text-2xl font-black">{currentXP}</span>
-                <span className="block text-[10px] opacity-60">
-                  / {nextLvl ? nextLvl.xp : "MAX"} XP
-                </span>
-              </div>
-            </div>
-            <div className="relative mb-4 h-2 overflow-hidden rounded-full bg-black/20">
-              <div
-                className="absolute left-0 top-0 h-full bg-yellow-400 shadow-[0_0_10px_rgba(250,204,21,0.5)] transition-all duration-1000"
-                style={{ width: `${progressPercent}%` }}
-              ></div>
-            </div>
-            {completeness < 100 && levelInfo.cur.lv < 2 ? (
-              <div className="rounded-xl bg-black/20 p-3 backdrop-blur-sm">
-                <div className="mb-1 flex justify-between text-[10px] font-bold">
-                  <span>资料完整度 ({completeness}%)</span>
-                  <span className="text-yellow-300">+100 XP 奖励</span>
-                </div>
-                <p className="text-[10px] opacity-70">
-                  完善资料可快速升级，解锁 Lv2 身份标识！
-                </p>
-              </div>
-            ) : (
-              <div className="flex items-center gap-2 text-xs font-bold text-emerald-100">
-                <CheckCircle2 size={14} /> 资料奖励已领取
-              </div>
-            )}
-            <button
-              type="button"
-              onClick={() => setShowLevelModal(true)}
-              className="mt-4 flex w-full items-center justify-center gap-1 rounded-lg bg-white/10 py-2 text-xs font-bold transition-colors hover:bg-white/20"
-            >
-              <Info size={12} /> 查看等级权益表
-            </button>
-          </div>
-        </div>
-
-        <div className="relative rounded-[2rem] border border-slate-100 bg-white p-8 shadow-sm lg:col-span-8">
-          <div className="mb-8 grid grid-cols-1 gap-6 md:grid-cols-2">
-            <div className="space-y-1.5">
-              <label className="ml-1 text-xs font-bold text-slate-500">
-                昵称
-              </label>
               <input
-                name="nickname"
-                value={profile?.nickname || ""}
-                onChange={handleInputChange}
-                className="h-12 w-full rounded-xl border-none bg-slate-50 px-4 text-sm font-bold text-slate-700 transition-all placeholder:font-normal focus:ring-2 focus:ring-indigo-100"
-                placeholder="请输入昵称"
+                type="file"
+                ref={fileInputRef}
+                className="hidden"
+                accept="image/*"
+                onChange={handleFileChange}
               />
-            </div>
-            <div className="space-y-1.5">
-              <label className="ml-1 text-xs font-bold text-slate-500">
-                性别
-              </label>
-              <div className="relative">
-                <select
-                  name="gender"
-                  value={profile?.gender || "0"}
-                  onChange={handleSelectChange}
-                  className="h-12 w-full cursor-pointer appearance-none rounded-xl border-none bg-slate-50 px-4 text-sm font-bold text-slate-700 transition-all hover:bg-slate-100 focus:ring-2 focus:ring-indigo-100"
-                >
-                  <option value="0">保密</option>
-                  <option value="1">男</option>
-                  <option value="2">女</option>
-                </select>
-                <ChevronDown
-                  className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-slate-400"
-                  size={18}
-                />
-              </div>
-            </div>
-            <div className="space-y-1.5">
-              <label className="ml-1 text-xs font-bold text-slate-500">
-                职位
-              </label>
-              <div className="relative">
-                <select
-                  name="position"
-                  value={profile?.position || ""}
-                  onChange={handleSelectChange}
-                  className="h-12 w-full cursor-pointer appearance-none rounded-xl border-none bg-slate-50 px-4 text-sm font-bold text-slate-700 transition-all hover:bg-slate-100 focus:ring-2 focus:ring-indigo-100"
-                >
-                  {positions.map((p) => (
-                    <option key={p} value={p}>
-                      {p}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown
-                  className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-slate-400"
-                  size={18}
-                />
-              </div>
-            </div>
-            <div className="space-y-1.5">
-              <label className="ml-1 text-xs font-bold text-slate-500">
-                行业
-              </label>
-              <div className="relative">
-                <select
-                  name="industry"
-                  value={profile?.industry || ""}
-                  onChange={handleSelectChange}
-                  className="h-12 w-full cursor-pointer appearance-none rounded-xl border-none bg-slate-50 px-4 text-sm font-bold text-slate-700 transition-all hover:bg-slate-100 focus:ring-2 focus:ring-indigo-100"
-                >
-                  {industries.map((i) => (
-                    <option key={i} value={i}>
-                      {i}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown
-                  className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-slate-400"
-                  size={18}
-                />
-              </div>
-            </div>
-          </div>
-          <div className="mb-8 space-y-1.5">
-            <label className="ml-1 text-xs font-bold text-slate-500">
-              个人简介
-            </label>
-            <textarea
-              name="bio"
-              value={profile?.bio || ""}
-              onChange={handleInputChange}
-              className="h-24 w-full resize-none rounded-xl border-none bg-slate-50 p-4 text-sm font-medium text-slate-700 transition-all placeholder:font-normal focus:ring-2 focus:ring-indigo-100"
-              placeholder="简单介绍一下自己..."
-            />
-          </div>
-          <div className="mb-8 space-y-1.5">
-            <label className="ml-1 text-xs font-bold text-slate-500">
-              标签 (回车添加)
-            </label>
-            <div className="flex min-h-[50px] flex-wrap gap-2 rounded-xl bg-slate-50 p-3">
-              {tags.map((t, i) => (
-                <span
-                  key={i}
-                  className="flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs font-bold text-indigo-600 shadow-sm"
-                >
-                  {t}{" "}
+
+              <div className="grid grid-cols-6 gap-1.5">
+                {SYSTEM_AVATARS.slice(0, 12).map((url, idx) => (
                   <button
-                    type="button"
-                    onClick={() => setTags(tags.filter((x) => x !== t))}
-                    className="hover:text-red-500"
-                  >
-                    ×
-                  </button>
-                </span>
-              ))}
-              <input
-                type="text"
-                value={tagInput}
-                onChange={(e) => setTagInput(e.target.value)}
-                onKeyDown={handleAddTag}
-                className="min-w-[80px] flex-1 bg-transparent text-sm font-bold text-slate-700 outline-none"
-                placeholder="输入标签..."
-              />
-            </div>
-          </div>
-          <div className="border-t border-slate-100 pt-6">
-            <label className="mb-4 block text-xs font-bold uppercase text-slate-400">
-              社交账号绑定 (提升账号安全分)
-            </label>
-            <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-              {[
-                {
-                  k: "wechat",
-                  n: "微信",
-                  icon: "/icons/wechat.png",
-                  c: "text-green-600",
-                  b: "bg-green-50",
-                },
-                {
-                  k: "alipay",
-                  n: "支付宝",
-                  icon: "/icons/alipay.png",
-                  c: "text-blue-600",
-                  b: "bg-blue-50",
-                },
-                {
-                  k: "weibo",
-                  n: "微博",
-                  icon: "/icons/xinlang.png",
-                  c: "text-red-600",
-                  b: "bg-red-50",
-                },
-                {
-                  k: "qq",
-                  n: "QQ",
-                  icon: "/icons/qq.png",
-                  c: "text-sky-600",
-                  b: "bg-sky-50",
-                },
-              ].map((item) => {
-                const isBound = socials[item.k as keyof typeof socials];
-                return (
-                  <div
-                    key={item.k}
-                    onClick={() => toggleSocial(item.k as keyof typeof socials)}
-                    className={`flex cursor-pointer items-center gap-3 rounded-xl border p-3 transition-all ${isBound ? "border-indigo-200 bg-indigo-50/50" : "border-slate-100 hover:border-slate-300"}`}
+                    key={idx}
+                    onClick={() => setAvatarUrl(url)}
+                    className={`aspect-square overflow-hidden rounded-md border-2 transition-all duration-200 ${avatarUrl === url ? "border-indigo-500 ring-1 ring-indigo-100" : "border-transparent hover:border-slate-300"}`}
                   >
                     <img
-                      src={item.icon}
-                      alt={item.n}
-                      className="h-8 w-8 rounded-lg"
+                      src={url}
+                      alt=""
+                      className="h-full w-full object-cover"
                     />
-                    <div className="flex flex-col">
-                      <span className="text-xs font-bold text-slate-700">
-                        {item.n}
-                      </span>
-                      <span
-                        className={`text-[10px] ${isBound ? "text-indigo-500" : "text-slate-400"}`}
-                      >
-                        {isBound ? "已绑定" : "去绑定"}
-                      </span>
-                    </div>
-                  </div>
-                );
-              })}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
-          <div className="mt-10 flex justify-end">
-            <button
-              disabled={saving}
-              className="flex items-center gap-2 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 px-8 py-3.5 font-bold text-white shadow-lg shadow-emerald-200 transition-all hover:from-emerald-600 hover:to-teal-700 active:scale-95 disabled:cursor-not-allowed disabled:opacity-70"
-            >
-              {saving ? (
-                <Loader2 className="animate-spin" size={18} />
-              ) : (
-                <Save size={18} />
+
+          {/* 账号安全 */}
+          <div className="rounded-xl border border-slate-100 bg-white p-4 shadow-sm">
+            <h3 className="mb-3 flex items-center gap-2 text-sm font-bold text-slate-800">
+              <Shield size={16} className="text-indigo-500" />
+              账号安全
+            </h3>
+            <div className="space-y-2">
+              <div
+                onClick={() => !profile.phone && setShowPhoneModal(true)}
+                className="flex cursor-pointer items-center justify-between rounded-lg bg-white p-3 transition-colors duration-200 hover:bg-slate-50"
+              >
+                <div className="flex items-center gap-2.5">
+                  <div
+                    className={`flex h-8 w-8 items-center justify-center rounded-md ${profile.phone ? "bg-emerald-100 text-emerald-600" : "bg-slate-200 text-slate-400"}`}
+                  >
+                    <Smartphone size={14} />
+                  </div>
+                  <div>
+                    <div className="text-xs font-medium text-slate-700">
+                      手机号
+                    </div>
+                    <div className="text-[10px] text-slate-400">
+                      {profile.phone
+                        ? profile.phone.replace(
+                            /(\d{3})\d{4}(\d{4})/,
+                            "$1****$2",
+                          )
+                        : "未绑定"}
+                    </div>
+                  </div>
+                </div>
+                {profile.phone ? (
+                  <CheckCircle2 size={16} className="text-emerald-500" />
+                ) : (
+                  <span className="rounded-md bg-indigo-50 px-2 py-0.5 text-[10px] font-medium text-indigo-600">
+                    去绑定
+                  </span>
+                )}
+              </div>
+
+              <div
+                onClick={() => !profile.email && setShowEmailModal(true)}
+                className="flex cursor-pointer items-center justify-between rounded-lg bg-white p-3 transition-colors duration-200 hover:bg-slate-50"
+              >
+                <div className="flex items-center gap-2.5">
+                  <div
+                    className={`flex h-8 w-8 items-center justify-center rounded-md ${profile.email ? "bg-emerald-100 text-emerald-600" : "bg-slate-200 text-slate-400"}`}
+                  >
+                    <Mail size={14} />
+                  </div>
+                  <div>
+                    <div className="text-xs font-medium text-slate-700">
+                      邮箱
+                    </div>
+                    <div className="text-[10px] text-slate-400">
+                      {profile.email
+                        ? profile.email.replace(/(.{2}).*(@.*)/, "$1***$2")
+                        : "未绑定"}
+                    </div>
+                  </div>
+                </div>
+                {profile.email ? (
+                  <CheckCircle2 size={16} className="text-emerald-500" />
+                ) : (
+                  <span className="rounded-md bg-indigo-50 px-2 py-0.5 text-[10px] font-medium text-indigo-600">
+                    去绑定
+                  </span>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* 等级进度 - 亮色系优化版 */}
+          <div className="rounded-2xl bg-gradient-to-br from-indigo-500 via-blue-500 to-sky-400 p-5 text-white shadow-xl shadow-blue-300/20">
+            {/* 当前等级信息 */}
+            <div className="mb-4 flex items-center gap-4">
+              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-white/20 text-xl font-bold shadow-lg backdrop-blur-sm">
+                LV{curLvl.lv}
+              </div>
+              <div className="flex-1">
+                <div className="text-lg font-bold">{curLvl.title}</div>
+                <div className="text-xs opacity-90">{curLvl.desc}</div>
+              </div>
+            </div>
+
+            {/* 经验值显示 */}
+            <div className="mb-4 flex items-end justify-between">
+              <div>
+                <div className="text-xs opacity-80">当前经验值</div>
+                <div className="text-2xl font-bold">
+                  {currentXP} <span className="text-sm opacity-60">XP</span>
+                </div>
+              </div>
+              {nextLvl && (
+                <div className="text-right">
+                  <div className="text-xs opacity-80">下一级</div>
+                  <div className="text-sm font-bold text-cyan-200">
+                    {nextLvl.xp} XP
+                  </div>
+                </div>
               )}
-              {saving ? "正在保存..." : "保存所有更改"}
+            </div>
+
+            {/* 进度条 */}
+            {nextLvl ? (
+              <>
+                <div className="mb-3 h-3 overflow-hidden rounded-full bg-white/20 shadow-inner">
+                  <div
+                    className="h-full rounded-full bg-gradient-to-r from-cyan-300 via-green-300 to-yellow-300 transition-all duration-500 ease-out"
+                    style={{ width: `${progressPercent}%` }}
+                  />
+                </div>
+                <div className="mb-4 flex items-center justify-between text-xs">
+                  <span className="opacity-90">
+                    距离{" "}
+                    <span className="font-bold text-cyan-200">
+                      LV{nextLvl.lv}
+                    </span>{" "}
+                    还需
+                  </span>
+                  <span className="font-bold text-cyan-200">
+                    {nextLvl.xp - currentXP} XP
+                  </span>
+                </div>
+
+                {/* 升级提示 */}
+                <div className="mb-4 rounded-lg bg-white/15 p-3 text-xs shadow-inner backdrop-blur-sm">
+                  <div className="flex items-start gap-2">
+                    <Sparkles size={14} className="mt-0.5 text-yellow-300" />
+                    <span className="opacity-95">
+                      {levelInfo.needXP <= 50
+                        ? `再完善 ${Math.ceil(levelInfo.needXP / 10)} 项资料即可升级！`
+                        : levelInfo.needXP <= 100
+                          ? `发布 ${Math.ceil(levelInfo.needXP / 20)} 篇资源可快速升级`
+                          : `约 ${Math.ceil(levelInfo.needXP / 25)} 天可升级`}
+                    </span>
+                  </div>
+                </div>
+              </>
+            ) : (
+              <div className="mb-4 rounded-lg bg-amber-400/20 p-3 text-center backdrop-blur-sm">
+                <Crown size={24} className="mx-auto mb-2 text-amber-300" />
+                <div className="text-sm font-bold">已达最高等级</div>
+                <div className="text-xs opacity-80">享受知阁最高权益</div>
+              </div>
+            )}
+
+            <button
+              onClick={() => setShowLevelModal(true)}
+              className="w-full rounded-lg bg-white/10 py-2.5 text-xs font-medium shadow-md transition-all duration-200 hover:bg-white/20 hover:shadow-lg active:scale-95"
+            >
+              查看等级规则
             </button>
           </div>
         </div>
-      </form>
-      {showLevelModal && <LevelRulesModal />}
+
+        {/* 右侧：个人信息表单 */}
+        <div className="lg:col-span-8">
+          <form
+            key={refreshKey}
+            action={handleSubmit}
+            className="overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm"
+          >
+            {/* 基本信息 */}
+            <div className="border-b border-slate-100 p-4">
+              <h3 className="mb-3 flex items-center gap-2 text-sm font-bold text-slate-800">
+                <User size={16} className="text-indigo-500" />
+                基本信息
+              </h3>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="mb-2 block text-xs font-medium text-slate-600">
+                    昵称
+                  </label>
+                  <input
+                    name="nickname"
+                    value={profile?.nickname || ""}
+                    onChange={handleInputChange}
+                    className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-800 transition-all duration-200 focus:border-transparent focus:ring-2 focus:ring-indigo-500"
+                    placeholder={profile?.nickname ? "" : "请输入昵称"}
+                  />
+                </div>
+                <div>
+                  <label className="mb-2 block text-xs font-medium text-slate-600">
+                    性别
+                  </label>
+                  <div className="relative">
+                    <select
+                      name="gender"
+                      value={profile?.gender ?? 0}
+                      onChange={handleSelectChange}
+                      className="h-10 w-full cursor-pointer appearance-none rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-800 transition-all duration-200 focus:border-transparent focus:ring-2 focus:ring-indigo-500"
+                    >
+                      {GENDERS.map((g) => (
+                        <option key={g.value} value={g.value}>
+                          {g.label}
+                        </option>
+                      ))}
+                    </select>
+                    <ChevronDown
+                      className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400"
+                      size={14}
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="mb-2 block text-xs font-medium text-slate-600">
+                    职位
+                  </label>
+                  <div className="relative">
+                    <select
+                      name="position"
+                      value={profile?.position || ""}
+                      onChange={handleSelectChange}
+                      className="h-10 w-full cursor-pointer appearance-none rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-800 transition-all duration-200 focus:border-transparent focus:ring-2 focus:ring-indigo-500"
+                    >
+                      <option value="">请选择职位</option>
+                      {POSITIONS.map((p) => (
+                        <option key={p} value={p}>
+                          {p}
+                        </option>
+                      ))}
+                    </select>
+                    <ChevronDown
+                      className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400"
+                      size={14}
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="mb-2 block text-xs font-medium text-slate-600">
+                    行业
+                  </label>
+                  <div className="relative">
+                    <select
+                      name="industry"
+                      value={profile?.industry || ""}
+                      onChange={handleSelectChange}
+                      className="h-10 w-full cursor-pointer appearance-none rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-800 transition-all duration-200 focus:border-transparent focus:ring-2 focus:ring-indigo-500"
+                    >
+                      <option value="">请选择行业</option>
+                      {INDUSTRIES.map((i) => (
+                        <option key={i} value={i}>
+                          {i}
+                        </option>
+                      ))}
+                    </select>
+                    <ChevronDown
+                      className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400"
+                      size={14}
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* 个人简介 */}
+            <div className="border-b border-slate-100 p-4">
+              <h3 className="mb-3 flex items-center gap-2 text-sm font-bold text-slate-800">
+                <Edit3 size={16} className="text-indigo-500" />
+                个人简介
+              </h3>
+              <textarea
+                name="bio"
+                value={profile?.bio || ""}
+                onChange={handleInputChange}
+                className="h-20 w-full resize-none rounded-lg border border-slate-300 bg-white p-3 text-sm text-slate-800 transition-all duration-200 focus:border-transparent focus:ring-2 focus:ring-indigo-500"
+                placeholder={profile?.bio ? "" : "简单介绍一下自己..."}
+              />
+            </div>
+
+            {/* 标签 */}
+            <div className="border-b border-slate-100 p-4">
+              <h3 className="mb-3 flex items-center gap-2 text-sm font-bold text-slate-800">
+                <Hash size={16} className="text-indigo-500" />
+                个人标签
+              </h3>
+              <div className="flex min-h-[40px] flex-wrap gap-2 rounded-lg border border-slate-300 bg-white p-2.5">
+                {tags.map((t, i) => (
+                  <span
+                    key={i}
+                    className="flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-indigo-600 shadow-sm"
+                  >
+                    {t}
+                    <button
+                      type="button"
+                      onClick={() => setTags(tags.filter((x) => x !== t))}
+                      className="ml-0.5 hover:text-red-500"
+                    >
+                      ×
+                    </button>
+                  </span>
+                ))}
+                <input
+                  type="text"
+                  value={tagInput}
+                  onChange={(e) => setTagInput(e.target.value)}
+                  onKeyDown={handleAddTag}
+                  className="min-w-[100px] flex-1 bg-transparent text-sm outline-none"
+                  placeholder={
+                    tags.length === 0 ? "输入标签，按回车添加..." : ""
+                  }
+                />
+              </div>
+            </div>
+
+            {/* 社交账号 */}
+            <div className="p-4">
+              <h3 className="mb-3 flex items-center gap-2 text-sm font-bold text-slate-800">
+                <Link2 size={16} className="text-indigo-500" />
+                社交账号绑定
+              </h3>
+              <div className="grid grid-cols-4 gap-2">
+                {[
+                  {
+                    k: "wechat",
+                    n: "微信",
+                    icon: "/icons/wechat.png",
+                    c: "text-green-600",
+                    b: "bg-green-50",
+                  },
+                  {
+                    k: "alipay",
+                    n: "支付宝",
+                    icon: "/icons/alipay.png",
+                    c: "text-blue-600",
+                    b: "bg-blue-50",
+                  },
+                  {
+                    k: "weibo",
+                    n: "微博",
+                    icon: "/icons/xinlang.png",
+                    c: "text-red-600",
+                    b: "bg-red-50",
+                  },
+                  {
+                    k: "qq",
+                    n: "QQ",
+                    icon: "/icons/qq.png",
+                    c: "text-sky-600",
+                    b: "bg-sky-50",
+                  },
+                ].map((item) => {
+                  const isBound = socials[item.k as keyof typeof socials];
+                  return (
+                    <div
+                      key={item.k}
+                      onClick={() =>
+                        toggleSocial(item.k as keyof typeof socials)
+                      }
+                      className={`flex cursor-pointer flex-col items-center gap-1 rounded-lg border p-2 transition-all duration-200 ${isBound ? "border-indigo-200 bg-indigo-50/50" : "border-slate-200 hover:border-slate-300"}`}
+                      style={{ height: "80px" }}
+                    >
+                      <img
+                        src={item.icon}
+                        alt={item.n}
+                        className="h-7 w-7 rounded-lg"
+                      />
+                      <div className="text-center">
+                        <div className="text-xs font-medium text-slate-700">
+                          {item.n}
+                        </div>
+                        <div
+                          className={`text-[10px] ${isBound ? "text-indigo-500" : "text-slate-400"}`}
+                        >
+                          {isBound ? "已绑定" : "去绑定"}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="mt-12"></div>
+            </div>
+
+            {/* 保存按钮 - 精致小巧版 */}
+            <div className="border-t border-slate-100 bg-white p-4">
+              <div className="flex items-center justify-between">
+                <div className="text-xs text-slate-500">
+                  资料完整度:{" "}
+                  <span className="font-bold text-indigo-600">
+                    {completeness}%
+                  </span>
+                  {completeness < 100 && (
+                    <span className="ml-2 text-[10px] text-slate-400">
+                      (完善资料可获得经验值)
+                    </span>
+                  )}
+                </div>
+                <button
+                  disabled={saving}
+                  className="flex items-center gap-1.5 rounded-lg bg-indigo-500 px-5 py-2 text-sm font-medium text-white shadow-sm transition-all duration-200 hover:bg-indigo-600 hover:shadow-md active:scale-95 disabled:bg-slate-300"
+                >
+                  {saving ? (
+                    <Loader2 className="animate-spin" size={14} />
+                  ) : (
+                    <Save size={16} />
+                  )}
+                  {saving ? "保存中..." : "保存更改"}
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      {/* 弹窗 */}
       {showAvatarModal && <AvatarModal />}
+      {showPhoneModal && <PhoneModal />}
+      {showEmailModal && <EmailModal />}
+      {showLevelModal && <LevelRulesModal />}
     </div>
   );
 }

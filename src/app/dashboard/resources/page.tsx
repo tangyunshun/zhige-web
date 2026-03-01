@@ -1,7 +1,18 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { FolderOpen, Plus, Loader2, Search } from "lucide-react";
+import {
+  FolderOpen,
+  Plus,
+  Loader2,
+  Search,
+  FileText,
+  MoreVertical,
+  Eye,
+  Download,
+  Edit,
+  Trash2,
+} from "lucide-react";
 import { getUserResources } from "@/actions/resource";
 import { toast } from "sonner";
 
@@ -11,18 +22,16 @@ export default function ResourcesPage() {
 
   useEffect(() => {
     const fetchData = async () => {
-      // 1. 获取当前用户 ID (假设存在 localStorage，实际项目应从 Session 获取)
-      const userStr = localStorage.getItem('zhige_user');
+      const userStr = localStorage.getItem("zhige_user");
       if (!userStr) return;
       const user = JSON.parse(userStr);
 
-      // 2. 调用 Server Action
       const res = await getUserResources(user.id);
-      
+
       if (res.success) {
         setResources(res.data);
       } else {
-        toast.error("数据加载异常", { description: "请稍后重试" });
+        toast.error("数据加载异常");
       }
       setLoading(false);
     };
@@ -30,45 +39,108 @@ export default function ResourcesPage() {
     fetchData();
   }, []);
 
+  const getStatusBadge = (status: string) => {
+    const map: Record<string, { text: string; class: string }> = {
+      approved: { text: "已发布", class: "bg-emerald-50 text-emerald-600" },
+      pending: { text: "审核中", class: "bg-amber-50 text-amber-600" },
+      rejected: { text: "已驳回", class: "bg-rose-50 text-rose-600" },
+    };
+    return map[status] || { text: status, class: "bg-slate-50 text-slate-600" };
+  };
+
   return (
-    <div className="space-y-6 animate-fade-in">
-      <div className="flex justify-between items-center">
-        <h1 className="text-2xl font-black text-slate-800 flex items-center gap-2">
-          <FolderOpen className="text-indigo-600"/> 资源管理
-        </h1>
-        <button className="flex items-center gap-2 px-5 py-2.5 bg-indigo-600 text-white rounded-full text-sm font-bold hover:bg-indigo-700 transition-all shadow-lg shadow-indigo-200">
-            <Plus size={16}/> 上传新资源
-        </button>
+    <div className="animate-fade-in-up space-y-4">
+      {/* 页面标题 */}
+      <div className="relative overflow-hidden rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 p-5 text-white shadow-md">
+        <div className="relative z-10 flex items-center justify-between">
+          <div>
+            <h1 className="text-xl font-black">资源管理</h1>
+            <p className="mt-0.5 text-xs text-indigo-100">
+              管理您上传的所有资源
+            </p>
+          </div>
+          <FolderOpen className="h-12 w-12 text-white/20" />
+        </div>
       </div>
 
-      {/* 筛选栏 */}
-      <div className="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm flex gap-4">
-          <div className="relative flex-1">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16}/>
-              <input type="text" placeholder="搜索资源名称..." className="w-full h-10 pl-10 bg-slate-50 rounded-xl text-sm outline-none focus:ring-2 focus:ring-indigo-100 transition-all"/>
-          </div>
-          <select className="h-10 px-4 bg-slate-50 rounded-xl text-sm text-slate-600 outline-none">
-              <option value="all">全部状态</option>
-              <option value="approved">已发布</option>
-              <option value="pending">审核中</option>
+      {/* 操作栏 */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="relative max-w-xs flex-1">
+          <Search
+            className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+            size={14}
+          />
+          <input
+            type="text"
+            placeholder="搜索资源..."
+            className="h-9 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-sm outline-none focus:border-indigo-500"
+          />
+        </div>
+        <div className="flex items-center gap-2">
+          <select className="h-9 rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-600 outline-none">
+            <option value="all">全部状态</option>
+            <option value="approved">已发布</option>
+            <option value="pending">审核中</option>
+            <option value="rejected">已驳回</option>
           </select>
+          <button className="flex h-9 items-center gap-1.5 rounded-lg bg-indigo-600 px-4 text-sm font-bold text-white hover:bg-indigo-700">
+            <Plus size={14} /> 上传
+          </button>
+        </div>
       </div>
 
-      {/* 列表内容 (带加载状态) */}
+      {/* 列表内容 */}
       {loading ? (
-          <div className="h-64 flex items-center justify-center text-slate-400">
-              <Loader2 className="animate-spin mr-2"/> 加载数据中...
-          </div>
+        <div className="flex h-64 items-center justify-center">
+          <Loader2 className="h-8 w-8 animate-spin text-indigo-500" />
+        </div>
       ) : resources.length === 0 ? (
-          <div className="h-96 bg-white rounded-3xl border border-dashed border-slate-200 flex flex-col items-center justify-center text-slate-400">
-              <FolderOpen size={48} className="mb-4 text-slate-200"/>
-              <p>暂无资源数据</p>
-              <p className="text-xs mt-1">点击右上角上传您的第一个资源吧！</p>
-          </div>
+        <div className="flex h-64 flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 text-slate-400">
+          <FolderOpen size={40} className="mb-3 text-slate-200" />
+          <p className="text-sm">暂无资源</p>
+          <p className="text-xs text-slate-400">点击右上角上传您的第一个资源</p>
+        </div>
       ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {/* 这里后续遍历 resources 数组渲染卡片 */}
-          </div>
+        <div className="space-y-2">
+          {resources.map((resource) => {
+            const status = getStatusBadge(resource.status);
+            return (
+              <div
+                key={resource.id}
+                className="flex items-center gap-3 rounded-xl border border-slate-100 bg-white p-3 shadow-sm transition-all hover:shadow-md"
+              >
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-indigo-500">
+                  <FileText size={18} />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <h3 className="truncate text-sm font-bold text-slate-800">
+                    {resource.title}
+                  </h3>
+                  <p className="text-[10px] text-slate-500">
+                    {resource.fileType} · {resource.fileSize} ·{" "}
+                    {resource.downloads || 0} 次下载
+                  </p>
+                </div>
+                <span
+                  className={`shrink-0 rounded px-2 py-0.5 text-[10px] font-bold ${status.class}`}
+                >
+                  {status.text}
+                </span>
+                <div className="flex items-center gap-1">
+                  <button className="rounded p-1.5 text-slate-400 hover:bg-slate-50 hover:text-indigo-600">
+                    <Eye size={14} />
+                  </button>
+                  <button className="rounded p-1.5 text-slate-400 hover:bg-slate-50 hover:text-indigo-600">
+                    <Edit size={14} />
+                  </button>
+                  <button className="rounded p-1.5 text-slate-400 hover:bg-slate-50 hover:text-rose-600">
+                    <Trash2 size={14} />
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
       )}
     </div>
   );

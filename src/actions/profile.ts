@@ -1,8 +1,21 @@
 "use server";
 
-import { prisma } from "@/lib/prisma";
+import { db } from "@/lib/db";
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
+import { randomUUID } from "crypto";
+
+// 默认头像列表
+const DEFAULT_AVATARS = [
+  "https://api.dicebear.com/9.x/adventurer/svg?seed=Alexander&backgroundColor=b6e3f4",
+  "https://api.dicebear.com/9.x/adventurer/svg?seed=Felix&backgroundColor=d1d4f9",
+  "https://api.dicebear.com/9.x/adventurer/svg?seed=Lisa&backgroundColor=ffdfbf",
+  "https://api.dicebear.com/9.x/fun-emoji/svg?seed=Tiger",
+  "https://api.dicebear.com/9.x/fun-emoji/svg?seed=Cat",
+  "https://api.dicebear.com/9.x/adventurer/svg?seed=Nolan&backgroundColor=c0aede",
+  "https://api.dicebear.com/9.x/adventurer/svg?seed=Jessica&backgroundColor=fdcce5",
+  "https://api.dicebear.com/9.x/fun-emoji/svg?seed=Bear",
+];
 
 export async function getUserProfile() {
   try {
@@ -15,9 +28,9 @@ export async function getUserProfile() {
     }
 
     // 强制从数据库中获取最新用户资料，不使用缓存
-    let user = await prisma.user.findUnique({
+    let user = await db.user.findUnique({
       where: { id: userId },
-      include: { profile: true },
+      include: { userProfile: true },
     });
 
     // 打印原始数据
@@ -29,7 +42,7 @@ export async function getUserProfile() {
     }
 
     // 如果用户存在但没有个人资料，创建一个默认的
-    if (!user.profile) {
+    if (!user.userProfile) {
       // 检查用户角色，管理员直接设置为最高等级
       let defaultLevel = 1;
       let defaultExperience = 0;
@@ -44,24 +57,21 @@ export async function getUserProfile() {
         // 移除硬编码的经验值，使用默认值0
       }
 
-      const updatedUser = await prisma.user.update({
+      const updatedUser = await db.user.update({
         where: { id: userId },
         data: {
-          profile: {
+          userProfile: {
             create: {
-              nickname: "新用户_" + Math.floor(Math.random() * 100),
-              industry: "互联网/AI",
-              position: "产品经理",
-              tags: "爱学习",
-              gender: 0,
+              // 设置默认头像、等级和经验值，其他信息默认为空
+              avatar: DEFAULT_AVATARS[Math.floor(Math.random() * DEFAULT_AVATARS.length)],
               level: defaultLevel,
               experience: defaultExperience,
             },
           },
         },
-        include: { profile: true },
+        include: { userProfile: true },
       });
-      return { success: true, data: updatedUser.profile };
+      return { success: true, data: updatedUser.userProfile };
     }
 
     // 检查并更新管理员和超级管理员的等级
@@ -72,9 +82,9 @@ export async function getUserProfile() {
       user.role === "superadmin" ||
       user.role === "super_admin"
     ) {
-      if (user.profile.level !== 5) {
+      if (user.userProfile.level !== 5) {
         // 保持当前经验值不变，只更新等级
-        await prisma.userProfile.update({
+        await db.userProfile.update({
           where: { userId: userId },
           data: {
             level: 5,
@@ -82,14 +92,18 @@ export async function getUserProfile() {
           },
         });
         // 重新获取更新后的用户资料
-        user = await prisma.user.findUnique({
+        user = await db.user.findUnique({
           where: { id: userId },
-          include: { profile: true },
+          include: { userProfile: true },
         });
       }
     }
 
-    return { success: true, data: user.profile };
+    return { success: true, data: { 
+      ...user.userProfile, 
+      role: user.role,
+      deletionRequestedAt: user.userProfile?.deletionRequestedAt,
+    }};
   } catch (error) {
     console.error("❌ 获取资料失败:", error);
     return { success: false, message: "获取数据异常" };
@@ -102,25 +116,31 @@ export async function updateProfile(formData: FormData) {
   let newLevel = 1;
 
   try {
-    // 尝试直接获取userone用户，绕过FormData问题
-    const userOne = await prisma.user.findUnique({
-      where: { username: "userone" },
+    // 从 cookies 获取用户 ID
+    const cookieStore = await cookies();
+    const userId = cookieStore.get("zhige_token")?.value;
+
+    if (!userId) {
+      return { success: false, message: "用户未登录" };
+    }
+
+    // 验证用户是否存在
+    const user = await db.user.findUnique({
+      where: { id: userId },
     });
 
-    console.log("直接查询userone用户:", userOne);
-
-    if (!userOne) {
+    if (!user) {
       return { success: false, message: "用户不存在" };
     }
 
-    const userId = userOne.id;
-    console.log("使用userone用户ID:", userId);
+    console.log("使用当前登录用户ID:", userId);
 
     // 从FormData获取其他数据
     const nickname = formData.get("nickname") as string;
     const gender = Number(formData.get("gender")) || 0;
     const phone = formData.get("phone") as string;
-    const industry = formData.get("industry") as string;
+    // 注意：Prisma schema 中使用的是 job 字段（映射到数据库的 industry 列）
+    const job = formData.get("industry") as string;
     const position = formData.get("position") as string;
     const bio = formData.get("bio") as string;
     const tags = formData.get("tags") as string;
@@ -137,7 +157,7 @@ export async function updateProfile(formData: FormData) {
       nickname,
       gender,
       phone,
-      industry,
+      job,
       position,
       bio,
       tags,
@@ -153,7 +173,7 @@ export async function updateProfile(formData: FormData) {
       nickname,
       gender,
       phone,
-      industry,
+      job,
       position,
       bio,
       tags,
@@ -165,18 +185,32 @@ export async function updateProfile(formData: FormData) {
     };
 
     // 3. 获取用户当前的经验值和等级
-    const existingProfile = await prisma.userProfile.findUnique({
+    const existingProfile = await db.userProfile.findUnique({
       where: { userId: userId },
-      select: { experience: true, level: true, nickname: true, industry: true, position: true, phone: true, bio: true, avatar: true, tags: true, wechatId: true, alipayId: true, weiboId: true, qqId: true }
+      select: {
+        experience: true,
+        level: true,
+        nickname: true,
+        job: true,
+        position: true,
+        phone: true,
+        bio: true,
+        avatar: true,
+        tags: true,
+        wechatId: true,
+        alipayId: true,
+        weiboId: true,
+        qqId: true,
+      },
     });
-    
+
     let currentExp = existingProfile?.experience || 0;
     let currentLevel = existingProfile?.level || 1;
 
     // 2. 计算经验值 (详细的游戏化逻辑)
     newExp = 0;
     if (rawData.nickname) newExp += 50;
-    if (rawData.industry) newExp += 100;
+    if (rawData.job) newExp += 100;
     if (rawData.position) newExp += 50;
     if (rawData.phone) newExp += 50;
     if (rawData.bio) newExp += 100;
@@ -199,7 +233,7 @@ export async function updateProfile(formData: FormData) {
     let expDecrease = 0;
     if (existingProfile) {
       if (!rawData.nickname && existingProfile.nickname) expDecrease += 50;
-      if (!rawData.industry && existingProfile.industry) expDecrease += 100;
+      if (!rawData.job && existingProfile.job) expDecrease += 100;
       if (!rawData.position && existingProfile.position) expDecrease += 50;
       if (!rawData.phone && existingProfile.phone) expDecrease += 50;
       if (!rawData.bio && existingProfile.bio) expDecrease += 100;
@@ -234,13 +268,13 @@ export async function updateProfile(formData: FormData) {
     else newLevel = 1; // 知阁萌新
 
     // 3. 真实写入数据库
-    await prisma.userProfile.upsert({
+    await db.userProfile.upsert({
       where: { userId: userId },
       update: {
         nickname: rawData.nickname,
         gender: rawData.gender,
         phone: rawData.phone,
-        industry: rawData.industry,
+        job: rawData.job,
         position: rawData.position,
         bio: rawData.bio,
         tags: rawData.tags,
@@ -253,11 +287,12 @@ export async function updateProfile(formData: FormData) {
         level: newLevel,
       },
       create: {
+        id: randomUUID(),
         userId: userId,
         nickname: rawData.nickname,
         gender: rawData.gender,
         phone: rawData.phone,
-        industry: rawData.industry,
+        job: rawData.job,
         position: rawData.position,
         bio: rawData.bio,
         tags: rawData.tags,
@@ -279,15 +314,15 @@ export async function updateProfile(formData: FormData) {
     if (expDecrease > 0) {
       message = `保存成功！由于删除了部分信息，经验值减少了 ${expDecrease}，当前经验值 ${newExp}，等级 Lv.${newLevel}`;
     }
-    
+
     return {
       success: true,
       message: message,
       data: {
         experience: newExp,
         level: newLevel,
-        expDecrease: expDecrease
-      }
+        expDecrease: expDecrease,
+      },
     };
   } catch (error) {
     console.error("❌ 更新资料失败:", error);
@@ -329,5 +364,377 @@ export async function updateProfile(formData: FormData) {
     }
 
     return { success: false, message: "保存失败，请稍后再试" };
+  }
+}
+
+// 完善用户信息
+interface OnboardingData {
+  job: string;
+  bio: string;
+  skills: string;
+}
+
+export async function completeOnboarding(data: OnboardingData) {
+  try {
+    // 从 cookies 获取用户 ID
+    const cookieStore = await cookies();
+    let userId = cookieStore.get("zhige_token")?.value;
+
+    if (!userId) {
+      // 如果没有用户 ID，尝试从数据库中获取最新注册的用户
+      const latestUser = await db.user.findFirst({
+        orderBy: { createdAt: "desc" },
+        select: { id: true },
+      });
+
+      if (!latestUser) {
+        return { success: false, message: "用户未登录" };
+      }
+
+      userId = latestUser.id;
+      console.log("完善信息 - 使用最新注册用户ID:", userId);
+    }
+
+    // 验证用户是否存在
+    const user = await db.user.findUnique({
+      where: { id: userId },
+    });
+
+    if (!user) {
+      return { success: false, message: "用户不存在" };
+    }
+
+    console.log("完善信息 - 使用用户ID:", userId);
+    console.log("完善信息 - 数据:", data);
+
+    // 映射职业到行业和职位
+    // 注意：Prisma schema 中使用的是 job 字段（映射到数据库的 industry 列）
+    let job = "";
+    let position = "";
+
+    switch (data.job) {
+      case "developer":
+        job = "互联网/AI";
+        position = "程序员";
+        break;
+      case "designer":
+        job = "互联网/AI";
+        position = "设计师";
+        break;
+      case "product":
+        job = "互联网/AI";
+        position = "产品经理";
+        break;
+      case "student":
+        job = "教育";
+        position = "学生";
+        break;
+      default:
+        job = "其他";
+        position = "其他";
+    }
+
+    // 计算经验值
+    let newExp = 0;
+    if (data.job) newExp += 20;
+    if (data.bio) newExp += 30;
+
+    // 获取用户当前的经验值
+    const existingProfile = await db.userProfile.findUnique({
+      where: { userId: userId },
+      select: { experience: true },
+    });
+
+    const currentExp = existingProfile?.experience || 0;
+    newExp = currentExp + newExp;
+
+    // 计算等级
+    let newLevel = 1;
+    if (newExp >= 20000)
+      newLevel = 5; // 传奇宗师
+    else if (newExp >= 8000)
+      newLevel = 4; // 领域专家
+    else if (newExp >= 2000)
+      newLevel = 3; // 资深行家
+    else if (newExp >= 500)
+      newLevel = 2; // 进阶学徒
+    else newLevel = 1; // 知阁萌新
+
+    // 更新用户资料
+    await db.userProfile.upsert({
+      where: { userId: userId },
+      update: {
+        job,
+        position,
+        bio: data.bio,
+        tags: data.skills,
+        experience: newExp,
+        level: newLevel,
+      },
+      create: {
+        id: randomUUID(),
+        userId: userId,
+        job,
+        position,
+        bio: data.bio,
+        tags: data.skills,
+        experience: newExp,
+        level: newLevel,
+      },
+    });
+
+    console.log("完善信息 - 成功");
+    return {
+      success: true,
+      message: `资料提交成功！获得 ${newExp - currentExp} 积分奖励`,
+      data: {
+        experience: newExp,
+        level: newLevel,
+      },
+    };
+  } catch (error: any) {
+    console.error("❌ 完善信息失败:", error);
+    console.error("错误类型:", typeof error);
+    console.error("错误消息:", error?.message);
+    console.error("错误堆栈:", error?.stack);
+
+    if (error?.message?.includes("Cannot read properties of undefined")) {
+      return { success: false, message: "数据库连接失败，请检查配置" };
+    }
+
+    return { success: false, message: "完善信息失败，请稍后再试" };
+  }
+}
+
+// 获取所有用户列表
+export async function getUsers() {
+  try {
+    // 从数据库获取所有用户，包括用户资料
+    const users = await db.user.findMany({
+      include: {
+        userProfile: true,
+        posts: true,
+        resources: true,
+      },
+    });
+
+    // 转换数据格式
+    const formattedUsers = users.map(user => ({
+      id: user.id,
+      nickname: user.userProfile?.nickname || '未设置昵称',
+      email: user.userProfile?.email || '未设置邮箱',
+      phone: user.userProfile?.phone,
+      role: user.role as any,
+      status: 'active' as string,
+      avatar: user.userProfile?.avatar || 'https://api.dicebear.com/9.x/avataaars/svg?seed=default',
+      createdAt: user.createdAt.toISOString().split('T')[0],
+      lastLoginAt: user.userProfile?.updatedAt ? user.userProfile.updatedAt.toISOString().replace('T', ' ') : undefined,
+      contentCount: user.posts.length + user.resources.length,
+      experience: user.userProfile?.experience || 0,
+      points: user.userProfile?.points || 0,
+    }));
+
+    return { success: true, data: formattedUsers };
+  } catch (error) {
+    console.error('❌ 获取用户列表失败:', error);
+    return { success: false, message: '获取用户列表失败' };
+  }
+}
+
+// 获取内容列表
+export async function getContents() {
+  try {
+    // 从数据库获取所有内容（帖子和资源）
+    const [posts, resources] = await Promise.all([
+      db.post.findMany({
+        include: {
+          user: true,
+          userProfile: true,
+        },
+        orderBy: {
+          createdAt: 'desc',
+        },
+      }),
+      db.resource.findMany({
+        include: {
+          user: true,
+          userProfile: true,
+        },
+        orderBy: {
+          createdAt: 'desc',
+        },
+      }),
+    ]);
+
+    // 转换帖子数据
+    const postContents = posts.map(post => ({
+      id: `post-${post.id}`,
+      title: post.title,
+      type: 'post' as const,
+      status: 'published' as const,
+      summary: post.content?.substring(0, 100) + '...' || '无内容',
+      views: post.views,
+      likes: post.likes,
+      comments: 0, // 数据库中没有评论字段
+      createdAt: post.createdAt.toISOString().split('T')[0],
+      updatedAt: post.createdAt.toISOString().split('T')[0],
+      category: post.type,
+      author: {
+        name: post.authorName,
+        avatar: post.user?.userProfile?.avatar || 'https://api.dicebear.com/9.x/avataaars/svg?seed=default',
+      },
+    }));
+
+    // 转换资源数据
+    const resourceContents = resources.map(resource => ({
+      id: `resource-${resource.id}`,
+      title: resource.title,
+      type: 'resource' as const,
+      status: 'published' as const,
+      summary: resource.description?.substring(0, 100) + '...' || '无描述',
+      views: resource.views,
+      likes: 0, // 数据库中没有点赞字段
+      comments: 0, // 数据库中没有评论字段
+      createdAt: resource.createdAt.toISOString().split('T')[0],
+      updatedAt: resource.createdAt.toISOString().split('T')[0],
+      category: resource.fileType,
+      author: {
+        name: resource.authorName,
+        avatar: resource.user?.userProfile?.avatar || 'https://api.dicebear.com/9.x/avataaars/svg?seed=default',
+      },
+    }));
+
+    // 合并并返回所有内容
+    const allContents = [...postContents, ...resourceContents].sort((a, b) => 
+      new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+    );
+
+    return { success: true, data: allContents };
+  } catch (error) {
+    console.error('❌ 获取内容列表失败:', error);
+    return { success: false, message: '获取内容列表失败' };
+  }
+}
+
+// 获取财务数据
+export async function getFinanceData() {
+  try {
+    // 从 cookies 获取用户 ID
+    const cookieStore = await cookies();
+    const userId = cookieStore.get("zhige_token")?.value;
+
+    if (!userId) {
+      return { success: false, message: "用户未登录" };
+    }
+
+    // 获取用户信息
+    const user = await db.user.findUnique({
+      where: { id: userId },
+      include: {
+        userProfile: true,
+        assetRecords: true,
+        purchases: true,
+        resources: true,
+      },
+    });
+
+    if (!user) {
+      return { success: false, message: "用户不存在" };
+    }
+
+    // 计算财务数据
+    const balance = user.userProfile?.points || 0;
+    const revenue = balance / 10; // 假设 10 积分 = 1 元
+    const frozen = 0; // 数据库中没有冻结金额字段
+    const monthIncome = 0; // 简化处理
+    const monthExpense = 0; // 简化处理
+
+    // 生成交易记录
+    const transactions = [];
+
+    // 添加购买记录
+    for (const purchase of user.purchases) {
+      transactions.push({
+        id: `P-${purchase.id}`,
+        title: "购买资源消费",
+        resourceName: purchase.resource?.title,
+        resourceType: purchase.resource?.fileType,
+        resourceSize: purchase.resource?.fileSize,
+        resourceAuthor: purchase.resource?.authorName,
+        resourceCover: `https://api.dicebear.com/9.x/shapes/svg?seed=${purchase.resource?.id}`,
+        type: "EXPENSE" as const,
+        amount: -purchase.cost,
+        moneyEquivalent: -purchase.cost / 10,
+        date: purchase.createdAt.toISOString().replace('T', ' '),
+        status: "SUCCESS" as const,
+        method: "余额支付",
+        account: "当前账户",
+      });
+    }
+
+    // 添加资源售出收益
+    for (const resource of user.resources) {
+      if (resource.purchases > 0) {
+        transactions.push({
+          id: `S-${resource.id}`,
+          title: "资源售出收益",
+          resourceName: resource.title,
+          resourceType: resource.fileType,
+          resourceSize: resource.fileSize,
+          resourceAuthor: resource.authorName,
+          resourceCover: `https://api.dicebear.com/9.x/shapes/svg?seed=${resource.id}`,
+          type: "INCOME" as const,
+          amount: resource.purchases * 10, // 假设每个购买获得 10 积分
+          moneyEquivalent: resource.purchases * 1, // 10 积分 = 1 元
+          date: resource.createdAt.toISOString().replace('T', ' '),
+          status: "SUCCESS" as const,
+          method: "系统结算",
+          account: "余额账户",
+        });
+      }
+    }
+
+    // 添加资产记录
+    for (const record of user.assetRecords) {
+      transactions.push({
+        id: `A-${record.id}`,
+        title: record.actionName,
+        type: record.tradeType as any,
+        amount: parseInt(record.amountDisplay) || 0,
+        moneyEquivalent: (parseInt(record.amountDisplay) || 0) / 10,
+        date: record.createdAt.toISOString().replace('T', ' '),
+        status: "SUCCESS" as const,
+        method: "系统操作",
+        account: "余额账户",
+      });
+    }
+
+    // 按时间排序
+    transactions.sort((a, b) => 
+      new Date(b.date).getTime() - new Date(a.date).getTime()
+    );
+
+    return {
+      success: true,
+      data: {
+        balance,
+        revenue,
+        frozen,
+        monthIncome,
+        monthExpense,
+        user: {
+          nickname: user.userProfile?.nickname || "用户",
+          avatar: user.userProfile?.avatar || "https://api.dicebear.com/9.x/adventurer/svg?seed=default",
+        },
+        bindings: {
+          alipay: user.userProfile?.alipayId ? "138****8888" : "",
+          wechat: user.userProfile?.wechatId ? "wxid_888888" : "",
+        },
+        list: transactions,
+      },
+    };
+  } catch (error) {
+    console.error('❌ 获取财务数据失败:', error);
+    return { success: false, message: '获取财务数据失败' };
   }
 }

@@ -24,8 +24,16 @@ export async function getMyAssets(
     if (!user) {
       await prisma.user.create({
         data: {
-          id: MOCK_USER_ID, username: "demo_user", password: "password123", role: "USER",
-          profile: { create: { nickname: "演示用户" } }
+          id: MOCK_USER_ID, username: "demo_user", password: "password123", role: "USER"
+        }
+      });
+      
+      // 创建用户资料
+      await prisma.userprofile.create({
+        data: {
+          id: "profile_demo_001",
+          userId: MOCK_USER_ID,
+          nickname: "演示用户"
         }
       });
     }
@@ -74,12 +82,7 @@ export async function getMyAssets(
     // 3. 计算分页与统计
     const skip = (page - 1) * pageSize;
     const includeConfig = { 
-        resource: { 
-            include: { 
-                author: { include: { profile: true } },
-                _count: { select: { favorites: true } }
-            } 
-        } 
+        resource: true
     };
 
     let data;
@@ -96,14 +99,14 @@ export async function getMyAssets(
             prisma.purchase.count({ where: whereClause })
         ]);
     } else if (type === 'favorite') {
-        [data, totalCount] = await Promise.all([
+        [data, totalCount] = await Promise.all([        
             prisma.favorite.findMany({ where: whereClause, include: includeConfig, orderBy: { createdAt: 'desc' }, skip, take: pageSize }),
             prisma.favorite.count({ where: whereClause })
         ]);
     } else {
-        [data, totalCount] = await Promise.all([
-            prisma.downloadRecord.findMany({ where: whereClause, include: { resource: true }, orderBy: { createdAt: 'desc' }, skip, take: pageSize }),
-            prisma.downloadRecord.count({ where: whereClause })
+        [data, totalCount] = await Promise.all([        
+            prisma.downloadrecord.findMany({ where: whereClause, include: { resource: true }, orderBy: { createdAt: 'desc' }, skip, take: pageSize }),
+            prisma.downloadrecord.count({ where: whereClause })
         ]);
     }
 

@@ -26,7 +26,7 @@ export default function UserBadge({
   };
   
   const s = sizeMap[size];
-  const displayName = name || "知阁用户";
+  const displayName = name || "未设置";
   const isColorAvatar = avatar?.startsWith("bg-"); // 兼容旧版色块头像
 
   return (
