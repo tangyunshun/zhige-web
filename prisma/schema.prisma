@@ -13,6 +13,7 @@ model Resource {
   id           Int      @id @default(autoincrement())
   title        String
   description  String?  @db.Text
+  fileDescription String? @db.Text @map("file_description")
   price        Decimal  @default(0.00) @db.Decimal(10, 2)
   views        Int      @default(0)
   downloads    Int      @default(0)

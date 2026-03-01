@@ -63,7 +63,10 @@ export async function getUserProfile() {
           userProfile: {
             create: {
               // 设置默认头像、等级和经验值，其他信息默认为空
-              avatar: DEFAULT_AVATARS[Math.floor(Math.random() * DEFAULT_AVATARS.length)],
+              avatar:
+                DEFAULT_AVATARS[
+                  Math.floor(Math.random() * DEFAULT_AVATARS.length)
+                ],
               level: defaultLevel,
               experience: defaultExperience,
             },
@@ -99,11 +102,14 @@ export async function getUserProfile() {
       }
     }
 
-    return { success: true, data: { 
-      ...user.userProfile, 
-      role: user.role,
-      deletionRequestedAt: user.userProfile?.deletionRequestedAt,
-    }};
+    return {
+      success: true,
+      data: {
+        ...user.userProfile,
+        role: user.role,
+        deletionRequestedAt: user.userProfile?.deletionRequestedAt,
+      },
+    };
   } catch (error) {
     console.error("❌ 获取资料失败:", error);
     return { success: false, message: "获取数据异常" };
@@ -519,16 +525,20 @@ export async function getUsers() {
     });
 
     // 转换数据格式
-    const formattedUsers = users.map(user => ({
+    const formattedUsers = users.map((user) => ({
       id: user.id,
-      nickname: user.userProfile?.nickname || '未设置昵称',
-      email: user.userProfile?.email || '未设置邮箱',
+      nickname: user.userProfile?.nickname || "未设置昵称",
+      email: user.userProfile?.email || "未设置邮箱",
       phone: user.userProfile?.phone,
       role: user.role as any,
-      status: 'active' as string,
-      avatar: user.userProfile?.avatar || 'https://api.dicebear.com/9.x/avataaars/svg?seed=default',
-      createdAt: user.createdAt.toISOString().split('T')[0],
-      lastLoginAt: user.userProfile?.updatedAt ? user.userProfile.updatedAt.toISOString().replace('T', ' ') : undefined,
+      status: "active" as string,
+      avatar:
+        user.userProfile?.avatar ||
+        "https://api.dicebear.com/9.x/avataaars/svg?seed=default",
+      createdAt: user.createdAt.toISOString().split("T")[0],
+      lastLoginAt: user.userProfile?.updatedAt
+        ? user.userProfile.updatedAt.toISOString().replace("T", " ")
+        : undefined,
       contentCount: user.posts.length + user.resources.length,
       experience: user.userProfile?.experience || 0,
       points: user.userProfile?.points || 0,
@@ -536,8 +546,8 @@ export async function getUsers() {
 
     return { success: true, data: formattedUsers };
   } catch (error) {
-    console.error('❌ 获取用户列表失败:', error);
-    return { success: false, message: '获取用户列表失败' };
+    console.error("❌ 获取用户列表失败:", error);
+    return { success: false, message: "获取用户列表失败" };
   }
 }
 
@@ -548,71 +558,82 @@ export async function getContents() {
     const [posts, resources] = await Promise.all([
       db.post.findMany({
         include: {
-          user: true,
-          userProfile: true,
+          user: {
+            include: {
+              userProfile: true,
+            },
+          },
         },
         orderBy: {
-          createdAt: 'desc',
+          createdAt: "desc",
         },
       }),
       db.resource.findMany({
         include: {
-          user: true,
-          userProfile: true,
+          user: {
+            include: {
+              userProfile: true,
+            },
+          },
         },
         orderBy: {
-          createdAt: 'desc',
+          createdAt: "desc",
         },
       }),
     ]);
 
     // 转换帖子数据
-    const postContents = posts.map(post => ({
+    const postContents = posts.map((post) => ({
       id: `post-${post.id}`,
       title: post.title,
-      type: 'post' as const,
-      status: 'published' as const,
-      summary: post.content?.substring(0, 100) + '...' || '无内容',
+      type: "post" as const,
+      status: "published" as const,
+      summary: post.content?.substring(0, 100) + "..." || "无内容",
       views: post.views,
       likes: post.likes,
       comments: 0, // 数据库中没有评论字段
-      createdAt: post.createdAt.toISOString().split('T')[0],
-      updatedAt: post.createdAt.toISOString().split('T')[0],
+      createdAt: post.createdAt.toISOString().split("T")[0],
+      updatedAt: post.createdAt.toISOString().split("T")[0],
       category: post.type,
       author: {
         name: post.authorName,
-        avatar: post.user?.userProfile?.avatar || 'https://api.dicebear.com/9.x/avataaars/svg?seed=default',
+        avatar:
+          post.user?.userProfile?.avatar ||
+          "https://api.dicebear.com/9.x/avataaars/svg?seed=default",
       },
     }));
 
     // 转换资源数据
-    const resourceContents = resources.map(resource => ({
+    const resourceContents = resources.map((resource) => ({
       id: `resource-${resource.id}`,
       title: resource.title,
-      type: 'resource' as const,
-      status: 'published' as const,
-      summary: resource.description?.substring(0, 100) + '...' || '无描述',
+      type: "resource" as const,
+      status: "published" as const,
+      summary: resource.description?.substring(0, 100) + "..." || "无描述",
       views: resource.views,
       likes: 0, // 数据库中没有点赞字段
       comments: 0, // 数据库中没有评论字段
-      createdAt: resource.createdAt.toISOString().split('T')[0],
-      updatedAt: resource.createdAt.toISOString().split('T')[0],
+      createdAt: resource.createdAt.toISOString().split("T")[0],
+      updatedAt: resource.createdAt.toISOString().split("T")[0],
       category: resource.fileType,
       author: {
         name: resource.authorName,
-        avatar: resource.user?.userProfile?.avatar || 'https://api.dicebear.com/9.x/avataaars/svg?seed=default',
+        avatar:
+          resource.user?.userProfile?.avatar ||
+          "https://api.dicebear.com/9.x/avataaars/svg?seed=default",
       },
     }));
 
     // 合并并返回所有内容
-    const allContents = [...postContents, ...resourceContents].sort((a, b) => 
-      new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+    const allContents = [...postContents, ...resourceContents].sort(
+      (a, b) =>
+        new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
     );
 
     return { success: true, data: allContents };
   } catch (error) {
-    console.error('❌ 获取内容列表失败:', error);
-    return { success: false, message: '获取内容列表失败' };
+    console.error("❌ 获取内容列表失败:", error);
+    return { success: false, message: "获取内容列表失败" };
   }
 }
 
@@ -665,7 +686,7 @@ export async function getFinanceData() {
         type: "EXPENSE" as const,
         amount: -purchase.cost,
         moneyEquivalent: -purchase.cost / 10,
-        date: purchase.createdAt.toISOString().replace('T', ' '),
+        date: purchase.createdAt.toISOString().replace("T", " "),
         status: "SUCCESS" as const,
         method: "余额支付",
         account: "当前账户",
@@ -686,7 +707,7 @@ export async function getFinanceData() {
           type: "INCOME" as const,
           amount: resource.purchases * 10, // 假设每个购买获得 10 积分
           moneyEquivalent: resource.purchases * 1, // 10 积分 = 1 元
-          date: resource.createdAt.toISOString().replace('T', ' '),
+          date: resource.createdAt.toISOString().replace("T", " "),
           status: "SUCCESS" as const,
           method: "系统结算",
           account: "余额账户",
@@ -702,7 +723,7 @@ export async function getFinanceData() {
         type: record.tradeType as any,
         amount: parseInt(record.amountDisplay) || 0,
         moneyEquivalent: (parseInt(record.amountDisplay) || 0) / 10,
-        date: record.createdAt.toISOString().replace('T', ' '),
+        date: record.createdAt.toISOString().replace("T", " "),
         status: "SUCCESS" as const,
         method: "系统操作",
         account: "余额账户",
@@ -710,8 +731,8 @@ export async function getFinanceData() {
     }
 
     // 按时间排序
-    transactions.sort((a, b) => 
-      new Date(b.date).getTime() - new Date(a.date).getTime()
+    transactions.sort(
+      (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime(),
     );
 
     return {
@@ -724,7 +745,9 @@ export async function getFinanceData() {
         monthExpense,
         user: {
           nickname: user.userProfile?.nickname || "用户",
-          avatar: user.userProfile?.avatar || "https://api.dicebear.com/9.x/adventurer/svg?seed=default",
+          avatar:
+            user.userProfile?.avatar ||
+            "https://api.dicebear.com/9.x/adventurer/svg?seed=default",
         },
         bindings: {
           alipay: user.userProfile?.alipayId ? "138****8888" : "",
@@ -734,7 +757,7 @@ export async function getFinanceData() {
       },
     };
   } catch (error) {
-    console.error('❌ 获取财务数据失败:', error);
-    return { success: false, message: '获取财务数据失败' };
+    console.error("❌ 获取财务数据失败:", error);
+    return { success: false, message: "获取财务数据失败" };
   }
 }

@@ -64,7 +64,7 @@ export default function DashboardLayout({
   // src/app/dashboard/layout.tsx
 
   const MENU_ITEMS = [
-    { label: "数据概览", icon: LayoutDashboard, href: "/dashboard" },
+    { label: "数据概览", icon: LayoutDashboard, href: "/dashboard/analytics" },
     { label: "内容管理", icon: FileText, href: "/dashboard/content" },
     { label: "用户管理", icon: Users, href: "/dashboard/users" },
     { label: "财务中心", icon: Wallet, href: "/dashboard/finance" },
@@ -112,10 +112,12 @@ export default function DashboardLayout({
               <div className="absolute -bottom-1 -right-1 h-3 w-3 rounded-full bg-emerald-400 ring-2 ring-white"></div>
             </div>
             <div className="flex flex-col">
-              <span className="text-lg font-black tracking-tight bg-gradient-to-r from-slate-800 to-indigo-600 bg-clip-text text-transparent">
-                创作中心
+              <span className="bg-gradient-to-r from-slate-800 to-indigo-600 bg-clip-text text-lg font-black tracking-tight text-transparent">
+                知阁工作台
               </span>
-              <span className="text-[10px] font-medium text-indigo-400">Creator Studio</span>
+              <span className="text-[10px] font-medium text-indigo-400">
+                Workspace
+              </span>
             </div>
           </Link>
         </div>
@@ -136,20 +138,20 @@ export default function DashboardLayout({
               >
                 {/* 活跃指示器 */}
                 {isActive && (
-                  <div className="absolute left-0 top-1/2 -translate-y-1/2 h-8 w-1 rounded-r-full bg-white/50"></div>
+                  <div className="absolute left-0 top-1/2 h-8 w-1 -translate-y-1/2 rounded-r-full bg-white/50"></div>
                 )}
                 <item.icon
                   size={18}
                   className={
                     isActive
                       ? "text-white"
-                      : "text-slate-400 group-hover:text-indigo-500 transition-colors"
+                      : "text-slate-400 transition-colors group-hover:text-indigo-500"
                   }
                 />
                 <span className="relative z-10">{item.label}</span>
                 {isActive && (
                   <div className="ml-auto flex items-center gap-1">
-                    <div className="h-1.5 w-1.5 rounded-full bg-white animate-pulse"></div>
+                    <div className="h-1.5 w-1.5 animate-pulse rounded-full bg-white"></div>
                   </div>
                 )}
               </Link>
@@ -181,7 +183,7 @@ export default function DashboardLayout({
       {/* 2. 主内容区 */}
       <div className="flex min-h-screen flex-1 flex-col md:ml-64">
         {/* 顶部通栏 (Mobile Toggle + Breadcrumb/Actions) */}
-        <header className="sticky top-0 z-40 flex h-16 items-center justify-between border-b border-indigo-100/50 bg-white/90 px-6 backdrop-blur-xl shadow-sm shadow-indigo-100/30">
+        <header className="sticky top-0 z-40 flex h-16 items-center justify-between border-b border-indigo-100/50 bg-white/90 px-6 shadow-sm shadow-indigo-100/30 backdrop-blur-xl">
           <div className="flex items-center gap-4">
             <button
               onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
@@ -190,8 +192,8 @@ export default function DashboardLayout({
               {isMobileMenuOpen ? <X size={20} /> : <Menu size={20} />}
             </button>
             <div className="hidden items-center gap-2 md:flex">
-              <div className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse"></div>
-              <h2 className="text-sm font-bold bg-gradient-to-r from-slate-600 to-indigo-600 bg-clip-text text-transparent">
+              <div className="h-2 w-2 animate-pulse rounded-full bg-emerald-400"></div>
+              <h2 className="bg-gradient-to-r from-slate-600 to-indigo-600 bg-clip-text text-sm font-bold text-transparent">
                 欢迎回来，开始今天的创作吧！
               </h2>
             </div>
@@ -201,13 +203,16 @@ export default function DashboardLayout({
               href="/"
               className="group flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold text-slate-500 transition-all hover:bg-indigo-50 hover:text-indigo-600"
             >
-              <ChevronLeft size={14} className="transition-transform group-hover:-translate-x-0.5" /> 
+              <ChevronLeft
+                size={14}
+                className="transition-transform group-hover:-translate-x-0.5"
+              />
               返回首页
             </Link>
             <div className="h-5 w-px bg-indigo-100"></div>
             <button className="relative rounded-xl p-2.5 text-slate-400 transition-all hover:bg-indigo-50 hover:text-indigo-600">
               <Bell size={18} />
-              <span className="absolute right-1.5 top-1.5 h-2.5 w-2.5 rounded-full border-2 border-white bg-gradient-to-r from-red-400 to-pink-500 animate-pulse"></span>
+              <span className="absolute right-1.5 top-1.5 h-2.5 w-2.5 animate-pulse rounded-full border-2 border-white bg-gradient-to-r from-red-400 to-pink-500"></span>
             </button>
           </div>
         </header>

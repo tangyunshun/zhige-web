@@ -233,6 +233,14 @@ export default function SettingsPage() {
   const [phoneForm, setPhoneForm] = useState({ phone: "", code: "" });
   const [emailForm, setEmailForm] = useState({ email: "", code: "" });
   const [countdown, setCountdown] = useState(0);
+  const [phoneError, setPhoneError] = useState("");
+  const [emailError, setEmailError] = useState("");
+  const [codeError, setCodeError] = useState("");
+
+  // 输入框引用
+  const phoneInputRef = useRef<HTMLInputElement>(null);
+  const emailInputRef = useRef<HTMLInputElement>(null);
+  const codeInputRef = useRef<HTMLInputElement>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -398,37 +406,221 @@ export default function SettingsPage() {
     }
   };
 
+  // 验证手机号
+  const validatePhone = (phone: string) => {
+    const phoneRegex = /^1[3-9]\d{9}$/;
+    if (!phone) {
+      setPhoneError("请输入手机号");
+      return false;
+    }
+    if (!phoneRegex.test(phone)) {
+      setPhoneError("请输入正确的手机号");
+      return false;
+    }
+    setPhoneError("");
+    return true;
+  };
+
+  // 验证邮箱
+  const validateEmail = (email: string) => {
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!email) {
+      setEmailError("请输入邮箱");
+      return false;
+    }
+    if (!emailRegex.test(email)) {
+      setEmailError("请输入正确的邮箱");
+      return false;
+    }
+    setEmailError("");
+    return true;
+  };
+
+  // 验证验证码
+  const validateCode = (code: string) => {
+    if (!code) {
+      setCodeError("请输入验证码");
+      return false;
+    }
+    if (code.length !== 6 || !/^\d+$/.test(code)) {
+      setCodeError("请输入6位数字验证码");
+      return false;
+    }
+    setCodeError("");
+    return true;
+  };
+
   // 发送验证码
   const sendCode = (type: "phone" | "email") => {
-    const value = type === "phone" ? phoneForm.phone : emailForm.email;
-    if (!value) {
-      toast.error(`请先输入${type === "phone" ? "手机号" : "邮箱"}`);
-      return;
+    if (type === "phone") {
+      if (!validatePhone(phoneForm.phone)) {
+        return;
+      }
+    } else {
+      if (!validateEmail(emailForm.email)) {
+        return;
+      }
     }
+
     setCountdown(60);
     toast.success(`验证码已发送至${type === "phone" ? "手机" : "邮箱"}`);
+
+    // 自动聚焦到验证码输入框
+    setTimeout(() => {
+      if (type === "phone") {
+        codeInputRef.current?.focus();
+      }
+    }, 100);
   };
 
   // 绑定手机号
-  const bindPhone = () => {
-    if (!phoneForm.phone || !phoneForm.code) {
-      toast.error("请填写完整信息");
+  const bindPhone = async () => {
+    console.log("开始绑定手机号:", phoneForm);
+
+    if (!validatePhone(phoneForm.phone)) {
+      console.log("手机号验证失败");
       return;
     }
-    setProfile((prev) => ({ ...prev, phone: phoneForm.phone }));
+    if (!validateCode(phoneForm.code)) {
+      console.log("验证码验证失败");
+      return;
+    }
+
+    // 显示加载状态
+    toast.loading("正在绑定手机号...");
+
+    // 更新本地状态
+    const updatedProfile = { ...profile, phone: phoneForm.phone };
+    setProfile(updatedProfile);
     setShowPhoneModal(false);
-    toast.success("手机号绑定成功");
+    setPhoneForm({ phone: "", code: "" });
+    setPhoneError("");
+    setCodeError("");
+
+    // 自动提交到后端
+    try {
+      const formData = new FormData();
+      const storedUser = localStorage.getItem("zhige_user");
+      if (!storedUser) {
+        toast.error("用户未登录，请重新登录");
+        return;
+      }
+      const user = JSON.parse(storedUser);
+      console.log("用户信息:", user);
+
+      // 构建提交数据
+      formData.set("avatar", avatarUrl);
+      formData.set("tags", tags.join(","));
+      formData.set("nickname", updatedProfile.nickname || "");
+      formData.set("gender", String(updatedProfile.gender || 0));
+      formData.set("position", updatedProfile.position || "");
+      formData.set("industry", updatedProfile.industry || "");
+      formData.set("bio", updatedProfile.bio || "");
+      formData.set("phone", updatedProfile.phone);
+      formData.set("email", updatedProfile.email || "");
+      formData.set("wechatId", socials.wechat ? "bound" : "");
+      formData.set("alipayId", socials.alipay ? "bound" : "");
+      formData.set("weiboId", socials.weibo ? "bound" : "");
+      formData.set("qqId", socials.qq ? "bound" : "");
+      formData.set("userId", user.id);
+
+      console.log("提交数据:", Object.fromEntries(formData));
+
+      const res = await updateProfile(formData);
+      console.log("后端响应:", res);
+
+      if (res.success) {
+        toast.success("手机号绑定成功");
+        // 更新本地存储
+        const updatedUser = { ...user, phone: updatedProfile.phone };
+        localStorage.setItem("zhige_user", JSON.stringify(updatedUser));
+        loadData(true);
+      } else {
+        toast.error(res.message || "绑定失败，请稍后重试");
+        // 回滚状态
+        setProfile(profile);
+      }
+    } catch (error) {
+      console.error("绑定失败:", error);
+      toast.error("网络请求失败，请检查网络连接");
+      // 回滚状态
+      setProfile(profile);
+    }
   };
 
   // 绑定邮箱
-  const bindEmail = () => {
-    if (!emailForm.email || !emailForm.code) {
-      toast.error("请填写完整信息");
+  const bindEmail = async () => {
+    console.log("开始绑定邮箱:", emailForm);
+
+    if (!validateEmail(emailForm.email)) {
+      console.log("邮箱验证失败");
       return;
     }
-    setProfile((prev) => ({ ...prev, email: emailForm.email }));
+    if (!validateCode(emailForm.code)) {
+      console.log("验证码验证失败");
+      return;
+    }
+
+    // 显示加载状态
+    toast.loading("正在绑定邮箱...");
+
+    // 更新本地状态
+    const updatedProfile = { ...profile, email: emailForm.email };
+    setProfile(updatedProfile);
     setShowEmailModal(false);
-    toast.success("邮箱绑定成功");
+    setEmailForm({ email: "", code: "" });
+    setEmailError("");
+    setCodeError("");
+
+    // 自动提交到后端
+    try {
+      const formData = new FormData();
+      const storedUser = localStorage.getItem("zhige_user");
+      if (!storedUser) {
+        toast.error("用户未登录，请重新登录");
+        return;
+      }
+      const user = JSON.parse(storedUser);
+      console.log("用户信息:", user);
+
+      // 构建提交数据
+      formData.set("avatar", avatarUrl);
+      formData.set("tags", tags.join(","));
+      formData.set("nickname", updatedProfile.nickname || "");
+      formData.set("gender", String(updatedProfile.gender || 0));
+      formData.set("position", updatedProfile.position || "");
+      formData.set("industry", updatedProfile.industry || "");
+      formData.set("bio", updatedProfile.bio || "");
+      formData.set("phone", updatedProfile.phone || "");
+      formData.set("email", updatedProfile.email);
+      formData.set("wechatId", socials.wechat ? "bound" : "");
+      formData.set("alipayId", socials.alipay ? "bound" : "");
+      formData.set("weiboId", socials.weibo ? "bound" : "");
+      formData.set("qqId", socials.qq ? "bound" : "");
+      formData.set("userId", user.id);
+
+      console.log("提交数据:", Object.fromEntries(formData));
+
+      const res = await updateProfile(formData);
+      console.log("后端响应:", res);
+
+      if (res.success) {
+        toast.success("邮箱绑定成功");
+        // 更新本地存储
+        const updatedUser = { ...user, email: updatedProfile.email };
+        localStorage.setItem("zhige_user", JSON.stringify(updatedUser));
+        loadData(true);
+      } else {
+        toast.error(res.message || "绑定失败，请稍后重试");
+        // 回滚状态
+        setProfile(profile);
+      }
+    } catch (error) {
+      console.error("绑定失败:", error);
+      toast.error("网络请求失败，请检查网络连接");
+      // 回滚状态
+      setProfile(profile);
+    }
   };
 
   async function handleSubmit(formData: FormData) {
@@ -610,14 +802,26 @@ export default function SettingsPage() {
               手机号码
             </label>
             <input
+              ref={phoneInputRef}
               type="tel"
               value={phoneForm.phone}
-              onChange={(e) =>
-                setPhoneForm((prev) => ({ ...prev, phone: e.target.value }))
-              }
-              className="h-12 w-full rounded-xl border border-slate-200 bg-white px-4 text-sm focus:border-transparent focus:ring-2 focus:ring-indigo-500"
+              onChange={(e) => {
+                const value = e.target.value;
+                setPhoneForm((prev) => ({ ...prev, phone: value }));
+                if (value) {
+                  validatePhone(value);
+                } else {
+                  setPhoneError("");
+                }
+              }}
+              onFocus={() => setPhoneError("")}
+              className={`h-12 w-full rounded-xl border px-4 text-sm focus:border-transparent focus:ring-2 focus:ring-indigo-500 ${phoneError ? "border-rose-400 bg-rose-50" : "border-slate-200 bg-white"}`}
               placeholder="请输入手机号"
+              autoFocus
             />
+            {phoneError && (
+              <p className="mt-1 text-xs text-rose-500">{phoneError}</p>
+            )}
           </div>
           <div>
             <label className="mb-2 block text-sm font-medium text-slate-600">
@@ -625,12 +829,20 @@ export default function SettingsPage() {
             </label>
             <div className="flex gap-3">
               <input
+                ref={codeInputRef}
                 type="text"
                 value={phoneForm.code}
-                onChange={(e) =>
-                  setPhoneForm((prev) => ({ ...prev, code: e.target.value }))
-                }
-                className="h-12 flex-1 rounded-xl border border-slate-200 bg-white px-4 text-sm focus:border-transparent focus:ring-2 focus:ring-indigo-500"
+                onChange={(e) => {
+                  const value = e.target.value;
+                  setPhoneForm((prev) => ({ ...prev, code: value }));
+                  if (value) {
+                    validateCode(value);
+                  } else {
+                    setCodeError("");
+                  }
+                }}
+                onFocus={() => setCodeError("")}
+                className={`h-12 flex-1 rounded-xl border px-4 text-sm focus:border-transparent focus:ring-2 focus:ring-indigo-500 ${codeError ? "border-rose-400 bg-rose-50" : "border-slate-200 bg-white"}`}
                 placeholder="请输入验证码"
               />
               <button
@@ -641,6 +853,9 @@ export default function SettingsPage() {
                 {countdown > 0 ? `${countdown}s` : "获取验证码"}
               </button>
             </div>
+            {codeError && (
+              <p className="mt-1 text-xs text-rose-500">{codeError}</p>
+            )}
           </div>
           <button
             onClick={bindPhone}
@@ -678,14 +893,26 @@ export default function SettingsPage() {
               邮箱地址
             </label>
             <input
+              ref={emailInputRef}
               type="email"
               value={emailForm.email}
-              onChange={(e) =>
-                setEmailForm((prev) => ({ ...prev, email: e.target.value }))
-              }
-              className="h-12 w-full rounded-xl border border-slate-200 bg-white px-4 text-sm focus:border-transparent focus:ring-2 focus:ring-indigo-500"
+              onChange={(e) => {
+                const value = e.target.value;
+                setEmailForm((prev) => ({ ...prev, email: value }));
+                if (value) {
+                  validateEmail(value);
+                } else {
+                  setEmailError("");
+                }
+              }}
+              onFocus={() => setEmailError("")}
+              className={`h-12 w-full rounded-xl border px-4 text-sm focus:border-transparent focus:ring-2 focus:ring-indigo-500 ${emailError ? "border-rose-400 bg-rose-50" : "border-slate-200 bg-white"}`}
               placeholder="请输入邮箱"
+              autoFocus
             />
+            {emailError && (
+              <p className="mt-1 text-xs text-rose-500">{emailError}</p>
+            )}
           </div>
           <div>
             <label className="mb-2 block text-sm font-medium text-slate-600">
@@ -695,10 +922,17 @@ export default function SettingsPage() {
               <input
                 type="text"
                 value={emailForm.code}
-                onChange={(e) =>
-                  setEmailForm((prev) => ({ ...prev, code: e.target.value }))
-                }
-                className="h-12 flex-1 rounded-xl border border-slate-200 bg-white px-4 text-sm focus:border-transparent focus:ring-2 focus:ring-indigo-500"
+                onChange={(e) => {
+                  const value = e.target.value;
+                  setEmailForm((prev) => ({ ...prev, code: value }));
+                  if (value) {
+                    validateCode(value);
+                  } else {
+                    setCodeError("");
+                  }
+                }}
+                onFocus={() => setCodeError("")}
+                className={`h-12 flex-1 rounded-xl border px-4 text-sm focus:border-transparent focus:ring-2 focus:ring-indigo-500 ${codeError ? "border-rose-400 bg-rose-50" : "border-slate-200 bg-white"}`}
                 placeholder="请输入验证码"
               />
               <button
@@ -709,6 +943,9 @@ export default function SettingsPage() {
                 {countdown > 0 ? `${countdown}s` : "获取验证码"}
               </button>
             </div>
+            {codeError && (
+              <p className="mt-1 text-xs text-rose-500">{codeError}</p>
+            )}
           </div>
           <button
             onClick={bindEmail}
@@ -1212,7 +1449,7 @@ export default function SettingsPage() {
           <form
             key={refreshKey}
             action={handleSubmit}
-            className="overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm"
+            className="overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm h-full flex flex-col"
           >
             {/* 基本信息 */}
             <div className="border-b border-slate-100 p-4">
@@ -1358,7 +1595,7 @@ export default function SettingsPage() {
             </div>
 
             {/* 社交账号 */}
-            <div className="p-4">
+            <div className="p-4 flex-1">
               <h3 className="mb-3 flex items-center gap-2 text-sm font-bold text-slate-800">
                 <Link2 size={16} className="text-indigo-500" />
                 社交账号绑定
@@ -1423,7 +1660,6 @@ export default function SettingsPage() {
                   );
                 })}
               </div>
-              <div className="mt-12"></div>
             </div>
 
             {/* 保存按钮 - 精致小巧版 */}

@@ -214,7 +214,7 @@ export default function Sidebar() {
           阁
         </div>
         <span className="text-lg font-black tracking-tight text-slate-800">
-          知阁创作中心
+          知阁工作台
         </span>
       </Link>
 
@@ -233,7 +233,7 @@ export default function Sidebar() {
         {filteredMenus.length > 0 && (
           <div>
             <p className="mb-2 px-4 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-              创作中心
+              工作台
             </p>
             {filteredMenus.map((item, idx) => (
               <NavItem key={idx} item={item} />

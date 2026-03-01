@@ -504,27 +504,27 @@ export default function SecurityPage() {
           </div>
 
           {/* 手机绑定 */}
-          <div className="rounded-xl border border-slate-100 bg-white p-4 shadow-sm opacity-60">
+          <div className="rounded-xl border border-blue-100 bg-white p-4 shadow-sm hover:shadow-md transition-all">
             <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-slate-50 text-slate-400">
+              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-50 text-blue-500">
                 <Smartphone size={18} />
               </div>
               <div className="flex-1">
-                <h3 className="text-sm font-bold text-slate-600">手机绑定</h3>
-                <p className="text-[10px] text-slate-400">在个人设置中修改</p>
+                <h3 className="text-sm font-bold text-blue-700">手机绑定</h3>
+                <p className="text-[10px] text-blue-500">在个人设置中修改</p>
               </div>
             </div>
           </div>
 
           {/* 邮箱绑定 */}
-          <div className="rounded-xl border border-slate-100 bg-white p-4 shadow-sm opacity-60">
+          <div className="rounded-xl border border-green-100 bg-white p-4 shadow-sm hover:shadow-md transition-all">
             <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-slate-50 text-slate-400">
+              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-green-50 text-green-500">
                 <Mail size={18} />
               </div>
               <div className="flex-1">
-                <h3 className="text-sm font-bold text-slate-600">邮箱绑定</h3>
-                <p className="text-[10px] text-slate-400">在个人设置中修改</p>
+                <h3 className="text-sm font-bold text-green-700">邮箱绑定</h3>
+                <p className="text-[10px] text-green-500">在个人设置中修改</p>
               </div>
             </div>
           </div>

@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import Link from "next/link";
+import Navbar from "@/components/Navbar";
 
 import {
   Search,
@@ -11,6 +12,7 @@ import {
   Users,
   Layers,
   X,
+  Menu,
   Phone,
   PlayCircle,
   MessageCircle,
@@ -72,6 +74,10 @@ import {
 import { getHomeData } from "@/actions/fetch";
 // 引入个人资料获取函数
 import { getUserProfile } from "@/actions/profile";
+// 引入内容处理 Action
+import { createResourceAction, createBountyAction } from "@/actions/content";
+// 引入智能上传组件
+import SmartUploader from "@/components/upload/SmartUploader";
 
 // 定义客服消息类型
 type Message = {
@@ -343,8 +349,6 @@ export default function Home() {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const [scrolled, setScrolled] = useState(false);
-
   // --- 弹窗状态管理 ---
   const [isLoginOpen, setIsLoginOpen] = useState(false);
   const [isUploadOpen, setIsUploadOpen] = useState(false);
@@ -352,6 +356,27 @@ export default function Home() {
 
   // 🆕 新增盲盒弹窗状态
   const [isBlindBoxOpen, setIsBlindBoxOpen] = useState(false);
+
+  // 新增 State (放在 page.tsx 顶部的状态区)
+  const [resourceForm, setResourceForm] = useState({
+    title: "",
+    description: "",
+    price: "0",
+  });
+  const [resourceValidation, setResourceValidation] = useState({
+    title: { valid: true, message: "" },
+    file: { valid: true, message: "" },
+  });
+  const [uploadedFile, setUploadedFile] = useState<File | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
+  const [bountyForm, setBountyForm] = useState({
+    title: "",
+    content: "",
+    amount: 0,
+  });
+  const [bountyValidation, setBountyValidation] = useState({
+    title: { valid: true, message: "" },
+  });
 
   // --- 客服聊天状态 ---
   const [isChatOpen, setIsChatOpen] = useState(false);
@@ -364,7 +389,6 @@ export default function Home() {
     "form",
   );
   const [isLoading, setIsLoading] = useState(false);
-  const [uploadProgress, setUploadProgress] = useState(0);
 
   // --- 首页数据状态 (完全保留您的接口逻辑) ---
   const [hotFiles, setHotFiles] = useState<any[]>([]);
@@ -1231,7 +1255,7 @@ export default function Home() {
         if (authType === "register" && result.isNewUser) {
           setShowOnboarding(true);
         } else {
-          // 登录成功，跳转到创作中心
+          // 登录成功，跳转到工作台
           router.push("/dashboard");
         }
       } else {
@@ -1247,38 +1271,99 @@ export default function Home() {
     }
   };
 
-  // --- 模拟操作逻辑 ---
-  const handleMockUpload = () => {
-    let progress = 0;
-    const interval = setInterval(() => {
-      progress += 10;
-      setUploadProgress(progress);
-      if (progress >= 100) {
-        clearInterval(interval);
-        setTimeout(() => {
-          setUploadProgress(0);
-          setIsUploadOpen(false);
-          toast.success("上传成功！资源正在AI解析中");
-        }, 500);
-      }
-    }, 300);
-  };
+  // --- 真实操作逻辑 ---
+  // 真实上传提交逻辑
+  const handleRealUpload = async () => {
+    if (!user) return openAuth("login");
 
-  const handleRequestSubmit = () => {
+    // 验证表单
+    let isValid = true;
+    const newValidation = { ...resourceValidation };
+
+    if (!uploadedFile) {
+      newValidation.file = { valid: false, message: "请上传文件" };
+      isValid = false;
+    } else {
+      newValidation.file = { valid: true, message: "" };
+    }
+
+    if (!resourceForm.title) {
+      newValidation.title = { valid: false, message: "请输入资源标题" };
+      isValid = false;
+    } else {
+      newValidation.title = { valid: true, message: "" };
+    }
+
+    setResourceValidation(newValidation);
+
+    if (!isValid) {
+      return;
+    }
+
     setIsLoading(true);
-    setTimeout(() => {
-      setIsLoading(false);
-      setIsRequestOpen(false);
-      toast.success("悬赏发布成功！已推送到大盘");
-    }, 800);
+    const formData = new FormData();
+    formData.append("title", resourceForm.title);
+    formData.append("description", resourceForm.description);
+    formData.append("price", resourceForm.price || "0");
+    formData.append("userId", user.id);
+    formData.append("authorName", user.nickname || user.username);
+    if (uploadedFile) {
+      formData.append("file", uploadedFile);
+    }
+
+    const res = await createResourceAction(formData);
+    setIsLoading(false);
+
+    if (res.success) {
+      toast.success(res.message);
+      setIsUploadOpen(false);
+      setResourceForm({ title: "", description: "", price: "0" });
+      setUploadedFile(null);
+      setResourceValidation({
+        title: { valid: true, message: "" },
+        file: { valid: true, message: "" },
+      });
+      router.refresh(); // 强制刷新，让首页去数据库拉取最新数据
+    } else {
+      toast.error(res.message);
+    }
   };
 
-  // --- 特效 Hook ---
-  useEffect(() => {
-    const handleScroll = () => setScrolled(window.scrollY > 50);
-    window.addEventListener("scroll", handleScroll);
-    return () => window.removeEventListener("scroll", handleScroll);
-  }, []);
+  // 真实悬赏提交逻辑
+  const handleRealBountySubmit = async () => {
+    if (!user) return openAuth("login");
+
+    // 验证表单
+    if (!bountyForm.title) {
+      setBountyValidation({
+        title: { valid: false, message: "请输入悬赏标题" },
+      });
+      return;
+    } else {
+      setBountyValidation({ title: { valid: true, message: "" } });
+    }
+
+    setIsLoading(true);
+    const formData = new FormData();
+    formData.append("title", bountyForm.title);
+    formData.append("content", bountyForm.content);
+    formData.append("bountyAmount", bountyForm.amount.toString());
+    formData.append("userId", user.id);
+    formData.append("authorName", user.nickname || user.username);
+
+    const res = await createBountyAction(formData);
+    setIsLoading(false);
+
+    if (res.success) {
+      toast.success(res.message);
+      setIsRequestOpen(false);
+      setBountyForm({ title: "", content: "", amount: 0 });
+      setBountyValidation({ title: { valid: true, message: "" } });
+      router.refresh(); // 强制刷新大盘
+    } else {
+      toast.error(res.message);
+    }
+  };
 
   // --- 从URL参数读取登录状态和账号 ---
   useEffect(() => {
@@ -1398,205 +1483,8 @@ export default function Home() {
 
   return (
     <div className="relative min-h-screen overflow-x-hidden bg-[#FAFAFA] font-sans selection:bg-indigo-500 selection:text-white">
-      {/* ================= 1. 导航栏 (保持您的自适应智能版) ================= */}
-      <nav
-        className={`fixed top-0 z-50 w-full transition-all duration-300 ${scrolled ? "border-b border-slate-100 bg-white/90 shadow-sm backdrop-blur-md" : "bg-transparent"}`}
-      >
-        <div className="mx-auto flex h-[72px] max-w-7xl items-center justify-between px-6">
-          <div className="flex items-center gap-10">
-            {/* Logo */}
-            <div
-              className="flex cursor-pointer items-center gap-2 text-2xl font-black tracking-tight"
-              onClick={() => router.push("/")}
-            >
-              <img
-                src="icons/zhige.png"
-                alt="知阁 Logo"
-                className="h-8 w-8 rounded-lg bg-white object-cover shadow-md"
-              />
-              <span
-                className={`font-bold transition-colors ${scrolled ? "text-slate-800" : "text-white"}`}
-              >
-                知阁 ZhiGe
-              </span>
-            </div>
-
-            {/* 智能菜单 */}
-            <div className="hidden items-center gap-8 text-[15px] md:flex">
-              {[
-                { name: "首页", path: "/" },
-                { name: "数据仪表", path: "/data-board" },
-                { name: "灵感文库", path: "/market" },
-                { name: "互动社区", path: "/community" },
-                { name: "版块广场", path: "/forums" },
-                { name: "悬赏大厅", path: "/bounty" },
-              ].map((item) => {
-                const isActive =
-                  pathname === item.path ||
-                  (item.path !== "/" && pathname.startsWith(item.path));
-
-                const activeColor = scrolled
-                  ? "text-indigo-600"
-                  : "text-white font-black";
-                const inactiveColor = scrolled
-                  ? "text-slate-500 hover:text-indigo-600"
-                  : "text-white/80 hover:text-white";
-                const indicatorColor = scrolled
-                  ? "bg-indigo-600 shadow-[0_2px_4px_rgba(79,70,229,0.3)]"
-                  : "bg-white shadow-[0_2px_4px_rgba(255,255,255,0.3)]";
-
-                return (
-                  <Link
-                    key={item.path}
-                    href={item.path}
-                    className={`relative py-2 font-bold transition-colors ${isActive ? activeColor : inactiveColor}`}
-                  >
-                    {item.name}
-                    {isActive && (
-                      <span
-                        className={`absolute -bottom-1 left-1/2 h-1 w-4 -translate-x-1/2 rounded-full transition-colors ${indicatorColor}`}
-                      ></span>
-                    )}
-                  </Link>
-                );
-              })}
-              <Link
-                href="/vip"
-                className={`flex items-center gap-1 py-2 font-bold transition-colors ${scrolled ? "text-amber-500 hover:text-amber-400" : "text-yellow-400 hover:text-yellow-300"}`}
-              >
-                <Sparkles size={14} /> 会员
-              </Link>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-4">
-            {/* 功能按钮 */}
-            <button
-              onClick={() =>
-                handleAuthCheck(
-                  () => setIsRequestOpen(true),
-                  "登录后才能发布需求",
-                )
-              }
-              className={`hidden items-center gap-1 rounded-full border px-3 py-1.5 text-xs font-bold transition-all md:flex ${scrolled ? "border-orange-200 text-orange-600 hover:bg-orange-50" : "border-white/30 text-white hover:bg-white/10"}`}
-            >
-              <FileQuestion size={14} /> 发布悬赏
-            </button>
-            <button
-              onClick={() =>
-                handleAuthCheck(
-                  () => setIsUploadOpen(true),
-                  "登录后才能上传资源",
-                )
-              }
-              className={`flex h-9 items-center gap-2 rounded-full px-5 text-xs font-bold shadow-md transition-all hover:scale-105 active:scale-95 ${scrolled ? "bg-indigo-600 text-white hover:bg-indigo-700" : "bg-white text-indigo-600 hover:bg-indigo-50"}`}
-            >
-              <UploadCloud size={14} /> 共享知识
-            </button>
-
-            {user ? (
-              <div className="ml-2 flex animate-fade-in items-center gap-4">
-                {(user.role === "admin" ||
-                  user.role === "ADMIN" ||
-                  user.role === "creator" ||
-                  user.role === "CREATOR" ||
-                  user.role === "super_admin" ||
-                  user.role === "SUPER_ADMIN") && (
-                  <button
-                    onClick={() => router.push("/dashboard")}
-                    className={`flex items-center gap-1 text-xs font-bold transition-colors ${scrolled ? "text-slate-600 hover:text-indigo-600" : "text-white hover:text-indigo-200"}`}
-                  >
-                    <LayoutDashboard size={14} />
-                    {user.role === "admin" ||
-                    user.role === "ADMIN" ||
-                    user.role === "super_admin" ||
-                    user.role === "SUPER_ADMIN"
-                      ? "管理后台"
-                      : "创作中枢"}
-                  </button>
-                )}
-
-                {/* 用户下拉菜单 */}
-                <div className="group relative py-2">
-                  <div className="flex cursor-pointer items-center gap-2">
-                    {user.avatar ? (
-                      <div className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-full border-2 border-white shadow-sm">
-                        <img
-                          src={user.avatar}
-                          alt="用户头像"
-                          className="h-full w-full object-cover"
-                        />
-                      </div>
-                    ) : (
-                      <div
-                        className={`h-9 w-9 ${user.avatarColor || "bg-blue-600"} flex items-center justify-center rounded-full border-2 border-white text-xs font-bold text-white shadow-sm`}
-                      >
-                        {(user.nickname || "未设置").charAt(0)}
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="absolute right-0 top-full z-50 hidden w-40 animate-fade-in pt-1 group-hover:block">
-                    <div className="rounded-xl border border-slate-100 bg-white p-1 shadow-xl">
-                      <div className="mb-1 flex items-center gap-1 truncate border-b border-slate-50 px-3 py-2 text-xs text-slate-400">
-                        {user.nickname || "未设置"}
-                        {(user.role === "admin" ||
-                          user.role === "ADMIN" ||
-                          user.role === "super_admin" ||
-                          user.role === "SUPER_ADMIN") && (
-                          <span className="font-bold text-amber-500">👑</span>
-                        )}
-                      </div>
-
-                      <button
-                        onClick={() =>
-                          handleAuthCheck(
-                            () => router.push("/demo/assets"),
-                            "请先登录查看资产",
-                          )
-                        }
-                        className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-xs font-bold text-slate-700 transition-colors hover:bg-slate-50"
-                      >
-                        <Package size={14} className="text-indigo-500" />{" "}
-                        我的资产
-                      </button>
-
-                      <button
-                        onClick={() =>
-                          handleAuthCheck(
-                            () => router.push("/dashboard/settings"),
-                            "请先登录设置个人信息",
-                          )
-                        }
-                        className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-xs font-bold text-slate-700 transition-colors hover:bg-slate-50"
-                      >
-                        <Settings size={14} className="text-slate-400" />{" "}
-                        个人设置
-                      </button>
-
-                      <div className="my-1 h-px bg-slate-100"></div>
-
-                      <button
-                        onClick={handleLogout}
-                        className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-xs font-bold text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600"
-                      >
-                        <LogOut size={14} /> 退出登录
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            ) : (
-              <button
-                onClick={() => openAuth("login")}
-                className={`ml-2 text-sm font-bold transition-colors ${scrolled ? "text-slate-600 hover:text-indigo-600" : "text-white/90 hover:text-white"}`}
-              >
-                登录
-              </button>
-            )}
-          </div>
-        </div>
-      </nav>
+      {/* ================= 1. 导航栏 (使用统一 Navbar 组件) ================= */}
+      <Navbar variant="transparent" />
 
       {/* ================= 2. 升级版 Hero 区域 (含盲盒与AI文案) ================= */}
       <div className="relative overflow-hidden pb-24 pt-36">
@@ -2946,69 +2834,23 @@ export default function Home() {
         </div>
       )}
 
-      {/* ================= 11. 上传资源模态框 ================= */}
+      {/* ================= 11. 上传资源模态框 (使用 SmartUploader 组件) ================= */}
       {isUploadOpen && (
         <div
           className="fixed inset-0 z-[100] flex animate-fade-in items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm"
           onClick={() => setIsUploadOpen(false)}
         >
           <div
-            className="relative w-full max-w-[360px] animate-zoom-in rounded-[1.5rem] bg-white p-6 shadow-2xl"
+            className="relative flex max-h-[85vh] w-full max-w-[420px] animate-zoom-in flex-col overflow-hidden rounded-[1.5rem] bg-white shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <button
-              onClick={() => setIsUploadOpen(false)}
-              className="absolute right-4 top-4 rounded-full bg-slate-50 p-1.5 text-slate-400 hover:text-slate-800"
-            >
-              <X size={16} />
-            </button>
-            <div className="mb-6 text-center">
-              <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600 shadow-sm">
-                <UploadCloud size={24} />
-              </div>
-              <h2 className="mb-1 text-xl font-black text-slate-800">
-                分享你的知识
-              </h2>
-              <p className="text-xs font-medium text-slate-500">
-                上传文档，即刻自动接入{" "}
-                <span className="rounded bg-indigo-50 px-1 py-0.5 font-bold text-indigo-600">
-                  AI大模型解析
-                </span>
-              </p>
-            </div>
-            <div
-              className="group cursor-pointer rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50 p-8 text-center transition-colors hover:border-indigo-300 hover:bg-indigo-50"
-              onClick={handleMockUpload}
-            >
-              {uploadProgress > 0 ? (
-                <div className="space-y-3">
-                  <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200">
-                    <div
-                      className="h-full bg-indigo-600 transition-all duration-300"
-                      style={{ width: `${uploadProgress}%` }}
-                    ></div>
-                  </div>
-                  <p className="text-xs font-bold text-indigo-600">
-                    正在极速上传... {uploadProgress}%
-                  </p>
-                </div>
-              ) : (
-                <>
-                  <UploadCloud
-                    size={36}
-                    className="mx-auto mb-3 text-slate-300 transition-colors group-hover:text-indigo-500"
-                  />
-                  <p className="text-sm font-bold text-slate-700">
-                    点击或拖拽文件到此处
-                  </p>
-                  <p className="mt-2 text-[10px] font-medium leading-relaxed text-slate-400">
-                    支持 PDF, Word, PPT, Excel, Markdown
-                    <br />
-                    单文件最大 50MB
-                  </p>
-                </>
-              )}
-            </div>
+            <SmartUploader
+              onClose={() => setIsUploadOpen(false)}
+              onSuccess={() => {
+                toast.success("资源上传成功，已入库！");
+                router.refresh();
+              }}
+            />
           </div>
         </div>
       )}
@@ -3020,71 +2862,113 @@ export default function Home() {
           onClick={() => setIsRequestOpen(false)}
         >
           <div
-            className="relative w-full max-w-[360px] animate-zoom-in rounded-[1.5rem] bg-white p-6 shadow-2xl"
+            className="relative flex max-h-[85vh] w-full max-w-[360px] animate-zoom-in flex-col overflow-hidden rounded-[1.5rem] bg-white shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <button
-              onClick={() => setIsRequestOpen(false)}
-              className="absolute right-4 top-4 rounded-full bg-slate-50 p-1.5 text-slate-400 hover:text-slate-800"
-            >
-              <X size={16} />
-            </button>
-            <div className="mb-6 text-center">
-              <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-orange-50 text-orange-600 shadow-sm">
-                <FileQuestion size={24} />
+            {/* 头部 - shrink-0 */}
+            <div className="shrink-0 p-5">
+              <button
+                onClick={() => setIsRequestOpen(false)}
+                className="absolute right-4 top-4 rounded-full bg-slate-50 p-1.5 text-slate-400 hover:text-slate-800"
+              >
+                <X size={16} />
+              </button>
+              <div className="text-center">
+                <div className="mx-auto mb-2 flex h-10 w-10 items-center justify-center rounded-xl bg-orange-50 text-orange-600 shadow-sm">
+                  <FileQuestion size={20} />
+                </div>
+                <h2 className="text-lg font-black text-slate-800">
+                  全网求助悬赏
+                </h2>
+                <p className="text-[10px] font-medium text-slate-500">
+                  重赏之下，必有大牛为你解答！
+                </p>
               </div>
-              <h2 className="text-xl font-black text-slate-800">
-                全网求助悬赏
-              </h2>
-              <p className="mt-1 text-xs font-medium text-slate-500">
-                重赏之下，必有大牛为你解答！
-              </p>
             </div>
-            <div className="space-y-4">
-              <div className="space-y-1.5">
-                <label className="ml-1 text-xs font-bold text-slate-700">
-                  需求一句话标题
-                </label>
-                <input
-                  type="text"
-                  placeholder="例：求一份2026年XX行业尽调报告..."
-                  className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50 px-4 text-sm font-medium outline-none transition-all focus:border-orange-500 focus:bg-white focus:ring-2 focus:ring-orange-100"
-                />
-              </div>
-              <div className="space-y-1.5">
-                <label className="ml-1 text-xs font-bold text-slate-700">
-                  详细描述补充
-                </label>
-                <textarea
-                  placeholder="请详细描述您需要的资料格式、特定年份或解答要求..."
-                  className="h-24 w-full resize-none rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs font-medium outline-none transition-all focus:border-orange-500 focus:bg-white focus:ring-2 focus:ring-orange-100"
-                />
-              </div>
-              <div className="space-y-2 border-t border-slate-100 pt-3">
-                <label className="ml-1 flex items-center justify-between text-xs font-bold text-slate-700">
-                  <span>诚意悬赏 (知阁积分)</span>
-                  <span className="text-[10px] font-normal text-slate-400">
-                    可用余额: {user?.balance || "0"}
-                  </span>
-                </label>
-                <div className="flex gap-2">
-                  {[0, 10, 50, 100].map((score) => (
-                    <button
-                      key={score}
-                      className="flex-1 rounded-xl border border-slate-200 py-2 text-xs font-bold text-slate-600 transition-all hover:border-orange-500 hover:bg-orange-50 hover:text-orange-600 focus:border-orange-600 focus:bg-orange-500 focus:text-white"
-                    >
-                      {score === 0 ? "无悬赏" : `${score} 积分`}
-                    </button>
-                  ))}
+
+            {/* 内容区 - flex-1 overflow-y-auto */}
+            <div className="custom-scrollbar flex-1 overflow-y-auto px-5 pb-2">
+              <div className="space-y-3">
+                <div className="space-y-1">
+                  <label className="text-[11px] font-bold text-slate-700">
+                    需求一句话标题
+                  </label>
+                  <input
+                    type="text"
+                    value={bountyForm.title}
+                    onChange={(e) => {
+                      setBountyForm({ ...bountyForm, title: e.target.value });
+                      // 实时验证
+                      if (e.target.value) {
+                        setBountyValidation({
+                          title: { valid: true, message: "" },
+                        });
+                      }
+                    }}
+                    placeholder="例：求一份2026年XX行业尽调报告..."
+                    className={`h-9 w-full rounded-lg border px-3 text-xs font-medium outline-none transition-all focus:ring-1 focus:ring-orange-100 ${
+                      bountyValidation.title.valid
+                        ? "border-slate-200 bg-slate-50 focus:border-orange-500 focus:bg-white"
+                        : "border-rose-300 bg-rose-50 focus:border-rose-500 focus:bg-rose-50"
+                    }`}
+                  />
+                  {bountyValidation.title.message && (
+                    <div className="mt-1 flex items-center gap-1 rounded bg-rose-50 p-1 text-[10px] text-rose-500">
+                      <AlertCircle size={10} />
+                      {bountyValidation.title.message}
+                    </div>
+                  )}
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[11px] font-bold text-slate-700">
+                    详细描述补充
+                  </label>
+                  <textarea
+                    value={bountyForm.content}
+                    onChange={(e) =>
+                      setBountyForm({ ...bountyForm, content: e.target.value })
+                    }
+                    placeholder="请详细描述您需要的资料格式、特定年份或解答要求..."
+                    className="h-16 w-full resize-none rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs font-medium outline-none transition-all focus:border-orange-500 focus:bg-white focus:ring-1 focus:ring-orange-100"
+                  />
+                </div>
+                <div className="space-y-2 border-t border-slate-100 pt-3">
+                  <label className="flex items-center justify-between text-[11px] font-bold text-slate-700">
+                    <span>诚意悬赏 (知阁积分)</span>
+                    <span className="text-[10px] font-normal text-slate-400">
+                      可用余额: {user?.balance || "0"}
+                    </span>
+                  </label>
+                  <div className="flex gap-2">
+                    {[0, 10, 50, 100].map((score) => (
+                      <button
+                        key={score}
+                        onClick={() =>
+                          setBountyForm({ ...bountyForm, amount: score })
+                        }
+                        className={`flex-1 rounded-lg border py-1.5 text-[10px] font-bold transition-all focus:border-orange-600 focus:bg-orange-500 focus:text-white ${
+                          bountyForm.amount === score
+                            ? "border-orange-600 bg-orange-500 text-white"
+                            : "border-slate-200 text-slate-600 hover:border-orange-500 hover:bg-orange-50 hover:text-orange-600"
+                        }`}
+                      >
+                        {score === 0 ? "无悬赏" : `${score} 积分`}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               </div>
+            </div>
+
+            {/* 底部按钮区 - shrink-0 */}
+            <div className="shrink-0 p-5 pt-3">
               <button
-                onClick={handleRequestSubmit}
+                onClick={handleRealBountySubmit}
                 disabled={isLoading}
-                className="mt-4 flex h-12 w-full items-center justify-center rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 text-sm font-black text-white shadow-xl shadow-orange-500/20 transition-all hover:scale-[1.02] hover:shadow-orange-500/40 disabled:scale-100 disabled:opacity-70"
+                className="flex h-10 w-full items-center justify-center rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 text-xs font-black text-white shadow-lg shadow-orange-500/20 transition-all hover:scale-[1.02] hover:shadow-orange-500/40 disabled:scale-100 disabled:opacity-70"
               >
                 {isLoading ? (
-                  <Loader2 className="h-5 w-5 animate-spin" />
+                  <Loader2 className="h-4 w-4 animate-spin" />
                 ) : (
                   "立即发布悬赏帖"
                 )}

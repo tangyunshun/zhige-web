@@ -14,6 +14,7 @@ import {
   Calendar,
   ChevronDown,
   ChevronRight,
+  ChevronLeft,
   Edit3,
   Ban,
   CheckCircle2,
@@ -49,9 +50,10 @@ interface UserItem {
   avatar?: string;
   createdAt: string;
   lastLoginAt?: string;
-  contentCount: number;
+  contentCount: number; // 帖子数量
   experience: number;
   points?: number; // 积分
+  postCount?: number; // 帖子数量
 }
 
 // 封禁原因
@@ -74,7 +76,8 @@ const MOCK_USERS: UserItem[] = [
       lastLoginAt: '2024-03-21 14:30',
       contentCount: 0,
       experience: 99999,
-      points: 0
+      points: 0,
+      postCount: 0
     },
     {
       id: '2',
@@ -88,7 +91,8 @@ const MOCK_USERS: UserItem[] = [
       lastLoginAt: '2024-03-20 09:15',
       contentCount: 12,
       experience: 3500,
-      points: 1280
+      points: 1280,
+      postCount: 15
     },
     {
       id: '3',
@@ -101,7 +105,8 @@ const MOCK_USERS: UserItem[] = [
       lastLoginAt: '2024-03-19 16:45',
       contentCount: 8,
       experience: 2100,
-      points: 850
+      points: 850,
+      postCount: 8
     },
     {
       id: '4',
@@ -114,7 +119,8 @@ const MOCK_USERS: UserItem[] = [
       lastLoginAt: '2024-03-10 11:20',
       contentCount: 2,
       experience: 150,
-      points: 200
+      points: 200,
+      postCount: 2
     },
     {
       id: '5',
@@ -126,7 +132,8 @@ const MOCK_USERS: UserItem[] = [
       lastLoginAt: '2024-03-21 10:00',
       contentCount: 0,
       experience: 50,
-      points: 50
+      points: 50,
+      postCount: 0
     }
   ];
 
@@ -144,6 +151,28 @@ export default function UserManagementPage() {
   const [banReason, setBanReason] = useState<BanReason>('spam');
   const [banDuration, setBanDuration] = useState<BanDuration>('3days');
   const [banRemark, setBanRemark] = useState('');
+  
+  // 新增用户状态
+  const [showAddUserModal, setShowAddUserModal] = useState(false);
+  const [newUser, setNewUser] = useState({
+    nickname: '',
+    email: '',
+    phone: '',
+    role: 'user' as UserRole,
+    password: ''
+  });
+  const [addUserLoading, setAddUserLoading] = useState(false);
+  
+  // 编辑用户状态
+  const [showEditUserModal, setShowEditUserModal] = useState(false);
+  const [editUser, setEditUser] = useState({
+    id: '',
+    nickname: '',
+    email: '',
+    phone: '',
+    role: 'user' as UserRole
+  });
+  const [editUserLoading, setEditUserLoading] = useState(false);
 
   // 加载数据
   useEffect(() => {
@@ -261,6 +290,149 @@ export default function UserManagementPage() {
       toast.success('批量封禁成功');
     } catch (error) {
       toast.error('操作失败');
+    }
+  };
+
+  // 打开新增用户弹窗
+  const openAddUserModal = () => {
+    setNewUser({
+      nickname: '',
+      email: '',
+      phone: '',
+      role: 'user' as UserRole,
+      password: ''
+    });
+    setShowAddUserModal(true);
+  };
+
+  // 新增用户
+  const handleAddUser = async () => {
+    if (!newUser.nickname || !newUser.email || !newUser.password) {
+      toast.error('请填写必要信息');
+      return;
+    }
+
+    setAddUserLoading(true);
+    try {
+      // 这里应该调用后端 API 创建用户
+      // 暂时模拟创建用户
+      const createdUser: UserItem = {
+        id: Date.now().toString(),
+        nickname: newUser.nickname,
+        email: newUser.email,
+        phone: newUser.phone,
+        role: newUser.role,
+        status: 'active',
+        avatar: `https://api.dicebear.com/9.x/avataaars/svg?seed=${newUser.nickname}`,
+        createdAt: new Date().toISOString().split('T')[0],
+        contentCount: 0,
+        experience: 0,
+        points: 0
+      };
+
+      setUsers([...users, createdUser]);
+      setShowAddUserModal(false);
+      toast.success('用户创建成功');
+    } catch (error) {
+      toast.error('创建用户失败');
+    } finally {
+      setAddUserLoading(false);
+    }
+  };
+
+  // 导出用户信息
+  const handleExportUsers = () => {
+    // 准备CSV数据
+    const headers = ['ID', '昵称', '邮箱', '手机号', '角色', '状态', '注册时间', '内容数', '经验值', '积分'];
+    const rows = filteredUsers.map(user => [
+      user.id,
+      user.nickname,
+      user.email,
+      user.phone || '',
+      roleConfig[user.role].label,
+      statusConfig[user.status].label,
+      user.createdAt,
+      user.contentCount,
+      user.experience,
+      user.points || 0
+    ]);
+
+    // 生成CSV内容
+    const csvContent = [
+      headers.join(','),
+      ...rows.map(row => row.join(','))
+    ].join('\n');
+
+    // 创建下载链接
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.setAttribute('href', url);
+    link.setAttribute('download', `用户信息_${new Date().toISOString().split('T')[0]}.csv`);
+    link.style.visibility = 'hidden';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+
+    toast.success('用户信息导出成功');
+  };
+
+  // 打开编辑用户弹窗
+  const openEditUserModal = (user: UserItem) => {
+    setEditUser({
+      id: user.id,
+      nickname: user.nickname,
+      email: user.email,
+      phone: user.phone || '',
+      role: user.role
+    });
+    setShowEditUserModal(true);
+  };
+
+  // 编辑用户
+  const handleEditUser = async () => {
+    if (!editUser.nickname || !editUser.email) {
+      toast.error('请填写必要信息');
+      return;
+    }
+
+    setEditUserLoading(true);
+    try {
+      // 这里应该调用后端 API 更新用户
+      // 暂时模拟更新用户
+      setUsers(users.map(u => 
+        u.id === editUser.id 
+          ? { 
+              ...u, 
+              nickname: editUser.nickname, 
+              email: editUser.email, 
+              phone: editUser.phone, 
+              role: editUser.role 
+            }
+          : u
+      ));
+      setShowEditUserModal(false);
+      toast.success('用户信息更新成功');
+    } catch (error) {
+      toast.error('更新用户失败');
+    } finally {
+      setEditUserLoading(false);
+    }
+  };
+
+  // 删除用户
+  const handleDeleteUser = async (userId: string, userName: string) => {
+    if (!confirm(`确定要删除用户 ${userName} 吗？此操作不可恢复。`)) {
+      return;
+    }
+
+    try {
+      // 这里应该调用后端 API 删除用户
+      // 暂时模拟删除用户
+      setUsers(users.filter(u => u.id !== userId));
+      toast.success('用户删除成功');
+    } catch (error) {
+      toast.error('删除用户失败');
     }
   };
 
@@ -399,13 +571,13 @@ export default function UserManagementPage() {
           )}
           
           {/* 导出按钮 */}
-          <button className="flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-bold text-slate-600 hover:bg-slate-50">
+          <button onClick={handleExportUsers} className="flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-bold text-slate-600 hover:bg-slate-50">
             <Download size={14} /> 导出
           </button>
           
           {/* 新建按钮 */}
-          <button className="flex h-9 items-center gap-1.5 rounded-lg bg-indigo-600 px-4 text-sm font-bold text-white hover:bg-indigo-700">
-            <Plus size={16} /> 添加用户
+          <button onClick={openAddUserModal} className="flex h-9 items-center gap-1.5 rounded-lg bg-indigo-600 px-4 text-sm font-bold text-white hover:bg-indigo-700">
+            <Plus size={16} /> 新增用户
           </button>
         </div>
       </div>
@@ -420,14 +592,15 @@ export default function UserManagementPage() {
             onChange={toggleSelectAll}
             className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
           />
-          <span className="w-48 text-xs font-bold text-slate-600">用户信息</span>
-          <span className="w-24 text-center text-xs font-bold text-slate-600">角色</span>
-          <span className="w-20 text-center text-xs font-bold text-slate-600">状态</span>
-          <span className="w-24 text-center text-xs font-bold text-slate-600">内容数</span>
-          <span className="w-24 text-center text-xs font-bold text-slate-600">经验值</span>
-          <span className="w-24 text-center text-xs font-bold text-slate-600">积分</span>
-          <span className="w-32 text-center text-xs font-bold text-slate-600">注册时间</span>
-          <span className="w-24 text-center text-xs font-bold text-slate-600">操作</span>
+          <span className="flex-1 min-w-0 text-xs font-bold text-slate-600">用户信息</span>
+          <span className="w-20 text-center text-xs font-bold text-slate-600">角色</span>
+          <span className="w-16 text-center text-xs font-bold text-slate-600">状态</span>
+          <span className="w-16 text-center text-xs font-bold text-slate-600">内容数</span>
+          <span className="w-16 text-center text-xs font-bold text-slate-600">经验值</span>
+          <span className="w-16 text-center text-xs font-bold text-slate-600">积分</span>
+          <span className="w-16 text-center text-xs font-bold text-slate-600">帖子数</span>
+          <span className="w-24 text-center text-xs font-bold text-slate-600">注册时间</span>
+          <span className="w-20 text-center text-xs font-bold text-slate-600">操作</span>
         </div>
 
         {/* 列表内容 */}
@@ -459,7 +632,7 @@ export default function UserManagementPage() {
                   />
                   
                   {/* 用户信息 */}
-                  <div className="flex w-48 items-center gap-3 min-w-0">
+                  <div className="flex flex-1 min-w-0 items-center gap-3">
                     <div className="relative">
                       <img 
                         src={user.avatar || `https://api.dicebear.com/9.x/avataaars/svg?seed=${user.id}`} 
@@ -477,7 +650,7 @@ export default function UserManagementPage() {
                   </div>
 
                   {/* 角色 */}
-                  <div className="w-24 text-center">
+                  <div className="w-20 text-center">
                     <span className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[10px] font-bold ${role.color}`}>
                       <RoleIcon size={10} />
                       {role.label}
@@ -485,42 +658,49 @@ export default function UserManagementPage() {
                   </div>
 
                   {/* 状态 */}
-                  <div className="w-20 text-center">
+                  <div className="w-16 text-center">
                     <span className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[10px] font-bold ${status.color}`}>
                       {status.label}
                     </span>
                   </div>
 
                   {/* 内容数 */}
-                  <div className="w-24 text-center">
+                  <div className="w-16 text-center">
                     <span className="text-xs text-slate-600">{user.contentCount} 篇</span>
                   </div>
 
                   {/* 经验值 */}
-                  <div className="w-24 text-center">
+                  <div className="w-16 text-center">
                     <span className="text-xs text-slate-600">{user.experience.toLocaleString()} XP</span>
                   </div>
 
                   {/* 积分 */}
-                  <div className="w-24 text-center">
+                  <div className="w-16 text-center">
                     <span className="text-xs text-slate-600">{user.points?.toLocaleString() || 0} 积分</span>
                   </div>
 
+                  {/* 帖子数 */}
+                  <div className="w-16 text-center">
+                    <span className="text-xs text-slate-600">{user.postCount || 0} 个</span>
+                  </div>
+
                   {/* 注册时间 */}
-                  <div className="w-32 text-center">
+                  <div className="w-24 text-center">
                     <span className="text-xs text-slate-500">{user.createdAt}</span>
                   </div>
 
                   {/* 操作 */}
-                  <div className="w-24 text-center">
-                    <div className="flex items-center justify-center gap-2">
+                  <div className="w-20 text-center">
+                    <div className="flex items-center justify-center gap-1">
                       <button 
                         className="flex items-center gap-1 rounded p-1.5 text-xs text-slate-600 hover:bg-indigo-50 hover:text-indigo-600"
                         title="编辑"
-                        onClick={(e) => e.stopPropagation()}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          openEditUserModal(user);
+                        }}
                       >
                         <Edit3 size={14} />
-                        <span>编辑</span>
                       </button>
                       <button 
                         onClick={(e) => {
@@ -535,7 +715,16 @@ export default function UserManagementPage() {
                         title={user.status === 'banned' ? '解封' : '封禁'}
                       >
                         {user.status === 'banned' ? <CheckCircle2 size={14} /> : <Ban size={14} />}
-                        <span>{user.status === 'banned' ? '解封' : '封禁'}</span>
+                      </button>
+                      <button 
+                        className="flex items-center gap-1 rounded p-1.5 text-xs text-rose-600 hover:bg-rose-50"
+                        title="删除"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleDeleteUser(user.id, user.nickname);
+                        }}
+                      >
+                        <Trash2 size={14} />
                       </button>
                     </div>
                   </div>
@@ -548,17 +737,36 @@ export default function UserManagementPage() {
 
       {/* 分页 */}
       {filteredUsers.length > 0 && (
-        <div className="flex items-center justify-between mt-4">
-          <p className="text-xs text-slate-500">
-            共 {filteredUsers.length} 位用户
-          </p>
-          <div className="flex items-center gap-2">
-            <button className="h-8 rounded-lg border border-slate-200 px-3 text-xs font-bold text-slate-600 hover:bg-slate-50 disabled:opacity-50" disabled>
-              上一页
+        <div className="mt-6 flex items-center justify-center gap-3 pb-4">
+          <div className="text-xs text-slate-500">
+            共 {filteredUsers.length} 条
+          </div>
+          <select 
+            className="px-2 py-1 bg-white border border-slate-200 rounded-md outline-none focus:border-indigo-500 text-xs font-medium"
+          >
+            <option value={10}>10条/页</option>
+            <option value={20}>20条/页</option>
+            <option value={50}>50条/页</option>
+          </select>
+          <div className="flex items-center gap-1">
+            <button className="w-7 h-7 flex items-center justify-center rounded-md bg-white border border-slate-200 text-slate-500 hover:text-indigo-600 hover:border-indigo-300 disabled:opacity-50 transition-all text-xs" disabled>
+              &lt;
             </button>
-            <span className="text-xs text-slate-600">第 1 页</span>
-            <button className="h-8 rounded-lg border border-slate-200 px-3 text-xs font-bold text-slate-600 hover:bg-slate-50 disabled:opacity-50" disabled>
-              下一页
+            <button className="w-7 h-7 flex items-center justify-center rounded-md bg-indigo-500 text-white font-medium text-xs">
+              1
+            </button>
+            <button className="w-7 h-7 flex items-center justify-center rounded-md bg-white border border-slate-200 text-slate-500 hover:text-indigo-600 hover:border-indigo-300 transition-all text-xs">
+              2
+            </button>
+            <button className="w-7 h-7 flex items-center justify-center rounded-md bg-white border border-slate-200 text-slate-500 hover:text-indigo-600 hover:border-indigo-300 transition-all text-xs">
+              3
+            </button>
+            <span className="text-xs text-slate-400">...</span>
+            <button className="w-7 h-7 flex items-center justify-center rounded-md bg-white border border-slate-200 text-slate-500 hover:text-indigo-600 hover:border-indigo-300 transition-all text-xs">
+              5
+            </button>
+            <button className="w-7 h-7 flex items-center justify-center rounded-md bg-white border border-slate-200 text-slate-500 hover:text-indigo-600 hover:border-indigo-300 transition-all text-xs">
+              &gt;
             </button>
           </div>
         </div>
@@ -621,7 +829,7 @@ export default function UserManagementPage() {
               {/* 资产摘要 */}
               <div className="mb-6">
                 <h4 className="mb-4 text-sm font-bold text-slate-700">资产摘要</h4>
-                <div className="grid grid-cols-3 gap-3">
+                <div className="grid grid-cols-2 gap-3">
                   <div className="rounded-lg border border-slate-100 bg-slate-50 p-3 text-center">
                     <div className="flex items-center justify-center gap-1 mb-1">
                       <Award size={14} className="text-amber-500" />
@@ -638,10 +846,40 @@ export default function UserManagementPage() {
                   </div>
                   <div className="rounded-lg border border-slate-100 bg-slate-50 p-3 text-center">
                     <div className="flex items-center justify-center gap-1 mb-1">
-                      <DollarSign size={14} className="text-green-500" />
+                      <Award size={14} className="text-red-500" />
                       <p className="text-xs font-bold text-slate-700">积分</p>
                     </div>
-                    <p className="text-lg font-black text-slate-800">{selectedUser.balance || 0}</p>
+                    <p className="text-lg font-black text-slate-800">{selectedUser.points || 0}</p>
+                  </div>
+                  <div className="rounded-lg border border-slate-100 bg-slate-50 p-3 text-center">
+                    <div className="flex items-center justify-center gap-1 mb-1">
+                      <Award size={14} className="text-purple-500" />
+                      <p className="text-xs font-bold text-slate-700">帖子数</p>
+                    </div>
+                    <p className="text-lg font-black text-slate-800">{selectedUser.postCount || 0}</p>
+                  </div>
+                </div>
+              </div>
+              
+              {/* 更多信息 */}
+              <div className="mb-6">
+                <h4 className="mb-4 text-sm font-bold text-slate-700">更多信息</h4>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <p className="text-xs text-slate-500 mb-1">用户ID</p>
+                    <p className="text-sm text-slate-800 font-mono">{selectedUser.id}</p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-slate-500 mb-1">账号状态</p>
+                    <p className="text-sm text-slate-800">{statusConfig[selectedUser.status].label}</p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-slate-500 mb-1">用户角色</p>
+                    <p className="text-sm text-slate-800">{roleConfig[selectedUser.role].label}</p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-slate-500 mb-1">最后活跃</p>
+                    <p className="text-sm text-slate-800">{selectedUser.lastLoginAt || '未知'}</p>
                   </div>
                 </div>
               </div>
@@ -783,6 +1021,190 @@ export default function UserManagementPage() {
                 className="flex-1 rounded-lg bg-rose-600 py-2 text-sm font-medium text-white hover:bg-rose-700"
               >
                 确认封禁
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 新增用户弹窗 */}
+      {showAddUserModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center">
+          {/* 遮罩层 */}
+          <div 
+            className="absolute inset-0 bg-black/30"
+            onClick={() => setShowAddUserModal(false)}
+          />
+          
+          {/* 弹窗 */}
+          <div className="relative rounded-xl border border-slate-200 bg-white shadow-lg p-5 max-w-md w-full mx-4">
+            <h3 className="text-lg font-bold text-slate-800 mb-4">新增用户</h3>
+            
+            <div className="space-y-4">
+              {/* 昵称 */}
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-2">昵称</label>
+                <input 
+                  type="text"
+                  value={newUser.nickname}
+                  onChange={(e) => setNewUser({ ...newUser, nickname: e.target.value })}
+                  placeholder="请输入昵称"
+                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                />
+              </div>
+              
+              {/* 邮箱 */}
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-2">邮箱</label>
+                <input 
+                  type="email"
+                  value={newUser.email}
+                  onChange={(e) => setNewUser({ ...newUser, email: e.target.value })}
+                  placeholder="请输入邮箱"
+                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                />
+              </div>
+              
+              {/* 手机号 */}
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-2">手机号</label>
+                <input 
+                  type="tel"
+                  value={newUser.phone}
+                  onChange={(e) => setNewUser({ ...newUser, phone: e.target.value })}
+                  placeholder="请输入手机号"
+                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                />
+              </div>
+              
+              {/* 角色 */}
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-2">角色</label>
+                <select 
+                  value={newUser.role}
+                  onChange={(e) => setNewUser({ ...newUser, role: e.target.value as UserRole })}
+                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                >
+                  <option value="user">普通用户</option>
+                  <option value="creator">创作者</option>
+                  <option value="admin">管理员</option>
+                  <option value="super_admin">超级管理员</option>
+                </select>
+              </div>
+              
+              {/* 密码 */}
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-2">密码</label>
+                <input 
+                  type="password"
+                  value={newUser.password}
+                  onChange={(e) => setNewUser({ ...newUser, password: e.target.value })}
+                  placeholder="请输入密码"
+                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                />
+              </div>
+            </div>
+            
+            {/* 按钮 */}
+            <div className="flex gap-3 mt-5">
+              <button 
+                onClick={() => setShowAddUserModal(false)}
+                className="flex-1 rounded-lg border border-slate-200 bg-white py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              >
+                取消
+              </button>
+              <button 
+                onClick={handleAddUser}
+                disabled={addUserLoading}
+                className="flex-1 rounded-lg bg-indigo-600 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:bg-slate-300"
+              >
+                {addUserLoading ? '创建中...' : '确认创建'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 编辑用户弹窗 */}
+      {showEditUserModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center">
+          {/* 遮罩层 */}
+          <div 
+            className="absolute inset-0 bg-black/30"
+            onClick={() => setShowEditUserModal(false)}
+          />
+          
+          {/* 弹窗 */}
+          <div className="relative rounded-xl border border-slate-200 bg-white shadow-lg p-5 max-w-md w-full mx-4">
+            <h3 className="text-lg font-bold text-slate-800 mb-4">编辑用户</h3>
+            
+            <div className="space-y-4">
+              {/* 昵称 */}
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-2">昵称</label>
+                <input 
+                  type="text"
+                  value={editUser.nickname}
+                  onChange={(e) => setEditUser({ ...editUser, nickname: e.target.value })}
+                  placeholder="请输入昵称"
+                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                />
+              </div>
+              
+              {/* 邮箱 */}
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-2">邮箱</label>
+                <input 
+                  type="email"
+                  value={editUser.email}
+                  onChange={(e) => setEditUser({ ...editUser, email: e.target.value })}
+                  placeholder="请输入邮箱"
+                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                />
+              </div>
+              
+              {/* 手机号 */}
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-2">手机号</label>
+                <input 
+                  type="tel"
+                  value={editUser.phone}
+                  onChange={(e) => setEditUser({ ...editUser, phone: e.target.value })}
+                  placeholder="请输入手机号"
+                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                />
+              </div>
+              
+              {/* 角色 */}
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-2">角色</label>
+                <select 
+                  value={editUser.role}
+                  onChange={(e) => setEditUser({ ...editUser, role: e.target.value as UserRole })}
+                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                >
+                  <option value="user">普通用户</option>
+                  <option value="creator">创作者</option>
+                  <option value="admin">管理员</option>
+                  <option value="super_admin">超级管理员</option>
+                </select>
+              </div>
+            </div>
+            
+            {/* 按钮 */}
+            <div className="flex gap-3 mt-5">
+              <button 
+                onClick={() => setShowEditUserModal(false)}
+                className="flex-1 rounded-lg border border-slate-200 bg-white py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              >
+                取消
+              </button>
+              <button 
+                onClick={handleEditUser}
+                disabled={editUserLoading}
+                className="flex-1 rounded-lg bg-indigo-600 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:bg-slate-300"
+              >
+                {editUserLoading ? '更新中...' : '确认更新'}
               </button>
             </div>
           </div>
