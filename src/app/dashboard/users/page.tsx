@@ -184,7 +184,7 @@ export default function UserManagementPage() {
     try {
       const res = await getUsers();
       if (res.success && res.data) {
-        setUsers(res.data);
+        setUsers(res.data.map((user: any) => ({ ...user, phone: user.phone || undefined })));
       } else {
         toast.error("加载用户数据失败");
       }

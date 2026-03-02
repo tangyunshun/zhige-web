@@ -1,6 +1,6 @@
 "use server";
 
-import { db } from "@/lib/db";
+import { prisma } from "@/lib/prisma";
 import { cookies } from "next/headers";
 import { randomUUID } from "crypto";
 
@@ -14,7 +14,7 @@ export async function getLoginDevices() {
       return { success: false, message: "用户未登录" };
     }
 
-    const devices = await db.loginDevice.findMany({
+    const devices = await prisma.loginDevice.findMany({
       where: { userId },
       orderBy: { lastActive: "desc" },
       take: 10,
@@ -51,7 +51,7 @@ export async function kickDevice(deviceId: string) {
       return { success: false, message: "用户未登录" };
     }
 
-    await db.loginDevice.delete({
+    await prisma.loginDevice.delete({
       where: { id: deviceId },
     });
 
@@ -72,7 +72,7 @@ export async function getLoginLogs() {
       return { success: false, message: "用户未登录" };
     }
 
-    const logs = await db.loginLog.findMany({
+    const logs = await prisma.loginLog.findMany({
       where: { userId },
       orderBy: { createdAt: "desc" },
       take: 20,
@@ -113,7 +113,7 @@ export async function recordLogin(params: {
     const { userId, ip, device, browser, os, location, status = "success", message } = params;
 
     // 记录登录日志
-    await db.loginLog.create({
+    await prisma.loginLog.create({
       data: {
         userId,
         ip,
@@ -130,7 +130,7 @@ export async function recordLogin(params: {
     if (status === "success") {
       const deviceId = `${browser}-${os}-${ip}`.replace(/\s+/g, "-").toLowerCase();
       
-      await db.loginDevice.upsert({
+      await prisma.loginDevice.upsert({
         where: {
           userId_deviceId: {
             userId,
@@ -175,15 +175,15 @@ export async function checkAccountDeletion() {
 
     // 并行查询所有数据
     const [user, posts, resources, purchases, favorites, downloadRecords] = await Promise.all([
-      db.user.findUnique({
+      prisma.user.findUnique({
         where: { id: userId },
         include: { userProfile: true },
       }),
-      db.post.count({ where: { userId } }),
-      db.resource.count({ where: { userId } }),
-      db.purchase.count({ where: { userId } }),
-      db.favorite.count({ where: { userId } }),
-      db.downloadRecord.count({ where: { userId } }),
+      prisma.post.count({ where: { userId } }),
+      prisma.resource.count({ where: { userId } }),
+      prisma.purchase.count({ where: { userId } }),
+      prisma.favorite.count({ where: { userId } }),
+      prisma.downloadRecord.count({ where: { userId } }),
     ]);
 
     if (!user) {
@@ -236,7 +236,7 @@ export async function toggle2FA(enable: boolean) {
     }
 
     // 更新用户资料中的双重验证状态
-    await db.userProfile.update({
+    await prisma.userProfile.update({
       where: { userId },
       data: { 
         twoFAEnabled: enable,
@@ -266,7 +266,7 @@ export async function getSecurityScore() {
       return { success: false, message: "用户未登录" };
     }
 
-    const user = await db.user.findUnique({
+    const user = await prisma.user.findUnique({
       where: { id: userId },
       include: { userProfile: true },
     });
@@ -296,7 +296,7 @@ export async function getSecurityScore() {
     );
 
     // 检查登录设备数量（正常情况下1-3个设备）
-    const devices = await db.loginDevice.count({
+    const devices = await prisma.loginDevice.count({
       where: { userId, isActive: true },
     });
     const hasNormalDevices = devices <= 3;

@@ -1,9 +1,17 @@
 "use client";
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 
 const AgreementPage: React.FC = () => {
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-slate-50 flex items-center justify-center"><div className="text-center"><div className="w-8 h-8 border-4 border-indigo-200 border-t-indigo-600 rounded-full animate-spin mx-auto mb-4"></div><p className="text-slate-600">加载中...</p></div></div>}>
+      <AgreementContent />
+    </Suspense>
+  );
+};
+
+const AgreementContent: React.FC = () => {
   const searchParams = useSearchParams();
   const initialType = searchParams.get('type') as 'terms' | 'privacy' || 'terms';
   const [activeTab, setActiveTab] = useState<'terms' | 'privacy'>(initialType);

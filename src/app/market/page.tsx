@@ -27,6 +27,8 @@ import {
   Share2,
   Clock,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Grid3X3,
   List,
   Flame,
@@ -158,6 +160,7 @@ export default function MarketPage() {
   // 状态管理
   const [user, setUser] = useState<UserType | null>(null);
   const [resources, setResources] = useState<Resource[]>([]);
+  const [allResources, setAllResources] = useState<Resource[]>([]); // 存储所有资源，用于判断系统是否有资源
   const [loading, setLoading] = useState(true);
   const [searchKeyword, setSearchKeyword] = useState("");
   const [activeCategory, setActiveCategory] = useState("all");
@@ -176,12 +179,12 @@ export default function MarketPage() {
         const res = await getUserProfile();
         if (res.success && res.data) {
           setUser({
-            id: res.data.id,
-            username: res.data.username,
-            nickname: res.data.nickname,
-            avatar: res.data.avatar,
-            role: res.data.role,
-            avatarColor: res.data.avatarColor,
+            id: res.data.id || "",
+            username: "",
+            nickname: res.data.nickname || "",
+            avatar: res.data.avatar || "",
+            role: "user",
+            avatarColor: "",
           });
         }
       } catch (e) {}
@@ -192,7 +195,7 @@ export default function MarketPage() {
 
   // 当视图模式改变时更新每页数量
   useEffect(() => {
-    setPageSize(viewMode === "grid" ? 24 : 10);
+    setPageSize(viewMode === "grid" ? 16 : 10);
     setCurrentPage(1); // 切换视图模式时重置到第一页
   }, [viewMode]);
 
@@ -211,6 +214,14 @@ export default function MarketPage() {
           activeCategory === "all" ? undefined : activeCategory,
         );
         if (res.success && res.data) {
+          // 存储所有原始资源，用于判断系统是否有资源
+          setAllResources(
+            res.data.map((resource: any) => ({
+              ...resource,
+              createdAt: resource.createdAt?.toISOString() || "",
+            })),
+          );
+
           let sortedData = [...res.data];
 
           // 分类过滤
@@ -239,7 +250,12 @@ export default function MarketPage() {
           if (activeSort === "downloads")
             sortedData.sort((a, b) => b.downloads - a.downloads);
 
-          setResources(sortedData);
+          setResources(
+            sortedData.map((resource: any) => ({
+              ...resource,
+              createdAt: resource.createdAt?.toISOString() || "",
+            })),
+          );
         } else {
           toast.error(res.message || "加载资源失败");
         }
@@ -460,7 +476,9 @@ export default function MarketPage() {
               </div>
               <h3 className="text-lg font-black text-slate-700">知识荒原</h3>
               <p className="mt-2 text-sm text-slate-400">
-                没有找到匹配的资源，换个关键词，或者去悬赏大厅发布求助吧
+                {allResources.length === 0
+                  ? "没有找到匹配的资源，快去发布资源，或者去悬赏大厅发布求助吧！"
+                  : "没有找到匹配的资源，换个关键词，或者去悬赏大厅发布求助吧！"}
               </p>
             </div>
           ) : viewMode === "grid" ? (
@@ -562,7 +580,15 @@ export default function MarketPage() {
                             <Download size={14} /> {resource.downloads || 0}
                           </span>
                         </div>
-                        <div className="truncate rounded border border-slate-100 bg-white px-2 py-0.5 text-[10px] font-medium text-slate-500">
+                        <div className="flex items-center gap-2 truncate rounded border border-slate-100 bg-white px-2 py-0.5 text-[10px] font-medium text-slate-500">
+                          <img
+                            src={
+                              resource.user?.userProfile?.avatar ||
+                              `https://api.dicebear.com/9.x/avataaars/svg?seed=${resource.user?.id || resource.authorName || "unknown"}`
+                            }
+                            alt={resource.authorName}
+                            className="h-5 w-5 rounded-full object-cover"
+                          />
                           {resource.authorName}
                         </div>
                       </div>
@@ -571,13 +597,15 @@ export default function MarketPage() {
                         <div className="flex flex-col items-start">
                           {Number(resource.price) === 0 ? (
                             <span className="rounded-lg border border-emerald-200/50 bg-emerald-100/80 px-2.5 py-1 text-[11px] font-black text-emerald-700">
-                              免费 / 积分兑换
+                              免费
                             </span>
                           ) : (
-                            <div className="flex items-baseline gap-0.5 rounded-lg border border-rose-100/50 bg-rose-50 px-2.5 py-1 text-rose-600">
-                              <span className="text-[10px] font-bold">¥</span>
+                            <div className="flex items-baseline gap-0.5 rounded-lg border border-amber-100/50 bg-amber-50 px-2.5 py-1 text-amber-600">
                               <span className="text-sm font-black">
-                                {Number(resource.price).toFixed(2)}
+                                {Number(resource.price)}
+                              </span>
+                              <span className="text-[10px] font-bold">
+                                积分
                               </span>
                             </div>
                           )}
@@ -666,7 +694,15 @@ export default function MarketPage() {
                       </p>
                       <div className="flex flex-wrap items-center gap-4 text-xs font-medium text-slate-400">
                         <span className="flex items-center gap-1.5 rounded-md bg-slate-50 px-2 py-0.5 text-slate-600">
-                          <User size={12} /> {resource.authorName}
+                          <img
+                            src={
+                              resource.user?.userProfile?.avatar ||
+                              `https://api.dicebear.com/9.x/avataaars/svg?seed=${resource.user?.id || resource.authorName || "unknown"}`
+                            }
+                            alt={resource.authorName}
+                            className="h-4 w-4 rounded-full object-cover"
+                          />
+                          {resource.authorName}
                         </span>
                         <span>{resource.fileSize}</span>
                         <span className="flex items-center gap-1">
@@ -684,14 +720,14 @@ export default function MarketPage() {
                     <div className="flex shrink-0 items-center justify-between gap-3 border-slate-100 sm:flex-col sm:items-end sm:border-l sm:pl-4">
                       {Number(resource.price) === 0 ? (
                         <span className="rounded-lg border border-emerald-200/50 bg-emerald-100/80 px-3 py-1.5 text-xs font-black text-emerald-700">
-                          积分免费
+                          免费
                         </span>
                       ) : (
-                        <div className="flex items-baseline gap-0.5 text-rose-600">
-                          <span className="text-xs font-bold">¥</span>
+                        <div className="flex items-baseline gap-0.5 text-amber-600">
                           <span className="text-xl font-black">
-                            {Number(resource.price).toFixed(2)}
+                            {Number(resource.price)}
                           </span>
+                          <span className="text-xs font-bold">积分</span>
                         </div>
                       )}
                       <button className="flex h-9 items-center gap-1.5 rounded-full bg-indigo-50 px-4 text-xs font-bold text-indigo-600 shadow-sm transition-colors group-hover:bg-indigo-600 group-hover:text-white">
@@ -705,7 +741,7 @@ export default function MarketPage() {
           )}
 
           {/* 分页器 */}
-          {totalPages > 1 && (
+          {resources.length > 0 && (
             <div className="mt-12 flex items-center justify-center">
               <nav className="flex items-center gap-2">
                 <button

@@ -21,13 +21,19 @@ import {
 } from "lucide-react";
 
 // 用户角色类型
-type UserRole = "user" | "creator" | "admin" | "super_admin" | "moderator";
+type UserRole =
+  | "user"
+  | "creator"
+  | "admin"
+  | "super_admin"
+  | "moderator"
+  | "all";
 
 interface MenuItem {
   label: string;
   icon: any;
   href: string;
-  roles: UserRole[] | ["all"];
+  roles: UserRole[];
   description?: string;
 }
 
@@ -164,6 +170,7 @@ export default function Sidebar() {
       admin: "管理员",
       super_admin: "超级管理员",
       moderator: "审核员",
+      all: "所有用户",
     };
     return labels[role] || "用户";
   };

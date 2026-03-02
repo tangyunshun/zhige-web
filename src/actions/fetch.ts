@@ -15,7 +15,7 @@ export async function getHomeData() {
     });
 
     // 获取最新帖子 (不带关联，直接使用 authorName)
-    let latestPosts = [];
+    let latestPosts: any[] = [];
     try {
       const rawPosts = await prisma.post.findMany({
         orderBy: { createdAt: "desc" },
@@ -70,11 +70,8 @@ export async function getHomeData() {
     const flashSaleItems = flashSaleResources.map((f) => ({
       id: f.id,
       title: f.title,
-      oldPrice: `¥${Number(f.price)}`,
-      price:
-        f.currencyType === "points"
-          ? `${Number(f.price)}积分`
-          : `¥${Number(f.price)}`,
+      oldPrice: `${Number(f.price)} 积分`,
+      price: `${Number(f.price)} 积分`,
       reads: `${Math.floor(f.views / 1000)}k`,
       tag: f.tags?.split(",").find((tag) => tag.includes("首发")) || "首发",
       type: f.fileType,

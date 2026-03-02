@@ -327,7 +327,7 @@ export default function SettingsPage() {
         const userData = res.data;
 
         if (userData.avatar) setAvatarUrl(userData.avatar);
-        setProfile((prev) => ({ ...prev, ...userData }));
+        setProfile((prev: any) => ({ ...prev, ...userData }));
 
         if (userData.tags) {
           setTags(
@@ -382,12 +382,12 @@ export default function SettingsPage() {
     e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
   ) => {
     const { name, value } = e.target;
-    setProfile((prev) => ({ ...prev, [name]: value }));
+    setProfile((prev: any) => ({ ...prev, [name]: value }));
   };
 
   const handleSelectChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
     const { name, value } = e.target;
-    setProfile((prev) => ({
+    setProfile((prev: any) => ({
       ...prev,
       [name]: name === "gender" ? parseInt(value) : value,
     }));
@@ -719,7 +719,7 @@ export default function SettingsPage() {
   const [userRole, setUserRole] = useState("USER");
   const [levelInfo, setLevelInfo] = useState({
     cur: LEVEL_RULES[0],
-    next: LEVEL_RULES[1],
+    next: LEVEL_RULES[1] as any,
     needXP: LEVEL_RULES[1].xp,
   });
 
@@ -1250,7 +1250,7 @@ export default function SettingsPage() {
                 {profile.nickname || "未设置昵称"}
               </h3>
               <p className="mt-1 text-xs text-slate-400">
-                {roleMap[user?.role] || "普通用户"}
+                {roleMap[user?.role as keyof typeof roleMap] || "普通用户"}
               </p>
             </div>
 
@@ -1449,7 +1449,7 @@ export default function SettingsPage() {
           <form
             key={refreshKey}
             action={handleSubmit}
-            className="overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm h-full flex flex-col"
+            className="flex h-full flex-col overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm"
           >
             {/* 基本信息 */}
             <div className="border-b border-slate-100 p-4">
@@ -1595,7 +1595,7 @@ export default function SettingsPage() {
             </div>
 
             {/* 社交账号 */}
-            <div className="p-4 flex-1">
+            <div className="flex-1 p-4">
               <h3 className="mb-3 flex items-center gap-2 text-sm font-bold text-slate-800">
                 <Link2 size={16} className="text-indigo-500" />
                 社交账号绑定

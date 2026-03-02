@@ -42,7 +42,7 @@ export default function DashboardLayout({
       setUser({
         avatar: res.data.avatar || "",
         name: res.data.nickname || "",
-        role: res.data.role || "user", // 使用从数据库获取的角色
+        role: (res.data as any).role || "user", // 使用从数据库获取的角色
       });
     }
   };

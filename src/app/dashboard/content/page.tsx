@@ -22,7 +22,7 @@ import {
   Loader2,
 } from "lucide-react";
 import { toast } from "sonner";
-import { getContents } from "@/actions/profile";
+import { getContents, deleteContent } from "@/actions/profile";
 
 // 内容类型
 type ContentType = "post" | "resource";
@@ -212,17 +212,17 @@ export default function ContentPage() {
     } else {
       if (currentPage <= 3) {
         for (let i = 1; i <= 4; i++) pages.push(i);
-        pages.push('...');
+        pages.push("...");
         pages.push(totalPages);
       } else if (currentPage >= totalPages - 2) {
         pages.push(1);
-        pages.push('...');
+        pages.push("...");
         for (let i = totalPages - 3; i <= totalPages; i++) pages.push(i);
       } else {
         pages.push(1);
-        pages.push('...');
+        pages.push("...");
         for (let i = currentPage - 1; i <= currentPage + 1; i++) pages.push(i);
-        pages.push('...');
+        pages.push("...");
         pages.push(totalPages);
       }
     }
@@ -274,17 +274,34 @@ export default function ContentPage() {
     try {
       if (deleteModal.isBatch) {
         // 批量删除
-        setContents(contents.filter((c) => !selectedItems.includes(c.id)));
-        setSelectedItems([]);
-        toast.success("批量删除成功");
+        let allSuccess = true;
+        for (const id of selectedItems) {
+          const result = await deleteContent(id);
+          if (!result.success) {
+            allSuccess = false;
+            console.error("删除失败:", result.message);
+          }
+        }
+        if (allSuccess) {
+          setContents(contents.filter((c) => !selectedItems.includes(c.id)));
+          setSelectedItems([]);
+          toast.success("批量删除成功");
+        } else {
+          toast.error("部分内容删除失败");
+        }
       } else if (deleteModal.id) {
         // 单个删除
-        // await deleteContent(deleteModal.id);
-        setContents(contents.filter((c) => c.id !== deleteModal.id));
-        toast.success("删除成功");
+        const result = await deleteContent(deleteModal.id);
+        if (result.success) {
+          setContents(contents.filter((c) => c.id !== deleteModal.id));
+          toast.success("删除成功");
+        } else {
+          toast.error(`删除失败: ${result.message}`);
+        }
       }
       closeDeleteModal();
     } catch (error) {
+      console.error("删除操作异常:", error);
       toast.error("删除失败");
     }
   };
@@ -337,25 +354,27 @@ export default function ContentPage() {
       </div>
 
       {/* 统计卡片 */}
-      <div className="grid grid-cols-4 gap-3">
-        <div className="rounded-xl border border-slate-100 bg-white p-3 text-center shadow-sm">
-          <p className="text-lg font-black text-slate-800">{contents.length}</p>
+      <div className="grid grid-cols-4 gap-2 sm:gap-3">
+        <div className="rounded-xl border border-slate-100 bg-white p-2 text-center shadow-sm sm:p-3">
+          <p className="text-base font-black text-slate-800 sm:text-lg">
+            {contents.length}
+          </p>
           <p className="text-[10px] text-slate-500">全部内容</p>
         </div>
-        <div className="rounded-xl border border-slate-100 bg-white p-3 text-center shadow-sm">
-          <p className="text-lg font-black text-emerald-600">
+        <div className="rounded-xl border border-slate-100 bg-white p-2 text-center shadow-sm sm:p-3">
+          <p className="text-base font-black text-emerald-600 sm:text-lg">
             {contents.filter((c) => c.status === "published").length}
           </p>
           <p className="text-[10px] text-slate-500">已发布</p>
         </div>
-        <div className="rounded-xl border border-slate-100 bg-white p-3 text-center shadow-sm">
-          <p className="text-lg font-black text-amber-600">
+        <div className="rounded-xl border border-slate-100 bg-white p-2 text-center shadow-sm sm:p-3">
+          <p className="text-base font-black text-amber-600 sm:text-lg">
             {contents.filter((c) => c.status === "pending").length}
           </p>
           <p className="text-[10px] text-slate-500">审核中</p>
         </div>
-        <div className="rounded-xl border border-slate-100 bg-white p-3 text-center shadow-sm">
-          <p className="text-lg font-black text-blue-600">
+        <div className="rounded-xl border border-slate-100 bg-white p-2 text-center shadow-sm sm:p-3">
+          <p className="text-base font-black text-blue-600 sm:text-lg">
             {contents.filter((c) => c.type === "post").length}
           </p>
           <p className="text-[10px] text-slate-500">文章</p>
@@ -363,10 +382,10 @@ export default function ContentPage() {
       </div>
 
       {/* 工具栏 */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-2">
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-wrap items-center gap-2">
           {/* 搜索 */}
-          <div className="relative">
+          <div className="relative w-full sm:w-auto">
             <Search
               className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
               size={14}
@@ -376,7 +395,7 @@ export default function ContentPage() {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="搜索内容..."
-              className="h-9 w-48 rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-sm outline-none focus:border-indigo-500"
+              className="h-9 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-sm outline-none focus:border-indigo-500 sm:w-48"
             />
           </div>
 
@@ -429,7 +448,7 @@ export default function ContentPage() {
       {/* 内容列表 */}
       <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
         {/* 表头 */}
-        <div className="flex items-center gap-3 border-b border-slate-100 bg-slate-50/50 px-4 py-3">
+        <div className="flex items-center border-b border-slate-100 bg-slate-50/50 px-3 py-3 sm:px-4">
           <input
             type="checkbox"
             checked={
@@ -437,21 +456,21 @@ export default function ContentPage() {
               filteredContents.length > 0
             }
             onChange={toggleSelectAll}
-            className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+            className="h-4 w-4 shrink-0 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 mr-3"
           />
-          <span className="flex-1 text-xs font-bold text-slate-600">
+          <span className="text-xs font-bold text-slate-600 flex-1 min-w-0 mr-4">
             内容信息
           </span>
-          <span className="w-20 text-center text-xs font-bold text-slate-600">
+          <span className="w-16 sm:w-20 text-center text-xs font-bold text-slate-600 shrink-0 mr-4">
             状态
           </span>
-          <span className="w-32 text-center text-xs font-bold text-slate-600">
+          <span className="hidden sm:block w-20 lg:w-24 text-center text-xs font-bold text-slate-600 shrink-0 mr-4">
             数据
           </span>
-          <span className="w-24 text-center text-xs font-bold text-slate-600">
+          <span className="hidden md:block w-24 lg:w-28 text-center text-xs font-bold text-slate-600 shrink-0 mr-4">
             更新时间
           </span>
-          <span className="w-20 text-center text-xs font-bold text-slate-600">
+          <span className="w-12 text-center text-xs font-bold text-slate-600 shrink-0">
             操作
           </span>
         </div>
@@ -473,41 +492,42 @@ export default function ContentPage() {
               return (
                 <div
                   key={item.id}
-                  className="group flex items-center gap-3 px-4 py-3 hover:bg-slate-50/50"
+                  className="group flex items-center px-3 py-3 hover:bg-slate-50/50 sm:px-4"
                 >
                   <input
                     type="checkbox"
                     checked={selectedItems.includes(item.id)}
                     onChange={() => toggleSelect(item.id)}
-                    className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                    className="h-4 w-4 shrink-0 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 mr-3"
                   />
 
-                  {/* 内容信息 */}
-                  <div className="flex min-w-0 flex-1 items-center gap-3">
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-slate-100">
-                      <FileText size={18} className="text-slate-400" />
+                  {/* 内容信息 - 固定最大宽度 */}
+                  <div className="flex items-center gap-2 flex-1 min-w-0 max-w-[280px] sm:max-w-[360px] md:max-w-[420px] lg:max-w-[480px] mr-4">
+                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-100">
+                      <FileText size={16} className="text-slate-400" />
                     </div>
                     <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2">
-                        <h3 className="truncate text-sm font-bold text-slate-800 group-hover:text-indigo-600">
+                      <div className="flex items-center gap-1.5">
+                        <h3
+                          className="truncate text-sm font-bold text-slate-800 group-hover:text-indigo-600"
+                          title={item.title}
+                        >
                           {item.title}
                         </h3>
-                        <span
-                          className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-bold ${type.color}`}
-                        >
-                          {type.label}
-                        </span>
                       </div>
-                      <p className="mt-0.5 truncate text-xs text-slate-500">
+                      <p
+                        className="mt-0.5 truncate text-xs text-slate-500"
+                        title={item.summary}
+                      >
                         {item.summary}
                       </p>
                     </div>
                   </div>
 
                   {/* 状态 */}
-                  <div className="w-20 text-center">
+                  <div className="w-16 sm:w-20 shrink-0 text-center mr-4">
                     <span
-                      className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[10px] font-bold ${status.color}`}
+                      className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[10px] font-bold whitespace-nowrap ${status.color}`}
                     >
                       <StatusIcon size={10} />
                       {status.label}
@@ -515,7 +535,7 @@ export default function ContentPage() {
                   </div>
 
                   {/* 数据 */}
-                  <div className="w-32 text-center">
+                  <div className="hidden sm:block w-20 lg:w-24 shrink-0 text-center mr-4">
                     {item.status === "published" ? (
                       <div className="flex items-center justify-center gap-3 text-xs text-slate-500">
                         <span
@@ -537,24 +557,24 @@ export default function ContentPage() {
                   </div>
 
                   {/* 更新时间 */}
-                  <div className="w-24 text-center">
+                  <div className="hidden md:block w-24 lg:w-28 shrink-0 text-center mr-4">
                     <span className="text-xs text-slate-500">
                       {item.updatedAt}
                     </span>
                   </div>
 
                   {/* 操作 */}
-                  <div className="w-20 text-center">
+                  <div className="w-12 shrink-0 text-center">
                     <div className="flex items-center justify-center gap-1 opacity-0 transition-opacity group-hover:opacity-100">
                       <button
-                        className="rounded p-1.5 text-slate-400 hover:bg-indigo-50 hover:text-indigo-600"
+                        className="rounded p-1 text-slate-400 hover:bg-indigo-50 hover:text-indigo-600"
                         title="编辑"
                       >
                         <Edit3 size={14} />
                       </button>
                       <button
                         onClick={() => handleDelete(item.id)}
-                        className="rounded p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                        className="rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
                         title="删除"
                       >
                         <Trash2 size={14} />
@@ -571,9 +591,7 @@ export default function ContentPage() {
       {/* 分页 */}
       {filteredContents.length > 0 && (
         <div className="mt-6 flex items-center justify-center gap-3 pb-4">
-          <div className="text-xs text-slate-500">
-            共 {totalItems} 条
-          </div>
+          <div className="text-xs text-slate-500">共 {totalItems} 条</div>
           <select
             value={pageSize}
             onChange={(e) => {
@@ -588,32 +606,34 @@ export default function ContentPage() {
           </select>
           <div className="flex items-center gap-1">
             <button
-              onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
+              onClick={() => setCurrentPage((prev) => Math.max(1, prev - 1))}
               disabled={currentPage === 1}
-              className="flex h-7 w-7 items-center justify-center rounded-md border border-slate-200 bg-white text-xs text-slate-500 transition-all hover:border-indigo-300 hover:text-indigo-600 disabled:opacity-50 disabled:cursor-not-allowed"
+              className="flex h-7 w-7 items-center justify-center rounded-md border border-slate-200 bg-white text-xs text-slate-500 transition-all hover:border-indigo-300 hover:text-indigo-600 disabled:cursor-not-allowed disabled:opacity-50"
             >
               &lt;
             </button>
             {getPageNumbers().map((page, index) => (
               <button
                 key={index}
-                onClick={() => typeof page === 'number' && setCurrentPage(page)}
-                disabled={page === '...'}
+                onClick={() => typeof page === "number" && setCurrentPage(page)}
+                disabled={page === "..."}
                 className={`flex h-7 w-7 items-center justify-center rounded-md text-xs font-medium transition-all ${
                   page === currentPage
-                    ? 'bg-indigo-500 text-white'
-                    : page === '...'
-                    ? 'cursor-default text-slate-400'
-                    : 'border border-slate-200 bg-white text-slate-500 hover:border-indigo-300 hover:text-indigo-600'
+                    ? "bg-indigo-500 text-white"
+                    : page === "..."
+                      ? "cursor-default text-slate-400"
+                      : "border border-slate-200 bg-white text-slate-500 hover:border-indigo-300 hover:text-indigo-600"
                 }`}
               >
                 {page}
               </button>
             ))}
             <button
-              onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
+              onClick={() =>
+                setCurrentPage((prev) => Math.min(totalPages, prev + 1))
+              }
               disabled={currentPage === totalPages}
-              className="flex h-7 w-7 items-center justify-center rounded-md border border-slate-200 bg-white text-xs text-slate-500 transition-all hover:border-indigo-300 hover:text-indigo-600 disabled:opacity-50 disabled:cursor-not-allowed"
+              className="flex h-7 w-7 items-center justify-center rounded-md border border-slate-200 bg-white text-xs text-slate-500 transition-all hover:border-indigo-300 hover:text-indigo-600 disabled:cursor-not-allowed disabled:opacity-50"
             >
               &gt;
             </button>
@@ -633,12 +653,12 @@ export default function ContentPage() {
                 <Trash2 size={24} className="text-rose-600" />
               </div>
               <h3 className="text-base font-bold text-slate-800">
-                {deleteModal.isBatch ? '确认批量删除' : '确认删除'}
+                {deleteModal.isBatch ? "确认批量删除" : "确认删除"}
               </h3>
               <p className="mt-2 text-sm text-slate-500">
-                {deleteModal.isBatch 
+                {deleteModal.isBatch
                   ? `确定要删除选中的 ${selectedItems.length} 条内容吗？此操作不可恢复。`
-                  : '确定要删除这条内容吗？此操作不可恢复。'}
+                  : "确定要删除这条内容吗？此操作不可恢复。"}
               </p>
             </div>
             <div className="flex gap-3">

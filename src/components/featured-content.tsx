@@ -104,7 +104,7 @@ export function FeaturedContent({ files, posts }: FeaturedContentProps) {
                           <Download className="w-3 h-3" /> {file.download_count}
                         </span>
                         <span>{formatFileSize(file.size)}</span>
-                        <span>¥{file.price.toFixed(2)}</span>
+                        <span>{file.price === 0 ? '免费' : `${file.price} 积分`}</span>
                         <span>{formatTimeAgo(file.created_at)}</span>
                       </div>
                     </div>

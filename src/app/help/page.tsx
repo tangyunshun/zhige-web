@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 
@@ -16,6 +16,14 @@ interface HelpArticle {
 }
 
 const HelpCenterPage: React.FC = () => {
+  return (
+    <Suspense fallback={<div className="flex min-h-screen items-center justify-center bg-slate-50"><div className="text-center"><div className="mx-auto mb-4 h-8 w-8 animate-spin rounded-full border-4 border-indigo-200 border-t-indigo-600"></div><p className="text-slate-600">加载中...</p></div></div>}>
+      <HelpCenterContent />
+    </Suspense>
+  );
+};
+
+const HelpCenterContent: React.FC = () => {
   const router = useRouter();
   const searchParams = useSearchParams();
   const selectedCategory = searchParams.get("category");

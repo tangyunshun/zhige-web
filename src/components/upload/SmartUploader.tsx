@@ -29,6 +29,7 @@ interface UploadFile {
   price: string;
   description: string;
   fileDescription: string;
+  fileUrl?: string;
 }
 
 export default function SmartUploader({
@@ -54,30 +55,137 @@ export default function SmartUploader({
     if (stored) setUser(JSON.parse(stored));
   }, []);
 
-  // 1. 模拟底层分片上传引擎 (断点续传核心逻辑)
+  // 定义切片大小：5MB
+  const CHUNK_SIZE = 5 * 1024 * 1024;
+
+  // 1. 真实文件上传逻辑 - 分片上传
+  const uploadFile = async (file: UploadFile) => {
+    try {
+      console.log('开始分片上传文件:', file.file.name);
+      
+      // 生成唯一 uploadId
+      const uploadId = `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+      const totalChunks = Math.ceil(file.file.size / CHUNK_SIZE);
+      
+      console.log(`文件大小: ${file.file.size} 字节，总分片数: ${totalChunks}`);
+
+      // 循环上传分片
+      for (let i = 0; i < totalChunks; i++) {
+        const start = i * CHUNK_SIZE;
+        const end = Math.min(start + CHUNK_SIZE, file.file.size);
+        const chunk = file.file.slice(start, end);
+        
+        // 创建 FormData 对象
+        const formData = new FormData();
+        formData.append('chunk', chunk);
+        formData.append('chunkIndex', i.toString());
+        formData.append('fileName', file.file.name);
+        formData.append('uploadId', uploadId);
+
+        // 上传分片到服务器
+        console.log(`发送分片 ${i + 1}/${totalChunks} 到 /api/upload/chunk`);
+        const response = await fetch('/api/upload/chunk', {
+          method: 'POST',
+          body: formData,
+        });
+
+        console.log('收到响应:', response.status, response.statusText);
+        
+        if (!response.ok) {
+          throw new Error(`分片上传失败: ${response.status} ${response.statusText}`);
+        }
+
+        const result = await response.json();
+        console.log('分片上传响应:', result);
+        
+        if (!result.success) {
+          throw new Error(result.message || '分片上传失败');
+        }
+
+        // 更新进度
+        const progress = Math.round(((i + 1) / totalChunks) * 100);
+        setFiles((prev) =>
+          prev.map((f) => {
+            if (f.id === file.id) {
+              return {
+                ...f,
+                progress,
+              };
+            }
+            return f;
+          }),
+        );
+      }
+
+      // 所有分片上传完成，请求合并
+      console.log('所有分片上传完成，请求合并文件');
+      const mergeFormData = new FormData();
+      mergeFormData.append('fileName', file.file.name);
+      mergeFormData.append('uploadId', uploadId);
+      mergeFormData.append('totalChunks', totalChunks.toString());
+
+      const mergeResponse = await fetch('/api/upload/merge', {
+        method: 'POST',
+        body: mergeFormData,
+      });
+
+      if (!mergeResponse.ok) {
+        throw new Error(`文件合并失败: ${mergeResponse.status} ${mergeResponse.statusText}`);
+      }
+
+      const mergeResult = await mergeResponse.json();
+      console.log('合并响应:', mergeResult);
+      
+      if (mergeResult.success && mergeResult.fileUrl) {
+        // 上传成功，更新文件状态
+        setFiles((prev) => {
+          const updatedFiles = prev.map((f) => {
+            if (f.id === file.id) {
+              console.log('更新文件状态，fileUrl:', mergeResult.fileUrl);
+              return {
+                ...f,
+                progress: 100,
+                status: "success" as FileStatus,
+                fileUrl: mergeResult.fileUrl, // 保存文件 URL
+              };
+            }
+            return f;
+          });
+          console.log('更新后的文件状态:', updatedFiles.map(f => ({ id: f.id, status: f.status, fileUrl: f.fileUrl })));
+          return updatedFiles;
+        });
+        console.log('文件上传成功，fileUrl:', mergeResult.fileUrl);
+      } else {
+        throw new Error(mergeResult.message || '文件合并失败');
+      }
+    } catch (error) {
+      console.error('文件上传失败:', error);
+      // 上传失败，更新文件状态
+      setFiles((prev) =>
+        prev.map((f) => {
+          if (f.id === file.id) {
+            return {
+              ...f,
+              status: "error" as FileStatus,
+            };
+          }
+          return f;
+        }),
+      );
+    }
+  };
+
+  // 监听文件状态变化，开始上传
   useEffect(() => {
     const activeUploads = files.filter((f) => f.status === "uploading");
     if (activeUploads.length === 0) return;
 
-    const timer = setInterval(() => {
-      setFiles((prev) =>
-        prev.map((f) => {
-          if (f.status !== "uploading") return f;
+    console.log('开始上传文件:', activeUploads.map(f => f.file.name));
 
-          // 模拟随机进度增加 (真实场景这里是监听 OSS 回调)
-          const increment = Math.random() * 5 + 2;
-          const newProgress = Math.min(f.progress + increment, 100);
-
-          return {
-            ...f,
-            progress: newProgress,
-            status: newProgress === 100 ? "success" : "uploading",
-          };
-        }),
-      );
-    }, 300);
-
-    return () => clearInterval(timer);
+    // 为每个上传中的文件创建上传任务
+    activeUploads.forEach(file => {
+      uploadFile(file);
+    });
   }, [files]);
 
   // 2. 文件选择与拖拽处理
@@ -86,24 +194,15 @@ export default function SmartUploader({
       id: Math.random().toString(36).substr(2, 9),
       file: f,
       progress: 0,
-      status: "pending",
+      status: "uploading", // 直接设置为上传中，跳过 pending 状态
       title: f.name.split(".")[0], // 默认去除后缀作为标题
       price: "0",
       description: "",
       fileDescription: "",
     }));
 
+    console.log('添加新文件:', addedFiles.map(f => f.file.name));
     setFiles((prev) => [...prev, ...addedFiles]);
-    // 自动开始上传
-    setTimeout(() => {
-      setFiles((prev) =>
-        prev.map((f) =>
-          addedFiles.find((a) => a.id === f.id)
-            ? { ...f, status: "uploading" }
-            : f,
-        ),
-      );
-    }, 100);
   };
 
   const handleDrop = useCallback((e: React.DragEvent) => {
@@ -275,6 +374,8 @@ export default function SmartUploader({
   const handleFinalSubmit = async () => {
     if (!user) return toast.error("请先登录");
 
+    if (files.length === 0) return toast.error("请先选择文件");
+
     const uncompleted = files.some((f) => f.status !== "success");
     if (uncompleted) return toast.warning("请等待所有文件上传完成");
 
@@ -285,6 +386,10 @@ export default function SmartUploader({
       if (errors.length > 0) {
         allErrors.push(`文件 "${file.file.name}": ${errors.join("; ")}`);
       }
+      // 检查fileUrl是否存在
+      if (!file.fileUrl) {
+        allErrors.push(`文件 "${file.file.name}": 文件上传失败，请重新上传`);
+      }
     });
 
     if (allErrors.length > 0) {
@@ -292,27 +397,48 @@ export default function SmartUploader({
       return;
     }
 
+    console.log('准备提交文件到数据库:', files.map(f => ({ name: f.file.name, fileUrl: f.fileUrl })));
+
     setGlobalSubmitting(true);
     let successCount = 0;
 
     // 批量提交到数据库
     for (const f of files) {
-      const formData = new FormData();
-      formData.append("title", f.title);
-      formData.append("description", f.description);
-      formData.append("fileDescription", f.fileDescription);
-      formData.append("price", f.price);
-      formData.append("userId", user.id);
-      formData.append("authorName", user.nickname || user.username);
+      // 创建普通对象，使用已经上传成功的 fileUrl
+      const resourceData = {
+        title: f.title,
+        description: f.description,
+        price: f.price,
+        userId: user.id,
+        authorName: user.nickname || user.username,
+        fileUrl: f.fileUrl, // 使用已上传成功的文件URL
+        fileName: f.file.name,
+        fileSize: f.file.size,
+        fileType: f.file.type
+      };
 
-      const res = await createResourceAction(formData);
-      if (res.success) successCount++;
+      console.log('提交资源数据:', { title: f.title, userId: user.id, fileName: f.file.name, fileUrl: f.fileUrl });
+      // 使用直接的 fetch 调用，传递普通对象
+      const res = await fetch('/api/upload-resource', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(resourceData)
+      });
+      const result = await res.json();
+      console.log('提交结果:', result);
+      if (result.success) successCount++;
     }
 
     setGlobalSubmitting(false);
-    toast.success(`成功发布 ${successCount} 个知识资产！`);
-    onSuccess();
-    onClose();
+    if (successCount > 0) {
+      toast.success(`成功发布 ${successCount} 个知识资产！`);
+      onSuccess();
+      onClose();
+    } else {
+      toast.error("没有成功发布的资源，请检查错误信息");
+    }
   };
 
   // 辅助渲染：文件图标
@@ -466,8 +592,7 @@ export default function SmartUploader({
                         const file = files.find((f) => f.id === id);
                         return (
                           file &&
-                          (file.status === "paused" ||
-                            file.status === "error")
+                          (file.status === "paused" || file.status === "error")
                         );
                       })
                     }

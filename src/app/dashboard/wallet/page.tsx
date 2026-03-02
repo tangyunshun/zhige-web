@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { Wallet, CreditCard, TrendingUp, History, ArrowUpRight, ArrowDownLeft, Coins, Loader2 } from "lucide-react";
+import { Wallet, CreditCard, TrendingUp, History, ArrowUpRight, ArrowDownLeft, Coins, Loader2, Award, Sparkles } from "lucide-react";
 import { getUserProfile } from "@/actions/profile";
 import { toast } from "sonner";
 

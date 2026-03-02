@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, Suspense } from "react";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import Navbar from "@/components/Navbar";
@@ -345,7 +345,7 @@ const SmartChatWidget = ({
   );
 };
 
-export default function Home() {
+function HomeContent() {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -664,7 +664,7 @@ export default function Home() {
               const updatedUser = {
                 ...userData,
                 avatar: profileRes.data.avatar,
-                role: profileRes.data.role, // 更新角色字段
+                role: "user", // 更新角色字段
               };
               setUser(updatedUser);
               localStorage.setItem("zhige_user", JSON.stringify(updatedUser));
@@ -1246,18 +1246,21 @@ export default function Home() {
 
         // 保存用户信息到本地存储
         if (result.data) {
-          localStorage.setItem("zhige_user", JSON.stringify(result.data));
+          const userWithToken = {
+            ...result.data,
+            token: result.data.id || "",
+            job: result.data.job || undefined,
+            bio: result.data.bio || undefined,
+            avatar: result.data.avatar || undefined,
+            nickname: result.data.nickname || undefined,
+          };
+          localStorage.setItem("zhige_user", JSON.stringify(userWithToken));
           localStorage.setItem("zhige_token", result.data.id || "");
-          setUser(result.data);
+          setUser(userWithToken);
         }
 
-        // 如果是注册，显示完善信息引导
-        if (authType === "register" && result.isNewUser) {
-          setShowOnboarding(true);
-        } else {
-          // 登录成功，跳转到工作台
-          router.push("/dashboard");
-        }
+        // 登录成功，跳转到工作台
+        router.push("/dashboard");
       } else {
         toast.error(
           result.message || `${authType === "register" ? "注册" : "登录"}失败`,
@@ -1301,17 +1304,21 @@ export default function Home() {
     }
 
     setIsLoading(true);
-    const formData = new FormData();
-    formData.append("title", resourceForm.title);
-    formData.append("description", resourceForm.description);
-    formData.append("price", resourceForm.price || "0");
-    formData.append("userId", user.id);
-    formData.append("authorName", user.nickname || user.username);
-    if (uploadedFile) {
-      formData.append("file", uploadedFile);
-    }
+    const resourceData = {
+      title: resourceForm.title,
+      description: resourceForm.description,
+      fileDescription: "",
+      price: parseFloat(resourceForm.price || "0"),
+      userId: user.id,
+      authorName: user.nickname || user.username,
+      file: uploadedFile, // 🔥 这是把真实文件传给后端的关键！
+      fileType: uploadedFile ? uploadedFile.type : "file",
+      fileSize: uploadedFile
+        ? `${Math.round(uploadedFile.size / 1024)} KB`
+        : "0 KB",
+    };
 
-    const res = await createResourceAction(formData);
+    const res = await createResourceAction(resourceData);
     setIsLoading(false);
 
     if (res.success) {
@@ -1418,7 +1425,7 @@ export default function Home() {
         formData.append("account", account);
         const result = await checkAccountExistsAction(formData);
 
-        if (result.exists) {
+        if (!result.success) {
           setAccountCheckResult({ exists: true, message: result.message });
           setValidation((prev) => ({
             ...prev,
@@ -1762,9 +1769,9 @@ export default function Home() {
                       <div
                         key={file.id}
                         onClick={() =>
-                          handleAuthCheck(() =>
-                            toast.success("正在打开文档..."),
-                          )
+                          handleAuthCheck(() => {
+                            router.push(`/market/${file.id}`);
+                          })
                         }
                         className={`group flex cursor-pointer items-start gap-4 rounded-xl p-4 transition-all duration-300 hover:bg-gradient-to-r hover:from-white ${hoverBgClass}`}
                       >
@@ -1778,12 +1785,19 @@ export default function Home() {
                             {file.title}
                           </h4>
                           <div className="mb-2 flex items-center gap-3 text-xs text-slate-500">
+                            {file.authorAvatar && (
+                              <img
+                                src={file.authorAvatar}
+                                alt={file.author}
+                                className="h-5 w-5 rounded-full object-cover"
+                              />
+                            )}
                             <span>{file.author}</span>
                             <span>{file.size}</span>
                             <span
-                              className={`font-bold ${file.price > 0 ? "text-red-500" : "text-green-500"} transition-transform group-hover:scale-105`}
+                              className={`font-bold ${file.price > 0 ? "text-amber-500" : "text-emerald-500"} transition-transform group-hover:scale-105`}
                             >
-                              {file.price > 0 ? `¥${file.price}` : "免费"}
+                              {file.price > 0 ? `${file.price} 积分` : "免费"}
                             </span>
                           </div>
                           <div className="flex items-center gap-3 text-xs">
@@ -2978,5 +2992,19 @@ export default function Home() {
         </div>
       )}
     </div>
+  );
+}
+
+export default function Home() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex min-h-screen items-center justify-center">
+          Loading...
+        </div>
+      }
+    >
+      <HomeContent />
+    </Suspense>
   );
 }

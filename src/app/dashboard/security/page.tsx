@@ -170,7 +170,7 @@ export default function SecurityPage() {
     try {
       const res = await getUserProfile();
       if (res.success && res.data) {
-        setUserRole(res.data.role || "");
+        setUserRole((res.data as any).role || "");
         
         // 检查注销状态
         if (res.data.deletionRequestedAt) {
@@ -318,7 +318,7 @@ export default function SecurityPage() {
     try {
       const res = await checkAccountDeletion();
       if (res.success && res.data) {
-        setDeletionCheck(res.data);
+        setDeletionCheck({ ...res.data, warnings: res.data.warnings.filter((w: string | null) => w !== null) as string[] });
         setDeletionStep(2);
       } else {
         toast.error(res.message);
@@ -351,7 +351,7 @@ export default function SecurityPage() {
   };
 
   const handleCancelDeletion = async () => {
-    const res = await cancelAccountDeletionAction();
+    const res = await cancelAccountDeletionAction(new FormData());    
     if (res.success) {
       toast.success("已撤销注销申请");
       setAccountStatus("active");
@@ -951,8 +951,8 @@ export default function SecurityPage() {
                       </div>
                       <span className={`text-sm font-black ${item.status ? "text-emerald-600" : "text-slate-400"}`}>+{item.score}分</span>
                     </div>
-                    {item.desc && (
-                      <p className="mt-1.5 text-xs text-slate-500">{item.desc}</p>
+                    {item.name && (
+                      <p className="mt-1.5 text-xs text-slate-500">{item.name}</p>
                     )}
                   </div>
                 ))}

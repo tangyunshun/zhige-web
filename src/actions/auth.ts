@@ -1,6 +1,6 @@
 "use server";
 
-import { db } from "@/lib/db"; // 或 import prisma from "@/lib/prisma"
+import { prisma } from "@/lib/prisma";
 import bcrypt from "bcryptjs";
 import { cookies } from "next/headers";
 import { randomUUID } from "crypto";
@@ -34,7 +34,7 @@ export async function registerAction(formData: FormData): Promise<AuthResult> {
     return { success: false, message: "数据填写不完整" };
 
   try {
-    const existingUser = await db.user.findUnique({ where: { username } });
+    const existingUser = await prisma.user.findUnique({ where: { username } });
     if (existingUser)
       return { success: false, message: "用户名已被太多的才华抢注啦" };
 
@@ -42,7 +42,7 @@ export async function registerAction(formData: FormData): Promise<AuthResult> {
     const hashedPassword = await bcrypt.hash(passwordToHash, 10);
 
     // 采用嵌套写入 (Nested Writes)，保证 User 和 UserProfile 强一致性
-    const newUser = await db.user.create({
+    const newUser = await prisma.user.create({
       data: {
         id: randomUUID(),
         username,
@@ -105,7 +105,7 @@ export async function loginAction(formData: FormData): Promise<AuthResult> {
 
   try {
     // 高级多维查询：同时匹配 username, phone, 或 email
-    const user = await db.user.findFirst({
+    const user = await prisma.user.findFirst({
       where: {
         OR: [
           { username: account },
@@ -176,7 +176,7 @@ export async function deleteAccountAction(
 
   try {
     // 检查用户是否存在
-    const user = await db.user.findUnique({
+    const user = await prisma.user.findUnique({
       where: { id: userId },
       include: { userProfile: true },
     });
@@ -203,7 +203,7 @@ export async function deleteAccountAction(
     }
 
     // 标记账号为待注销状态（7天冷静期）
-    await db.userProfile.update({
+    await prisma.userProfile.update({
       where: { userId },
       data: {
         deletionRequestedAt: new Date(),
@@ -229,7 +229,7 @@ export async function cancelAccountDeletionAction(
 
   try {
     // 检查用户是否存在
-    const userProfile = await db.userProfile.findUnique({
+    const userProfile = await prisma.userProfile.findUnique({
       where: { userId },
     });
 
@@ -252,7 +252,7 @@ export async function cancelAccountDeletionAction(
     }
 
     // 撤销注销申请
-    await db.userProfile.update({
+    await prisma.userProfile.update({
       where: { userId },
       data: {
         deletionRequestedAt: null,
@@ -275,7 +275,7 @@ export async function executeAccountDeletionAction(
 
   try {
     // 检查用户是否存在且处于注销流程中
-    const user = await db.user.findUnique({
+    const user = await prisma.user.findUnique({
       where: { id: userId },
       include: { userProfile: true },
     });
@@ -300,7 +300,7 @@ export async function executeAccountDeletionAction(
     // 执行真正的删除操作
     // 💡 知阁规范：由于我们在 Schema 中设置了 onDelete: Cascade
     // 只要删除 User，底下的 Profile, Post, Resource 都会被数据库自动清理
-    await db.user.delete({
+    await prisma.user.delete({
       where: { id: userId },
     });
 
@@ -339,7 +339,7 @@ export async function resetPasswordAction(
   }
 
   try {
-    const user = await db.user.findFirst({
+    const user = await prisma.user.findFirst({
       where: {
         OR: [
           { username: account },
@@ -355,7 +355,7 @@ export async function resetPasswordAction(
     }
 
     const hashedPassword = await bcrypt.hash(newPassword, 10);
-    await db.user.update({
+    await prisma.user.update({
       where: { id: user.id },
       data: { password: hashedPassword },
     });
@@ -382,7 +382,7 @@ export async function sendEmailResetLinkAction(
   }
 
   try {
-    const user = await db.user.findFirst({
+    const user = await prisma.user.findFirst({
       where: {
         OR: [
           { username: email },
@@ -425,7 +425,7 @@ export async function checkAccountExistsAction(
 
   try {
     // 检查手机号或邮箱是否已存在
-    const existingProfile = await db.userProfile.findFirst({
+    const existingProfile = await prisma.userProfile.findFirst({
       where: {
         OR: [
           { phone: account },
@@ -438,12 +438,11 @@ export async function checkAccountExistsAction(
       const isPhone = /^1[3-9]\d{9}$/.test(account);
       return {
         success: false,
-        message: isPhone ? "该手机号已被注册" : "该邮箱已被注册",
-        exists: true,
+        message: isPhone ? "该手机号已被注册" : "该邮箱 已被注册",
       };
     }
 
-    return { success: true, message: "账号可用", exists: false };
+    return { success: true, message: "账号可用" };
   } catch (error) {
     console.error("检查账号存在性失败:", error);
     return { success: false, message: "检查失败，请稍后再试" };
@@ -466,7 +465,7 @@ export async function sendSmsCodeAction(
 
   try {
     // 检查手机号是否已绑定
-    const profile = await db.userProfile.findFirst({
+    const profile = await prisma.userProfile.findFirst({
       where: { phone },
     });
 
@@ -514,7 +513,7 @@ export async function changePasswordAction(
 
   try {
     // 查找用户
-    const user = await db.user.findUnique({
+    const user = await prisma.user.findUnique({
       where: { id: userId },
       include: { userProfile: true },
     });
@@ -574,7 +573,7 @@ export async function changePasswordAction(
     const hashedPassword = await bcrypt.hash(newPassword, 10);
 
     // 更新密码
-    await db.user.update({
+    await prisma.user.update({
       where: { id: userId },
       data: { password: hashedPassword },
     });
@@ -601,22 +600,22 @@ export async function socialLoginAction(params: SocialLoginParams) {
     let existingUser = null;
     
     if (platform === "wechat") {
-      existingUser = await db.user.findFirst({
+      existingUser = await prisma.user.findFirst({
         where: { userProfile: { wechatId: socialId } },
         include: { userProfile: true },
       });
     } else if (platform === "qq") {
-      existingUser = await db.user.findFirst({
+      existingUser = await prisma.user.findFirst({
         where: { userProfile: { qqId: socialId } },
         include: { userProfile: true },
       });
     } else if (platform === "weibo") {
-      existingUser = await db.user.findFirst({
+      existingUser = await prisma.user.findFirst({
         where: { userProfile: { weiboId: socialId } },
         include: { userProfile: true },
       });
     } else if (platform === "alipay") {
-      existingUser = await db.user.findFirst({
+      existingUser = await prisma.user.findFirst({
         where: { userProfile: { alipayId: socialId } },
         include: { userProfile: true },
       });
@@ -665,7 +664,7 @@ export async function socialLoginAction(params: SocialLoginParams) {
       const hashedPassword = await bcrypt.hash(randomPassword, 10);
 
       // 创建用户
-      const newUser = await db.user.create({
+      const newUser = await prisma.user.create({
         data: {
           id: randomUUID(),
           username,

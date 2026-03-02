@@ -29,7 +29,7 @@ export default function ResourcesPage() {
       const res = await getUserResources(user.id);
 
       if (res.success) {
-        setResources(res.data);
+        setResources(res.data || []);
       } else {
         toast.error("数据加载异常");
       }

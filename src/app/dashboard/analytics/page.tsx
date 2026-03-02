@@ -17,7 +17,7 @@ import {
   Download,
   BellRing,
   BookOpen,
-  MessageSquareCheck,
+  MessageSquare,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 

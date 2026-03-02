@@ -10,14 +10,13 @@ export async function seedV2() {
         username: "tech_master",
         password: "hashed_password_123", // 模拟密码
         role: "CREATOR",
-        profile: {
+        userProfile: {
           create: {
             nickname: "AI折腾家",
             bio: "专注大模型落地应用",
             avatar: "bg-blue-500" // 模拟头像颜色
           }
-        },
-        wallet: { create: { balance: 100 } } // 顺便开个钱包
+        }
       }
     });
 
@@ -29,15 +28,13 @@ export async function seedV2() {
         {
           title: "DeepSeek-R1 本地部署全攻略",
           content: "详细教程内容...",
-          description: "无需显卡，手把手教你用 Ollama 在本地跑大模型...",
-          authorId: creator.id, // 关联上面创建的用户
+          authorName: "AI折腾家",
           views: 890, likes: 120
         },
         {
           title: "2026年适合程序员的副业路子",
           content: "详细教程内容...",
-          description: "接单、卖课、独立开发，哪条路更适合你？",
-          authorId: creator.id,
+          authorName: "AI折腾家",
           views: 1560, likes: 210
         }
       ]
@@ -48,22 +45,20 @@ export async function seedV2() {
       data: [
         {
           title: "Java 高级面试题库.pdf",
-          fileUrl: "https://mock.com/file1.pdf",
           fileSize: "15MB",
           fileType: "PDF",
           price: 19,
           userId: creator.id,
-          status: "APPROVED",
+          authorName: "AI折腾家",
           downloads: 1200
         },
         {
           title: "SaaS 后台设计组件库.fig",
-          fileUrl: "https://mock.com/file2.fig",
           fileSize: "50MB",
           fileType: "FIG",
           price: 99,
           userId: creator.id,
-          status: "APPROVED",
+          authorName: "AI折腾家",
           downloads: 560
         }
       ]

@@ -29,7 +29,7 @@ export async function getMyAssets(
       });
       
       // 创建用户资料
-      await prisma.userprofile.create({
+      await prisma.userProfile.create({
         data: {
           id: "profile_demo_001",
           userId: MOCK_USER_ID,
@@ -105,8 +105,8 @@ export async function getMyAssets(
         ]);
     } else {
         [data, totalCount] = await Promise.all([        
-            prisma.downloadrecord.findMany({ where: whereClause, include: { resource: true }, orderBy: { createdAt: 'desc' }, skip, take: pageSize }),
-            prisma.downloadrecord.count({ where: whereClause })
+            prisma.downloadRecord.findMany({ where: whereClause, include: { resource: true }, orderBy: { createdAt: 'desc' }, skip, take: pageSize }),
+            prisma.downloadRecord.count({ where: whereClause })
         ]);
     }
 
@@ -120,7 +120,7 @@ export async function getMyAssets(
 
 export async function downloadResource(resourceId: string) {
     try {
-        await prisma.downloadRecord.create({ data: { userId: MOCK_USER_ID, resourceId, ip: '127.0.0.1' } });
+        await prisma.downloadRecord.create({ data: { userId: MOCK_USER_ID, resourceId: parseInt(resourceId), ip: '127.0.0.1' } });
         return { success: true };
     } catch { return { success: false }; }
 }

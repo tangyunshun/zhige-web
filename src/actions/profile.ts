@@ -1,6 +1,7 @@
 "use server";
 
 import { db } from "@/lib/db";
+import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { randomUUID } from "crypto";
@@ -28,7 +29,7 @@ export async function getUserProfile() {
     }
 
     // 强制从数据库中获取最新用户资料，不使用缓存
-    let user = await db.user.findUnique({
+    let user = await prisma.user.findUnique({
       where: { id: userId },
       include: { userProfile: true },
     });
@@ -57,7 +58,7 @@ export async function getUserProfile() {
         // 移除硬编码的经验值，使用默认值0
       }
 
-      const updatedUser = await db.user.update({
+      const updatedUser = await prisma.user.update({
         where: { id: userId },
         data: {
           userProfile: {
@@ -87,7 +88,7 @@ export async function getUserProfile() {
     ) {
       if (user.userProfile.level !== 5) {
         // 保持当前经验值不变，只更新等级
-        await db.userProfile.update({
+        await prisma.userProfile.update({
           where: { userId: userId },
           data: {
             level: 5,
@@ -95,7 +96,7 @@ export async function getUserProfile() {
           },
         });
         // 重新获取更新后的用户资料
-        user = await db.user.findUnique({
+        user = await prisma.user.findUnique({
           where: { id: userId },
           include: { userProfile: true },
         });
@@ -105,9 +106,9 @@ export async function getUserProfile() {
     return {
       success: true,
       data: {
-        ...user.userProfile,
-        role: user.role,
-        deletionRequestedAt: user.userProfile?.deletionRequestedAt,
+        ...(user?.userProfile || {}),
+        role: user?.role,
+        deletionRequestedAt: user?.userProfile?.deletionRequestedAt,
       },
     };
   } catch (error) {
@@ -131,7 +132,7 @@ export async function updateProfile(formData: FormData) {
     }
 
     // 验证用户是否存在
-    const user = await db.user.findUnique({
+    const user = await prisma.user.findUnique({
       where: { id: userId },
     });
 
@@ -191,7 +192,7 @@ export async function updateProfile(formData: FormData) {
     };
 
     // 3. 获取用户当前的经验值和等级
-    const existingProfile = await db.userProfile.findUnique({
+    const existingProfile = await prisma.userProfile.findUnique({
       where: { userId: userId },
       select: {
         experience: true,
@@ -274,7 +275,7 @@ export async function updateProfile(formData: FormData) {
     else newLevel = 1; // 知阁萌新
 
     // 3. 真实写入数据库
-    await db.userProfile.upsert({
+    await prisma.userProfile.upsert({
       where: { userId: userId },
       update: {
         nickname: rawData.nickname,
@@ -388,7 +389,7 @@ export async function completeOnboarding(data: OnboardingData) {
 
     if (!userId) {
       // 如果没有用户 ID，尝试从数据库中获取最新注册的用户
-      const latestUser = await db.user.findFirst({
+      const latestUser = await prisma.user.findFirst({
         orderBy: { createdAt: "desc" },
         select: { id: true },
       });
@@ -402,7 +403,7 @@ export async function completeOnboarding(data: OnboardingData) {
     }
 
     // 验证用户是否存在
-    const user = await db.user.findUnique({
+    const user = await prisma.user.findUnique({
       where: { id: userId },
     });
 
@@ -446,7 +447,7 @@ export async function completeOnboarding(data: OnboardingData) {
     if (data.bio) newExp += 30;
 
     // 获取用户当前的经验值
-    const existingProfile = await db.userProfile.findUnique({
+    const existingProfile = await prisma.userProfile.findUnique({
       where: { userId: userId },
       select: { experience: true },
     });
@@ -467,7 +468,7 @@ export async function completeOnboarding(data: OnboardingData) {
     else newLevel = 1; // 知阁萌新
 
     // 更新用户资料
-    await db.userProfile.upsert({
+    await prisma.userProfile.upsert({
       where: { userId: userId },
       update: {
         job,
@@ -516,7 +517,7 @@ export async function completeOnboarding(data: OnboardingData) {
 export async function getUsers() {
   try {
     // 从数据库获取所有用户，包括用户资料
-    const users = await db.user.findMany({
+    const users = await prisma.user.findMany({
       include: {
         userProfile: true,
         posts: true,
@@ -556,7 +557,7 @@ export async function getContents() {
   try {
     // 从数据库获取所有内容（帖子和资源）
     const [posts, resources] = await Promise.all([
-      db.post.findMany({
+      prisma.post.findMany({
         include: {
           user: {
             include: {
@@ -568,7 +569,7 @@ export async function getContents() {
           createdAt: "desc",
         },
       }),
-      db.resource.findMany({
+      prisma.resource.findMany({
         include: {
           user: {
             include: {
@@ -637,6 +638,75 @@ export async function getContents() {
   }
 }
 
+// 删除内容
+export async function deleteContent(contentId: string) {
+  try {
+    // 解析内容ID，格式为 post-${id} 或 resource-${id}
+    let type: string;
+    let id: number;
+    
+    if (contentId.startsWith('post-')) {
+      type = 'post';
+      const idStr = contentId.substring('post-'.length);
+      id = parseInt(idStr);
+    } else if (contentId.startsWith('resource-')) {
+      type = 'resource';
+      const idStr = contentId.substring('resource-'.length);
+      id = parseInt(idStr);
+    } else {
+      return { success: false, message: "无效的内容ID格式" };
+    }
+    
+    if (isNaN(id)) {
+      return { success: false, message: "无效的内容ID" };
+    }
+    
+    console.log('删除内容:', { type, id, contentId });
+    
+    // 检查内容是否存在
+    let exists = false;
+    if (type === 'post') {
+      const post = await prisma.post.findUnique({ where: { id: id } });
+      exists = !!post;
+      console.log('帖子是否存在:', exists, post);
+    } else if (type === 'resource') {
+      const resource = await prisma.resource.findUnique({ where: { id: id } });
+      exists = !!resource;
+      console.log('资源是否存在:', exists, resource);
+    }
+    
+    if (!exists) {
+      return { success: false, message: `内容不存在: ${type}-${id}` };
+    }
+    
+    if (type === 'post') {
+      // 删除帖子
+      await prisma.post.delete({
+        where: { id: id }
+      });
+      console.log('帖子删除成功:', id);
+    } else if (type === 'resource') {
+      // 删除资源
+      await prisma.resource.delete({
+        where: { id: id }
+      });
+      console.log('资源删除成功:', id);
+    } else {
+      return { success: false, message: "未知的内容类型" };
+    }
+    
+    return { success: true, message: "删除成功" };
+  } catch (error) {
+    console.error("❌ 删除内容失败:", error);
+    if (error instanceof Error) {
+      console.error("错误详情:", error.message);
+      console.error("错误堆栈:", error.stack);
+      return { success: false, message: `删除失败: ${error.message}` };
+    }
+    return { success: false, message: "删除内容失败" };
+  }
+}
+
 // 获取财务数据
 export async function getFinanceData() {
   try {
@@ -649,7 +719,7 @@ export async function getFinanceData() {
     }
 
     // 获取用户信息
-    const user = await db.user.findUnique({
+    const user = await prisma.user.findUnique({
       where: { id: userId },
       include: {
         userProfile: true,
@@ -678,11 +748,11 @@ export async function getFinanceData() {
       transactions.push({
         id: `P-${purchase.id}`,
         title: "购买资源消费",
-        resourceName: purchase.resource?.title,
-        resourceType: purchase.resource?.fileType,
-        resourceSize: purchase.resource?.fileSize,
-        resourceAuthor: purchase.resource?.authorName,
-        resourceCover: `https://api.dicebear.com/9.x/shapes/svg?seed=${purchase.resource?.id}`,
+        resourceName: "未知资源",
+        resourceType: "未知类型",
+        resourceSize: "未知大小",
+        resourceAuthor: "未知作者",
+        resourceCover: `https://api.dicebear.com/9.x/shapes/svg?seed=${purchase.id}`,
         type: "EXPENSE" as const,
         amount: -purchase.cost,
         moneyEquivalent: -purchase.cost / 10,
