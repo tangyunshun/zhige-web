@@ -26,8 +26,10 @@ model Resource {
   userId          String?          @map("user_id")
   fileDescription String?          @map("file_description") @db.Text
   fileUrl         String?          @map("file_url")
+  aiChats         AIChatSession[]
   downloadRecords DownloadRecord[]
   favorites       Favorite[]
+  legoClips       LegoClip[]
   purchasesList   Purchase[]
   user            User?            @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -36,24 +38,28 @@ model Resource {
 }
 
 model Post {
-  id                Int      @id @default(autoincrement())
+  id                Int       @id @default(autoincrement())
   title             String
-  views             Int      @default(0)
-  likes             Int      @default(0)
-  bookmarks         Int      @default(0)
-  authorAvatarColor String?  @default("bg-blue-500") @map("author_avatar_color")
-  authorName        String   @map("author_name")
-  bountyAmount      Decimal  @default(0.00) @map("bounty_amount") @db.Decimal(10, 2)
-  bountyCurrency    String   @default("points") @map("bounty_currency")
-  bountyJoined      Int      @default(0) @map("bounty_joined")
-  content           String?  @db.Text
-  createdAt         DateTime @default(now()) @map("created_at")
-  status            String   @default("open")
-  type              String   @default("experience")
-  userId            String?  @map("user_id")
-  user              User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  views             Int       @default(0)
+  likes             Int       @default(0)
+  bookmarks         Int       @default(0)
+  authorAvatarColor String?   @default("bg-blue-500") @map("author_avatar_color")
+  authorName        String    @map("author_name")
+  bountyAmount      Decimal   @default(0.00) @map("bounty_amount") @db.Decimal(10, 2)
+  bountyCurrency    String    @default("points") @map("bounty_currency")
+  bountyJoined      Int       @default(0) @map("bounty_joined")
+  content           String?   @db.Text
+  createdAt         DateTime  @default(now()) @map("created_at")
+  status            String    @default("open")
+  type              String    @default("experience")
+  userId            String?   @map("user_id")
+  deadline          DateTime? @map("deadline")
+  updatedAt         DateTime  @default(now()) @map("updated_at")
+  user              User?     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+  @@index([status])
+  @@index([deadline])
   @@map("post")
 }
 
@@ -119,12 +125,14 @@ model User {
   role            String           @default("user")
   createdAt       DateTime         @default(now()) @map("created_at")
   agreements      Agreement[]
+  aiChats         AIChatSession[]
   assetRecords    AssetRecord[]
   downloadRecords DownloadRecord[]
   favorites       Favorite[]
   following       Follow[]         @relation("FollowerRelation")
   followers       Follow[]         @relation("FollowingRelation")
   helpArticles    HelpArticle[]
+  legoClips       LegoClip[]
   loginDevices    LoginDevice[]
   loginLogs       LoginLog[]
   posts           Post[]
@@ -283,4 +291,33 @@ model AuthorRating {
   @@index([authorId])
   @@index([userId])
   @@map("author_rating")
+}
+
+model LegoClip {
+  id         String    @id @default(uuid())
+  userId     String    @map("user_id")
+  resourceId Int?      @map("resource_id")
+  content    String    @db.Text
+  note       String?   @db.Text
+  createdAt  DateTime  @default(now()) @map("created_at")
+  resource   Resource? @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([resourceId])
+  @@map("lego_clip")
+}
+
+model AIChatSession {
+  id         String   @id @default(uuid())
+  userId     String   @map("user_id")
+  resourceId Int      @map("resource_id")
+  history    String   @db.LongText
+  updatedAt  DateTime @updatedAt @map("updated_at")
+  resource   Resource @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, resourceId])
+  @@index([resourceId], map: "ai_chat_session_resource_id_fkey")
+  @@map("ai_chat_session")
 }

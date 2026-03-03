@@ -14,6 +14,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { getUserResources } from "@/actions/resource";
+import { getCurrentUser } from "@/actions/user";
 import { toast } from "sonner";
 
 export default function ResourcesPage() {
@@ -22,11 +23,16 @@ export default function ResourcesPage() {
 
   useEffect(() => {
     const fetchData = async () => {
-      const userStr = localStorage.getItem("zhige_user");
-      if (!userStr) return;
-      const user = JSON.parse(userStr);
+      // 从后端获取正确的用户 ID
+      const currentUserRes = await getCurrentUser();
+      if (!currentUserRes.success || !currentUserRes.user) {
+        toast.error("获取用户信息失败，请重新登录");
+        setLoading(false);
+        return;
+      }
+      const currentUserId = currentUserRes.user.id;
 
-      const res = await getUserResources(user.id);
+      const res = await getUserResources(currentUserId);
 
       if (res.success) {
         setResources(res.data || []);

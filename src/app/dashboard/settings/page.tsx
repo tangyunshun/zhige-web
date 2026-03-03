@@ -37,6 +37,7 @@ import {
   Globe,
 } from "lucide-react";
 import { getUserProfile, updateProfile } from "@/actions/profile";
+import { getCurrentUser } from "@/actions/user";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 
@@ -365,7 +366,7 @@ export default function SettingsPage() {
           console.log("创建新的localStorage用户信息:", newUser);
           localStorage.setItem("zhige_user", JSON.stringify(newUser));
         }
-        
+
         // 触发自定义事件，通知同一标签页中的其他组件更新用户信息
         window.dispatchEvent(new Event("userLogin"));
       } else {
@@ -516,13 +517,15 @@ export default function SettingsPage() {
     // 自动提交到后端
     try {
       const formData = new FormData();
-      const storedUser = localStorage.getItem("zhige_user");
-      if (!storedUser) {
-        toast.error("用户未登录，请重新登录");
+      
+      // 从后端获取正确的用户 ID
+      const currentUserRes = await getCurrentUser();
+      if (!currentUserRes.success || !currentUserRes.user) {
+        toast.error("获取用户信息失败，请重新登录");
         return;
       }
-      const user = JSON.parse(storedUser);
-      console.log("用户信息:", user);
+      const currentUserId = currentUserRes.user.id;
+      console.log("当前用户ID:", currentUserId);
 
       // 构建提交数据
       formData.set("avatar", avatarUrl);
@@ -538,7 +541,7 @@ export default function SettingsPage() {
       formData.set("alipayId", socials.alipay ? "bound" : "");
       formData.set("weiboId", socials.weibo ? "bound" : "");
       formData.set("qqId", socials.qq ? "bound" : "");
-      formData.set("userId", user.id);
+      formData.set("userId", currentUserId);
 
       console.log("提交数据:", Object.fromEntries(formData));
 
@@ -548,8 +551,12 @@ export default function SettingsPage() {
       if (res.success) {
         toast.success("手机号绑定成功");
         // 更新本地存储
-        const updatedUser = { ...user, phone: updatedProfile.phone };
-        localStorage.setItem("zhige_user", JSON.stringify(updatedUser));
+        const storedUser = localStorage.getItem("zhige_user");
+        if (storedUser) {
+          const user = JSON.parse(storedUser);
+          const updatedUser = { ...user, phone: updatedProfile.phone };
+          localStorage.setItem("zhige_user", JSON.stringify(updatedUser));
+        }
         loadData(true);
       } else {
         toast.error(res.message || "绑定失败，请稍后重试");
@@ -591,13 +598,15 @@ export default function SettingsPage() {
     // 自动提交到后端
     try {
       const formData = new FormData();
-      const storedUser = localStorage.getItem("zhige_user");
-      if (!storedUser) {
-        toast.error("用户未登录，请重新登录");
+      
+      // 从后端获取正确的用户 ID
+      const currentUserRes = await getCurrentUser();
+      if (!currentUserRes.success || !currentUserRes.user) {
+        toast.error("获取用户信息失败，请重新登录");
         return;
       }
-      const user = JSON.parse(storedUser);
-      console.log("用户信息:", user);
+      const currentUserId = currentUserRes.user.id;
+      console.log("当前用户ID:", currentUserId);
 
       // 构建提交数据
       formData.set("avatar", avatarUrl);
@@ -613,7 +622,7 @@ export default function SettingsPage() {
       formData.set("alipayId", socials.alipay ? "bound" : "");
       formData.set("weiboId", socials.weibo ? "bound" : "");
       formData.set("qqId", socials.qq ? "bound" : "");
-      formData.set("userId", user.id);
+      formData.set("userId", currentUserId);
 
       console.log("提交数据:", Object.fromEntries(formData));
 
@@ -623,8 +632,12 @@ export default function SettingsPage() {
       if (res.success) {
         toast.success("邮箱绑定成功");
         // 更新本地存储
-        const updatedUser = { ...user, email: updatedProfile.email };
-        localStorage.setItem("zhige_user", JSON.stringify(updatedUser));
+        const storedUser = localStorage.getItem("zhige_user");
+        if (storedUser) {
+          const user = JSON.parse(storedUser);
+          const updatedUser = { ...user, email: updatedProfile.email };
+          localStorage.setItem("zhige_user", JSON.stringify(updatedUser));
+        }
         loadData(true);
       } else {
         toast.error(res.message || "绑定失败，请稍后重试");
@@ -672,21 +685,16 @@ export default function SettingsPage() {
     formData.set("weiboId", submitData.weiboId);
     formData.set("qqId", submitData.qqId);
 
-    const storedUser = localStorage.getItem("zhige_user");
-    if (!storedUser) {
-      toast.error("用户未登录，请重新登录");
+    // 从后端获取正确的用户 ID
+    const currentUserRes = await getCurrentUser();
+    if (!currentUserRes.success || !currentUserRes.user) {
+      toast.error("获取用户信息失败，请重新登录");
       router.push("/auth/login");
       setSaving(false);
       return;
     }
-    const user = JSON.parse(storedUser);
-    if (!user.id) {
-      toast.error("用户信息不完整，请重新登录");
-      router.push("/auth/login");
-      setSaving(false);
-      return;
-    }
-    formData.set("userId", user.id);
+    const currentUserId = currentUserRes.user.id;
+    formData.set("userId", currentUserId);
 
     let isSuccess = false;
     try {
@@ -704,16 +712,16 @@ export default function SettingsPage() {
     setSaving(false);
 
     if (isSuccess) {
-        const stored = localStorage.getItem("zhige_user");
-        let baseUser = stored ? JSON.parse(stored) : { id: user.id };
-        const updatedUser = { ...baseUser, ...submitData, id: user.id };
-        localStorage.setItem("zhige_user", JSON.stringify(updatedUser));
-        setProfile({ ...updatedUser });
-        setRefreshKey((prev) => prev + 1);
-        // 触发自定义事件，通知同一标签页中的其他组件更新用户信息
-        window.dispatchEvent(new Event("userLogin"));
-        loadData(true);
-      }
+      const stored = localStorage.getItem("zhige_user");
+      let baseUser = stored ? JSON.parse(stored) : { id: currentUserId };
+      const updatedUser = { ...baseUser, ...submitData, id: currentUserId };
+      localStorage.setItem("zhige_user", JSON.stringify(updatedUser));
+      setProfile({ ...updatedUser });
+      setRefreshKey((prev) => prev + 1);
+      // 触发自定义事件，通知同一标签页中的其他组件更新用户信息
+      window.dispatchEvent(new Event("userLogin"));
+      loadData(true);
+    }
   }
 
   // 计算当前等级信息

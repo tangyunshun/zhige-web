@@ -4,6 +4,12 @@ import React, { useState, useEffect, use, useRef } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Navbar from "@/components/Navbar";
+import { acquireResourceAction } from "@/actions/trade";
+import { getCurrentUser } from "@/actions/user";
+import {
+  createLegoClipAction,
+  getResourceClipStatsAction,
+} from "@/actions/lego";
 import {
   Search,
   FileText,
@@ -58,6 +64,28 @@ export default function ResourceDetailPage({
     "author" | "similar"
   >("author");
 
+  // ================= 🚀 新增：知识乐高 (划线剪藏) 状态 =================
+  const [legoSelection, setLegoSelection] = useState<{
+    text: string;
+    top: number;
+    left: number;
+  } | null>(null);
+
+  // ================= 📊 新增：剪藏统计状态 =================
+  const [clipStats, setClipStats] = useState<{
+    totalClips: number;
+    uniqueUsers: number;
+    recentClips: any[];
+    highlightedContents: { content: string; count: number }[];
+  } | null>(null);
+
+  // ================= 💰 新增：积分不足充值弹窗状态 =================
+  const [showRechargeModal, setShowRechargeModal] = useState(false);
+  const [insufficientPoints, setInsufficientPoints] = useState({
+    required: 0,
+    current: 0,
+  });
+
   // AI 对话相关状态
   const [isAIChatOpen, setIsAIChatOpen] = useState(false);
   const [aiMessages, setAiMessages] = useState<
@@ -74,21 +102,38 @@ export default function ResourceDetailPage({
   const aiChatEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const storedUser = localStorage.getItem("zhige_user");
-    if (storedUser) setUser(JSON.parse(storedUser));
+    // 从后端获取正确的用户信息
+    const fetchCurrentUser = async () => {
+      try {
+        const result = await getCurrentUser();
+        if (result.success && result.user) {
+          setUser(result.user);
+          // 更新 localStorage 中的用户信息
+          localStorage.setItem("zhige_user", JSON.stringify(result.user));
+        }
+      } catch (error) {
+        console.error("获取当前用户失败:", error);
+      }
+    };
+    fetchCurrentUser();
 
     const fetchResource = async () => {
       try {
         // 构建请求头，传递当前用户ID
         const headers: HeadersInit = {};
-        const storedUser = localStorage.getItem("zhige_user");
-        if (storedUser) {
-          const userData = JSON.parse(storedUser);
-          headers["x-user-id"] = userData.id;
+        const result = await getCurrentUser();
+        if (result.success && result.user) {
+          headers["x-user-id"] = result.user.id;
         }
 
         const response = await fetch(`/api/files/${resourceId}`, { headers });
-        if (!response.ok) throw new Error("获取资源失败");
+        if (!response.ok) {
+          const errorData = await response.json().catch(() => ({}));
+          console.error("API错误:", errorData);
+          throw new Error(
+            errorData.details || errorData.error || "获取资源失败",
+          );
+        }
         const data = await response.json();
         const resourceWithPreview = {
           ...data,
@@ -122,10 +167,229 @@ export default function ResourceDetailPage({
     fetchResource();
   }, [resourceId]);
 
-  const handleDownload = () => {
-    if (!user) return toast.error("请先登录后下载");
-    const toastId = toast.loading("正在准备资源...");
-    setTimeout(() => toast.success("资源下载已开始！", { id: toastId }), 1500);
+  // ================= 📊 新增：获取剪藏统计 =================
+  useEffect(() => {
+    const fetchClipStats = async () => {
+      console.log("开始获取剪藏统计，资源ID:", resourceId);
+      const res = await getResourceClipStatsAction(Number(resourceId));
+      console.log("剪藏统计响应:", res);
+      if (res.success && res.data) {
+        setClipStats(res.data);
+        console.log("设置剪藏统计:", res.data);
+      } else {
+        console.error("获取剪藏统计失败:", res.message);
+      }
+    };
+    fetchClipStats();
+  }, [resourceId]);
+
+  // ================= 📝 新增：高亮内容组件 =================
+  const HighlightedContent = ({
+    content,
+    highlightedContents,
+    onTextSelection,
+  }: {
+    content: string;
+    highlightedContents: { content: string; count: number }[];
+    onTextSelection: () => void;
+  }) => {
+    if (!highlightedContents || highlightedContents.length === 0) {
+      return (
+        <div
+          onMouseUp={onTextSelection}
+          className="min-h-[200px] cursor-text whitespace-pre-wrap text-sm leading-relaxed text-slate-600 selection:bg-indigo-200 selection:text-indigo-900"
+        >
+          {content || "暂无详情"}
+        </div>
+      );
+    }
+
+    // 按剪藏次数排序，优先匹配次数多的
+    const sortedHighlights = [...highlightedContents].sort(
+      (a, b) => b.count - a.count,
+    );
+
+    // 构建高亮内容
+    let result: React.ReactNode[] = [content];
+
+    sortedHighlights.forEach(({ content: highlightText, count }) => {
+      const newResult: React.ReactNode[] = [];
+
+      result.forEach((node, index) => {
+        if (typeof node !== "string") {
+          newResult.push(node);
+          return;
+        }
+
+        const parts = node.split(highlightText);
+        if (parts.length === 1) {
+          newResult.push(node);
+          return;
+        }
+
+        parts.forEach((part, partIndex) => {
+          newResult.push(part);
+          if (partIndex < parts.length - 1) {
+            newResult.push(
+              <span
+                key={`${index}-${partIndex}-${highlightText}`}
+                className="relative cursor-pointer rounded bg-amber-100 px-1 py-0.5 text-amber-800 transition-all hover:bg-amber-200"
+                title={`这段文字被剪藏了 ${count} 次`}
+              >
+                {highlightText}
+                {/* 角标显示剪藏次数 */}
+                <span className="absolute -right-2 -top-2 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-red-500 px-1 text-[9px] font-bold text-white shadow-sm">
+                  {count > 9 ? "9+" : count}
+                </span>
+              </span>,
+            );
+          }
+        });
+      });
+
+      result = newResult;
+    });
+
+    return (
+      <div
+        onMouseUp={onTextSelection}
+        className="min-h-[200px] cursor-text whitespace-pre-wrap text-sm leading-relaxed text-slate-600 selection:bg-indigo-200 selection:text-indigo-900"
+      >
+        {result}
+      </div>
+    );
+  };
+
+  // ================= 🚀 新增：知识乐高划线监听逻辑 =================
+  const handleTextSelection = () => {
+    const selection = window.getSelection();
+    if (
+      !selection ||
+      selection.rangeCount === 0 ||
+      selection.toString().trim() === ""
+    ) {
+      setLegoSelection(null);
+      return;
+    }
+    const text = selection.toString().trim();
+    // 获取选中文字的屏幕坐标
+    const range = selection.getRangeAt(0);
+    const rect = range.getBoundingClientRect();
+
+    // 计算气泡位置：在选中文字的上方中央
+    setLegoSelection({
+      text,
+      top: rect.top + window.scrollY - 50,
+      left: rect.left + rect.width / 2,
+    });
+  };
+
+  // 点击页面其他地方或滚动时隐藏剪藏气泡
+  useEffect(() => {
+    const hideLegoPopup = () => {
+      if (window.getSelection()?.toString().trim() === "") {
+        setLegoSelection(null);
+      }
+    };
+    document.addEventListener("mousedown", hideLegoPopup);
+    window.addEventListener("scroll", () => setLegoSelection(null));
+    return () => {
+      document.removeEventListener("mousedown", hideLegoPopup);
+      window.removeEventListener("scroll", () => setLegoSelection(null));
+    };
+  }, []);
+
+  const confirmSaveToLego = async () => {
+    if (!user) {
+      toast.error("请先登录后使用剪藏功能");
+      router.push("/?login=true");
+      return;
+    }
+    if (!legoSelection) return;
+
+    const toastId = toast.loading("正在剪藏至乐高库...");
+    try {
+      // 调用后端 API 保存剪藏
+      const res = await createLegoClipAction(
+        user.id,
+        Number(resourceId),
+        legoSelection.text,
+      );
+      if (res.success) {
+        toast.success("剪藏成功！已存入【知识乐高库】", {
+          id: toastId,
+          icon: <Scissors className="text-emerald-500" />,
+          description: "您可以在个人中心查看和组合您的专属知识。",
+        });
+        // 刷新剪藏统计
+        const statsRes = await getResourceClipStatsAction(Number(resourceId));
+        if (statsRes.success && statsRes.data) {
+          setClipStats(statsRes.data);
+        }
+      } else {
+        toast.error(res.message || "剪藏失败，请重试", { id: toastId });
+      }
+    } catch (error) {
+      toast.error("剪藏失败，请重试", { id: toastId });
+    } finally {
+      setLegoSelection(null);
+      window.getSelection()?.removeAllRanges(); // 取消高亮选中
+    }
+  };
+
+  const handleDownload = async () => {
+    if (!user) {
+      toast.error("请先登录后获取资源");
+      router.push("/?login=true");
+      return;
+    }
+
+    const toastId = toast.loading("正在处理安全验证与交易...");
+
+    try {
+      // 调用后端的安全交易引擎
+      const res = await acquireResourceAction(Number(resourceId), user.id);
+
+      if (res.success && res.fileUrl) {
+        toast.success(res.message, { id: toastId });
+
+        // 触发真实的物理文件下载
+        const link = document.createElement("a");
+        link.href = res.fileUrl;
+        // 如果是本地上传的文件，直接下载；如果是外部链接，新窗口打开
+        link.target = res.fileUrl.startsWith("http") ? "_blank" : "_self";
+        link.download = resource.title; // 尝试强制下载并重命名
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+
+        // 局部更新前端下载量，营造即时反馈感
+        setResource((prev: any) => ({
+          ...prev,
+          downloads: (prev.downloads || 0) + 1,
+        }));
+      } else {
+        toast.dismiss(toastId);
+
+        // 检查是否是积分不足错误
+        if (res.message && res.message.includes("积分不足")) {
+          // 解析积分信息
+          const match = res.message.match(/需要 (\d+) 积分，当前余额 (\d+)/);
+          if (match) {
+            const required = parseInt(match[1]);
+            const current = parseInt(match[2]);
+            setInsufficientPoints({ required, current });
+            setShowRechargeModal(true);
+          } else {
+            toast.error(res.message || "获取失败");
+          }
+        } else {
+          toast.error(res.message || "获取失败");
+        }
+      }
+    } catch (error) {
+      toast.error("网络异常，请重试", { id: toastId });
+    }
   };
 
   const handleLegoClip = () => {
@@ -365,12 +629,11 @@ export default function ResourceDetailPage({
     }
   };
 
-  // 文件类型映射函数 - 将长类型名转换为简短显示
+  // 文件类型映射函数
   const getSimpleFileType = (fileType: string): string => {
     if (!fileType) return "文件";
     const type = fileType.toLowerCase();
 
-    // Office 文档
     if (
       type.includes("word") ||
       type.includes("document") ||
@@ -389,18 +652,12 @@ export default function ResourceDetailPage({
       type.includes("ppt")
     )
       return "PPT";
-
-    // Visio 流程图
     if (type.includes("visio") || type.includes("vsd") || type.includes("vdx"))
       return "Visio";
-
-    // 常见格式
     if (type.includes("pdf")) return "PDF";
     if (type.includes("txt")) return "TXT";
     if (type.includes("zip") || type.includes("rar") || type.includes("7z"))
       return "压缩包";
-
-    // 图片
     if (
       type.includes("image") ||
       type.includes("jpg") ||
@@ -410,8 +667,6 @@ export default function ResourceDetailPage({
       type.includes("webp")
     )
       return "图片";
-
-    // 视频
     if (
       type.includes("video") ||
       type.includes("mp4") ||
@@ -420,8 +675,6 @@ export default function ResourceDetailPage({
       type.includes("webm")
     )
       return "视频";
-
-    // 音频
     if (
       type.includes("audio") ||
       type.includes("mp3") ||
@@ -429,8 +682,6 @@ export default function ResourceDetailPage({
       type.includes("ogg")
     )
       return "音频";
-
-    // 代码/文本文件
     if (type.includes("json")) return "JSON";
     if (type.includes("xml")) return "XML";
     if (type.includes("html") || type.includes("htm")) return "HTML";
@@ -438,17 +689,13 @@ export default function ResourceDetailPage({
     if (type.includes("javascript") || type.includes("js")) return "JS";
     if (type.includes("typescript") || type.includes("ts")) return "TS";
     if (type.includes("markdown") || type.includes("md")) return "Markdown";
-
-    // 设计文件
     if (type.includes("photoshop") || type.includes("psd")) return "PSD";
     if (type.includes("illustrator") || type.includes("ai")) return "AI";
     if (type.includes("figma")) return "Figma";
 
-    // 如果无法识别，返回原始类型的前15个字符
     return fileType.length > 15 ? fileType.substring(0, 15) + "..." : fileType;
   };
 
-  // 获取文件类型图标样式
   const getFileTypeIconStyle = (
     fileType: string,
   ): { bg: string; text: string; icon: string } => {
@@ -456,39 +703,28 @@ export default function ResourceDetailPage({
       return { bg: "bg-slate-100", text: "text-slate-600", icon: "📄" };
     const type = fileType.toLowerCase();
 
-    // Word 文档
     if (
       type.includes("word") ||
       type.includes("document") ||
       type.includes("doc")
     )
       return { bg: "bg-blue-100", text: "text-blue-600", icon: "📝" };
-
-    // Excel 表格
     if (
       type.includes("excel") ||
       type.includes("spreadsheet") ||
       type.includes("xls")
     )
       return { bg: "bg-emerald-100", text: "text-emerald-600", icon: "📊" };
-
-    // PPT 演示
     if (
       type.includes("powerpoint") ||
       type.includes("presentation") ||
       type.includes("ppt")
     )
       return { bg: "bg-orange-100", text: "text-orange-600", icon: "📽️" };
-
-    // Visio 流程图
     if (type.includes("visio") || type.includes("vsd") || type.includes("vdx"))
       return { bg: "bg-purple-100", text: "text-purple-600", icon: "📐" };
-
-    // PDF
     if (type.includes("pdf"))
       return { bg: "bg-red-100", text: "text-red-600", icon: "📕" };
-
-    // 图片
     if (
       type.includes("image") ||
       type.includes("jpg") ||
@@ -497,20 +733,12 @@ export default function ResourceDetailPage({
       type.includes("gif")
     )
       return { bg: "bg-pink-100", text: "text-pink-600", icon: "🖼️" };
-
-    // 视频
     if (type.includes("video") || type.includes("mp4") || type.includes("avi"))
       return { bg: "bg-rose-100", text: "text-rose-600", icon: "🎬" };
-
-    // 音频
     if (type.includes("audio") || type.includes("mp3") || type.includes("wav"))
       return { bg: "bg-cyan-100", text: "text-cyan-600", icon: "🎵" };
-
-    // 压缩包
     if (type.includes("zip") || type.includes("rar") || type.includes("7z"))
       return { bg: "bg-amber-100", text: "text-amber-600", icon: "🗜️" };
-
-    // 代码文件
     if (
       type.includes("javascript") ||
       type.includes("js") ||
@@ -520,16 +748,12 @@ export default function ResourceDetailPage({
       type.includes("css")
     )
       return { bg: "bg-indigo-100", text: "text-indigo-600", icon: "💻" };
-
-    // 文本文件
     if (
       type.includes("txt") ||
       type.includes("markdown") ||
       type.includes("md")
     )
       return { bg: "bg-gray-100", text: "text-gray-600", icon: "📃" };
-
-    // 设计文件
     if (
       type.includes("photoshop") ||
       type.includes("psd") ||
@@ -542,14 +766,12 @@ export default function ResourceDetailPage({
     return { bg: "bg-slate-100", text: "text-slate-600", icon: "📄" };
   };
 
-  // 🔥 核心业务逻辑：万能文件预览引擎（完美融入您的UI）
   const renderUniversalPreview = () => {
     if (!resource || !resource.fileUrl) return null;
     const url = resource.fileUrl;
     const type = (resource.fileType || "").toLowerCase();
     const ext = url.split(".").pop()?.toLowerCase() || "";
 
-    // 1. Office 文档 (Word/Excel/PPT)
     const isOffice =
       ["doc", "docx", "xls", "xlsx", "ppt", "pptx"].includes(ext) ||
       type.includes("word") ||
@@ -597,7 +819,6 @@ export default function ResourceDetailPage({
       );
     }
 
-    // 2. PDF 文件
     if (type.includes("pdf") || ext === "pdf") {
       return (
         <div className="mt-4 flex h-[600px] w-full flex-col items-center justify-center overflow-hidden rounded border border-slate-200">
@@ -615,7 +836,6 @@ export default function ResourceDetailPage({
       );
     }
 
-    // 3. 图片文件
     if (
       type.includes("image") ||
       ["jpg", "jpeg", "png", "webp", "gif"].includes(ext)
@@ -635,7 +855,6 @@ export default function ResourceDetailPage({
       );
     }
 
-    // 4. 视频文件
     if (type.includes("video") || ["mp4", "webm", "mov"].includes(ext)) {
       return (
         <video
@@ -647,7 +866,6 @@ export default function ResourceDetailPage({
       );
     }
 
-    // 5. 无法预览的格式 (优雅降级)
     return (
       <div className="mt-4 flex min-h-[600px] w-full flex-col items-center justify-center rounded-xl border border-slate-200 bg-gradient-to-b from-slate-50 to-slate-100 p-8 text-center">
         <div className="mb-6 flex h-16 w-16 items-center justify-center rounded-2xl bg-indigo-100 shadow-sm">
@@ -685,8 +903,28 @@ export default function ResourceDetailPage({
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#FAFAFA] font-sans selection:bg-indigo-500 selection:text-white">
+    <div className="relative flex min-h-screen flex-col bg-[#FAFAFA] font-sans selection:bg-indigo-500 selection:text-white">
       <Navbar />
+
+      {/* 🚀 新增：知识乐高悬浮触发按钮 (Portal 级定位) */}
+      {legoSelection && (
+        <div
+          className="animate-fade-in-up absolute z-50 flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-2 shadow-2xl transition-all"
+          style={{
+            top: legoSelection.top,
+            left: legoSelection.left,
+            transform: "translateX(-50%)",
+          }}
+        >
+          <button
+            onClick={confirmSaveToLego}
+            className="flex items-center gap-1.5 text-xs font-bold text-white transition-colors hover:text-emerald-400"
+          >
+            <Scissors size={14} /> 剪藏至乐高
+          </button>
+          <div className="absolute -bottom-1.5 left-1/2 h-3 w-3 -translate-x-1/2 rotate-45 bg-slate-900"></div>
+        </div>
+      )}
 
       <main className="flex-1 pb-20 pt-[90px]">
         <div className="mx-auto max-w-7xl px-4 md:px-6">
@@ -715,7 +953,6 @@ export default function ResourceDetailPage({
             {/* 左侧：文档区 */}
             <div className="flex flex-col gap-6 lg:col-span-8">
               <div className="flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-                {/* 简化的 Tab 栏 - 只保留切换功能，不显示统计 */}
                 <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/50 px-6 py-3">
                   <div className="flex items-center gap-1 rounded-lg bg-slate-100 p-1">
                     <button
@@ -781,14 +1018,12 @@ export default function ResourceDetailPage({
                       </div>
 
                       <div className="relative mx-auto w-full max-w-[800px] rounded-lg border border-slate-200 bg-white shadow-xl transition-transform duration-300">
-                        {/* 简化的文档头部 - 只显示文件名 */}
                         <div className="border-b border-slate-100 bg-slate-50/50 px-6 py-3">
                           <h2 className="text-base font-semibold text-slate-700">
                             {resource.title}
                           </h2>
                         </div>
                         <div className="p-6 sm:p-8">
-                          {/* 🔥 调用注入的万能预览逻辑 */}
                           {renderUniversalPreview()}
                         </div>
                       </div>
@@ -815,14 +1050,90 @@ export default function ResourceDetailPage({
                     </>
                   )}
 
+                  {/* 🚀 核心修改：为 details tab 增加 onMouseUp 事件，实现划线剪藏 */}
                   {activeTab === "details" && (
                     <div className="w-full max-w-3xl rounded-xl border border-slate-100 bg-white p-8 shadow-sm">
-                      <h3 className="mb-4 text-lg font-bold text-slate-800">
-                        内容详情
-                      </h3>
-                      <p className="whitespace-pre-wrap text-sm leading-relaxed text-slate-600">
-                        {resource.description || "暂无详情"}
-                      </p>
+                      <div className="mb-6 flex flex-col justify-between gap-4 border-b border-slate-100 pb-4 sm:flex-row sm:items-center">
+                        <div className="flex items-center gap-4">
+                          <h3 className="text-lg font-bold text-slate-800">
+                            内容详情
+                          </h3>
+                          {/* 📊 剪藏统计 - 始终显示 */}
+                          <div className="flex items-center gap-3">
+                            <span className="flex items-center gap-1 rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-bold text-indigo-600">
+                              <Scissors size={11} />
+                              {clipStats?.totalClips || 0} 次剪藏
+                            </span>
+                            <span className="flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-600">
+                              <User size={11} />
+                              {clipStats?.uniqueUsers || 0} 人收藏
+                            </span>
+                          </div>
+                        </div>
+                        <span className="flex items-center gap-1.5 rounded-full border border-emerald-100 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-600">
+                          <Scissors size={12} />{" "}
+                          用鼠标选中文本即可【剪藏至乐高】
+                        </span>
+                      </div>
+
+                      {/* 📊 最近剪藏用户头像 - 带角标 */}
+                      {clipStats &&
+                        clipStats.recentClips &&
+                        clipStats.recentClips.length > 0 && (
+                          <div className="mb-4 flex items-center gap-2 rounded-lg bg-slate-50 px-3 py-2">
+                            <span className="text-xs text-slate-500">
+                              最近剪藏：
+                            </span>
+                            <div className="flex items-center">
+                              {clipStats.recentClips.map((clip, index) => (
+                                <div
+                                  key={index}
+                                  className="relative -ml-2 first:ml-0"
+                                  style={{
+                                    zIndex:
+                                      clipStats.recentClips.length - index,
+                                  }}
+                                  title={`${clip.user?.userProfile?.nickname || clip.user?.username || "用户"} 剪藏了 ${clip.clipCount || 1} 次`}
+                                >
+                                  {/* 用户头像 */}
+                                  {clip.user?.userProfile?.avatar ? (
+                                    <img
+                                      src={clip.user.userProfile.avatar}
+                                      alt={
+                                        clip.user?.userProfile?.nickname ||
+                                        clip.user?.username
+                                      }
+                                      className="h-8 w-8 rounded-full border-2 border-white object-cover shadow-sm"
+                                    />
+                                  ) : (
+                                    <div className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-white bg-gradient-to-br from-indigo-400 to-purple-500 text-[11px] font-bold text-white shadow-sm">
+                                      {(
+                                        clip.user?.userProfile?.nickname ||
+                                        clip.user?.username ||
+                                        "U"
+                                      ).charAt(0)}
+                                    </div>
+                                  )}
+                                  {/* 角标 - 始终显示剪藏次数 */}
+                                  <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-red-500 px-1 text-[9px] font-bold text-white ring-2 ring-white">
+                                    {clip.clipCount > 9
+                                      ? "9+"
+                                      : clip.clipCount || 1}
+                                  </span>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+
+                      {/* 📊 带高亮的内容显示 */}
+                      <HighlightedContent
+                        content={resource.description || "暂无详情"}
+                        highlightedContents={
+                          clipStats?.highlightedContents || []
+                        }
+                        onTextSelection={handleTextSelection}
+                      />
                     </div>
                   )}
 
@@ -844,15 +1155,7 @@ export default function ResourceDetailPage({
                             router.push("/?login=true");
                             return;
                           }
-                          // 滚动到评论输入框或打开评论弹窗
-                          const commentInput =
-                            document.getElementById("comment-input");
-                          if (commentInput) {
-                            commentInput.focus();
-                          } else {
-                            // 如果没有输入框，显示一个提示
-                            toast.info("评论功能即将开放，敬请期待！");
-                          }
+                          toast.info("评论功能即将开放，敬请期待！");
                         }}
                         className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-bold text-white shadow-md transition-all hover:bg-indigo-700 hover:shadow-lg active:scale-95"
                       >
@@ -888,20 +1191,17 @@ export default function ResourceDetailPage({
               </div>
             </div>
 
-            {/* ================= 右侧：侧边栏 ================= */}
+            {/* 右侧：侧边栏 (原封不动保留) */}
             <div className="space-y-6 lg:col-span-4">
-              {/* 文件信息卡片 - 全新设计 */}
+              {/* 文件信息卡片 */}
               <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-                {/* 顶部彩色条 */}
                 <div className="h-2 bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500"></div>
 
                 <div className="p-5">
-                  {/* 文件标题 - 突出显示 */}
                   <h2 className="mb-3 text-lg font-bold leading-snug text-slate-800">
                     {resource.title}
                   </h2>
 
-                  {/* 文件元信息 - 标签式布局 */}
                   <div className="mb-3 flex flex-wrap items-center gap-2">
                     {(() => {
                       const fileStyle = getFileTypeIconStyle(resource.fileType);
@@ -1013,10 +1313,9 @@ export default function ResourceDetailPage({
                       : `支付 ${resource.price} 积分下载`}
                   </button>
 
-                  {/* 统计信息 - 横向滑动卡片 */}
+                  {/* 统计信息 */}
                   <div className="-mx-5 border-t border-slate-100 px-5 pt-4">
                     <div className="flex justify-between gap-2">
-                      {/* 浏览 */}
                       <div className="flex flex-1 flex-col items-center rounded-xl bg-gradient-to-b from-blue-50 to-white py-3">
                         <div className="mb-1.5 flex h-9 w-9 items-center justify-center rounded-full bg-blue-500 text-white shadow-md shadow-blue-200">
                           <Eye size={16} />
@@ -1026,8 +1325,6 @@ export default function ResourceDetailPage({
                         </span>
                         <span className="text-[10px] text-slate-400">浏览</span>
                       </div>
-
-                      {/* 下载 */}
                       <div className="flex flex-1 flex-col items-center rounded-xl bg-gradient-to-b from-emerald-50 to-white py-3">
                         <div className="mb-1.5 flex h-9 w-9 items-center justify-center rounded-full bg-emerald-500 text-white shadow-md shadow-emerald-200">
                           <Download size={16} />
@@ -1037,8 +1334,6 @@ export default function ResourceDetailPage({
                         </span>
                         <span className="text-[10px] text-slate-400">下载</span>
                       </div>
-
-                      {/* 点赞 */}
                       <button className="flex flex-1 flex-col items-center rounded-xl bg-gradient-to-b from-rose-50 to-white py-3 transition-all hover:shadow-md">
                         <div className="mb-1.5 flex h-9 w-9 items-center justify-center rounded-full bg-rose-500 text-white shadow-md shadow-rose-200 transition-transform hover:scale-110">
                           <Heart size={16} />
@@ -1048,8 +1343,6 @@ export default function ResourceDetailPage({
                         </span>
                         <span className="text-[10px] text-slate-400">点赞</span>
                       </button>
-
-                      {/* 收藏 */}
                       <button className="flex flex-1 flex-col items-center rounded-xl bg-gradient-to-b from-amber-50 to-white py-3 transition-all hover:shadow-md">
                         <div className="mb-1.5 flex h-9 w-9 items-center justify-center rounded-full bg-amber-500 text-white shadow-md shadow-amber-200 transition-transform hover:scale-110">
                           <Bookmark size={16} />
@@ -1059,8 +1352,6 @@ export default function ResourceDetailPage({
                         </span>
                         <span className="text-[10px] text-slate-400">收藏</span>
                       </button>
-
-                      {/* 分享 */}
                       <button className="flex flex-1 flex-col items-center rounded-xl bg-gradient-to-b from-purple-50 to-white py-3 transition-all hover:shadow-md">
                         <div className="mb-1.5 flex h-9 w-9 items-center justify-center rounded-full bg-purple-500 text-white shadow-md shadow-purple-200 transition-transform hover:scale-110">
                           <Share2 size={16} />
@@ -1082,17 +1373,20 @@ export default function ResourceDetailPage({
                 </h3>
                 <div className="mb-4 flex items-center gap-3">
                   <img
-                    src={resource.author.avatar}
+                    src={
+                      resource.author?.avatar ||
+                      `https://api.dicebear.com/9.x/avataaars/svg?seed=${resource.author?.nickname}`
+                    }
                     alt="author"
                     className="h-14 w-14 rounded-full border-2 border-slate-100 object-cover"
                   />
                   <div className="min-w-0 flex-1">
                     <h4 className="flex items-center gap-1 text-sm font-bold text-slate-800">
-                      {resource.author.nickname}
+                      {resource.author?.nickname}
                       <Sparkles size={12} className="text-amber-500" />
                     </h4>
                     <p className="mt-0.5 truncate text-xs text-slate-400">
-                      {resource.author.bio || "知识分享者"}
+                      {resource.author?.bio || "知识分享者"}
                     </p>
                   </div>
                 </div>
@@ -1106,7 +1400,7 @@ export default function ResourceDetailPage({
                             key={star}
                             size={14}
                             className={
-                              star <= Math.round(resource.author.rating || 0)
+                              star <= Math.round(resource.author?.rating || 0)
                                 ? "fill-amber-400 text-amber-400"
                                 : "text-slate-300"
                             }
@@ -1114,14 +1408,14 @@ export default function ResourceDetailPage({
                         ))}
                       </div>
                       <span className="text-sm font-bold text-slate-700">
-                        {resource.author.rating || 0}
+                        {resource.author?.rating || 0}
                       </span>
                       <span className="text-[10px] text-slate-400">
-                        ({resource.author.reviewsCount || 0}人评价)
+                        ({resource.author?.reviewsCount || 0}人评价)
                       </span>
                     </div>
                   </div>
-                  {/* 用户评分 */}
+                  {/* 用户给作者评分 */}
                   {user && (
                     <div className="mt-2 flex items-center gap-2 border-t border-amber-200/50 pt-2">
                       <span className="text-[10px] text-slate-500">
@@ -1152,32 +1446,32 @@ export default function ResourceDetailPage({
                 <div className="mb-4 grid grid-cols-3 gap-2 rounded-lg bg-slate-50 py-3">
                   <div className="text-center">
                     <div className="text-base font-bold text-slate-800">
-                      {resource.author.resourcesCount || 0}
+                      {resource.author?.resourcesCount || 0}
                     </div>
                     <div className="text-[10px] text-slate-400">资源</div>
                   </div>
                   <div className="border-l border-slate-200 text-center">
                     <div className="text-base font-bold text-slate-800">
-                      {resource.author.followersCount || 0}
+                      {resource.author?.followersCount || 0}
                     </div>
                     <div className="text-[10px] text-slate-400">粉丝</div>
                   </div>
                   <div className="border-l border-slate-200 text-center">
                     <div className="text-base font-bold text-emerald-500">
-                      {resource.author.totalDownloads || 0}
+                      {resource.author?.totalDownloads || 0}
                     </div>
-                    <div className="text-[10px] text-slate-400">下载</div>
+                    <div className="text-[10px] text-slate-400">被下载</div>
                   </div>
                 </div>
                 <button
                   onClick={handleFollow}
                   className={`flex w-full items-center justify-center gap-1.5 rounded-xl py-2.5 text-sm font-bold transition-all ${
-                    resource.author.isFollowing
+                    resource.author?.isFollowing
                       ? "bg-slate-100 text-slate-600 hover:bg-slate-200"
                       : "bg-indigo-600 text-white shadow-md hover:bg-indigo-700"
                   }`}
                 >
-                  {resource.author.isFollowing ? (
+                  {resource.author?.isFollowing ? (
                     <>
                       <Check size={16} /> 已关注
                     </>
@@ -1271,14 +1565,15 @@ export default function ResourceDetailPage({
                             ))}
 
                           {/* 查看更多按钮 */}
-                          {resource.author.id !== "unknown" && (
-                            <Link
-                              href={`/author/${resource.author.id}`}
-                              className="mt-4 flex w-full items-center justify-center gap-1 rounded-lg border border-slate-200 py-2 text-xs font-medium text-slate-600 transition-colors hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-600"
-                            >
-                              查看更多 <ChevronRight size={14} />
-                            </Link>
-                          )}
+                          {resource.author?.id &&
+                            resource.author.id !== "unknown" && (
+                              <Link
+                                href={`/author/${resource.author.id}`}
+                                className="mt-4 flex w-full items-center justify-center gap-1 rounded-lg border border-slate-200 py-2 text-xs font-medium text-slate-600 transition-colors hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-600"
+                              >
+                                查看更多 <ChevronRight size={14} />
+                              </Link>
+                            )}
                         </div>
                       )}
 
@@ -1294,7 +1589,10 @@ export default function ResourceDetailPage({
                             >
                               {/* 作者头像 */}
                               <img
-                                src={item.author?.avatar}
+                                src={
+                                  item.author?.avatar ||
+                                  `https://api.dicebear.com/9.x/avataaars/svg?seed=${item.author?.nickname}`
+                                }
                                 alt={item.author?.nickname || "作者"}
                                 className="h-9 w-9 shrink-0 rounded-full border border-slate-100 object-cover"
                               />
@@ -1356,7 +1654,7 @@ export default function ResourceDetailPage({
         </div>
       </main>
 
-      {/* AI 伴读助手弹窗 */}
+      {/* ================= 🚀 AI 伴读助手弹窗 (保留您的大厂级 UI) ================= */}
       {isAIChatOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
           <div className="flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
@@ -1440,40 +1738,40 @@ export default function ResourceDetailPage({
               {/* 快捷问题 */}
               <div className="mb-3 flex flex-wrap gap-2">
                 <button
-                  onClick={() => setAiInput("生成文档摘要")}
+                  onClick={() => {
+                    setAiInput("生成文档摘要");
+                    handleSendAIMessage();
+                  }}
                   className="rounded-full bg-indigo-50 px-3 py-1.5 text-xs font-medium text-indigo-600 transition-colors hover:bg-indigo-100"
                 >
                   生成摘要
                 </button>
                 <button
-                  onClick={() => setAiInput("提取关键要点")}
+                  onClick={() => {
+                    setAiInput("提取关键要点");
+                    handleSendAIMessage();
+                  }}
                   className="rounded-full bg-indigo-50 px-3 py-1.5 text-xs font-medium text-indigo-600 transition-colors hover:bg-indigo-100"
                 >
                   提取要点
                 </button>
                 <button
-                  onClick={() => setAiInput("文档适合什么人群阅读？")}
+                  onClick={() => {
+                    setAiInput("文档适合什么人群阅读？");
+                    handleSendAIMessage();
+                  }}
                   className="rounded-full bg-indigo-50 px-3 py-1.5 text-xs font-medium text-indigo-600 transition-colors hover:bg-indigo-100"
                 >
                   适合人群
                 </button>
                 <button
-                  onClick={() => setAiInput("文档的主要内容是什么？")}
+                  onClick={() => {
+                    setAiInput("文档的主要内容是什么？");
+                    handleSendAIMessage();
+                  }}
                   className="rounded-full bg-indigo-50 px-3 py-1.5 text-xs font-medium text-indigo-600 transition-colors hover:bg-indigo-100"
                 >
                   主要内容
-                </button>
-                <button
-                  onClick={() => setAiInput("文档有哪些实用价值？")}
-                  className="rounded-full bg-indigo-50 px-3 py-1.5 text-xs font-medium text-indigo-600 transition-colors hover:bg-indigo-100"
-                >
-                  实用价值
-                </button>
-                <button
-                  onClick={() => setAiInput("如何应用文档中的方法？")}
-                  className="rounded-full bg-indigo-50 px-3 py-1.5 text-xs font-medium text-indigo-600 transition-colors hover:bg-indigo-100"
-                >
-                  应用方法
                 </button>
               </div>
 
@@ -1495,6 +1793,181 @@ export default function ResourceDetailPage({
                   <ChevronRight size={20} />
                 </button>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ================= 💰 积分不足充值弹窗 ================= */}
+      {showRechargeModal && (
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
+          onClick={() => setShowRechargeModal(false)}
+        >
+          <div
+            className="flex max-h-[85vh] w-full max-w-sm flex-col overflow-hidden rounded-xl bg-white shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* 弹窗头部 - shrink-0 防止压缩 */}
+            <div className="flex shrink-0 items-center justify-between bg-gradient-to-r from-amber-500 to-orange-500 px-4 py-3">
+              <div className="flex items-center gap-2">
+                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/20">
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    width="18"
+                    height="18"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    className="text-white"
+                  >
+                    <circle cx="12" cy="12" r="10" />
+                    <line x1="12" y1="8" x2="12" y2="12" />
+                    <line x1="12" y1="16" x2="12.01" y2="16" />
+                  </svg>
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-white">积分不足</h3>
+                  <p className="text-[10px] text-white/80">
+                    需要 {insufficientPoints.required} 积分，当前余额{" "}
+                    {insufficientPoints.current} 积分
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => setShowRechargeModal(false)}
+                className="flex h-7 w-7 items-center justify-center rounded-md text-white/70 transition-colors hover:bg-white/10 hover:text-white"
+              >
+                <span className="text-lg">×</span>
+              </button>
+            </div>
+
+            {/* 弹窗内容 - flex-1 占据剩余空间，overflow-y-auto 可滚动 */}
+            <div className="flex-1 overflow-y-auto p-4">
+              <div className="mb-4 text-center">
+                <div className="mb-3 inline-flex h-14 w-14 items-center justify-center rounded-full bg-amber-50">
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    width="28"
+                    height="28"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    className="text-amber-500"
+                  >
+                    <circle cx="12" cy="12" r="10" />
+                    <line x1="12" y1="8" x2="12" y2="12" />
+                    <line x1="12" y1="16" x2="12.01" y2="16" />
+                  </svg>
+                </div>
+                <h4 className="mb-1 text-base font-bold text-slate-800">
+                  您的积分余额不足
+                </h4>
+                <p className="text-xs text-slate-500">
+                  该资源需要{" "}
+                  <span className="font-bold text-amber-600">
+                    {insufficientPoints.required}
+                  </span>{" "}
+                  积分， 您当前仅有{" "}
+                  <span className="font-bold text-slate-700">
+                    {insufficientPoints.current}
+                  </span>{" "}
+                  积分
+                </p>
+              </div>
+
+              {/* 充值选项 */}
+              <div className="space-y-2">
+                <p className="text-[10px] font-medium text-slate-400">
+                  选择充值方案
+                </p>
+                {[
+                  { points: 100, price: 10, popular: false },
+                  { points: 500, price: 45, popular: true },
+                  { points: 1000, price: 80, popular: false },
+                  { points: 5000, price: 350, popular: false },
+                ].map((plan) => (
+                  <button
+                    key={plan.points}
+                    onClick={() => {
+                      router.push("/dashboard/recharge");
+                      setShowRechargeModal(false);
+                    }}
+                    className={`flex w-full items-center justify-between rounded-lg border p-2.5 transition-all hover:shadow-sm ${
+                      plan.popular
+                        ? "border-amber-500 bg-amber-50"
+                        : "border-slate-200 hover:border-amber-300"
+                    }`}
+                  >
+                    <div className="flex items-center gap-2">
+                      <div
+                        className={`flex h-8 w-8 items-center justify-center rounded-md ${
+                          plan.popular
+                            ? "bg-amber-500 text-white"
+                            : "bg-slate-100 text-slate-600"
+                        }`}
+                      >
+                        <svg
+                          xmlns="http://www.w3.org/2000/svg"
+                          width="14"
+                          height="14"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        >
+                          <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+                        </svg>
+                      </div>
+                      <div className="text-left">
+                        <p className="text-sm font-bold text-slate-800">
+                          {plan.points} 积分
+                        </p>
+                        <p className="text-[10px] text-slate-500">
+                          可用于下载资源
+                        </p>
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <p className="text-base font-bold text-amber-600">
+                        ¥{plan.price}
+                      </p>
+                      {plan.popular && (
+                        <span className="inline-block rounded-full bg-amber-500 px-1.5 py-0 text-[9px] font-medium text-white">
+                          推荐
+                        </span>
+                      )}
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* 底部按钮 - shrink-0 防止压缩 */}
+            <div className="shrink-0 border-t border-slate-100 bg-slate-50 px-4 py-3">
+              <button
+                onClick={() => {
+                  router.push("/dashboard/recharge");
+                  setShowRechargeModal(false);
+                }}
+                className="w-full rounded-lg bg-gradient-to-r from-amber-500 to-orange-500 py-2.5 text-sm font-bold text-white shadow-md shadow-amber-200 transition-all hover:from-amber-600 hover:to-orange-600 hover:shadow-lg"
+              >
+                前往充值中心
+              </button>
+              <button
+                onClick={() => setShowRechargeModal(false)}
+                className="mt-2 w-full rounded-lg py-1.5 text-xs font-medium text-slate-500 transition-colors hover:text-slate-700"
+              >
+                暂时不充值
+              </button>
             </div>
           </div>
         </div>

@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>检查 localStorage</title>
+</head>
+<body>
+    <h1>检查 localStorage 中的用户信息</h1>
+    <div id="result"></div>
+    
+    <script>
+        // 检查 localStorage 中的用户信息
+        const zhigeUser = localStorage.getItem('zhige_user');
+        const resultDiv = document.getElementById('result');
+        
+        if (zhigeUser) {
+            try {
+                const user = JSON.parse(zhigeUser);
+                resultDiv.innerHTML = `
+                    <h2>用户信息:</h2>
+                    <pre>${JSON.stringify(user, null, 2)}</pre>
+                    <h3>用户ID: ${user.id}</h3>
+                    <h3>用户名: ${user.username}</h3>
+                    <h3>昵称: ${user.nickname || '无'}</h3>
+                `;
+            } catch (error) {
+                resultDiv.innerHTML = '<p>解析用户信息失败: ' + error.message + '</p>';
+            }
+        } else {
+            resultDiv.innerHTML = '<p>localStorage 中没有 zhige_user 数据</p>';
+        }
+        
+        // 检查所有 localStorage 数据
+        const allKeys = Object.keys(localStorage);
+        resultDiv.innerHTML += '<h2>所有 localStorage 数据:</h2>';
+        allKeys.forEach(key => {
+            try {
+                const value = localStorage.getItem(key);
+                resultDiv.innerHTML += `<h3>${key}:</h3><pre>${value}</pre>`;
+            } catch (error) {
+                resultDiv.innerHTML += `<h3>${key}:</h3><p>读取失败: ${error.message}</p>`;
+            }
+        });
+    </script>
+</body>
+</html>

@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { createResourceAction } from "@/actions/content";
+import { getCurrentUser } from "@/actions/user";
 
 // 文件状态类型
 type FileStatus = "pending" | "uploading" | "paused" | "success" | "error";
@@ -444,6 +445,15 @@ export default function SmartUploader({
       files.map((f) => ({ name: f.file.name, fileUrl: f.fileUrl })),
     );
 
+    // 从后端获取正确的用户 ID
+    const currentUserRes = await getCurrentUser();
+    if (!currentUserRes.success || !currentUserRes.user) {
+      toast.error("获取用户信息失败，请重新登录");
+      setGlobalSubmitting(false);
+      return;
+    }
+    const currentUserId = currentUserRes.user.id;
+
     setGlobalSubmitting(true);
     let successCount = 0;
 
@@ -454,7 +464,7 @@ export default function SmartUploader({
         title: f.title,
         description: f.description,
         price: f.price,
-        userId: user.id,
+        userId: currentUserId,
         authorName: user.nickname || user.username,
         fileUrl: f.fileUrl, // 使用已上传成功的文件URL
         fileName: f.file.name,
@@ -464,7 +474,7 @@ export default function SmartUploader({
 
       console.log("提交资源数据:", {
         title: f.title,
-        userId: user.id,
+        userId: currentUserId,
         username: user.username,
         nickname: user.nickname,
         role: user.role,

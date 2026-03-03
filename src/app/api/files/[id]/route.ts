@@ -23,7 +23,7 @@ export async function GET(
     // 获取当前用户ID（从请求头或cookie中）
     const currentUserId = request.headers.get("x-user-id") || null;
 
-    // 从数据库查询文件详情
+    // ==================== 1. 查询资源主体（保留原有逻辑）====================
     const file = await prisma.resource.findUnique({
       where: {
         id: resourceId,
@@ -65,16 +65,11 @@ export async function GET(
       console.log("使用通过userId关联的用户:", authorUser);
     }
 
-    // 计算文件大小的可读格式
-    const formatFileSize = (bytes: number) => {
-      if (bytes === 0) return "0 B";
-      const k = 1024;
-      const sizes = ["B", "KB", "MB", "GB"];
-      const i = Math.floor(Math.log(bytes) / Math.log(k));
-      return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + " " + sizes[i];
-    };
-
-    // 查询该作者的其他资源（排除当前文件，取前10个）
+    // ==================== 2. 查询作者的其他资源（新逻辑）====================
+    // 规则：查询 userId 等于当前资源 userId 的数据
+    // 排除：不能包含当前请求的 resourceId
+    // 排序：按 downloads (下载量) 倒序，其次 views (浏览量) 倒序
+    // 数量：取前 3 条
     let authorOtherResources: any[] = [];
     if (file.userId) {
       authorOtherResources = await prisma.resource.findMany({
@@ -82,96 +77,100 @@ export async function GET(
           userId: file.userId,
           NOT: { id: resourceId },
         },
-        take: 10,
-        orderBy: { createdAt: "desc" },
+        take: 3,
+        orderBy: [
+          { downloads: "desc" },
+          { views: "desc" },
+        ],
         select: {
           id: true,
           title: true,
-          price: true,
-          downloads: true,
           views: true,
+          downloads: true,
+          price: true,
           createdAt: true,
         },
       });
     }
 
-    // 查询相似推荐（根据下载量排序，取前5个，排除当前文件）
+    // ==================== 3. 查询相似推荐（新逻辑）====================
+    // 规则：使用 OR 条件进行混合匹配（匹配相同的 fileType，或者标题中包含当前标题的前 4 个字符）
+    // 排除：不能包含当前请求的 resourceId
+    // 排序：按 downloads 倒序，其次 views 倒序
+    // 数量：取前 3 条
+    // 包含关系：必须 include 关联的 user 和 userProfile
+    const currentFileType = file.fileType;
+    const currentTitlePrefix = file.title?.substring(0, 4) || "";
+
     const relatedFiles = await prisma.resource.findMany({
       where: {
         NOT: { id: resourceId },
+        OR: [
+          { fileType: currentFileType },
+          { title: { contains: currentTitlePrefix } },
+        ],
       },
-      take: 5,
-      orderBy: { downloads: "desc" },
-    });
-
-    // 为每个相关推荐资源查找作者信息
-    const relatedFilesWithAuthor = await Promise.all(
-      relatedFiles.map(async (item) => {
-        // 只通过 userId 查找用户
-        let author = null;
-        if (item.userId) {
-          author = await prisma.user.findUnique({
-            where: { id: item.userId },
-            select: {
-              id: true,
-              userProfile: {
-                select: {
-                  nickname: true,
-                  avatar: true,
-                },
+      take: 3,
+      orderBy: [
+        { downloads: "desc" },
+        { views: "desc" },
+      ],
+      include: {
+        user: {
+          select: {
+            id: true,
+            userProfile: {
+              select: {
+                nickname: true,
+                avatar: true,
               },
             },
-          });
-        }
-
-        // 处理头像：优先使用用户ID作为seed，确保同一用户的默认头像一致
-        let authorAvatar = null;
-        if (author?.userProfile?.avatar) {
-          authorAvatar = author.userProfile.avatar;
-        } else {
-          // 优先使用用户ID作为seed
-          const seed = author?.id || item.authorName || "default";
-          authorAvatar = `https://api.dicebear.com/9.x/avataaars/svg?seed=${encodeURIComponent(seed)}&backgroundColor=b6e3f4`;
-        }
-
-        // 处理作者名称：优先使用用户的昵称，否则使用数据库中的authorName
-        let authorName = item.authorName;
-        if (author?.userProfile?.nickname) {
-          authorName = author.userProfile.nickname;
-        }
-
-        return {
-          id: item.id,
-          title: item.title,
-          description: item.description,
-          price: Number(item.price),
-          views: Number(item.views) || 0,
-          downloads: Number(item.downloads) || 0,
-          authorName: authorName,
-          createdAt: item.createdAt.toISOString(),
-          fileType: item.fileType,
-          fileSize:
-            typeof item.fileSize === "object"
-              ? Number(item.fileSize)
-              : item.fileSize || "未知",
-          author: author || {
-            id: "unknown",
-            userProfile: {
-              nickname: authorName || "未知作者",
-              avatar: authorAvatar,
-            },
           },
-        };
-      }),
-    );
+        },
+      },
+    });
 
-    // 使用 authorUser 的 ID 进行统计（如果 file.userId 为 null，使用通过 authorName 找到的用户ID）
+    // 格式化相似推荐数据
+    const relatedFilesFormatted = relatedFiles.map((item) => {
+      // 处理头像：优先使用用户ID作为seed，确保同一用户的默认头像一致
+      let authorAvatar = null;
+      if (item.user?.userProfile?.avatar) {
+        authorAvatar = item.user.userProfile.avatar;
+      } else {
+        const seed = item.user?.id || item.authorName || "default";
+        authorAvatar = `https://api.dicebear.com/9.x/avataaars/svg?seed=${encodeURIComponent(seed)}&backgroundColor=b6e3f4`;
+      }
+
+      // 处理作者名称：优先使用用户的昵称，否则使用数据库中的authorName
+      let authorName = item.authorName;
+      if (item.user?.userProfile?.nickname) {
+        authorName = item.user.userProfile.nickname;
+      }
+
+      return {
+        id: item.id,
+        title: item.title,
+        downloads: item.downloads || 0,
+        views: item.views || 0,
+        price: Number(item.price),
+        createdAt: item.createdAt
+          ? new Date(item.createdAt).toISOString()
+          : new Date().toISOString(),
+        author: {
+          id: item.user?.id || "unknown",
+          nickname: authorName || "未知作者",
+          avatar: authorAvatar,
+        },
+      };
+    });
+
+    // ==================== 4. 保留原有作者统计逻辑 ====================
+    // 使用 authorUser 的 ID 进行统计
     const authorId = authorUser?.id || file.userId;
 
     // 计算作者的资源数量
     let authorResourcesCount = 0;
     if (file.userId) {
-      // 通过 userId 统计
       authorResourcesCount = await prisma.resource.count({
         where: {
           userId: file.userId,
@@ -217,6 +216,7 @@ export async function GET(
       authorTotalDownloads = authorStats._sum.downloads || 0;
     }
 
+    // ==================== 5. 保留原有评分逻辑 ====================
     // 查询该资源的评分信息
     const resourceRatings = await prisma.resourceRating.findMany({
       where: { resourceId: String(file.id) },
@@ -258,7 +258,7 @@ export async function GET(
         : null;
     }
 
-    // 构造返回数据
+    // ==================== 6. 构造返回数据（保留原有结构）====================
     const resourceData = {
       id: file.id,
       title: file.title,
@@ -275,18 +275,18 @@ export async function GET(
       fileSize: file.fileSize || "未知",
       totalPages: 1,
       fileUrl: file.fileUrl || `/api/files/${file.id}/download`,
-      createdAt: file.createdAt.toISOString(),
+      createdAt: file.createdAt
+        ? new Date(file.createdAt).toISOString()
+        : new Date().toISOString(),
       tags: file.tags || [],
       author: {
         id: authorUser?.id || "unknown",
         nickname:
           authorUser?.userProfile?.nickname || file.authorName || "未知作者",
-        // 处理头像：如果有用户信息，使用用户的头像；否则使用基于用户ID的默认头像
         avatar: (() => {
           if (authorUser?.userProfile?.avatar) {
             return authorUser.userProfile.avatar;
           }
-          // 优先使用用户ID作为seed
           const seed = authorUser?.id || file.authorName || "default";
           return `https://api.dicebear.com/9.x/avataaars/svg?seed=${encodeURIComponent(seed)}&backgroundColor=b6e3f4`;
         })(),
@@ -299,44 +299,28 @@ export async function GET(
         userRating: userAuthorRating,
         isFollowing: isFollowing,
       },
+      // 查询A：作者的其他资源
       authorResources: authorOtherResources.map((item) => ({
         id: item.id,
         title: item.title,
-        downloads: item.downloads || 0,
         views: item.views || 0,
+        downloads: item.downloads || 0,
         price: Number(item.price),
-        createdAt: item.createdAt.toISOString(),
+        createdAt: item.createdAt
+          ? new Date(item.createdAt).toISOString()
+          : new Date().toISOString(),
       })),
-      related: relatedFilesWithAuthor.map((item) => {
-        // 处理头像：优先使用用户ID作为seed
-        let relatedAvatar = null;
-        if (item.author?.userProfile?.avatar) {
-          relatedAvatar = item.author.userProfile.avatar;
-        } else {
-          const seed = item.author?.id || item.authorName || "default";
-          relatedAvatar = `https://api.dicebear.com/9.x/avataaars/svg?seed=${encodeURIComponent(seed)}&backgroundColor=b6e3f4`;
-        }
-        return {
-          id: item.id,
-          title: item.title,
-          downloads: item.downloads || 0,
-          views: item.views || 0,
-          price: Number(item.price),
-          author: {
-            id: item.author?.id || "unknown",
-            nickname:
-              item.author?.userProfile?.nickname ||
-              item.authorName ||
-              "未知作者",
-            avatar: relatedAvatar,
-          },
-        };
-      }),
+      // 查询B：相似推荐
+      related: relatedFilesFormatted,
     };
 
     return NextResponse.json(resourceData);
   } catch (error) {
     console.error("获取文件详情失败:", error);
-    return NextResponse.json({ error: "服务器内部错误" }, { status: 500 });
+    const errorMessage = error instanceof Error ? error.message : "未知错误";
+    return NextResponse.json(
+      { error: "服务器内部错误", details: errorMessage },
+      { status: 500 },
+    );
   }
 }

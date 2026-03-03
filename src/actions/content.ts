@@ -32,8 +32,8 @@ export async function createResourceAction(formData: FormData) {
     const user = await prisma.user.findUnique({
       where: { id: validUserId },
       include: {
-        userProfile: true
-      }
+        userProfile: true,
+      },
     });
     if (user) {
       // 用户存在，更新authorName为用户的昵称或用户名
@@ -131,9 +131,8 @@ export async function createBountyAction(formData: FormData) {
             userId: userId,
             assetType: "points",
             tradeType: "expense",
-            amount: -bountyAmount,
-            businessType: "bounty",
-            businessId: newPost.id.toString(),
+            actionName: "发布悬赏",
+            amountDisplay: `-${bountyAmount}`,
           },
         });
       }

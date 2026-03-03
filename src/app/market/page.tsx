@@ -32,6 +32,7 @@ import {
   DollarSign,
   SlidersHorizontal,
   ArrowRight,
+  Scissors,
 } from "lucide-react";
 import { toast } from "sonner";
 import { getResourcesAction } from "@/actions/market";
@@ -59,6 +60,7 @@ interface Resource {
     userProfile: { nickname: string | null; avatar: string | null } | null;
   } | null;
   authorAvatar: string;
+  clipCount?: number;
 }
 
 interface UserType {
@@ -666,10 +668,19 @@ export default function MarketPage() {
                           </span>
                           <span
                             className="flex items-center gap-1"
-                            title="被剪藏与下载"
+                            title="下载量"
                           >
                             <Download size={12} /> {resource.downloads || 0}
                           </span>
+                          {/* 剪藏数量 */}
+                          {resource.clipCount && resource.clipCount > 0 && (
+                            <span
+                              className="flex items-center gap-1 text-indigo-500"
+                              title="被剪藏次数"
+                            >
+                              <Scissors size={12} /> {resource.clipCount}
+                            </span>
+                          )}
                         </div>
                         <div className="flex items-center gap-1.5 truncate rounded border border-slate-200 bg-white px-2 py-0.5 text-[9px] font-bold text-slate-600 shadow-sm">
                           <img

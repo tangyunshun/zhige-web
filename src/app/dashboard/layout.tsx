@@ -16,6 +16,7 @@ import {
   Package,
   ChevronLeft,
   Shield,
+  Scissors,
 } from "lucide-react";
 import UserBadge from "@/components/UserBadge";
 import { toast } from "sonner";
@@ -66,6 +67,8 @@ export default function DashboardLayout({
   const MENU_ITEMS = [
     { label: "数据概览", icon: LayoutDashboard, href: "/dashboard/analytics" },
     { label: "内容管理", icon: FileText, href: "/dashboard/content" },
+    { label: "知识乐高", icon: Scissors, href: "/dashboard/lego" },
+    { label: "资产中心", icon: Wallet, href: "/dashboard/wallet" },
     { label: "用户管理", icon: Users, href: "/dashboard/users" },
     { label: "财务中心", icon: Wallet, href: "/dashboard/finance" },
     { label: "个人设置", icon: Settings, href: "/dashboard/settings" },

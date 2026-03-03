@@ -27,6 +27,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { createResourceAction } from "@/actions/content";
+import { getCurrentUser } from "@/actions/user";
 
 // 文件状态类型
 type FileStatus = "pending" | "uploading" | "paused" | "success" | "error";
@@ -263,13 +264,21 @@ export default function UploadPage() {
   };
 
   // 🔥 核心底层：构建真实的 FormData，这是文件不落盘报错的根本解法
-  const buildFormData = (file: UploadFile) => {
+  const buildFormData = async (file: UploadFile) => {
     const formData = new FormData();
     formData.append("title", file.title);
     formData.append("description", file.description);
     formData.append("fileDescription", file.fileDescription);
     formData.append("price", file.price || "0");
-    formData.append("userId", user?.id || "mock_user_id");
+
+    // 从后端获取正确的用户 ID
+    const currentUserRes = await getCurrentUser();
+    if (!currentUserRes.success || !currentUserRes.user) {
+      throw new Error("获取用户信息失败，请重新登录");
+    }
+    const currentUserId = currentUserRes.user.id;
+
+    formData.append("userId", currentUserId);
     formData.append("authorName", user?.nickname || user?.username || "匿名");
     formData.append("file", file.file); // 必传！这就是真实的物理二进制文件
     return formData;
@@ -292,7 +301,7 @@ export default function UploadPage() {
     );
 
     try {
-      const formData = buildFormData(file);
+      const formData = await buildFormData(file);
       const res = await createResourceAction(formData);
 
       if (res.success) {
@@ -347,7 +356,7 @@ export default function UploadPage() {
 
     const publishPromises = unpublishedFiles.map(async (file) => {
       try {
-        const formData = buildFormData(file);
+        const formData = await buildFormData(file);
         const res = await createResourceAction(formData);
         if (res.success) {
           setFiles((prev) =>

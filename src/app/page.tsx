@@ -60,6 +60,7 @@ import {
   Gavel,
   ArrowRight,
   Loader2,
+  Crown,
 } from "lucide-react";
 import { toast } from "sonner";
 // 引入后端逻辑
@@ -76,6 +77,8 @@ import { getHomeData } from "@/actions/fetch";
 import { getUserProfile } from "@/actions/profile";
 // 引入内容处理 Action
 import { createResourceAction, createBountyAction } from "@/actions/content";
+// 引入获取当前用户 Action
+import { getCurrentUser } from "@/actions/user";
 // 引入智能上传组件
 import SmartUploader from "@/components/upload/SmartUploader";
 
@@ -372,11 +375,20 @@ function HomeContent() {
   const [bountyForm, setBountyForm] = useState({
     title: "",
     content: "",
-    amount: 0,
+    amount: 50,
+    type: "help",
+    tags: [] as string[],
+    deadline: "7",
+    urgency: "normal",
+    contact: "",
+    isPublic: true,
+    attachmentRequired: false,
   });
   const [bountyValidation, setBountyValidation] = useState({
     title: { valid: true, message: "" },
+    content: { valid: true, message: "" },
   });
+  const [userPoints, setUserPoints] = useState(0);
 
   // --- 客服聊天状态 ---
   const [isChatOpen, setIsChatOpen] = useState(false);
@@ -650,49 +662,93 @@ function HomeContent() {
 
   // --- 初始化: 检查 Session ---
   useEffect(() => {
-    const storedUser = localStorage.getItem("zhige_user");
-    if (storedUser) {
+    // 从后端获取正确的用户信息
+    const fetchCurrentUser = async () => {
       try {
-        const userData = JSON.parse(storedUser);
-        setUser(userData);
-
-        // 同步用户头像数据
-        const syncUserAvatar = async () => {
-          try {
-            const profileRes = await getUserProfile();
-            if (profileRes.success && profileRes.data) {
-              const updatedUser = {
-                ...userData,
-                avatar: profileRes.data.avatar,
-                role: "user", // 更新角色字段
-              };
-              setUser(updatedUser);
-              localStorage.setItem("zhige_user", JSON.stringify(updatedUser));
-            } else if (
-              !profileRes.success &&
-              profileRes.message === "用户不存在"
-            ) {
-              // 用户不存在，清除本地存储的用户数据
-              localStorage.removeItem("zhige_user");
-              localStorage.removeItem("zhige_token");
-              setUser(null);
-              // 弹出登录/注册模态框
-              toast.error("用户不存在，请注册账号", {
-                description: "1秒注册，即刻畅享知阁全部特权",
-              });
-              openAuth("register");
-            }
-          } catch (error) {
-            console.error("同步用户头像失败:", error);
+        const result = await getCurrentUser();
+        if (result.success && result.user) {
+          setUser(result.user);
+          // 设置用户积分
+          if (result.user.userProfile?.points) {
+            setUserPoints(result.user.userProfile.points);
           }
-        };
+          // 只存储必要的用户信息到 localStorage，避免配额超限
+          const minimalUser = {
+            id: result.user.id,
+            username: result.user.username,
+            role: result.user.role,
+            avatar: result.user.avatar,
+            nickname: result.user.nickname,
+            level: result.user.level,
+          };
+          try {
+            localStorage.setItem("zhige_user", JSON.stringify(minimalUser));
+          } catch (e) {
+            console.warn("localStorage 存储失败，清理旧数据:", e);
+            localStorage.removeItem("zhige_user");
+            localStorage.removeItem("zhige_token");
+          }
 
-        syncUserAvatar();
-      } catch (e) {
-        console.error("解析用户数据失败:", e);
+          // 同步用户头像数据
+          const syncUserAvatar = async () => {
+            try {
+              const profileRes = await getUserProfile();
+              if (profileRes.success && profileRes.data) {
+                const updatedUser = {
+                  ...result.user,
+                  avatar: profileRes.data.avatar,
+                  role: result.user.role,
+                };
+                setUser(updatedUser);
+                // 只存储必要的用户信息
+                const minimalUpdatedUser = {
+                  id: updatedUser.id,
+                  username: updatedUser.username,
+                  role: updatedUser.role,
+                  avatar: updatedUser.avatar,
+                  nickname: updatedUser.nickname,
+                  level: updatedUser.level,
+                };
+                try {
+                  localStorage.setItem(
+                    "zhige_user",
+                    JSON.stringify(minimalUpdatedUser),
+                  );
+                } catch (e) {
+                  console.warn("localStorage 存储失败:", e);
+                }
+              } else if (
+                !profileRes.success &&
+                profileRes.message === "用户不存在"
+              ) {
+                // 用户不存在，清除本地存储的用户数据
+                localStorage.removeItem("zhige_user");
+                localStorage.removeItem("zhige_token");
+                setUser(null);
+                // 弹出登录/注册模态框
+                toast.error("用户不存在，请注册账号", {
+                  description: "1秒注册，即刻畅享知阁全部特权",
+                });
+                openAuth("register");
+              }
+            } catch (error) {
+              console.error("同步用户头像失败:", error);
+            }
+          };
+          syncUserAvatar();
+        } else {
+          // 未登录或获取失败，清除本地存储
+          localStorage.removeItem("zhige_user");
+          setUser(null);
+        }
+      } catch (error) {
+        console.error("获取当前用户失败:", error);
         localStorage.removeItem("zhige_user");
+        setUser(null);
       }
-    }
+    };
+
+    fetchCurrentUser();
   }, []);
 
   // --- 监听 storage 事件，当其他页面更新用户信息时同步更新 ---
@@ -1309,13 +1365,22 @@ function HomeContent() {
       return;
     }
 
+    // 从后端获取正确的用户 ID
+    const currentUserRes = await getCurrentUser();
+    if (!currentUserRes.success || !currentUserRes.user) {
+      toast.error("获取用户信息失败，请重新登录");
+      setIsLoading(false);
+      return;
+    }
+    const currentUserId = currentUserRes.user.id;
+
     setIsLoading(true);
     const resourceData = {
       title: resourceForm.title,
       description: resourceForm.description,
       fileDescription: "",
       price: parseFloat(resourceForm.price || "0"),
-      userId: user.id,
+      userId: currentUserId,
       authorName: user.nickname || user.username,
       file: uploadedFile, // 🔥 这是把真实文件传给后端的关键！
       fileType: uploadedFile ? uploadedFile.type : "file",
@@ -1347,22 +1412,51 @@ function HomeContent() {
     if (!user) return openAuth("login");
 
     // 验证表单
-    if (!bountyForm.title) {
+    if (!bountyForm.title || bountyForm.title.trim().length < 5) {
       setBountyValidation({
-        title: { valid: false, message: "请输入悬赏标题" },
+        ...bountyValidation,
+        title: { valid: false, message: "标题至少需要5个字符" },
       });
       return;
-    } else {
-      setBountyValidation({ title: { valid: true, message: "" } });
     }
+
+    // 检查积分是否足够
+    if (bountyForm.amount > userPoints) {
+      toast.error("积分不足，无法发布悬赏", {
+        description: `需要 ${bountyForm.amount} 积分，当前余额 ${userPoints} 积分`,
+        action: {
+          label: "去充值",
+          onClick: () => router.push("/dashboard/wallet"),
+        },
+      });
+      return;
+    }
+
+    // 从后端获取正确的用户 ID
+    const currentUserRes = await getCurrentUser();
+    if (!currentUserRes.success || !currentUserRes.user) {
+      toast.error("获取用户信息失败，请重新登录");
+      return;
+    }
+    const currentUserId = currentUserRes.user.id;
 
     setIsLoading(true);
     const formData = new FormData();
     formData.append("title", bountyForm.title);
     formData.append("content", bountyForm.content);
     formData.append("bountyAmount", bountyForm.amount.toString());
-    formData.append("userId", user.id);
+    formData.append("userId", currentUserId);
     formData.append("authorName", user.nickname || user.username);
+    formData.append("type", bountyForm.type);
+    formData.append("tags", JSON.stringify(bountyForm.tags));
+    formData.append("deadline", bountyForm.deadline);
+    formData.append("urgency", bountyForm.urgency);
+    formData.append("contact", bountyForm.contact);
+    formData.append("isPublic", bountyForm.isPublic.toString());
+    formData.append(
+      "attachmentRequired",
+      bountyForm.attachmentRequired.toString(),
+    );
 
     const res = await createBountyAction(formData);
     setIsLoading(false);
@@ -1370,18 +1464,68 @@ function HomeContent() {
     if (res.success) {
       toast.success(res.message);
       setIsRequestOpen(false);
-      setBountyForm({ title: "", content: "", amount: 0 });
-      setBountyValidation({ title: { valid: true, message: "" } });
-      router.refresh(); // 强制刷新大盘
+      setBountyForm({
+        title: "",
+        content: "",
+        amount: 50,
+        type: "help",
+        tags: [],
+        deadline: "7",
+        urgency: "normal",
+        contact: "",
+        isPublic: true,
+        attachmentRequired: false,
+      });
+      setBountyValidation({
+        title: { valid: true, message: "" },
+        content: { valid: true, message: "" },
+      });
+      // 更新积分
+      if (bountyForm.amount > 0) {
+        setUserPoints((prev) => prev - bountyForm.amount);
+      }
+      router.refresh();
     } else {
       toast.error(res.message);
     }
   };
 
+  // 标签切换
+  const toggleTag = (tag: string) => {
+    if (bountyForm.tags.includes(tag)) {
+      setBountyForm({
+        ...bountyForm,
+        tags: bountyForm.tags.filter((t) => t !== tag),
+      });
+    } else if (bountyForm.tags.length < 5) {
+      setBountyForm({
+        ...bountyForm,
+        tags: [...bountyForm.tags, tag],
+      });
+    }
+  };
+
+  // --- 当悬赏弹窗打开时，刷新用户积分 ---
+  useEffect(() => {
+    if (isRequestOpen && user) {
+      const refreshPoints = async () => {
+        const userRes = await getCurrentUser();
+        if (
+          userRes.success &&
+          userRes.user?.userProfile?.points !== undefined
+        ) {
+          setUserPoints(userRes.user.userProfile.points);
+        }
+      };
+      refreshPoints();
+    }
+  }, [isRequestOpen, user]);
+
   // --- 从URL参数读取登录状态和账号 ---
   useEffect(() => {
     const shouldLogin = searchParams.get("login");
     const accountFromUrl = searchParams.get("account");
+    const shouldOpenBounty = searchParams.get("bounty");
 
     if (shouldLogin === "true") {
       setIsLoginOpen(true);
@@ -1405,6 +1549,13 @@ function HomeContent() {
         }));
       }
 
+      // 清除URL参数
+      router.replace("/", { scroll: false });
+    }
+
+    // 处理发布悬赏参数
+    if (shouldOpenBounty === "true") {
+      setIsRequestOpen(true);
       // 清除URL参数
       router.replace("/", { scroll: false });
     }
@@ -2875,71 +3026,166 @@ function HomeContent() {
         </div>
       )}
 
-      {/* ================= 12. 发布需求悬赏模态框 ================= */}
+      {/* ================= 12. 发布需求悬赏模态框 - 与悬赏大厅同步设计 ================= */}
       {isRequestOpen && (
         <div
           className="fixed inset-0 z-[100] flex animate-fade-in items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm"
-          onClick={() => setIsRequestOpen(false)}
+          onClick={() => {
+            setIsRequestOpen(false);
+            setBountyForm({
+              title: "",
+              content: "",
+              amount: 50,
+              type: "help",
+              tags: [],
+              deadline: "7",
+              urgency: "normal",
+              contact: "",
+              isPublic: true,
+              attachmentRequired: false,
+            });
+          }}
         >
           <div
-            className="relative flex max-h-[85vh] w-full max-w-[360px] animate-zoom-in flex-col overflow-hidden rounded-[1.5rem] bg-white shadow-2xl"
+            className="relative flex max-h-[85vh] w-full max-w-[500px] animate-zoom-in flex-col overflow-hidden rounded-2xl bg-white shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             {/* 头部 - shrink-0 */}
-            <div className="shrink-0 p-5">
+            <div className="shrink-0 border-b border-slate-100 p-5">
               <button
-                onClick={() => setIsRequestOpen(false)}
-                className="absolute right-4 top-4 rounded-full bg-slate-50 p-1.5 text-slate-400 hover:text-slate-800"
+                onClick={() => {
+                  setIsRequestOpen(false);
+                  setBountyForm({
+                    title: "",
+                    content: "",
+                    amount: 50,
+                    type: "help",
+                    tags: [],
+                    deadline: "7",
+                    urgency: "normal",
+                    contact: "",
+                    isPublic: true,
+                    attachmentRequired: false,
+                  });
+                }}
+                className="absolute right-4 top-4 rounded-full bg-slate-50 p-1.5 text-slate-400 transition-colors hover:text-slate-600"
               >
                 <X size={16} />
               </button>
               <div className="text-center">
-                <div className="mx-auto mb-2 flex h-10 w-10 items-center justify-center rounded-xl bg-orange-50 text-orange-600 shadow-sm">
-                  <FileQuestion size={20} />
+                <div className="mx-auto mb-2 flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-white shadow-md">
+                  <HelpCircle size={20} />
                 </div>
-                <h2 className="text-lg font-black text-slate-800">
+                <h3 className="text-lg font-black text-slate-800">
                   全网求助悬赏
-                </h2>
-                <p className="text-[10px] font-medium text-slate-500">
+                </h3>
+                <p className="text-[11px] text-slate-500">
                   重赏之下，必有大牛为你解答！
                 </p>
               </div>
             </div>
 
             {/* 内容区 - flex-1 overflow-y-auto */}
-            <div className="custom-scrollbar flex-1 overflow-y-auto px-5 pb-2">
-              <div className="space-y-3">
-                <div className="space-y-1">
+            <div className="custom-scrollbar flex-1 overflow-y-auto p-5">
+              <div className="space-y-4">
+                {/* 类型选择 */}
+                <div className="space-y-2">
                   <label className="text-[11px] font-bold text-slate-700">
-                    需求一句话标题
+                    悬赏类型
+                  </label>
+                  <div className="grid grid-cols-2 gap-2">
+                    {[
+                      {
+                        key: "help",
+                        label: "求助解答",
+                        desc: "寻求专业解答",
+                        icon: <HelpCircle className="h-3.5 w-3.5" />,
+                        color: "from-blue-500 to-cyan-500",
+                      },
+                      {
+                        key: "resource",
+                        label: "求资源",
+                        desc: "寻找特定资料",
+                        icon: <FileText className="h-3.5 w-3.5" />,
+                        color: "from-emerald-500 to-teal-500",
+                      },
+                      {
+                        key: "collab",
+                        label: "找人合作",
+                        desc: "寻求合作伙伴",
+                        icon: <Users className="h-3.5 w-3.5" />,
+                        color: "from-violet-500 to-purple-500",
+                      },
+                      {
+                        key: "other",
+                        label: "其他",
+                        desc: "其他类型需求",
+                        icon: <FileQuestion className="h-3.5 w-3.5" />,
+                        color: "from-slate-500 to-gray-500",
+                      },
+                    ].map((type) => (
+                      <button
+                        key={type.key}
+                        onClick={() =>
+                          setBountyForm({ ...bountyForm, type: type.key })
+                        }
+                        className={`flex items-center gap-2 rounded-lg border p-2.5 text-left transition-all ${
+                          bountyForm.type === type.key
+                            ? "border-amber-500 bg-amber-50"
+                            : "border-slate-200 hover:border-amber-300 hover:bg-amber-50/30"
+                        }`}
+                      >
+                        <div
+                          className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-gradient-to-r ${type.color} text-white`}
+                        >
+                          {type.icon}
+                        </div>
+                        <div>
+                          <div className="text-[11px] font-bold text-slate-700">
+                            {type.label}
+                          </div>
+                          <div className="text-[9px] text-slate-400">
+                            {type.desc}
+                          </div>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* 标题 */}
+                <div className="space-y-1.5">
+                  <label className="text-[11px] font-bold text-slate-700">
+                    需求一句话标题<span className="text-red-500">*</span>
                   </label>
                   <input
                     type="text"
                     value={bountyForm.title}
                     onChange={(e) => {
                       setBountyForm({ ...bountyForm, title: e.target.value });
-                      // 实时验证
-                      if (e.target.value) {
+                      if (e.target.value.trim().length >= 5) {
                         setBountyValidation({
+                          ...bountyValidation,
                           title: { valid: true, message: "" },
                         });
                       }
                     }}
                     placeholder="例：求一份2026年XX行业尽调报告..."
-                    className={`h-9 w-full rounded-lg border px-3 text-xs font-medium outline-none transition-all focus:ring-1 focus:ring-orange-100 ${
+                    className={`h-9 w-full rounded-lg border px-3 text-xs font-medium outline-none transition-all focus:ring-2 focus:ring-amber-100 ${
                       bountyValidation.title.valid
-                        ? "border-slate-200 bg-slate-50 focus:border-orange-500 focus:bg-white"
-                        : "border-rose-300 bg-rose-50 focus:border-rose-500 focus:bg-rose-50"
+                        ? "border-slate-200 bg-slate-50 focus:border-amber-500 focus:bg-white"
+                        : "border-red-300 bg-red-50 focus:border-red-500"
                     }`}
                   />
-                  {bountyValidation.title.message && (
-                    <div className="mt-1 flex items-center gap-1 rounded bg-rose-50 p-1 text-[10px] text-rose-500">
-                      <AlertCircle size={10} />
+                  {!bountyValidation.title.valid && (
+                    <p className="text-[10px] text-red-500">
                       {bountyValidation.title.message}
-                    </div>
+                    </p>
                   )}
                 </div>
-                <div className="space-y-1">
+
+                {/* 详细描述 */}
+                <div className="space-y-1.5">
                   <label className="text-[11px] font-bold text-slate-700">
                     详细描述补充
                   </label>
@@ -2949,48 +3195,312 @@ function HomeContent() {
                       setBountyForm({ ...bountyForm, content: e.target.value })
                     }
                     placeholder="请详细描述您需要的资料格式、特定年份或解答要求..."
-                    className="h-16 w-full resize-none rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs font-medium outline-none transition-all focus:border-orange-500 focus:bg-white focus:ring-1 focus:ring-orange-100"
+                    rows={3}
+                    className="w-full resize-none rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs font-medium outline-none transition-all focus:border-amber-500 focus:bg-white focus:ring-2 focus:ring-amber-100"
                   />
                 </div>
-                <div className="space-y-2 border-t border-slate-100 pt-3">
-                  <label className="flex items-center justify-between text-[11px] font-bold text-slate-700">
-                    <span>诚意悬赏 (知阁积分)</span>
-                    <span className="text-[10px] font-normal text-slate-400">
-                      可用余额: {user?.balance || "0"}
-                    </span>
+
+                {/* 标签选择 */}
+                <div className="space-y-2">
+                  <label className="text-[11px] font-bold text-slate-700">
+                    添加标签（最多5个）
                   </label>
-                  <div className="flex gap-2">
-                    {[0, 10, 50, 100].map((score) => (
+                  <div className="flex flex-wrap gap-1.5">
+                    {[
+                      "行业报告",
+                      "技术文档",
+                      "求职辅导",
+                      "法律咨询",
+                      "设计素材",
+                      "数据分析",
+                      "商业计划",
+                      "论文写作",
+                    ].map((tag) => (
                       <button
-                        key={score}
-                        onClick={() =>
-                          setBountyForm({ ...bountyForm, amount: score })
-                        }
-                        className={`flex-1 rounded-lg border py-1.5 text-[10px] font-bold transition-all focus:border-orange-600 focus:bg-orange-500 focus:text-white ${
-                          bountyForm.amount === score
-                            ? "border-orange-600 bg-orange-500 text-white"
-                            : "border-slate-200 text-slate-600 hover:border-orange-500 hover:bg-orange-50 hover:text-orange-600"
+                        key={tag}
+                        onClick={() => toggleTag(tag)}
+                        className={`rounded-full px-2.5 py-1 text-[10px] font-medium transition-all ${
+                          bountyForm.tags.includes(tag)
+                            ? "bg-amber-500 text-white"
+                            : "bg-slate-100 text-slate-600 hover:bg-amber-100 hover:text-amber-600"
                         }`}
                       >
-                        {score === 0 ? "无悬赏" : `${score} 积分`}
+                        {tag}
                       </button>
                     ))}
                   </div>
+                  {bountyForm.tags.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 pt-1">
+                      {bountyForm.tags.map((tag) => (
+                        <span
+                          key={tag}
+                          className="flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-medium text-amber-700"
+                        >
+                          {tag}
+                          <button
+                            onClick={() => toggleTag(tag)}
+                            className="hover:text-amber-900"
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* 紧急程度 */}
+                <div className="space-y-2">
+                  <label className="text-[11px] font-bold text-slate-700">
+                    紧急程度
+                  </label>
+                  <div className="grid grid-cols-3 gap-2">
+                    {[
+                      { value: "low", label: "不急", icon: "😊" },
+                      { value: "normal", label: "正常", icon: "🙂" },
+                      { value: "urgent", label: "加急", icon: "🔥" },
+                    ].map((option) => (
+                      <button
+                        key={option.value}
+                        onClick={() =>
+                          setBountyForm({
+                            ...bountyForm,
+                            urgency: option.value,
+                          })
+                        }
+                        className={`flex flex-col items-center gap-1 rounded-lg border p-2 transition-all ${
+                          bountyForm.urgency === option.value
+                            ? "border-amber-500 bg-amber-50"
+                            : "border-slate-200 hover:border-amber-300 hover:bg-amber-50/30"
+                        }`}
+                      >
+                        <span className="text-lg">{option.icon}</span>
+                        <span className="text-[9px] font-bold">
+                          {option.label}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* 联系方式 */}
+                <div className="space-y-1.5">
+                  <label className="text-[11px] font-bold text-slate-700">
+                    联系方式（可选）
+                  </label>
+                  <input
+                    type="text"
+                    value={bountyForm.contact}
+                    onChange={(e) =>
+                      setBountyForm({ ...bountyForm, contact: e.target.value })
+                    }
+                    placeholder="微信/邮箱/电话等"
+                    className="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 text-[10px] font-medium outline-none transition-all focus:border-amber-500 focus:bg-white focus:ring-2 focus:ring-amber-100"
+                  />
+                  <p className="text-[9px] text-slate-400">
+                    仅接受者可见，方便后续沟通
+                  </p>
+                </div>
+
+                {/* 附加选项 */}
+                <div className="space-y-2 border-t border-slate-100 pt-3">
+                  <label className="text-[11px] font-bold text-slate-700">
+                    附加选项
+                  </label>
+                  <div className="space-y-2">
+                    <label className="flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        checked={bountyForm.isPublic}
+                        onChange={(e) =>
+                          setBountyForm({
+                            ...bountyForm,
+                            isPublic: e.target.checked,
+                          })
+                        }
+                        className="h-3.5 w-3.5 rounded border-slate-300 text-amber-500 focus:ring-amber-500"
+                      />
+                      <span className="text-[10px] text-slate-600">
+                        公开悬赏（所有人可见）
+                      </span>
+                    </label>
+                    <label className="flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        checked={bountyForm.attachmentRequired}
+                        onChange={(e) =>
+                          setBountyForm({
+                            ...bountyForm,
+                            attachmentRequired: e.target.checked,
+                          })
+                        }
+                        className="h-3.5 w-3.5 rounded border-slate-300 text-amber-500 focus:ring-amber-500"
+                      />
+                      <span className="text-[10px] text-slate-600">
+                        需要提供文件/资料
+                      </span>
+                    </label>
+                  </div>
+                </div>
+
+                {/* 截止时间 */}
+                <div className="space-y-2">
+                  <label className="flex items-center gap-1 text-[11px] font-bold text-slate-700">
+                    <Clock className="h-3.5 w-3.5 text-slate-400" />
+                    悬赏有效期
+                  </label>
+                  <div className="grid grid-cols-4 gap-2">
+                    {[
+                      { value: "3", label: "3天" },
+                      { value: "7", label: "7天" },
+                      { value: "15", label: "15天" },
+                      { value: "30", label: "30天" },
+                    ].map((option) => (
+                      <button
+                        key={option.value}
+                        onClick={() =>
+                          setBountyForm({
+                            ...bountyForm,
+                            deadline: option.value,
+                          })
+                        }
+                        className={`rounded-lg py-1.5 text-[10px] font-bold transition-all ${
+                          bountyForm.deadline === option.value
+                            ? "bg-amber-500 text-white shadow-sm"
+                            : "border border-slate-200 bg-white text-slate-600 hover:border-amber-300"
+                        }`}
+                      >
+                        {option.label}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="text-[9px] text-slate-400">
+                    超过有效期后悬赏将自动关闭，积分将退还给您
+                  </p>
+                </div>
+
+                {/* 赏金设置 */}
+                <div className="space-y-2 border-t border-slate-100 pt-3">
+                  <label className="flex items-center justify-between text-[11px] font-bold text-slate-700">
+                    <span>诚意悬赏（知阁积分）</span>
+                    <span className="text-[10px] font-normal text-slate-400">
+                      可用余额: {userPoints}
+                    </span>
+                  </label>
+
+                  {/* 快捷选择 */}
+                  <div className="grid grid-cols-5 gap-2">
+                    {[0, 10, 50, 100, 200].map((amount) => (
+                      <button
+                        key={amount}
+                        onClick={() => setBountyForm({ ...bountyForm, amount })}
+                        className={`rounded-lg py-2 text-[10px] font-bold transition-all ${
+                          bountyForm.amount === amount
+                            ? "bg-amber-500 text-white shadow-sm"
+                            : amount === 0
+                              ? "border border-slate-200 bg-white text-slate-500 hover:border-amber-300"
+                              : "border border-slate-200 bg-white text-slate-600 hover:border-amber-300 hover:text-amber-600"
+                        }`}
+                      >
+                        {amount === 0 ? "无悬赏" : `${amount}`}
+                      </button>
+                    ))}
+                  </div>
+
+                  {/* 自定义输入 */}
+                  <div className="flex items-center gap-2">
+                    <span className="text-[10px] text-slate-500">
+                      或自定义：
+                    </span>
+                    <div className="relative flex-1">
+                      <input
+                        type="number"
+                        value={bountyForm.amount || ""}
+                        onChange={(e) =>
+                          setBountyForm({
+                            ...bountyForm,
+                            amount: Number(e.target.value || 0),
+                          })
+                        }
+                        min={0}
+                        placeholder="输入积分数量"
+                        className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-[10px] font-medium outline-none transition-all focus:border-amber-500 focus:bg-white focus:ring-2 focus:ring-amber-100"
+                      />
+                      <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] text-slate-400">
+                        积分
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* 积分不足提示 */}
+                  {bountyForm.amount > userPoints && (
+                    <div className="flex items-center gap-1.5 rounded-md bg-red-50 px-2 py-1.5 text-[10px] text-red-600">
+                      <AlertCircle className="h-3.5 w-3.5" />
+                      积分不足，
+                      <button
+                        onClick={() => router.push("/dashboard/wallet")}
+                        className="font-bold underline"
+                      >
+                        去充值
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                {/* 悬赏小贴士 */}
+                <div className="rounded-xl bg-slate-50 p-3">
+                  <p className="mb-1 flex items-center gap-1 text-[10px] font-bold text-slate-600">
+                    <Sparkles className="h-3 w-3 text-amber-500" />
+                    悬赏小贴士
+                  </p>
+                  <ul className="ml-4 list-disc space-y-0.5 text-[9px] text-slate-500">
+                    <li>设置合理赏金能更快获得优质回答</li>
+                    <li>赏金将在采纳答案后自动发放</li>
+                    <li>超期无人回答，赏金自动退回</li>
+                  </ul>
                 </div>
               </div>
             </div>
 
             {/* 底部按钮区 - shrink-0 */}
-            <div className="shrink-0 p-5 pt-3">
+            <div className="shrink-0 border-t border-slate-100 p-5">
+              {/* 积分不足提示 */}
+              {bountyForm.amount > userPoints && (
+                <div className="mb-3 flex items-center justify-center gap-1.5 rounded-lg bg-red-50 px-3 py-2 text-[11px] text-red-600">
+                  <AlertCircle className="h-4 w-4" />
+                  <span>积分不足，无法发布悬赏</span>
+                  <button
+                    onClick={() => router.push("/dashboard/wallet")}
+                    className="font-bold underline hover:text-red-700"
+                  >
+                    去充值
+                  </button>
+                </div>
+              )}
+
               <button
                 onClick={handleRealBountySubmit}
-                disabled={isLoading}
-                className="flex h-10 w-full items-center justify-center rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 text-xs font-black text-white shadow-lg shadow-orange-500/20 transition-all hover:scale-[1.02] hover:shadow-orange-500/40 disabled:scale-100 disabled:opacity-70"
+                disabled={isLoading || !bountyForm.title.trim()}
+                className={`flex h-10 w-full items-center justify-center rounded-xl text-xs font-black text-white shadow-lg shadow-orange-500/20 transition-all hover:scale-[1.02] hover:shadow-orange-500/40 disabled:scale-100 disabled:opacity-50 ${
+                  bountyForm.amount > userPoints
+                    ? "cursor-not-allowed bg-slate-400"
+                    : "bg-gradient-to-r from-amber-500 to-orange-500"
+                }`}
               >
                 {isLoading ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
+                ) : bountyForm.amount > userPoints ? (
+                  <span className="flex items-center gap-1.5">
+                    <AlertCircle className="h-4 w-4" />
+                    积分不足，请先充值
+                  </span>
                 ) : (
-                  "立即发布悬赏帖"
+                  <span className="flex items-center gap-1.5">
+                    <Crown className="h-4 w-4" />
+                    {bountyForm.amount > 0
+                      ? `立即发布悬赏帖 · ${bountyForm.amount}积分`
+                      : "立即发布悬赏帖"}
+                  </span>
                 )}
               </button>
             </div>

@@ -83,6 +83,20 @@ export async function getResourcesAction(
       where: whereClause,
     });
 
+    // 获取所有资源的剪藏数量
+    const resourceIds = resources.map((r) => r.id);
+    const clipCounts = await prisma.legoClip.groupBy({
+      by: ["resourceId"],
+      where: { resourceId: { in: resourceIds } },
+      _count: { resourceId: true },
+    });
+
+    // 创建剪藏数量映射
+    const clipCountMap = new Map();
+    clipCounts.forEach((item) => {
+      clipCountMap.set(item.resourceId, item._count.resourceId);
+    });
+
     // 序列化数据，将 Decimal 转换为 number
     const serializedResources = resources.map((resource) => {
       // 只通过userId关联获取用户信息
@@ -119,6 +133,8 @@ export async function getResourcesAction(
         authorName: authorName,
         // 添加处理后的头像字段
         authorAvatar: avatar,
+        // 添加剪藏数量
+        clipCount: clipCountMap.get(resource.id) || 0,
       };
     });
 
