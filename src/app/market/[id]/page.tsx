@@ -5,13 +5,38 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Navbar from "@/components/Navbar";
 import {
-  Search, FileText, Bot, Eye, Download, Sparkles, LayoutDashboard,
-  Settings, LogOut, ChevronRight, Share2, Heart, Scissors, ZoomIn, ZoomOut,
-  ChevronLeft, ArrowLeft, Star, MessageSquare, Bookmark, UserPlus, FileArchive, Check, User,
+  Search,
+  FileText,
+  Bot,
+  Eye,
+  Download,
+  Sparkles,
+  LayoutDashboard,
+  Settings,
+  LogOut,
+  ChevronRight,
+  Share2,
+  Heart,
+  Scissors,
+  ZoomIn,
+  ZoomOut,
+  ChevronLeft,
+  ArrowLeft,
+  Star,
+  MessageSquare,
+  Bookmark,
+  UserPlus,
+  FileArchive,
+  Check,
+  User,
 } from "lucide-react";
 import { toast } from "sonner";
 
-export default function ResourceDetailPage({ params }: { params: Promise<{ id: string }> }) {
+export default function ResourceDetailPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
   const router = useRouter();
   const resolvedParams = use(params);
   const resourceId = resolvedParams.id;
@@ -19,19 +44,32 @@ export default function ResourceDetailPage({ params }: { params: Promise<{ id: s
   const [user, setUser] = useState<any>(null);
   const [loading, setLoading] = useState(true);
 
-  const [activeTab, setActiveTab] = useState<"preview" | "details" | "comments">("preview");
+  const [activeTab, setActiveTab] = useState<
+    "preview" | "details" | "comments"
+  >("preview");
   const [zoom, setZoom] = useState(100);
   const [previewPage, setPreviewPage] = useState(1);
   const [resource, setResource] = useState<any>(null);
-  const [resourceUserRating, setResourceUserRating] = useState<number | null>(null);
+  const [resourceUserRating, setResourceUserRating] = useState<number | null>(
+    null,
+  );
   const [authorUserRating, setAuthorUserRating] = useState<number | null>(null);
-  
+  const [activeSidebarTab, setActiveSidebarTab] = useState<
+    "author" | "similar"
+  >("author");
+
   // AI 对话相关状态
   const [isAIChatOpen, setIsAIChatOpen] = useState(false);
-  const [aiMessages, setAiMessages] = useState<{role: 'user' | 'assistant', content: string}[]>([
-    { role: 'assistant', content: '您好！我是 AI 伴读助手，可以帮您：\n1. 生成文档摘要\n2. 提取关键要点\n3. 解答文档相关疑问\n\n请问有什么可以帮您的？' }
+  const [aiMessages, setAiMessages] = useState<
+    { role: "user" | "assistant"; content: string }[]
+  >([
+    {
+      role: "assistant",
+      content:
+        "您好！我是 AI 伴读助手，可以帮您：\n1. 生成文档摘要\n2. 提取关键要点\n3. 解答文档相关疑问\n\n请问有什么可以帮您的？",
+    },
   ]);
-  const [aiInput, setAiInput] = useState('');
+  const [aiInput, setAiInput] = useState("");
   const [isAILoading, setIsAILoading] = useState(false);
   const aiChatEndRef = useRef<HTMLDivElement>(null);
 
@@ -52,7 +90,10 @@ export default function ResourceDetailPage({ params }: { params: Promise<{ id: s
         const response = await fetch(`/api/files/${resourceId}`, { headers });
         if (!response.ok) throw new Error("获取资源失败");
         const data = await response.json();
-        const resourceWithPreview = { ...data, fileUrl: data.fileUrl || `/api/files/${resourceId}/download` };
+        const resourceWithPreview = {
+          ...data,
+          fileUrl: data.fileUrl || `/api/files/${resourceId}/download`,
+        };
         setResource(resourceWithPreview);
         setResourceUserRating(data.userRating || null);
         setAuthorUserRating(data.author?.userRating || null);
@@ -60,9 +101,18 @@ export default function ResourceDetailPage({ params }: { params: Promise<{ id: s
         console.error("获取资源详情失败:", error);
         // 容错处理：确保即使接口失败页面也不会白屏
         setResource({
-           id: resourceId, title: "获取失败（展示测试数据）", fileType: "PDF", fileUrl: "/test.pdf",
-           price: 0, views: 0, downloads: 0, rating: 0, reviewsCount: 0,
-           author: { nickname: "未知作者" }, related: []
+          id: resourceId,
+          title: "获取失败（展示测试数据）",
+          fileType: "PDF",
+          fileUrl: "/test.pdf",
+          price: 0,
+          views: 0,
+          downloads: 0,
+          rating: 0,
+          reviewsCount: 0,
+          createdAt: new Date().toISOString(),
+          author: { nickname: "未知作者" },
+          related: [],
         });
       } finally {
         setLoading(false);
@@ -79,7 +129,9 @@ export default function ResourceDetailPage({ params }: { params: Promise<{ id: s
   };
 
   const handleLegoClip = () => {
-    toast.success("已将当前段落剪藏至【知识乐高库】！", { icon: <Scissors className="text-emerald-500" /> });
+    toast.success("已将当前段落剪藏至【知识乐高库】！", {
+      icon: <Scissors className="text-emerald-500" />,
+    });
   };
 
   const handleAIChat = () => {
@@ -93,40 +145,47 @@ export default function ResourceDetailPage({ params }: { params: Promise<{ id: s
 
   const handleSendAIMessage = async () => {
     if (!aiInput.trim() || isAILoading) return;
-    
+
     const userMessage = aiInput.trim();
-    setAiInput('');
-    setAiMessages(prev => [...prev, { role: 'user', content: userMessage }]);
+    setAiInput("");
+    setAiMessages((prev) => [...prev, { role: "user", content: userMessage }]);
     setIsAILoading(true);
 
     try {
       // 模拟 AI 回复（实际项目中应调用真实的 AI API）
-      await new Promise(resolve => setTimeout(resolve, 1500));
-      
-      let aiResponse = '';
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+
+      let aiResponse = "";
       const lowerMsg = userMessage.toLowerCase();
-      
-      if (lowerMsg.includes('摘要') || lowerMsg.includes('总结')) {
-        aiResponse = `《${resource?.title}》文档摘要：\n\n本文档主要介绍了${resource?.description || '相关内容'}。文档包含核心概念、实施方法和实践案例等内容，适合相关领域从业者阅读参考。`;
-      } else if (lowerMsg.includes('要点') || lowerMsg.includes('重点')) {
-        aiResponse = '文档核心要点：\n\n1. 理论基础扎实，概念清晰\n2. 实践案例丰富，可操作性强\n3. 结构完整，逻辑严密\n4. 适合作为参考资料使用';
-      } else if (lowerMsg.includes('你好') || lowerMsg.includes('您好')) {
-        aiResponse = '您好！很高兴为您服务。我可以帮您分析这份文档的内容，请告诉我您想了解什么？';
-      } else if (lowerMsg.includes('人群') || lowerMsg.includes('适合')) {
-        aiResponse = `《${resource?.title}》适合以下人群阅读：\n\n1. ${resource?.category || '相关领域'}从业人员\n2. 对该主题感兴趣的研究者\n3. 需要参考资料的学生和教师\n4. 希望提升专业技能的职场人士`;
-      } else if (lowerMsg.includes('内容') || lowerMsg.includes('主要')) {
-        aiResponse = `《${resource?.title}》主要内容：\n\n本文档围绕${resource?.category || '相关主题'}展开，系统介绍了：\n1. 基本概念和理论基础\n2. 核心方法和实施步骤\n3. 实际应用案例分析\n4. 常见问题解答和注意事项`;
-      } else if (lowerMsg.includes('价值') || lowerMsg.includes('作用')) {
-        aiResponse = '文档的实用价值：\n\n1. 提供系统化的知识框架\n2. 包含可落地的操作方法\n3. 节省学习和研究时间\n4. 可作为工作中的参考手册\n5. 帮助快速掌握核心技能';
-      } else if (lowerMsg.includes('应用') || lowerMsg.includes('方法')) {
-        aiResponse = '如何应用文档中的方法：\n\n1. 先通读全文，理解整体框架\n2. 标记重点章节，反复研读\n3. 结合实际场景进行实践\n4. 记录应用中遇到的问题\n5. 定期回顾，持续优化';
+
+      if (lowerMsg.includes("摘要") || lowerMsg.includes("总结")) {
+        aiResponse = `《${resource?.title}》文档摘要：\n\n本文档主要介绍了${resource?.description || "相关内容"}。文档包含核心概念、实施方法和实践案例等内容，适合相关领域从业者阅读参考。`;
+      } else if (lowerMsg.includes("要点") || lowerMsg.includes("重点")) {
+        aiResponse =
+          "文档核心要点：\n\n1. 理论基础扎实，概念清晰\n2. 实践案例丰富，可操作性强\n3. 结构完整，逻辑严密\n4. 适合作为参考资料使用";
+      } else if (lowerMsg.includes("你好") || lowerMsg.includes("您好")) {
+        aiResponse =
+          "您好！很高兴为您服务。我可以帮您分析这份文档的内容，请告诉我您想了解什么？";
+      } else if (lowerMsg.includes("人群") || lowerMsg.includes("适合")) {
+        aiResponse = `《${resource?.title}》适合以下人群阅读：\n\n1. ${resource?.category || "相关领域"}从业人员\n2. 对该主题感兴趣的研究者\n3. 需要参考资料的学生和教师\n4. 希望提升专业技能的职场人士`;
+      } else if (lowerMsg.includes("内容") || lowerMsg.includes("主要")) {
+        aiResponse = `《${resource?.title}》主要内容：\n\n本文档围绕${resource?.category || "相关主题"}展开，系统介绍了：\n1. 基本概念和理论基础\n2. 核心方法和实施步骤\n3. 实际应用案例分析\n4. 常见问题解答和注意事项`;
+      } else if (lowerMsg.includes("价值") || lowerMsg.includes("作用")) {
+        aiResponse =
+          "文档的实用价值：\n\n1. 提供系统化的知识框架\n2. 包含可落地的操作方法\n3. 节省学习和研究时间\n4. 可作为工作中的参考手册\n5. 帮助快速掌握核心技能";
+      } else if (lowerMsg.includes("应用") || lowerMsg.includes("方法")) {
+        aiResponse =
+          "如何应用文档中的方法：\n\n1. 先通读全文，理解整体框架\n2. 标记重点章节，反复研读\n3. 结合实际场景进行实践\n4. 记录应用中遇到的问题\n5. 定期回顾，持续优化";
       } else {
-        aiResponse = `关于您的问题"${userMessage}"，基于《${resource?.title}》文档内容，我可以为您提供以下解答：\n\n该文档主要涉及${resource?.category || '相关领域'}领域的内容。由于文档具体内容需要结合实际阅读，建议您下载后仔细查看相关章节。如需更详细的解答，请提供更具体的问题。`;
+        aiResponse = `关于您的问题"${userMessage}"，基于《${resource?.title}》文档内容，我可以为您提供以下解答：\n\n该文档主要涉及${resource?.category || "相关领域"}领域的内容。由于文档具体内容需要结合实际阅读，建议您下载后仔细查看相关章节。如需更详细的解答，请提供更具体的问题。`;
       }
-      
-      setAiMessages(prev => [...prev, { role: 'assistant', content: aiResponse }]);
+
+      setAiMessages((prev) => [
+        ...prev,
+        { role: "assistant", content: aiResponse },
+      ]);
     } catch (error) {
-      toast.error('AI 回复失败，请重试');
+      toast.error("AI 回复失败，请重试");
     } finally {
       setIsAILoading(false);
     }
@@ -135,7 +194,7 @@ export default function ResourceDetailPage({ params }: { params: Promise<{ id: s
   // AI 对话自动滚动到底部
   useEffect(() => {
     if (isAIChatOpen && aiChatEndRef.current) {
-      aiChatEndRef.current.scrollIntoView({ behavior: 'smooth' });
+      aiChatEndRef.current.scrollIntoView({ behavior: "smooth" });
     }
   }, [aiMessages, isAILoading, isAIChatOpen]);
 
@@ -146,20 +205,25 @@ export default function ResourceDetailPage({ params }: { params: Promise<{ id: s
       return;
     }
 
-    if (!resource?.author?.id || resource.author.id === 'unknown') {
+    if (!resource?.author?.id || resource.author.id === "unknown") {
       toast.error("无法关注该用户");
       return;
     }
 
     const isCurrentlyFollowing = resource.author.isFollowing;
-    const toastId = toast.loading(isCurrentlyFollowing ? "取消关注中..." : "关注中...");
+    const toastId = toast.loading(
+      isCurrentlyFollowing ? "取消关注中..." : "关注中...",
+    );
 
     try {
       if (isCurrentlyFollowing) {
         // 取消关注
-        const response = await fetch(`/api/follow?followerId=${user.id}&followingId=${resource.author.id}`, {
-          method: "DELETE",
-        });
+        const response = await fetch(
+          `/api/follow?followerId=${user.id}&followingId=${resource.author.id}`,
+          {
+            method: "DELETE",
+          },
+        );
         const data = await response.json();
 
         if (data.success) {
@@ -231,7 +295,9 @@ export default function ResourceDetailPage({ params }: { params: Promise<{ id: s
       if (data.success) {
         setResourceUserRating(score);
         // 更新资源的平均评分
-        const ratingsResponse = await fetch(`/api/ratings?resourceId=${resourceId}`);
+        const ratingsResponse = await fetch(
+          `/api/ratings?resourceId=${resourceId}`,
+        );
         const ratingsData = await ratingsResponse.json();
         setResource((prev: any) => ({
           ...prev,
@@ -256,7 +322,7 @@ export default function ResourceDetailPage({ params }: { params: Promise<{ id: s
       return;
     }
 
-    if (!resource?.author?.id || resource.author.id === 'unknown') {
+    if (!resource?.author?.id || resource.author.id === "unknown") {
       toast.error("无法评分该作者");
       return;
     }
@@ -277,7 +343,9 @@ export default function ResourceDetailPage({ params }: { params: Promise<{ id: s
       if (data.success) {
         setAuthorUserRating(score);
         // 更新作者的平均评分
-        const ratingsResponse = await fetch(`/api/author-ratings?authorId=${resource.author.id}`);
+        const ratingsResponse = await fetch(
+          `/api/author-ratings?authorId=${resource.author.id}`,
+        );
         const ratingsData = await ratingsResponse.json();
         setResource((prev: any) => ({
           ...prev,
@@ -301,29 +369,67 @@ export default function ResourceDetailPage({ params }: { params: Promise<{ id: s
   const getSimpleFileType = (fileType: string): string => {
     if (!fileType) return "文件";
     const type = fileType.toLowerCase();
-    
+
     // Office 文档
-    if (type.includes("word") || type.includes("document") || type.includes("doc")) return "Word";
-    if (type.includes("excel") || type.includes("spreadsheet") || type.includes("xls")) return "Excel";
-    if (type.includes("powerpoint") || type.includes("presentation") || type.includes("ppt")) return "PPT";
-    
+    if (
+      type.includes("word") ||
+      type.includes("document") ||
+      type.includes("doc")
+    )
+      return "Word";
+    if (
+      type.includes("excel") ||
+      type.includes("spreadsheet") ||
+      type.includes("xls")
+    )
+      return "Excel";
+    if (
+      type.includes("powerpoint") ||
+      type.includes("presentation") ||
+      type.includes("ppt")
+    )
+      return "PPT";
+
     // Visio 流程图
-    if (type.includes("visio") || type.includes("vsd") || type.includes("vdx")) return "Visio";
-    
+    if (type.includes("visio") || type.includes("vsd") || type.includes("vdx"))
+      return "Visio";
+
     // 常见格式
     if (type.includes("pdf")) return "PDF";
     if (type.includes("txt")) return "TXT";
-    if (type.includes("zip") || type.includes("rar") || type.includes("7z")) return "压缩包";
-    
+    if (type.includes("zip") || type.includes("rar") || type.includes("7z"))
+      return "压缩包";
+
     // 图片
-    if (type.includes("image") || type.includes("jpg") || type.includes("jpeg") || type.includes("png") || type.includes("gif") || type.includes("webp")) return "图片";
-    
+    if (
+      type.includes("image") ||
+      type.includes("jpg") ||
+      type.includes("jpeg") ||
+      type.includes("png") ||
+      type.includes("gif") ||
+      type.includes("webp")
+    )
+      return "图片";
+
     // 视频
-    if (type.includes("video") || type.includes("mp4") || type.includes("avi") || type.includes("mov") || type.includes("webm")) return "视频";
-    
+    if (
+      type.includes("video") ||
+      type.includes("mp4") ||
+      type.includes("avi") ||
+      type.includes("mov") ||
+      type.includes("webm")
+    )
+      return "视频";
+
     // 音频
-    if (type.includes("audio") || type.includes("mp3") || type.includes("wav") || type.includes("ogg")) return "音频";
-    
+    if (
+      type.includes("audio") ||
+      type.includes("mp3") ||
+      type.includes("wav") ||
+      type.includes("ogg")
+    )
+      return "音频";
+
     // 代码/文本文件
     if (type.includes("json")) return "JSON";
     if (type.includes("xml")) return "XML";
@@ -332,14 +438,108 @@ export default function ResourceDetailPage({ params }: { params: Promise<{ id: s
     if (type.includes("javascript") || type.includes("js")) return "JS";
     if (type.includes("typescript") || type.includes("ts")) return "TS";
     if (type.includes("markdown") || type.includes("md")) return "Markdown";
-    
+
     // 设计文件
     if (type.includes("photoshop") || type.includes("psd")) return "PSD";
     if (type.includes("illustrator") || type.includes("ai")) return "AI";
     if (type.includes("figma")) return "Figma";
-    
+
     // 如果无法识别，返回原始类型的前15个字符
     return fileType.length > 15 ? fileType.substring(0, 15) + "..." : fileType;
+  };
+
+  // 获取文件类型图标样式
+  const getFileTypeIconStyle = (
+    fileType: string,
+  ): { bg: string; text: string; icon: string } => {
+    if (!fileType)
+      return { bg: "bg-slate-100", text: "text-slate-600", icon: "📄" };
+    const type = fileType.toLowerCase();
+
+    // Word 文档
+    if (
+      type.includes("word") ||
+      type.includes("document") ||
+      type.includes("doc")
+    )
+      return { bg: "bg-blue-100", text: "text-blue-600", icon: "📝" };
+
+    // Excel 表格
+    if (
+      type.includes("excel") ||
+      type.includes("spreadsheet") ||
+      type.includes("xls")
+    )
+      return { bg: "bg-emerald-100", text: "text-emerald-600", icon: "📊" };
+
+    // PPT 演示
+    if (
+      type.includes("powerpoint") ||
+      type.includes("presentation") ||
+      type.includes("ppt")
+    )
+      return { bg: "bg-orange-100", text: "text-orange-600", icon: "📽️" };
+
+    // Visio 流程图
+    if (type.includes("visio") || type.includes("vsd") || type.includes("vdx"))
+      return { bg: "bg-purple-100", text: "text-purple-600", icon: "📐" };
+
+    // PDF
+    if (type.includes("pdf"))
+      return { bg: "bg-red-100", text: "text-red-600", icon: "📕" };
+
+    // 图片
+    if (
+      type.includes("image") ||
+      type.includes("jpg") ||
+      type.includes("jpeg") ||
+      type.includes("png") ||
+      type.includes("gif")
+    )
+      return { bg: "bg-pink-100", text: "text-pink-600", icon: "🖼️" };
+
+    // 视频
+    if (type.includes("video") || type.includes("mp4") || type.includes("avi"))
+      return { bg: "bg-rose-100", text: "text-rose-600", icon: "🎬" };
+
+    // 音频
+    if (type.includes("audio") || type.includes("mp3") || type.includes("wav"))
+      return { bg: "bg-cyan-100", text: "text-cyan-600", icon: "🎵" };
+
+    // 压缩包
+    if (type.includes("zip") || type.includes("rar") || type.includes("7z"))
+      return { bg: "bg-amber-100", text: "text-amber-600", icon: "🗜️" };
+
+    // 代码文件
+    if (
+      type.includes("javascript") ||
+      type.includes("js") ||
+      type.includes("typescript") ||
+      type.includes("ts") ||
+      type.includes("html") ||
+      type.includes("css")
+    )
+      return { bg: "bg-indigo-100", text: "text-indigo-600", icon: "💻" };
+
+    // 文本文件
+    if (
+      type.includes("txt") ||
+      type.includes("markdown") ||
+      type.includes("md")
+    )
+      return { bg: "bg-gray-100", text: "text-gray-600", icon: "📃" };
+
+    // 设计文件
+    if (
+      type.includes("photoshop") ||
+      type.includes("psd") ||
+      type.includes("illustrator") ||
+      type.includes("ai") ||
+      type.includes("figma")
+    )
+      return { bg: "bg-violet-100", text: "text-violet-600", icon: "🎨" };
+
+    return { bg: "bg-slate-100", text: "text-slate-600", icon: "📄" };
   };
 
   // 🔥 核心业务逻辑：万能文件预览引擎（完美融入您的UI）
@@ -347,73 +547,125 @@ export default function ResourceDetailPage({ params }: { params: Promise<{ id: s
     if (!resource || !resource.fileUrl) return null;
     const url = resource.fileUrl;
     const type = (resource.fileType || "").toLowerCase();
-    const ext = url.split('.').pop()?.toLowerCase() || "";
+    const ext = url.split(".").pop()?.toLowerCase() || "";
 
     // 1. Office 文档 (Word/Excel/PPT)
-    const isOffice = ['doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx'].includes(ext) || type.includes('word') || type.includes('excel') || type.includes('powerpoint');
+    const isOffice =
+      ["doc", "docx", "xls", "xlsx", "ppt", "pptx"].includes(ext) ||
+      type.includes("word") ||
+      type.includes("excel") ||
+      type.includes("powerpoint");
     if (isOffice) {
-      const isLocalhost = typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+      const isLocalhost =
+        typeof window !== "undefined" &&
+        (window.location.hostname === "localhost" ||
+          window.location.hostname === "127.0.0.1");
       if (isLocalhost) {
         return (
-          <div className="mt-4 flex min-h-[600px] w-full flex-col items-center justify-center rounded-xl bg-gradient-to-b from-slate-50 to-slate-100 border border-slate-200 p-8 text-center">
+          <div className="mt-4 flex min-h-[600px] w-full flex-col items-center justify-center rounded-xl border border-slate-200 bg-gradient-to-b from-slate-50 to-slate-100 p-8 text-center">
             <div className="mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-blue-100 shadow-inner">
               <FileText size={32} className="text-blue-500" />
             </div>
-            <h3 className="mb-2 text-base font-bold text-slate-800">Office 文档预览</h3>
-            <p className="mb-1 text-sm text-slate-500">在线预览需公网环境支持</p>
-            <p className="mb-5 text-xs text-slate-400">本地环境暂无法预览，请下载后查看</p>
+            <h3 className="mb-2 text-base font-bold text-slate-800">
+              Office 文档预览
+            </h3>
+            <p className="mb-1 text-sm text-slate-500">
+              在线预览需公网环境支持
+            </p>
+            <p className="mb-5 text-xs text-slate-400">
+              本地环境暂无法预览，请下载后查看
+            </p>
             <button
               onClick={handleDownload}
               className="group relative inline-flex items-center gap-2 overflow-hidden rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 px-6 py-2.5 text-sm font-bold text-white shadow-md transition-all hover:-translate-y-0.5 hover:shadow-lg"
             >
-              <div className="absolute inset-0 bg-white/20 translate-x-[-100%] group-hover:translate-x-[100%] transition-transform duration-700"></div>
+              <div className="absolute inset-0 translate-x-[-100%] bg-white/20 transition-transform duration-700 group-hover:translate-x-[100%]"></div>
               <Download size={16} />
-              {resource.price === 0 ? "免费下载" : `支付 ${resource.price} 积分下载`}
+              {resource.price === 0
+                ? "免费下载"
+                : `支付 ${resource.price} 积分下载`}
             </button>
           </div>
         );
       }
-      return <iframe src={`https://view.officeapps.live.com/op/embed.aspx?src=${encodeURIComponent(url)}`} className="h-[600px] w-full rounded border border-slate-200 mt-4" title="Office Preview" />;
+      return (
+        <iframe
+          src={`https://view.officeapps.live.com/op/embed.aspx?src=${encodeURIComponent(url)}`}
+          className="mt-4 h-[600px] w-full rounded border border-slate-200"
+          title="Office Preview"
+        />
+      );
     }
 
     // 2. PDF 文件
-    if (type.includes("pdf") || ext === 'pdf') {
+    if (type.includes("pdf") || ext === "pdf") {
       return (
-        <div className="mt-4 flex flex-col items-center justify-center h-[600px] w-full overflow-hidden rounded border border-slate-200">
-          <iframe src={`${url}#toolbar=0`} className="h-full w-full" style={{ transform: `scale(${zoom / 100})`, transformOrigin: 'top center', width: `${10000/zoom}%`, height: `${10000/zoom}%` }} />
+        <div className="mt-4 flex h-[600px] w-full flex-col items-center justify-center overflow-hidden rounded border border-slate-200">
+          <iframe
+            src={`${url}#toolbar=0`}
+            className="h-full w-full"
+            style={{
+              transform: `scale(${zoom / 100})`,
+              transformOrigin: "top center",
+              width: `${10000 / zoom}%`,
+              height: `${10000 / zoom}%`,
+            }}
+          />
         </div>
       );
     }
-    
+
     // 3. 图片文件
-    if (type.includes("image") || ['jpg', 'jpeg', 'png', 'webp', 'gif'].includes(ext)) {
+    if (
+      type.includes("image") ||
+      ["jpg", "jpeg", "png", "webp", "gif"].includes(ext)
+    ) {
       return (
-        <div className="mt-4 flex flex-col items-center justify-center rounded bg-slate-100 p-4 min-h-[400px]">
-          <img src={url} alt={resource.title} className="max-h-[600px] max-w-full object-contain shadow-sm" style={{ transform: `scale(${zoom / 100})`, transition: 'transform 0.3s' }} />
+        <div className="mt-4 flex min-h-[400px] flex-col items-center justify-center rounded bg-slate-100 p-4">
+          <img
+            src={url}
+            alt={resource.title}
+            className="max-h-[600px] max-w-full object-contain shadow-sm"
+            style={{
+              transform: `scale(${zoom / 100})`,
+              transition: "transform 0.3s",
+            }}
+          />
         </div>
       );
     }
 
     // 4. 视频文件
-    if (type.includes("video") || ['mp4', 'webm', 'mov'].includes(ext)) {
-      return <video controls src={url} className="mt-4 w-full rounded shadow-sm" style={{ transform: `scale(${zoom / 100})` }} />;
+    if (type.includes("video") || ["mp4", "webm", "mov"].includes(ext)) {
+      return (
+        <video
+          controls
+          src={url}
+          className="mt-4 w-full rounded shadow-sm"
+          style={{ transform: `scale(${zoom / 100})` }}
+        />
+      );
     }
 
     // 5. 无法预览的格式 (优雅降级)
     return (
-      <div className="mt-4 flex min-h-[600px] w-full flex-col items-center justify-center rounded-xl bg-gradient-to-b from-slate-50 to-slate-100 border border-slate-200 p-8 text-center">
+      <div className="mt-4 flex min-h-[600px] w-full flex-col items-center justify-center rounded-xl border border-slate-200 bg-gradient-to-b from-slate-50 to-slate-100 p-8 text-center">
         <div className="mb-6 flex h-16 w-16 items-center justify-center rounded-2xl bg-indigo-100 shadow-sm">
           <FileArchive size={32} className="text-indigo-500" />
         </div>
-        <h3 className="mb-2 text-base font-bold text-slate-800">该格式暂不支持在线预览</h3>
+        <h3 className="mb-2 text-base font-bold text-slate-800">
+          该格式暂不支持在线预览
+        </h3>
         <p className="mb-6 text-sm text-slate-500">下载到本地后即可正常查看</p>
         <button
           onClick={handleDownload}
           className="group relative inline-flex items-center gap-2 overflow-hidden rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 px-6 py-2.5 text-sm font-bold text-white shadow-md transition-all hover:-translate-y-0.5 hover:shadow-lg"
         >
-          <div className="absolute inset-0 bg-white/20 translate-x-[-100%] group-hover:translate-x-[100%] transition-transform duration-700"></div>
+          <div className="absolute inset-0 translate-x-[-100%] bg-white/20 transition-transform duration-700 group-hover:translate-x-[100%]"></div>
           <Download size={16} />
-          {resource.price === 0 ? "免费下载" : `支付 ${resource.price} 积分下载`}
+          {resource.price === 0
+            ? "免费下载"
+            : `支付 ${resource.price} 积分下载`}
         </button>
       </div>
     );
@@ -424,7 +676,9 @@ export default function ResourceDetailPage({ params }: { params: Promise<{ id: s
       <div className="flex min-h-screen items-center justify-center bg-[#FAFAFA]">
         <div className="flex animate-pulse flex-col items-center gap-4">
           <FileText className="h-10 w-10 text-indigo-300" />
-          <p className="text-sm font-bold text-slate-400">正在调取资源详情...</p>
+          <p className="text-sm font-bold text-slate-400">
+            正在调取资源详情...
+          </p>
         </div>
       </div>
     );
@@ -438,11 +692,23 @@ export default function ResourceDetailPage({ params }: { params: Promise<{ id: s
         <div className="mx-auto max-w-7xl px-4 md:px-6">
           {/* 面包屑 */}
           <div className="mb-6 flex items-center gap-2 text-sm font-medium text-slate-500">
-            <button onClick={() => router.back()} className="flex items-center gap-1 transition-colors hover:text-indigo-600"><ArrowLeft size={16} /> 返回</button>
+            <button
+              onClick={() => router.back()}
+              className="flex items-center gap-1 transition-colors hover:text-indigo-600"
+            >
+              <ArrowLeft size={16} /> 返回
+            </button>
             <span className="text-slate-300">|</span>
-            <Link href="/market" className="transition-colors hover:text-indigo-600">灵感文库</Link>
+            <Link
+              href="/market"
+              className="transition-colors hover:text-indigo-600"
+            >
+              灵感文库
+            </Link>
             <ChevronRight size={14} className="text-slate-300" />
-            <span className="text-slate-700">{resource.category || "详情"}</span>
+            <span className="text-slate-700">
+              {resource.category || "详情"}
+            </span>
           </div>
 
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
@@ -485,9 +751,21 @@ export default function ResourceDetailPage({ params }: { params: Promise<{ id: s
                   </div>
                   {activeTab === "preview" && (
                     <div className="hidden items-center gap-2 rounded-lg border border-slate-200 bg-white px-2 py-1 text-sm text-slate-500 shadow-sm sm:flex">
-                      <button onClick={() => setZoom(Math.max(50, zoom - 10))} className="hover:text-indigo-600"><ZoomOut size={14} /></button>
-                      <span className="w-10 text-center font-mono text-xs">{zoom}%</span>
-                      <button onClick={() => setZoom(Math.min(200, zoom + 10))} className="hover:text-indigo-600"><ZoomIn size={14} /></button>
+                      <button
+                        onClick={() => setZoom(Math.max(50, zoom - 10))}
+                        className="hover:text-indigo-600"
+                      >
+                        <ZoomOut size={14} />
+                      </button>
+                      <span className="w-10 text-center font-mono text-xs">
+                        {zoom}%
+                      </span>
+                      <button
+                        onClick={() => setZoom(Math.min(200, zoom + 10))}
+                        className="hover:text-indigo-600"
+                      >
+                        <ZoomIn size={14} />
+                      </button>
                     </div>
                   )}
                 </div>
@@ -497,34 +775,54 @@ export default function ResourceDetailPage({ params }: { params: Promise<{ id: s
                   {activeTab === "preview" && (
                     <>
                       <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center opacity-[0.03]">
-                        <span className="rotate-45 text-7xl font-black tracking-widest text-slate-900">知阁 ZHIGE</span>
+                        <span className="rotate-45 text-7xl font-black tracking-widest text-slate-900">
+                          知阁 ZHIGE
+                        </span>
                       </div>
 
-                      <div className="relative mx-auto w-full max-w-[800px] bg-white shadow-xl transition-transform duration-300 border border-slate-200 rounded-lg">
+                      <div className="relative mx-auto w-full max-w-[800px] rounded-lg border border-slate-200 bg-white shadow-xl transition-transform duration-300">
                         {/* 简化的文档头部 - 只显示文件名 */}
                         <div className="border-b border-slate-100 bg-slate-50/50 px-6 py-3">
-                          <h2 className="text-base font-semibold text-slate-700">{resource.title}</h2>
+                          <h2 className="text-base font-semibold text-slate-700">
+                            {resource.title}
+                          </h2>
                         </div>
                         <div className="p-6 sm:p-8">
-
                           {/* 🔥 调用注入的万能预览逻辑 */}
                           {renderUniversalPreview()}
-
                         </div>
                       </div>
 
-                      <div className="mt-6 flex items-center gap-4 rounded-full border border-slate-200 bg-white px-4 py-2 text-slate-600 shadow-sm z-20">
-                        <button onClick={() => setPreviewPage(Math.max(1, previewPage - 1))} className="hover:text-indigo-600"><ChevronLeft size={18} /></button>
-                        <span className="font-mono text-xs font-bold">第 {previewPage} 页</span>
-                        <button onClick={() => setPreviewPage(previewPage + 1)} className="hover:text-indigo-600"><ChevronRight size={18} /></button>
+                      <div className="z-20 mt-6 flex items-center gap-4 rounded-full border border-slate-200 bg-white px-4 py-2 text-slate-600 shadow-sm">
+                        <button
+                          onClick={() =>
+                            setPreviewPage(Math.max(1, previewPage - 1))
+                          }
+                          className="hover:text-indigo-600"
+                        >
+                          <ChevronLeft size={18} />
+                        </button>
+                        <span className="font-mono text-xs font-bold">
+                          第 {previewPage} 页
+                        </span>
+                        <button
+                          onClick={() => setPreviewPage(previewPage + 1)}
+                          className="hover:text-indigo-600"
+                        >
+                          <ChevronRight size={18} />
+                        </button>
                       </div>
                     </>
                   )}
 
                   {activeTab === "details" && (
                     <div className="w-full max-w-3xl rounded-xl border border-slate-100 bg-white p-8 shadow-sm">
-                      <h3 className="mb-4 text-lg font-bold text-slate-800">内容详情</h3>
-                      <p className="whitespace-pre-wrap text-sm leading-relaxed text-slate-600">{resource.description || "暂无详情"}</p>
+                      <h3 className="mb-4 text-lg font-bold text-slate-800">
+                        内容详情
+                      </h3>
+                      <p className="whitespace-pre-wrap text-sm leading-relaxed text-slate-600">
+                        {resource.description || "暂无详情"}
+                      </p>
                     </div>
                   )}
 
@@ -533,8 +831,12 @@ export default function ResourceDetailPage({ params }: { params: Promise<{ id: s
                       <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-slate-50">
                         <MessageSquare size={28} className="text-slate-300" />
                       </div>
-                      <h4 className="mb-1 text-base font-bold text-slate-700">暂无评论内容</h4>
-                      <p className="mb-6 text-sm text-slate-400">成为第一个分享观点的人吧</p>
+                      <h4 className="mb-1 text-base font-bold text-slate-700">
+                        暂无评论内容
+                      </h4>
+                      <p className="mb-6 text-sm text-slate-400">
+                        成为第一个分享观点的人吧
+                      </p>
                       <button
                         onClick={() => {
                           if (!user) {
@@ -543,7 +845,8 @@ export default function ResourceDetailPage({ params }: { params: Promise<{ id: s
                             return;
                           }
                           // 滚动到评论输入框或打开评论弹窗
-                          const commentInput = document.getElementById("comment-input");
+                          const commentInput =
+                            document.getElementById("comment-input");
                           if (commentInput) {
                             commentInput.focus();
                           } else {
@@ -564,13 +867,24 @@ export default function ResourceDetailPage({ params }: { params: Promise<{ id: s
               {/* AI 伴读横幅 */}
               <div className="flex flex-col items-center justify-between rounded-2xl border border-indigo-100 bg-gradient-to-r from-indigo-50 via-white to-purple-50 p-5 shadow-sm sm:flex-row">
                 <div className="mb-4 flex items-center gap-4 sm:mb-0">
-                  <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-md shadow-indigo-200"><Bot size={24} className="animate-pulse" /></div>
+                  <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-md shadow-indigo-200">
+                    <Bot size={24} className="animate-pulse" />
+                  </div>
                   <div>
-                    <h4 className="text-sm font-black text-slate-800">AI 伴读助手已就绪</h4>
-                    <p className="mt-1 text-xs font-medium text-slate-500">可帮您生成摘要、提取要点、解答文档疑问</p>
+                    <h4 className="text-sm font-black text-slate-800">
+                      AI 伴读助手已就绪
+                    </h4>
+                    <p className="mt-1 text-xs font-medium text-slate-500">
+                      可帮您生成摘要、提取要点、解答文档疑问
+                    </p>
                   </div>
                 </div>
-                <button onClick={handleAIChat} className="w-full rounded-xl border border-indigo-200 bg-white px-6 py-2.5 text-sm font-bold text-indigo-600 shadow-sm transition-colors hover:bg-indigo-50 sm:w-auto">开始对话</button>
+                <button
+                  onClick={handleAIChat}
+                  className="w-full rounded-xl border border-indigo-200 bg-white px-6 py-2.5 text-sm font-bold text-indigo-600 shadow-sm transition-colors hover:bg-indigo-50 sm:w-auto"
+                >
+                  开始对话
+                </button>
               </div>
             </div>
 
@@ -580,30 +894,44 @@ export default function ResourceDetailPage({ params }: { params: Promise<{ id: s
               <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
                 {/* 顶部彩色条 */}
                 <div className="h-2 bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500"></div>
-                
+
                 <div className="p-5">
                   {/* 文件标题 - 突出显示 */}
                   <h2 className="mb-3 text-lg font-bold leading-snug text-slate-800">
                     {resource.title}
                   </h2>
-                  
+
                   {/* 文件元信息 - 标签式布局 */}
                   <div className="mb-3 flex flex-wrap items-center gap-2">
-                    <span className="flex items-center gap-1 rounded-lg bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-600">
-                      <FileText size={12} />
-                      {getSimpleFileType(resource.fileType)}
-                    </span>
+                    {(() => {
+                      const fileStyle = getFileTypeIconStyle(resource.fileType);
+                      return (
+                        <span
+                          className={`flex items-center gap-1 rounded-lg ${fileStyle.bg} px-2.5 py-1 text-xs font-semibold ${fileStyle.text}`}
+                        >
+                          <span className="text-sm">{fileStyle.icon}</span>
+                          {getSimpleFileType(resource.fileType)}
+                        </span>
+                      );
+                    })()}
                     <span className="flex items-center gap-1 text-xs text-slate-500">
                       <span className="font-medium">{resource.fileSize}</span>
                     </span>
-                    <span className="text-slate-300">·</span>
-                    <span className="flex items-center gap-1 text-xs text-slate-500">
-                      {new Date(resource.createdAt).toLocaleDateString('zh-CN', {
-                        year: 'numeric',
-                        month: 'long',
-                        day: 'numeric'
-                      })}
-                    </span>
+                    {resource.createdAt && (
+                      <>
+                        <span className="text-slate-300">·</span>
+                        <span className="text-xs text-slate-500">
+                          {new Date(resource.createdAt).toLocaleDateString(
+                            "zh-CN",
+                            {
+                              year: "numeric",
+                              month: "long",
+                              day: "numeric",
+                            },
+                          )}
+                        </span>
+                      </>
+                    )}
                   </div>
 
                   {/* 文件评分 */}
@@ -615,21 +943,28 @@ export default function ResourceDetailPage({ params }: { params: Promise<{ id: s
                             <Star
                               key={star}
                               size={14}
-                              className={star <= Math.round(resource.rating || 0)
-                                ? "fill-amber-400 text-amber-400"
-                                : "text-slate-300"
+                              className={
+                                star <= Math.round(resource.rating || 0)
+                                  ? "fill-amber-400 text-amber-400"
+                                  : "text-slate-300"
                               }
                             />
                           ))}
                         </div>
-                        <span className="text-sm font-bold text-slate-700">{resource.rating || 0}</span>
-                        <span className="text-[10px] text-slate-400">({resource.reviewsCount || 0}人评价)</span>
+                        <span className="text-sm font-bold text-slate-700">
+                          {resource.rating || 0}
+                        </span>
+                        <span className="text-[10px] text-slate-400">
+                          ({resource.reviewsCount || 0}人评价)
+                        </span>
                       </div>
                     </div>
                     {/* 用户评分 */}
                     {user && (
                       <div className="mt-2 flex items-center gap-2 border-t border-amber-200/50 pt-2">
-                        <span className="text-[10px] text-slate-500">我的评分:</span>
+                        <span className="text-[10px] text-slate-500">
+                          我的评分:
+                        </span>
                         <div className="flex items-center gap-0.5">
                           {[1, 2, 3, 4, 5].map((star) => (
                             <button
@@ -639,9 +974,10 @@ export default function ResourceDetailPage({ params }: { params: Promise<{ id: s
                             >
                               <Star
                                 size={14}
-                                className={star <= (resourceUserRating || 0)
-                                  ? "fill-amber-400 text-amber-400"
-                                  : "text-slate-300 hover:text-amber-300"
+                                className={
+                                  star <= (resourceUserRating || 0)
+                                    ? "fill-amber-400 text-amber-400"
+                                    : "text-slate-300 hover:text-amber-300"
                                 }
                               />
                             </button>
@@ -655,8 +991,8 @@ export default function ResourceDetailPage({ params }: { params: Promise<{ id: s
                   {resource.tags && resource.tags.length > 0 && (
                     <div className="mb-4 flex flex-wrap gap-1.5">
                       {resource.tags.map((tag: string, index: number) => (
-                        <span 
-                          key={index} 
+                        <span
+                          key={index}
                           className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[10px] text-slate-600 hover:bg-slate-200"
                         >
                           #{tag}
@@ -666,13 +1002,15 @@ export default function ResourceDetailPage({ params }: { params: Promise<{ id: s
                   )}
 
                   {/* 下载按钮 */}
-                  <button 
-                    onClick={handleDownload} 
+                  <button
+                    onClick={handleDownload}
                     className="group relative mb-5 flex w-full items-center justify-center gap-2 overflow-hidden rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 py-3.5 text-sm font-bold text-white shadow-lg shadow-indigo-200 transition-all hover:-translate-y-0.5 hover:shadow-xl"
                   >
-                    <div className="absolute inset-0 bg-white/20 translate-x-[-100%] group-hover:translate-x-[100%] transition-transform duration-700"></div>
+                    <div className="absolute inset-0 translate-x-[-100%] bg-white/20 transition-transform duration-700 group-hover:translate-x-[100%]"></div>
                     <Download size={18} />
-                    {resource.price === 0 ? "免费下载" : `支付 ${resource.price} 积分下载`}
+                    {resource.price === 0
+                      ? "免费下载"
+                      : `支付 ${resource.price} 积分下载`}
                   </button>
 
                   {/* 统计信息 - 横向滑动卡片 */}
@@ -683,43 +1021,53 @@ export default function ResourceDetailPage({ params }: { params: Promise<{ id: s
                         <div className="mb-1.5 flex h-9 w-9 items-center justify-center rounded-full bg-blue-500 text-white shadow-md shadow-blue-200">
                           <Eye size={16} />
                         </div>
-                        <span className="text-base font-bold text-slate-700">{resource.views || 0}</span>
+                        <span className="text-base font-bold text-slate-700">
+                          {resource.views || 0}
+                        </span>
                         <span className="text-[10px] text-slate-400">浏览</span>
                       </div>
-                      
+
                       {/* 下载 */}
                       <div className="flex flex-1 flex-col items-center rounded-xl bg-gradient-to-b from-emerald-50 to-white py-3">
                         <div className="mb-1.5 flex h-9 w-9 items-center justify-center rounded-full bg-emerald-500 text-white shadow-md shadow-emerald-200">
                           <Download size={16} />
                         </div>
-                        <span className="text-base font-bold text-slate-700">{resource.downloads || 0}</span>
+                        <span className="text-base font-bold text-slate-700">
+                          {resource.downloads || 0}
+                        </span>
                         <span className="text-[10px] text-slate-400">下载</span>
                       </div>
-                      
+
                       {/* 点赞 */}
                       <button className="flex flex-1 flex-col items-center rounded-xl bg-gradient-to-b from-rose-50 to-white py-3 transition-all hover:shadow-md">
                         <div className="mb-1.5 flex h-9 w-9 items-center justify-center rounded-full bg-rose-500 text-white shadow-md shadow-rose-200 transition-transform hover:scale-110">
                           <Heart size={16} />
                         </div>
-                        <span className="text-base font-bold text-slate-700">{resource.likes || 0}</span>
+                        <span className="text-base font-bold text-slate-700">
+                          {resource.likes || 0}
+                        </span>
                         <span className="text-[10px] text-slate-400">点赞</span>
                       </button>
-                      
+
                       {/* 收藏 */}
                       <button className="flex flex-1 flex-col items-center rounded-xl bg-gradient-to-b from-amber-50 to-white py-3 transition-all hover:shadow-md">
                         <div className="mb-1.5 flex h-9 w-9 items-center justify-center rounded-full bg-amber-500 text-white shadow-md shadow-amber-200 transition-transform hover:scale-110">
                           <Bookmark size={16} />
                         </div>
-                        <span className="text-base font-bold text-slate-700">{resource.favorites || 0}</span>
+                        <span className="text-base font-bold text-slate-700">
+                          {resource.favorites || 0}
+                        </span>
                         <span className="text-[10px] text-slate-400">收藏</span>
                       </button>
-                      
+
                       {/* 分享 */}
                       <button className="flex flex-1 flex-col items-center rounded-xl bg-gradient-to-b from-purple-50 to-white py-3 transition-all hover:shadow-md">
                         <div className="mb-1.5 flex h-9 w-9 items-center justify-center rounded-full bg-purple-500 text-white shadow-md shadow-purple-200 transition-transform hover:scale-110">
                           <Share2 size={16} />
                         </div>
-                        <span className="text-base font-bold text-slate-700">{resource.shares || 0}</span>
+                        <span className="text-base font-bold text-slate-700">
+                          {resource.shares || 0}
+                        </span>
                         <span className="text-[10px] text-slate-400">分享</span>
                       </button>
                     </div>
@@ -733,13 +1081,19 @@ export default function ResourceDetailPage({ params }: { params: Promise<{ id: s
                   <User size={14} className="text-indigo-500" /> 资源作者
                 </h3>
                 <div className="mb-4 flex items-center gap-3">
-                  <img src={resource.author.avatar} alt="author" className="h-14 w-14 rounded-full border-2 border-slate-100 object-cover" />
+                  <img
+                    src={resource.author.avatar}
+                    alt="author"
+                    className="h-14 w-14 rounded-full border-2 border-slate-100 object-cover"
+                  />
                   <div className="min-w-0 flex-1">
                     <h4 className="flex items-center gap-1 text-sm font-bold text-slate-800">
                       {resource.author.nickname}
                       <Sparkles size={12} className="text-amber-500" />
                     </h4>
-                    <p className="mt-0.5 truncate text-xs text-slate-400">{resource.author.bio || '知识分享者'}</p>
+                    <p className="mt-0.5 truncate text-xs text-slate-400">
+                      {resource.author.bio || "知识分享者"}
+                    </p>
                   </div>
                 </div>
                 {/* 作者评分 */}
@@ -751,21 +1105,28 @@ export default function ResourceDetailPage({ params }: { params: Promise<{ id: s
                           <Star
                             key={star}
                             size={14}
-                            className={star <= Math.round(resource.author.rating || 0)
-                              ? "fill-amber-400 text-amber-400"
-                              : "text-slate-300"
+                            className={
+                              star <= Math.round(resource.author.rating || 0)
+                                ? "fill-amber-400 text-amber-400"
+                                : "text-slate-300"
                             }
                           />
                         ))}
                       </div>
-                      <span className="text-sm font-bold text-slate-700">{resource.author.rating || 0}</span>
-                      <span className="text-[10px] text-slate-400">({resource.author.reviewsCount || 0}人评价)</span>
+                      <span className="text-sm font-bold text-slate-700">
+                        {resource.author.rating || 0}
+                      </span>
+                      <span className="text-[10px] text-slate-400">
+                        ({resource.author.reviewsCount || 0}人评价)
+                      </span>
                     </div>
                   </div>
                   {/* 用户评分 */}
                   {user && (
                     <div className="mt-2 flex items-center gap-2 border-t border-amber-200/50 pt-2">
-                      <span className="text-[10px] text-slate-500">我的评分:</span>
+                      <span className="text-[10px] text-slate-500">
+                        我的评分:
+                      </span>
                       <div className="flex items-center gap-0.5">
                         {[1, 2, 3, 4, 5].map((star) => (
                           <button
@@ -775,9 +1136,10 @@ export default function ResourceDetailPage({ params }: { params: Promise<{ id: s
                           >
                             <Star
                               size={14}
-                              className={star <= (authorUserRating || 0)
-                                ? "fill-amber-400 text-amber-400"
-                                : "text-slate-300 hover:text-amber-300"
+                              className={
+                                star <= (authorUserRating || 0)
+                                  ? "fill-amber-400 text-amber-400"
+                                  : "text-slate-300 hover:text-amber-300"
                               }
                             />
                           </button>
@@ -789,15 +1151,21 @@ export default function ResourceDetailPage({ params }: { params: Promise<{ id: s
 
                 <div className="mb-4 grid grid-cols-3 gap-2 rounded-lg bg-slate-50 py-3">
                   <div className="text-center">
-                    <div className="text-base font-bold text-slate-800">{resource.author.resourcesCount || 0}</div>
+                    <div className="text-base font-bold text-slate-800">
+                      {resource.author.resourcesCount || 0}
+                    </div>
                     <div className="text-[10px] text-slate-400">资源</div>
                   </div>
-                  <div className="text-center border-l border-slate-200">
-                    <div className="text-base font-bold text-slate-800">{resource.author.followersCount || 0}</div>
+                  <div className="border-l border-slate-200 text-center">
+                    <div className="text-base font-bold text-slate-800">
+                      {resource.author.followersCount || 0}
+                    </div>
                     <div className="text-[10px] text-slate-400">粉丝</div>
                   </div>
-                  <div className="text-center border-l border-slate-200">
-                    <div className="text-base font-bold text-emerald-500">{resource.author.totalDownloads || 0}</div>
+                  <div className="border-l border-slate-200 text-center">
+                    <div className="text-base font-bold text-emerald-500">
+                      {resource.author.totalDownloads || 0}
+                    </div>
                     <div className="text-[10px] text-slate-400">下载</div>
                   </div>
                 </div>
@@ -810,110 +1178,179 @@ export default function ResourceDetailPage({ params }: { params: Promise<{ id: s
                   }`}
                 >
                   {resource.author.isFollowing ? (
-                    <><Check size={16} /> 已关注</>
+                    <>
+                      <Check size={16} /> 已关注
+                    </>
                   ) : (
-                    <><UserPlus size={16} /> 关注作者</>
+                    <>
+                      <UserPlus size={16} /> 关注作者
+                    </>
                   )}
                 </button>
               </div>
 
-              {/* 作者其他资源 */}
-              {resource.authorResources && resource.authorResources.length > 0 && (
-                <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                  <h3 className="mb-4 flex items-center gap-2 text-sm font-bold text-slate-800">
-                    <FileText size={14} className="text-indigo-500" /> 作者其他资源
-                  </h3>
-                  <div className="space-y-3">
-                    {resource.authorResources.slice(0, 3).map((item: any) => (
-                      <Link key={item.id} href={`/market/${item.id}`} className="group flex items-start gap-3 rounded-lg p-2 transition-colors hover:bg-slate-50">
-                        {/* 文件图标 */}
-                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-indigo-100 to-purple-100 text-indigo-500">
-                          <FileText size={18} />
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          {/* 文件名 */}
-                          <p className="truncate text-sm font-medium text-slate-700 group-hover:text-indigo-600">{item.title}</p>
-                          {/* 统计信息 */}
-                          <div className="mt-1 flex items-center gap-3 text-[11px] text-slate-400">
-                            <span className="flex items-center gap-1">
-                              <Eye size={12} /> {item.views || 0}
-                            </span>
-                            <span className="flex items-center gap-1">
-                              <Download size={12} /> {item.downloads || 0}
-                            </span>
-                            <span>{new Date(item.createdAt).toLocaleDateString('zh-CN')}</span>
-                          </div>
-                          {/* 价格 */}
-                          <div className="mt-1.5">
-                            {item.price === 0 ? (
-                              <span className="inline-flex items-center rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-600">免费</span>
-                            ) : (
-                              <span className="inline-flex items-center rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-medium text-amber-600">{item.price} 积分</span>
-                            )}
-                          </div>
-                        </div>
-                      </Link>
-                    ))}
-                  </div>
-                  {/* 查看更多按钮 */}
-                  {resource.author.id !== 'unknown' && (
-                    <Link
-                      href={`/author/${resource.author.id}`}
-                      className="mt-4 flex w-full items-center justify-center gap-1 rounded-lg border border-slate-200 py-2 text-xs font-medium text-slate-600 transition-colors hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-600"
+              {/* 作者其他资源 & 相似推荐 - Tab 切换 */}
+              {(resource.authorResources?.length > 0 ||
+                resource.related?.length > 0) && (
+                <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                  {/* Tab 栏 */}
+                  <div className="flex border-b border-slate-100">
+                    <button
+                      onClick={() => setActiveSidebarTab("author")}
+                      className={`flex flex-1 items-center justify-center gap-2 py-3 text-sm font-bold transition-all ${activeSidebarTab === "author" ? "border-b-2 border-indigo-600 bg-indigo-50 text-indigo-600" : "text-slate-500 hover:bg-slate-50"}`}
                     >
-                      查看更多 <ChevronRight size={14} />
-                    </Link>
-                  )}
+                      <FileText size={14} />
+                      作者其他资源
+                    </button>
+                    <button
+                      onClick={() => setActiveSidebarTab("similar")}
+                      className={`flex flex-1 items-center justify-center gap-2 py-3 text-sm font-bold transition-all ${activeSidebarTab === "similar" ? "border-b-2 border-amber-600 bg-amber-50 text-amber-600" : "text-slate-500 hover:bg-slate-50"}`}
+                    >
+                      <Sparkles size={14} />
+                      知阁相似推荐
+                    </button>
+                  </div>
+
+                  {/* Tab 内容 */}
+                  <div className="p-5">
+                    {/* 作者其他资源 */}
+                    {activeSidebarTab === "author" &&
+                      resource.authorResources &&
+                      resource.authorResources.length > 0 && (
+                        <div className="space-y-3">
+                          {resource.authorResources
+                            .slice(0, 3)
+                            .map((item: any) => (
+                              <Link
+                                key={item.id}
+                                href={`/market/${item.id}`}
+                                className="group flex items-start gap-3 rounded-lg p-2 transition-colors hover:bg-slate-50"
+                              >
+                                {/* 文件图标 */}
+                                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-indigo-100 to-purple-100 text-indigo-500">
+                                  <FileText size={18} />
+                                </div>
+                                <div className="min-w-0 flex-1">
+                                  {/* 文件名 */}
+                                  <p className="truncate text-sm font-medium text-slate-700 group-hover:text-indigo-600">
+                                    {item.title}
+                                  </p>
+                                  {/* 统计信息和价格 */}
+                                  <div className="mt-1 flex items-center justify-between">
+                                    <div className="flex items-center gap-3 text-[11px] text-slate-400">
+                                      <span className="flex items-center gap-1">
+                                        <Eye size={12} /> {item.views || 0}
+                                      </span>
+                                      <span className="flex items-center gap-1">
+                                        <Download size={12} />{" "}
+                                        {item.downloads || 0}
+                                      </span>
+                                      <span>
+                                        {item.createdAt
+                                          ? new Date(
+                                              item.createdAt,
+                                            ).toLocaleDateString("zh-CN")
+                                          : "2023-01-01"}
+                                      </span>
+                                    </div>
+                                    {/* 价格 */}
+                                    <div>
+                                      {item.price === 0 ? (
+                                        <span className="inline-flex items-center rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-600">
+                                          免费
+                                        </span>
+                                      ) : (
+                                        <span className="inline-flex items-center rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-medium text-amber-600">
+                                          {item.price} 积分
+                                        </span>
+                                      )}
+                                    </div>
+                                  </div>
+                                </div>
+                              </Link>
+                            ))}
+
+                          {/* 查看更多按钮 */}
+                          {resource.author.id !== "unknown" && (
+                            <Link
+                              href={`/author/${resource.author.id}`}
+                              className="mt-4 flex w-full items-center justify-center gap-1 rounded-lg border border-slate-200 py-2 text-xs font-medium text-slate-600 transition-colors hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-600"
+                            >
+                              查看更多 <ChevronRight size={14} />
+                            </Link>
+                          )}
+                        </div>
+                      )}
+
+                    {/* 相似推荐 */}
+                    {activeSidebarTab === "similar" && (
+                      <div className="space-y-3">
+                        {resource.related && resource.related.length > 0 ? (
+                          resource.related.slice(0, 3).map((item: any) => (
+                            <Link
+                              key={`similar-${item.id}`}
+                              href={`/market/${item.id}`}
+                              className="group flex items-start gap-3 rounded-lg p-2 transition-colors hover:bg-slate-50"
+                            >
+                              {/* 作者头像 */}
+                              <img
+                                src={item.author?.avatar}
+                                alt={item.author?.nickname || "作者"}
+                                className="h-9 w-9 shrink-0 rounded-full border border-slate-100 object-cover"
+                              />
+                              <div className="min-w-0 flex-1">
+                                {/* 文件名 */}
+                                <p className="truncate text-sm font-medium text-slate-700 group-hover:text-indigo-600">
+                                  {item.title}
+                                </p>
+                                {/* 作者名 */}
+                                <p className="mt-0.5 truncate text-[11px] text-slate-500">
+                                  {item.author?.nickname || "未知作者"}
+                                </p>
+                                {/* 统计信息和价格 */}
+                                <div className="mt-1 flex items-center justify-between">
+                                  <div className="flex items-center gap-3 text-[11px] text-slate-400">
+                                    <span className="flex items-center gap-1">
+                                      <Eye size={12} /> {item.views || 0}
+                                    </span>
+                                    <span className="flex items-center gap-1">
+                                      <Download size={12} />{" "}
+                                      {item.downloads || 0}
+                                    </span>
+                                    <span>
+                                      {item.createdAt
+                                        ? new Date(
+                                            item.createdAt,
+                                          ).toLocaleDateString("zh-CN")
+                                        : "2023-01-01"}
+                                    </span>
+                                  </div>
+                                  {/* 价格 */}
+                                  <div>
+                                    {item.price === 0 ? (
+                                      <span className="inline-flex items-center rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-600">
+                                        免费
+                                      </span>
+                                    ) : (
+                                      <span className="inline-flex items-center rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-medium text-amber-600">
+                                        {item.price} 积分
+                                      </span>
+                                    )}
+                                  </div>
+                                </div>
+                              </div>
+                            </Link>
+                          ))
+                        ) : (
+                          <div className="py-4 text-center text-xs text-slate-400">
+                            暂无相似推荐
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
                 </div>
               )}
-
-              {/* 相似推荐 - 只显示3条 */}
-              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                <h3 className="mb-4 flex items-center gap-2 text-sm font-bold text-slate-800">
-                  <Sparkles size={14} className="text-amber-500" /> 相似推荐
-                </h3>
-                <div className="space-y-3">
-                  {resource.related && resource.related.length > 0 ? (
-                    resource.related.slice(0, 3).map((item: any) => (
-                      <Link key={`similar-${item.id}`} href={`/market/${item.id}`} className="group flex items-start gap-3 rounded-lg p-2 transition-colors hover:bg-slate-50">
-                        {/* 作者头像 */}
-                        <img
-                          src={item.author?.avatar}
-                          alt={item.author?.nickname || '作者'}
-                          className="h-9 w-9 shrink-0 rounded-full border border-slate-100 object-cover"
-                        />
-                        <div className="min-w-0 flex-1">
-                          {/* 文件名 */}
-                          <p className="truncate text-sm font-medium text-slate-700 group-hover:text-indigo-600">{item.title}</p>
-                          {/* 作者名 */}
-                          <p className="mt-0.5 truncate text-[11px] text-slate-500">
-                            {item.author?.nickname || '未知作者'}
-                          </p>
-                          {/* 统计信息 */}
-                          <div className="mt-1 flex items-center gap-3 text-[11px] text-slate-400">
-                            <span className="flex items-center gap-1">
-                              <Eye size={12} /> {item.views || 0}
-                            </span>
-                            <span className="flex items-center gap-1">
-                              <Download size={12} /> {item.downloads || 0}
-                            </span>
-                          </div>
-                          {/* 价格 */}
-                          <div className="mt-1.5">
-                            {item.price === 0 ? (
-                              <span className="inline-flex items-center rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-600">免费</span>
-                            ) : (
-                              <span className="inline-flex items-center rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-medium text-amber-600">{item.price} 积分</span>
-                            )}
-                          </div>
-                        </div>
-                      </Link>
-                    ))
-                  ) : (
-                    <div className="py-4 text-center text-xs text-slate-400">暂无相似推荐</div>
-                  )}
-                </div>
-              </div>
             </div>
           </div>
         </div>
@@ -930,8 +1367,12 @@ export default function ResourceDetailPage({ params }: { params: Promise<{ id: s
                   <Bot size={24} className="text-white" />
                 </div>
                 <div>
-                  <h3 className="text-base font-bold text-white">AI 伴读助手</h3>
-                  <p className="text-xs text-white/70">基于《{resource?.title?.slice(0, 20)}...》文档</p>
+                  <h3 className="text-base font-bold text-white">
+                    AI 伴读助手
+                  </h3>
+                  <p className="text-xs text-white/70">
+                    基于《{resource?.title?.slice(0, 20)}...》文档
+                  </p>
                 </div>
               </div>
               <button
@@ -943,24 +1384,26 @@ export default function ResourceDetailPage({ params }: { params: Promise<{ id: s
             </div>
 
             {/* 对话内容区 - flex-1 占据剩余空间，overflow-y-auto 可滚动 */}
-            <div className="flex-1 overflow-y-auto bg-slate-50 p-4 custom-scrollbar">
+            <div className="custom-scrollbar flex-1 overflow-y-auto bg-slate-50 p-4">
               <div className="space-y-4">
                 {aiMessages.map((msg, index) => (
                   <div
                     key={index}
-                    className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
+                    className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}
                   >
                     <div
                       className={`max-w-[80%] rounded-2xl px-4 py-3 text-sm ${
-                        msg.role === 'user'
-                          ? 'bg-indigo-600 text-white'
-                          : 'bg-white text-slate-700 shadow-sm border border-slate-100'
+                        msg.role === "user"
+                          ? "bg-indigo-600 text-white"
+                          : "border border-slate-100 bg-white text-slate-700 shadow-sm"
                       }`}
                     >
-                      {msg.role === 'assistant' && (
+                      {msg.role === "assistant" && (
                         <div className="mb-2 flex items-center gap-2">
                           <Bot size={16} className="text-indigo-500" />
-                          <span className="text-xs font-medium text-indigo-500">AI 助手</span>
+                          <span className="text-xs font-medium text-indigo-500">
+                            AI 助手
+                          </span>
                         </div>
                       )}
                       <div className="whitespace-pre-line">{msg.content}</div>
@@ -969,13 +1412,19 @@ export default function ResourceDetailPage({ params }: { params: Promise<{ id: s
                 ))}
                 {isAILoading && (
                   <div className="flex justify-start">
-                    <div className="max-w-[80%] rounded-2xl bg-white px-4 py-3 shadow-sm border border-slate-100">
+                    <div className="max-w-[80%] rounded-2xl border border-slate-100 bg-white px-4 py-3 shadow-sm">
                       <div className="flex items-center gap-2">
                         <Bot size={16} className="text-indigo-500" />
                         <div className="flex gap-1">
                           <span className="h-2 w-2 animate-bounce rounded-full bg-indigo-400"></span>
-                          <span className="h-2 w-2 animate-bounce rounded-full bg-indigo-400" style={{ animationDelay: '0.1s' }}></span>
-                          <span className="h-2 w-2 animate-bounce rounded-full bg-indigo-400" style={{ animationDelay: '0.2s' }}></span>
+                          <span
+                            className="h-2 w-2 animate-bounce rounded-full bg-indigo-400"
+                            style={{ animationDelay: "0.1s" }}
+                          ></span>
+                          <span
+                            className="h-2 w-2 animate-bounce rounded-full bg-indigo-400"
+                            style={{ animationDelay: "0.2s" }}
+                          ></span>
                         </div>
                       </div>
                     </div>
@@ -991,37 +1440,37 @@ export default function ResourceDetailPage({ params }: { params: Promise<{ id: s
               {/* 快捷问题 */}
               <div className="mb-3 flex flex-wrap gap-2">
                 <button
-                  onClick={() => setAiInput('生成文档摘要')}
+                  onClick={() => setAiInput("生成文档摘要")}
                   className="rounded-full bg-indigo-50 px-3 py-1.5 text-xs font-medium text-indigo-600 transition-colors hover:bg-indigo-100"
                 >
                   生成摘要
                 </button>
                 <button
-                  onClick={() => setAiInput('提取关键要点')}
+                  onClick={() => setAiInput("提取关键要点")}
                   className="rounded-full bg-indigo-50 px-3 py-1.5 text-xs font-medium text-indigo-600 transition-colors hover:bg-indigo-100"
                 >
                   提取要点
                 </button>
                 <button
-                  onClick={() => setAiInput('文档适合什么人群阅读？')}
+                  onClick={() => setAiInput("文档适合什么人群阅读？")}
                   className="rounded-full bg-indigo-50 px-3 py-1.5 text-xs font-medium text-indigo-600 transition-colors hover:bg-indigo-100"
                 >
                   适合人群
                 </button>
                 <button
-                  onClick={() => setAiInput('文档的主要内容是什么？')}
+                  onClick={() => setAiInput("文档的主要内容是什么？")}
                   className="rounded-full bg-indigo-50 px-3 py-1.5 text-xs font-medium text-indigo-600 transition-colors hover:bg-indigo-100"
                 >
                   主要内容
                 </button>
                 <button
-                  onClick={() => setAiInput('文档有哪些实用价值？')}
+                  onClick={() => setAiInput("文档有哪些实用价值？")}
                   className="rounded-full bg-indigo-50 px-3 py-1.5 text-xs font-medium text-indigo-600 transition-colors hover:bg-indigo-100"
                 >
                   实用价值
                 </button>
                 <button
-                  onClick={() => setAiInput('如何应用文档中的方法？')}
+                  onClick={() => setAiInput("如何应用文档中的方法？")}
                   className="rounded-full bg-indigo-50 px-3 py-1.5 text-xs font-medium text-indigo-600 transition-colors hover:bg-indigo-100"
                 >
                   应用方法
@@ -1034,7 +1483,7 @@ export default function ResourceDetailPage({ params }: { params: Promise<{ id: s
                   type="text"
                   value={aiInput}
                   onChange={(e) => setAiInput(e.target.value)}
-                  onKeyDown={(e) => e.key === 'Enter' && handleSendAIMessage()}
+                  onKeyDown={(e) => e.key === "Enter" && handleSendAIMessage()}
                   placeholder="输入您的问题..."
                   className="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none transition-all focus:border-indigo-500 focus:bg-white focus:ring-2 focus:ring-indigo-200"
                 />
