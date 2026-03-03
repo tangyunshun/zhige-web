@@ -107,6 +107,8 @@ export async function getUserProfile() {
       success: true,
       data: {
         ...(user?.userProfile || {}),
+        id: user.id,
+        username: user.username,
         role: user?.role,
         deletionRequestedAt: user?.userProfile?.deletionRequestedAt,
       },
@@ -644,57 +646,57 @@ export async function deleteContent(contentId: string) {
     // 解析内容ID，格式为 post-${id} 或 resource-${id}
     let type: string;
     let id: number;
-    
-    if (contentId.startsWith('post-')) {
-      type = 'post';
-      const idStr = contentId.substring('post-'.length);
+
+    if (contentId.startsWith("post-")) {
+      type = "post";
+      const idStr = contentId.substring("post-".length);
       id = parseInt(idStr);
-    } else if (contentId.startsWith('resource-')) {
-      type = 'resource';
-      const idStr = contentId.substring('resource-'.length);
+    } else if (contentId.startsWith("resource-")) {
+      type = "resource";
+      const idStr = contentId.substring("resource-".length);
       id = parseInt(idStr);
     } else {
       return { success: false, message: "无效的内容ID格式" };
     }
-    
+
     if (isNaN(id)) {
       return { success: false, message: "无效的内容ID" };
     }
-    
-    console.log('删除内容:', { type, id, contentId });
-    
+
+    console.log("删除内容:", { type, id, contentId });
+
     // 检查内容是否存在
     let exists = false;
-    if (type === 'post') {
+    if (type === "post") {
       const post = await prisma.post.findUnique({ where: { id: id } });
       exists = !!post;
-      console.log('帖子是否存在:', exists, post);
-    } else if (type === 'resource') {
+      console.log("帖子是否存在:", exists, post);
+    } else if (type === "resource") {
       const resource = await prisma.resource.findUnique({ where: { id: id } });
       exists = !!resource;
-      console.log('资源是否存在:', exists, resource);
+      console.log("资源是否存在:", exists, resource);
     }
-    
+
     if (!exists) {
       return { success: false, message: `内容不存在: ${type}-${id}` };
     }
-    
-    if (type === 'post') {
+
+    if (type === "post") {
       // 删除帖子
       await prisma.post.delete({
-        where: { id: id }
+        where: { id: id },
       });
-      console.log('帖子删除成功:', id);
-    } else if (type === 'resource') {
+      console.log("帖子删除成功:", id);
+    } else if (type === "resource") {
       // 删除资源
       await prisma.resource.delete({
-        where: { id: id }
+        where: { id: id },
       });
-      console.log('资源删除成功:', id);
+      console.log("资源删除成功:", id);
     } else {
       return { success: false, message: "未知的内容类型" };
     }
-    
+
     return { success: true, message: "删除成功" };
   } catch (error) {
     console.error("❌ 删除内容失败:", error);

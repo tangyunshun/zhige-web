@@ -24,8 +24,8 @@ model Resource {
   tags            String?          @db.Text
   uiColor         String           @default("blue") @map("ui_color")
   userId          String?          @map("user_id")
-  fileUrl         String?          @map("file_url")
   fileDescription String?          @map("file_description") @db.Text
+  fileUrl         String?          @map("file_url")
   downloadRecords DownloadRecord[]
   favorites       Favorite[]
   purchasesList   Purchase[]
@@ -122,6 +122,8 @@ model User {
   assetRecords    AssetRecord[]
   downloadRecords DownloadRecord[]
   favorites       Favorite[]
+  following       Follow[]         @relation("FollowerRelation")
+  followers       Follow[]         @relation("FollowingRelation")
   helpArticles    HelpArticle[]
   loginDevices    LoginDevice[]
   loginLogs       LoginLog[]
@@ -129,8 +131,6 @@ model User {
   purchases       Purchase[]
   resources       Resource[]
   userProfile     UserProfile?
-  followers       Follow[]         @relation("FollowingRelation")
-  following       Follow[]         @relation("FollowerRelation")
 
   @@map("user")
 }
@@ -248,9 +248,8 @@ model Follow {
   followerId  String   @map("follower_id")
   followingId String   @map("following_id")
   createdAt   DateTime @default(now()) @map("created_at")
-
-  follower  User @relation("FollowerRelation", fields: [followerId], references: [id], onDelete: Cascade)
-  following User @relation("FollowingRelation", fields: [followingId], references: [id], onDelete: Cascade)
+  follower    User     @relation("FollowerRelation", fields: [followerId], references: [id], onDelete: Cascade)
+  following   User     @relation("FollowingRelation", fields: [followingId], references: [id], onDelete: Cascade)
 
   @@unique([followerId, followingId])
   @@index([followerId])
@@ -258,12 +257,11 @@ model Follow {
   @@map("follow")
 }
 
-// 资源评分表
 model ResourceRating {
   id         Int      @id @default(autoincrement())
   resourceId String   @map("resource_id")
   userId     String   @map("user_id")
-  score      Int      // 1-5 分
+  score      Int
   createdAt  DateTime @default(now()) @map("created_at")
   updatedAt  DateTime @updatedAt @map("updated_at")
 
@@ -273,12 +271,11 @@ model ResourceRating {
   @@map("resource_rating")
 }
 
-// 作者评分表
 model AuthorRating {
   id        Int      @id @default(autoincrement())
   authorId  String   @map("author_id")
   userId    String   @map("user_id")
-  score     Int      // 1-5 分
+  score     Int
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 

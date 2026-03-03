@@ -1140,6 +1140,8 @@ function HomeContent() {
             setUser(userData);
             setIsLoginOpen(false);
             toast.success(result.message);
+            // 触发自定义事件通知 Navbar 更新
+            window.dispatchEvent(new Event("userLogin"));
             router.refresh();
           }
         }
@@ -1189,6 +1191,8 @@ function HomeContent() {
           setUser(userData);
           setIsLoginOpen(false);
           toast.success("注册成功，欢迎加入知阁！");
+          // 触发自定义事件通知 Navbar 更新
+          window.dispatchEvent(new Event("userLogin"));
           router.refresh();
         } else {
           toast.error(loginResult.message || "自动登录失败，请手动登录");
@@ -1257,6 +1261,8 @@ function HomeContent() {
           localStorage.setItem("zhige_user", JSON.stringify(userWithToken));
           localStorage.setItem("zhige_token", result.data.id || "");
           setUser(userWithToken);
+          // 触发自定义事件通知 Navbar 更新
+          window.dispatchEvent(new Event("userLogin"));
         }
 
         // 登录成功，跳转到工作台

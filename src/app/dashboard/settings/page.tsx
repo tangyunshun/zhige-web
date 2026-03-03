@@ -325,6 +325,7 @@ export default function SettingsPage() {
       const res = await getUserProfile();
       if (res.success && res.data) {
         const userData = res.data;
+        console.log("从数据库获取的用户信息:", userData);
 
         if (userData.avatar) setAvatarUrl(userData.avatar);
         setProfile((prev: any) => ({ ...prev, ...userData }));
@@ -344,14 +345,29 @@ export default function SettingsPage() {
           qq: !!userData.qqId,
         });
 
+        // 更新localStorage中的用户信息
         const storedUser = localStorage.getItem("zhige_user");
         if (storedUser) {
           const localUser = JSON.parse(storedUser);
-          localStorage.setItem(
-            "zhige_user",
-            JSON.stringify({ ...localUser, ...userData }),
-          );
+          const updatedUser = { ...localUser, ...userData };
+          console.log("更新localStorage用户信息:", updatedUser);
+          localStorage.setItem("zhige_user", JSON.stringify(updatedUser));
+        } else {
+          // 如果localStorage中没有用户信息，创建一个
+          const newUser = {
+            id: userData.id || "",
+            username: userData.username || "",
+            nickname: userData.nickname || "",
+            role: userData.role || "user",
+            avatar: userData.avatar || "",
+            ...userData,
+          };
+          console.log("创建新的localStorage用户信息:", newUser);
+          localStorage.setItem("zhige_user", JSON.stringify(newUser));
         }
+        
+        // 触发自定义事件，通知同一标签页中的其他组件更新用户信息
+        window.dispatchEvent(new Event("userLogin"));
       } else {
         toast.error(res.message || "加载用户资料失败，请先登录");
         router.push("/auth/login");
@@ -688,15 +704,16 @@ export default function SettingsPage() {
     setSaving(false);
 
     if (isSuccess) {
-      const stored = localStorage.getItem("zhige_user");
-      let baseUser = stored ? JSON.parse(stored) : { id: user.id };
-      const updatedUser = { ...baseUser, ...submitData, id: user.id };
-      localStorage.setItem("zhige_user", JSON.stringify(updatedUser));
-      setProfile({ ...updatedUser });
-      setRefreshKey((prev) => prev + 1);
-      window.dispatchEvent(new Event("storage"));
-      loadData(true);
-    }
+        const stored = localStorage.getItem("zhige_user");
+        let baseUser = stored ? JSON.parse(stored) : { id: user.id };
+        const updatedUser = { ...baseUser, ...submitData, id: user.id };
+        localStorage.setItem("zhige_user", JSON.stringify(updatedUser));
+        setProfile({ ...updatedUser });
+        setRefreshKey((prev) => prev + 1);
+        // 触发自定义事件，通知同一标签页中的其他组件更新用户信息
+        window.dispatchEvent(new Event("userLogin"));
+        loadData(true);
+      }
   }
 
   // 计算当前等级信息

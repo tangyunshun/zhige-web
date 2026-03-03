@@ -22,7 +22,6 @@ export async function getUserResources(userId: string) {
           ? Number(resource.fileSize)
           : resource.fileSize,
       createdAt: resource.createdAt?.toISOString() || new Date().toISOString(),
-      updatedAt: resource.updatedAt?.toISOString() || new Date().toISOString(),
     }));
 
     return { success: true, data: serializedResources };
@@ -35,6 +34,28 @@ export async function getUserResources(userId: string) {
 // 创建新资源 (模拟上传后的入库)
 export async function createResource(data: any) {
   try {
+    // 🔥 核心修复：外键约束防御机制
+    let validUserId: string | null = data.userId;
+    let finalAuthorName = data.authorName || "未知作者";
+
+    // 1. 检查传过来的 userId 在数据库里到底存不存在
+    if (validUserId) {
+      const user = await prisma.user.findUnique({
+        where: { id: validUserId },
+        include: {
+          userProfile: true,
+        },
+      });
+      if (user) {
+        // 用户存在，更新authorName为用户的昵称或用户名
+        finalAuthorName = user.userProfile?.nickname || user.username;
+      } else {
+        // 用户不存在（已删除），userId设为null
+        validUserId = null;
+        finalAuthorName = "特殊用户";
+      }
+    }
+
     const newResource = await prisma.resource.create({
       data: {
         title: data.title,
@@ -42,8 +63,8 @@ export async function createResource(data: any) {
         fileSize: data.fileSize,
         fileType: data.fileType,
         price: Number(data.price),
-        userId: data.userId, // 这里需要传入真实的用户ID
-        authorName: "未知作者", // 添加作者名称
+        userId: validUserId, // 只在用户存在时设置userId
+        authorName: finalAuthorName, // 使用最终确定的作者名
       },
     });
 
@@ -55,8 +76,6 @@ export async function createResource(data: any) {
       downloads: Number(newResource.downloads) || 0,
       createdAt:
         newResource.createdAt?.toISOString() || new Date().toISOString(),
-      updatedAt:
-        newResource.updatedAt?.toISOString() || new Date().toISOString(),
     };
 
     // 刷新页面数据

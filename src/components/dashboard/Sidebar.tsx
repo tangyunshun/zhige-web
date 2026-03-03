@@ -65,9 +65,14 @@ export default function Sidebar() {
 
     loadUserInfo();
 
-    // 监听 storage 变化
+    // 监听 storage 变化（跨标签页）
     window.addEventListener("storage", loadUserInfo);
-    return () => window.removeEventListener("storage", loadUserInfo);
+    // 监听自定义事件（同标签页）
+    window.addEventListener("userLogin", loadUserInfo);
+    return () => {
+      window.removeEventListener("storage", loadUserInfo);
+      window.removeEventListener("userLogin", loadUserInfo);
+    };
   }, []);
 
   // 菜单配置

@@ -7,12 +7,21 @@ export async function getHomeData() {
   try {
     console.log("正在加载首页数据...");
 
-    // 1. 并行查询数据库
+    // 1. 并行查询数据库 - 通过userId关联查询用户信息
     const [dbFiles, dbPosts] = await Promise.all([
-      // 查询热门文件
+      // 查询热门文件 - 包含用户信息
       prisma.resource.findMany({
         take: 5,
         orderBy: { downloads: "desc" },
+        include: {
+          user: {
+            select: {
+              id: true,
+              username: true,
+              userProfile: { select: { nickname: true, avatar: true } },
+            },
+          },
+        },
       }),
       // 查询最新帖子
       prisma.post.findMany({
@@ -24,42 +33,7 @@ export async function getHomeData() {
       }),
     ]);
 
-    // 收集所有唯一的作者名
-    const uniqueAuthorNames = [
-      ...new Set(dbFiles.map((f) => f.authorName).filter(Boolean)),
-    ];
-
-    // 批量查询所有作者信息
-    const authorMap = new Map();
-    for (const authorName of uniqueAuthorNames) {
-      const users = await prisma.user.findMany({
-        where: {
-          OR: [
-            { username: authorName },
-            { userProfile: { nickname: authorName } },
-          ],
-        },
-        select: {
-          id: true,
-          userProfile: {
-            select: {
-              nickname: true,
-              avatar: true,
-            },
-          },
-        },
-      });
-
-      // 优先选择有真实头像的用户
-      const userWithRealAvatar = users.find((u) => {
-        const avatar = u.userProfile?.avatar;
-        return avatar && !avatar.includes("dicebear");
-      });
-
-      authorMap.set(authorName, userWithRealAvatar || users[0]);
-    }
-
-    // 2. 格式化文件数据
+    // 2. 格式化文件数据 - 通过userId获取用户信息
     const formattedFiles = dbFiles.map((file, index) => {
       const colors = [
         "text-red-500 bg-red-50",
@@ -69,18 +43,15 @@ export async function getHomeData() {
         "text-orange-500 bg-orange-50",
       ];
 
-      // 处理作者头像 - 使用 authorName 统一查找
-      const authorName = file.authorName || "未知作者";
-      const authorUser = authorMap.get(authorName);
+      // 通过userId关联获取用户信息
+      const authorUser = file.user;
+      const authorName = authorUser?.userProfile?.nickname || authorUser?.username || file.authorName || "未知作者";
       let authorAvatar = authorUser?.userProfile?.avatar;
 
-      // 如果头像为空或是默认dicebear，生成基于作者名的头像
-      if (
-        !authorAvatar ||
-        (authorAvatar.includes("dicebear") &&
-          authorAvatar.includes("seed=default"))
-      ) {
-        authorAvatar = `https://api.dicebear.com/9.x/avataaars/svg?seed=${encodeURIComponent(authorName)}&backgroundColor=b6e3f4`;
+      // 如果头像为空，生成基于用户ID的默认头像
+      if (!authorAvatar) {
+        const seed = authorUser?.id || file.authorName || "default";
+        authorAvatar = `https://api.dicebear.com/9.x/avataaars/svg?seed=${encodeURIComponent(seed)}&backgroundColor=b6e3f4`;
       }
 
       return {
@@ -103,10 +74,10 @@ export async function getHomeData() {
     const formattedPosts = dbPosts.map((post) => {
       const authorName =
         post.user?.userProfile?.nickname || post.authorName || "匿名用户";
-      // 确保头像有默认值
+      // 确保头像有默认值 - 优先使用用户ID作为seed
       const avatarUrl =
         post.user?.userProfile?.avatar ||
-        `https://api.dicebear.com/7.x/avataaars/svg?seed=${post.user?.username || post.authorName}`;
+        `https://api.dicebear.com/7.x/avataaars/svg?seed=${post.user?.id || post.authorName}`;
 
       return {
         id: post.id,
@@ -134,7 +105,6 @@ export async function getHomeData() {
       },
     };
   } catch (error) {
-    // 🔥 打印详细错误日志到终端，方便排查
     console.error("❌ 首页数据加载失败详情:", error);
     return {
       success: false,
