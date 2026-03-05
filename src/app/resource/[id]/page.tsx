@@ -198,6 +198,12 @@ export default function ResourceDetailPage({
   >("preview");
   const [zoom, setZoom] = useState(100);
   const [previewPage, setPreviewPage] = useState(1);
+  
+  // 评论相关状态
+  const [comments, setComments] = useState<any[]>([]);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [commentsLoading, setCommentsLoading] = useState(false);
 
   // 资源数据
   const [resource, setResource] = useState<any>(null);
@@ -258,6 +264,44 @@ export default function ResourceDetailPage({
     }));
     toast.success(resource.author.isFollowing ? "已取消关注" : "关注成功");
   };
+
+  // 获取评论数据
+  const fetchComments = async (page: number = 1) => {
+    if (!resourceId) return;
+    
+    setCommentsLoading(true);
+    try {
+      // 模拟获取评论数据
+      // 实际项目中应该从数据库查询
+      const mockComments = Array.from({ length: 10 }, (_, i) => ({
+        id: i + 1 + (page - 1) * 10,
+        user: {
+          id: i + 1,
+          nickname: `用户${i + 1}`,
+          avatar: `https://api.dicebear.com/9.x/avataaars/svg?seed=user${i + 1}`,
+        },
+        content: `这是一条评论内容 ${i + 1 + (page - 1) * 10}，对资源进行了详细的评价和反馈。`,
+        rating: Math.floor(Math.random() * 5) + 1,
+        createdAt: new Date(Date.now() - i * 24 * 60 * 60 * 1000).toISOString(),
+      }));
+      
+      setComments(mockComments);
+      setTotalPages(3); // 模拟总页数
+      setCurrentPage(page);
+    } catch (error) {
+      console.error("获取评论失败:", error);
+      toast.error("获取评论失败，请稍后重试");
+    } finally {
+      setCommentsLoading(false);
+    }
+  };
+
+  // 当切换到评论标签页时获取评论
+  useEffect(() => {
+    if (activeTab === "comments") {
+      fetchComments(1); // 每次切换到评论标签页时从第一页开始
+    }
+  }, [activeTab, resourceId]);
 
   if (loading || !resource) {
     return (
@@ -526,12 +570,85 @@ export default function ResourceDetailPage({
                   )}
 
                   {activeTab === "comments" && (
-                    <div className="flex w-full max-w-3xl flex-col items-center justify-center rounded-xl border border-slate-100 bg-white py-20 text-slate-400">
-                      <MessageSquare size={48} className="mb-4 opacity-20" />
-                      <p className="text-sm font-bold">暂无评论内容</p>
-                      <button className="mt-4 rounded-full bg-indigo-50 px-4 py-2 text-xs font-bold text-indigo-600">
-                        成为第一个评论的人
-                      </button>
+                    <div className="w-full max-w-3xl rounded-xl border border-slate-100 bg-white p-6 shadow-sm">
+                      <h3 className="mb-6 text-lg font-bold text-slate-800">
+                        评论 ({resource.reviewsCount})
+                      </h3>
+                      
+                      {commentsLoading ? (
+                        <div className="flex items-center justify-center py-10">
+                          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-500"></div>
+                        </div>
+                      ) : comments.length > 0 ? (
+                        <>
+                          <div className="space-y-4">
+                            {comments.map((comment) => (
+                              <div key={comment.id} className="border-b border-slate-100 pb-4">
+                                <div className="flex items-start gap-3">
+                                  <img
+                                    src={comment.user.avatar}
+                                    alt={comment.user.nickname}
+                                    className="h-10 w-10 rounded-full object-cover"
+                                  />
+                                  <div className="flex-1">
+                                    <div className="flex items-center gap-2">
+                                      <h4 className="text-sm font-bold text-slate-800">
+                                        {comment.user.nickname}
+                                      </h4>
+                                      <div className="flex items-center gap-0.5">
+                                        {Array.from({ length: 5 }).map((_, i) => (
+                                          <Star
+                                            key={i}
+                                            size={12}
+                                            className={i < comment.rating ? "fill-amber-400 text-amber-400" : "text-slate-300"}
+                                          />
+                                        ))}
+                                      </div>
+                                    </div>
+                                    <p className="mt-2 text-sm text-slate-600">
+                                      {comment.content}
+                                    </p>
+                                    <p className="mt-2 text-xs text-slate-400">
+                                      {new Date(comment.createdAt).toLocaleString()}
+                                    </p>
+                                  </div>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                          
+                          {/* 分页控件 */}
+                          <div className="mt-8 flex items-center justify-center gap-2">
+                            <button
+                              onClick={() => fetchComments(Math.max(1, currentPage - 1))}
+                              disabled={currentPage === 1}
+                              className={`px-4 py-2 rounded-lg text-sm font-bold transition-colors ${currentPage === 1 ? "bg-slate-100 text-slate-400 cursor-not-allowed" : "bg-indigo-50 text-indigo-600 hover:bg-indigo-100"}`}
+                            >
+                              上一页
+                            </button>
+                            
+                            <span className="text-sm font-bold text-slate-600">
+                              {currentPage} / {totalPages}
+                            </span>
+                            
+                            <button
+                              onClick={() => fetchComments(Math.min(totalPages, currentPage + 1))}
+                              disabled={currentPage === totalPages}
+                              className={`px-4 py-2 rounded-lg text-sm font-bold transition-colors ${currentPage === totalPages ? "bg-slate-100 text-slate-400 cursor-not-allowed" : "bg-indigo-50 text-indigo-600 hover:bg-indigo-100"}`}
+                            >
+                              下一页
+                            </button>
+                          </div>
+                        </>
+                      ) : (
+                        <div className="flex flex-col items-center justify-center py-10 text-slate-400">
+                          <MessageSquare size={48} className="mb-4 opacity-20" />
+                          <p className="text-sm font-bold">暂无评论内容</p>
+                          <button className="mt-4 rounded-full bg-indigo-50 px-4 py-2 text-xs font-bold text-indigo-600">
+                            成为第一个评论的人
+                          </button>
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>
@@ -603,6 +720,8 @@ export default function ResourceDetailPage({
                   <Download size={18} />
                   {resource.price === 0
                     ? "免费下载"
+                    : user && resource.purchased
+                    ? "立即下载"
                     : `支付 ${resource.price} 积分下载`}
                 </button>
 
@@ -690,7 +809,7 @@ export default function ResourceDetailPage({
                   相关推荐
                 </h3>
                 <div className="space-y-4">
-                  {resource.related.map((item: any) => (
+                  {(resource.related || []).map((item: any) => (
                     <div
                       key={item.id}
                       className="group flex cursor-pointer items-start justify-between gap-3"

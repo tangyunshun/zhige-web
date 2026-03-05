@@ -35,6 +35,7 @@ import {
   Eye,
   MessageSquare,
   HelpCircle,
+  CircleHelp,
   FileText,
   Lightbulb,
   Wallet,
@@ -77,7 +78,7 @@ interface Bounty {
 
 const typeConfig: Record<
   string,
-  { label: string; icon: React.ReactNode; color: string; desc: string }
+  { label: string; icon: React.ReactElement; color: string; desc: string }
 > = {
   help: {
     label: "技术求助",
@@ -104,6 +105,17 @@ const typeConfig: Record<
     desc: "发布编程挑战、算法题",
   },
 };
+
+// 图标组件包装器
+function IconComponent({
+  icon,
+  className,
+}: {
+  icon: React.ReactElement;
+  className?: string;
+}) {
+  return React.cloneElement(icon, { className } as any);
+}
 
 // 模拟数据补充
 const mockBounties: Bounty[] = [
@@ -795,19 +807,13 @@ export default function BountyHallPage() {
                   </div>
 
                   {/* 操作按钮 */}
-                  {bounty.status === "open" ? (
-                    <button
-                      onClick={() => handleJoinBounty(bounty.id)}
-                      className="flex items-center gap-1 rounded-lg bg-slate-900 px-4 py-2 text-xs font-bold text-white transition-all hover:bg-slate-800"
-                    >
-                      去揭榜
-                      <ChevronRight size={14} />
-                    </button>
-                  ) : (
-                    <span className="rounded-lg bg-slate-100 px-4 py-2 text-xs font-bold text-slate-400">
-                      已结束
-                    </span>
-                  )}
+                  <button
+                    onClick={() => router.push(`/bounty/${bounty.id}`)}
+                    className="flex items-center gap-1 rounded-lg bg-slate-900 px-4 py-2 text-xs font-bold text-white transition-all hover:bg-slate-800"
+                  >
+                    去揭榜
+                    <ChevronRight size={14} />
+                  </button>
                 </div>
               </div>
             ))}
@@ -864,7 +870,7 @@ export default function BountyHallPage() {
 
               <div className="text-center">
                 <div className="mx-auto mb-2 flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-white shadow-md">
-                  <HelpCircle className="h-5 w-5" />
+                  <CircleHelp className="h-5 w-5" />
                 </div>
                 <h3 className="text-lg font-black text-slate-800">
                   全网求助悬赏
@@ -899,12 +905,10 @@ export default function BountyHallPage() {
                         <div
                           className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-gradient-to-r ${config.color} text-white`}
                         >
-                          {React.cloneElement(
-                            config.icon as React.ReactElement,
-                            {
-                              className: "h-3.5 w-3.5",
-                            },
-                          )}
+                          <IconComponent
+                            icon={config.icon}
+                            className="h-3.5 w-3.5"
+                          />
                         </div>
                         <div>
                           <div className="text-[11px] font-bold text-slate-700">
@@ -1424,12 +1428,10 @@ export default function BountyHallPage() {
                         <div
                           className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-r ${config.color} text-white`}
                         >
-                          {React.cloneElement(
-                            config.icon as React.ReactElement,
-                            {
-                              className: "h-4 w-4",
-                            },
-                          )}
+                          <IconComponent
+                            icon={config.icon}
+                            className="h-4 w-4"
+                          />
                         </div>
                         <span className="text-xs font-bold text-slate-700">
                           {config.label}

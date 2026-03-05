@@ -149,3 +149,76 @@ export async function getResourcesAction(
     return { success: false, message: "获取资源失败", data: [] };
   }
 }
+
+// 获取资源详情
+export async function getResourceDetailAction(resourceId: number) {
+  try {
+    const resource = await prisma.resource.findUnique({
+      where: { id: resourceId },
+      include: {
+        user: {
+          select: {
+            id: true,
+            username: true,
+            userProfile: { select: { nickname: true, avatar: true } },
+          },
+        },
+      },
+    });
+
+    if (!resource) {
+      return { success: false, message: "资源不存在" };
+    }
+
+    // 获取剪藏数量
+    const clipCount = await prisma.legoClip.count({
+      where: { resourceId: resource.id },
+    });
+
+    // 处理头像
+    let avatar = resource.user?.userProfile?.avatar;
+    if (!avatar) {
+      const seed = resource.user?.id || resource.authorName || "default";
+      avatar = `https://api.dicebear.com/9.x/avataaars/svg?seed=${encodeURIComponent(seed)}&backgroundColor=b6e3f4`;
+    }
+
+    // 处理作者名称
+    let authorName = resource.authorName;
+    if (resource.user?.userProfile?.nickname) {
+      authorName = resource.user.userProfile.nickname;
+    } else if (resource.user?.username) {
+      authorName = resource.user.username;
+    }
+
+    // 序列化数据
+    const serializedResource = {
+      ...resource,
+      price: Number(resource.price),
+      views: Number(resource.views) || 0,
+      downloads: Number(resource.downloads) || 0,
+      fileSize:
+        typeof resource.fileSize === "object"
+          ? Number(resource.fileSize)
+          : resource.fileSize || "未知",
+      authorName: authorName,
+      authorAvatar: avatar,
+      clipCount: clipCount,
+      createdAt: resource.createdAt.toISOString(),
+      author: {
+        id: resource.user?.id || "",
+        username: resource.user?.username || "",
+        nickname: authorName,
+        avatar: avatar
+      }
+    };
+
+    return {
+      success: true,
+      message: "获取资源详情成功",
+      data: serializedResource,
+    };
+  } catch (error) {
+    console.error("获取资源详情失败:", error);
+    return { success: false, message: "获取资源详情失败" };
+  }
+}

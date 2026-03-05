@@ -14,8 +14,6 @@ import {
   LogOut,
   User,
   Crown,
-  ChevronDown,
-  MoreHorizontal,
 } from "lucide-react";
 
 type UserType = {
@@ -93,28 +91,14 @@ export default function Navbar({ variant = "white" }: NavbarProps) {
     router.refresh();
   };
 
-  // 判断是否是管理员
-  const isAdmin = user?.role === "admin" || user?.role === "super_admin";
-
-  // 核心导航（所有用户都显示）
-  const coreNavItems = [
+  const navItems = [
     { name: "首页", path: "/" },
-    { name: "灵感文库", path: "/market" },
-    { name: "知识乐高", path: "/lego-square" },
-    { name: "悬赏大厅", path: "/bounty" },
-  ];
-
-  // 扩展导航（管理员显示在"更多"中，普通用户直接显示）
-  const extendedNavItems = [
     { name: "数据仪表", path: "/data-board" },
+    { name: "灵感文库", path: "/market" },
     { name: "互动社区", path: "/community" },
     { name: "版块广场", path: "/forums" },
+    { name: "悬赏大厅", path: "/bounty" },
   ];
-
-  // 最终显示的导航项
-  const navItems = isAdmin
-    ? [...coreNavItems] // 管理员只显示核心导航，扩展功能在"更多"中
-    : [...coreNavItems, ...extendedNavItems]; // 普通用户显示全部
 
   const isTransparent = variant === "transparent" && !scrolled;
 
@@ -180,45 +164,6 @@ export default function Navbar({ variant = "white" }: NavbarProps) {
               );
             })}
 
-            {/* 更多功能 - 仅管理员可见 */}
-            {isAdmin && (
-              <div className="group relative">
-                <button
-                  className={`flex items-center gap-1 rounded-full px-3 py-1.5 text-sm font-bold transition-all hover:scale-105 ${
-                    isTransparent
-                      ? "bg-white/10 text-white hover:bg-white/20"
-                      : "bg-slate-100 text-slate-600 hover:bg-indigo-50 hover:text-indigo-600"
-                  }`}
-                >
-                  更多功能
-                  <ChevronDown size={14} />
-                </button>
-                {/* 下拉菜单 */}
-                <div className="absolute right-0 top-full z-50 hidden w-36 pt-2 group-hover:block">
-                  <div className="overflow-hidden rounded-xl border border-slate-100 bg-white shadow-lg">
-                    {extendedNavItems.map((item) => {
-                      const isActive =
-                        pathname === item.path ||
-                        (item.path !== "/" && pathname.startsWith(item.path));
-                      return (
-                        <Link
-                          key={item.path}
-                          href={item.path}
-                          className={`flex items-center gap-2 px-4 py-2.5 text-sm font-bold transition-colors ${
-                            isActive
-                              ? "bg-indigo-50 text-indigo-600"
-                              : "text-slate-600 hover:bg-slate-50 hover:text-indigo-600"
-                          }`}
-                        >
-                          {item.name}
-                        </Link>
-                      );
-                    })}
-                  </div>
-                </div>
-              </div>
-            )}
-
             {/* 会员 - 金黄色高亮 */}
             <Link
               href="/vip"
@@ -265,7 +210,7 @@ export default function Navbar({ variant = "white" }: NavbarProps) {
                 user.role === "super_admin" ||
                 user.role === "creator") && (
                 <button
-                  onClick={() => router.push("/dashboard")}
+                  onClick={() => router.push(user.role === "creator" ? "/dashboard" : "/admin")}
                   className={`hidden items-center gap-1 text-xs font-bold transition-colors lg:flex ${
                     isTransparent
                       ? "text-white/80 hover:text-white"
@@ -329,32 +274,7 @@ export default function Navbar({ variant = "white" }: NavbarProps) {
                         <span>创作中枢</span>
                       </button>
 
-                      {/* 2. 我的乐高 */}
-                      <button
-                        onClick={() => router.push("/dashboard/lego")}
-                        className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs text-slate-600 transition-colors hover:bg-indigo-50 hover:text-indigo-600"
-                      >
-                        <svg
-                          xmlns="http://www.w3.org/2000/svg"
-                          width="13"
-                          height="13"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="2"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          className="text-purple-500"
-                        >
-                          <path d="m7.5 4.27 9 5.15" />
-                          <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" />
-                          <path d="m3.3 7 8.7 5 8.7-5" />
-                          <path d="M12 22V12" />
-                        </svg>
-                        <span>我的乐高</span>
-                      </button>
-
-                      {/* 3. 个人设置 */}
+                      {/* 2. 个人设置 */}
                       <button
                         onClick={() => router.push("/dashboard/settings")}
                         className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-700"
@@ -363,165 +283,48 @@ export default function Navbar({ variant = "white" }: NavbarProps) {
                         <span>个人设置</span>
                       </button>
 
-                      {/* 4. 资产中心 */}
-                      <button
-                        onClick={() => router.push("/dashboard/wallet")}
-                        className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-700"
-                      >
-                        <svg
-                          xmlns="http://www.w3.org/2000/svg"
-                          width="13"
-                          height="13"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="2"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          className="text-amber-500"
-                        >
-                          <path d="M21 12V7H5a2 2 0 0 1 0-4h14v4" />
-                          <path d="M3 5v14a2 2 0 0 0 2 2h16v-5" />
-                          <path d="M18 12a2 2 0 0 0 0 4h4v-4Z" />
-                        </svg>
-                        <span>资产中心</span>
-                      </button>
-
-                      {/* 5. 修改密码 */}
+                      {/* 3. 修改密码 */}
                       <button
                         onClick={() => router.push("/dashboard/security")}
                         className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-700"
                       >
-                        <svg
-                          xmlns="http://www.w3.org/2000/svg"
-                          width="13"
-                          height="13"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="2"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          className="text-amber-500"
-                        >
-                          <rect
-                            width="18"
-                            height="11"
-                            x="3"
-                            y="11"
-                            rx="2"
-                            ry="2"
-                          />
-                          <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-                        </svg>
+                        <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-amber-500"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
                         <span>修改密码</span>
                       </button>
 
-                      {/* 6. 帮助中心 */}
+                      {/* 4. 帮助中心 */}
                       <button
                         onClick={() => router.push("/help")}
                         className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-700"
                       >
-                        <svg
-                          xmlns="http://www.w3.org/2000/svg"
-                          width="13"
-                          height="13"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="2"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          className="text-sky-500"
-                        >
-                          <circle cx="12" cy="12" r="10" />
-                          <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
-                          <path d="M12 17h.01" />
-                        </svg>
+                        <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-sky-500"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>
                         <span>帮助中心</span>
                       </button>
 
-                      {/* 7. 使用教程 */}
+                      {/* 5. 使用教程 */}
                       <button
                         onClick={() => router.push("/tutorial")}
                         className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-700"
                       >
-                        <svg
-                          xmlns="http://www.w3.org/2000/svg"
-                          width="13"
-                          height="13"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="2"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          className="text-emerald-500"
-                        >
-                          <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
-                          <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
-                        </svg>
+                        <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-emerald-500"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
                         <span>使用教程</span>
                       </button>
 
-                      {/* 8. 主题选择 */}
+                      {/* 6. 主题选择 */}
                       <button
-                        onClick={() => {
-                          /* TODO: 主题切换功能 */
-                        }}
+                        onClick={() => {/* TODO: 主题切换功能 */}}
                         className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-700"
                       >
-                        <svg
-                          xmlns="http://www.w3.org/2000/svg"
-                          width="13"
-                          height="13"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="2"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          className="text-orange-500"
-                        >
-                          <circle cx="12" cy="12" r="4" />
-                          <path d="M12 2v2" />
-                          <path d="M12 20v2" />
-                          <path d="m4.93 4.93 1.41 1.41" />
-                          <path d="m17.66 17.66 1.41 1.41" />
-                          <path d="M2 12h2" />
-                          <path d="M20 12h2" />
-                          <path d="m6.34 17.66-1.41 1.41" />
-                          <path d="m19.07 4.93-1.41 1.41" />
-                        </svg>
+                        <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-orange-500"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
                         <span>主题选择</span>
                       </button>
 
-                      {/* 9. Language */}
+                      {/* 7. Language */}
                       <button
-                        onClick={() => {
-                          /* TODO: 语言切换功能 */
-                        }}
+                        onClick={() => {/* TODO: 语言切换功能 */}}
                         className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-700"
                       >
-                        <svg
-                          xmlns="http://www.w3.org/2000/svg"
-                          width="13"
-                          height="13"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="2"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          className="text-pink-500"
-                        >
-                          <path d="m5 8 6 6" />
-                          <path d="m4 14 6-6 2-3" />
-                          <path d="M2 5h12" />
-                          <path d="M7 2h1" />
-                          <path d="m22 22-5-10-5 10" />
-                          <path d="M14 18h6" />
-                        </svg>
+                        <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-pink-500"><path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="m22 22-5-10-5 10"/><path d="M14 18h6"/></svg>
                         <span>Language</span>
                       </button>
 
@@ -530,85 +333,9 @@ export default function Navbar({ variant = "white" }: NavbarProps) {
                         onClick={() => router.push("/about")}
                         className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-700"
                       >
-                        <svg
-                          xmlns="http://www.w3.org/2000/svg"
-                          width="13"
-                          height="13"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="2"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          className="text-violet-500"
-                        >
-                          <path d="M12 2v4" />
-                          <path d="m16.2 7.8 2.9-2.9" />
-                          <path d="M18 12h4" />
-                          <path d="m16.2 16.2 2.9 2.9" />
-                          <path d="M12 18v4" />
-                          <path d="m4.9 19.1 2.9-2.9" />
-                          <path d="M2 12h4" />
-                          <path d="m4.9 4.9 2.9 2.9" />
-                        </svg>
+                        <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-violet-500"><path d="M12 2v4"/><path d="m16.2 7.8 2.9-2.9"/><path d="M18 12h4"/><path d="m16.2 16.2 2.9 2.9"/><path d="M12 18v4"/><path d="m4.9 19.1 2.9-2.9"/><path d="M2 12h4"/><path d="m4.9 4.9 2.9 2.9"/></svg>
                         <span>关于知阁</span>
                       </button>
-
-                      {/* 管理员功能 - 仅管理员可见 */}
-                      {(user.role === "admin" || user.role === "super_admin") && (
-                        <>
-                          <div className="my-1 h-px bg-slate-100"></div>
-                          <div className="px-2.5 py-1 text-[10px] font-bold uppercase text-slate-400">
-                            管理功能
-                          </div>
-                          <button
-                            onClick={() => router.push("/admin/agreement")}
-                            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs text-slate-600 transition-colors hover:bg-indigo-50 hover:text-indigo-600"
-                          >
-                            <svg
-                              xmlns="http://www.w3.org/2000/svg"
-                              width="13"
-                              height="13"
-                              viewBox="0 0 24 24"
-                              fill="none"
-                              stroke="currentColor"
-                              strokeWidth="2"
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                              className="text-indigo-500"
-                            >
-                              <path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z" />
-                              <polyline points="14 2 14 8 20 8" />
-                              <line x1="16" x2="8" y1="13" y2="13" />
-                              <line x1="16" x2="8" y1="17" y2="17" />
-                              <line x1="10" x2="8" y1="9" y2="9" />
-                            </svg>
-                            <span>协议管理</span>
-                          </button>
-                          <button
-                            onClick={() => router.push("/admin/help")}
-                            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs text-slate-600 transition-colors hover:bg-indigo-50 hover:text-indigo-600"
-                          >
-                            <svg
-                              xmlns="http://www.w3.org/2000/svg"
-                              width="13"
-                              height="13"
-                              viewBox="0 0 24 24"
-                              fill="none"
-                              stroke="currentColor"
-                              strokeWidth="2"
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                              className="text-emerald-500"
-                            >
-                              <circle cx="12" cy="12" r="10" />
-                              <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
-                              <path d="M12 17h.01" />
-                            </svg>
-                            <span>帮助管理</span>
-                          </button>
-                        </>
-                      )}
 
                       <div className="my-1 h-px bg-slate-100"></div>
 

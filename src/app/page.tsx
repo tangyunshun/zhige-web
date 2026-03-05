@@ -76,7 +76,8 @@ import { getHomeData } from "@/actions/fetch";
 // 引入个人资料获取函数
 import { getUserProfile } from "@/actions/profile";
 // 引入内容处理 Action
-import { createResourceAction, createBountyAction } from "@/actions/content";
+import { createResourceAction } from "@/actions/content";
+import { createBountyAction } from "@/actions/bounty";
 // 引入获取当前用户 Action
 import { getCurrentUser } from "@/actions/user";
 // 引入智能上传组件
@@ -94,12 +95,12 @@ type Message = {
 type UserType = {
   username: string;
   role: string; // 支持任意格式（大写、小写、下划线）
-  token: string;
+  token?: string;
   id: string;
   avatarColor?: string;
   job?: string;
   bio?: string;
-  avatar?: string;
+  avatar?: string | null;
   nickname?: string;
   level?: number;
   balance?: string;
@@ -115,6 +116,90 @@ type SystemSettings = {
   contact_phone: string;
   contact_email: string;
   [key: string]: any;
+};
+
+// 悬赏类型配置
+const typeConfig: Record<
+  string,
+  { label: string; icon: React.ReactElement; color: string; desc: string }
+> = {
+  help: {
+    label: "技术求助",
+    icon: <HelpCircle className="h-5 w-5" />,
+    color: "from-blue-500 to-cyan-500",
+    desc: "遇到技术难题，寻求大牛解答",
+  },
+  resource: {
+    label: "资源求购",
+    icon: <FileText className="h-5 w-5" />,
+    color: "from-purple-500 to-pink-500",
+    desc: "寻找特定资料、模板、源码",
+  },
+  question: {
+    label: "经验问答",
+    icon: <FileQuestion className="h-5 w-5" />,
+    color: "from-amber-500 to-orange-500",
+    desc: "咨询行业经验、求职建议",
+  },
+  challenge: {
+    label: "挑战任务",
+    icon: <Zap className="h-5 w-5" />,
+    color: "from-red-500 to-rose-500",
+    desc: "发布编程挑战、算法题",
+  },
+};
+
+// 图标组件包装器
+function IconComponent({
+  icon,
+  className,
+}: {
+  icon: React.ReactElement;
+  className?: string;
+}) {
+  return React.cloneElement(icon, { className } as any);
+}
+
+// 推荐标签
+const suggestedTags = [
+  "前端",
+  "后端",
+  "Node.js",
+  "React",
+  "Vue",
+  "Python",
+  "Java",
+  "数据库",
+  "算法",
+  "UI设计",
+  "产品经理",
+  "面试",
+  "求职",
+];
+
+// 安全存储用户信息到 localStorage（避免配额超限）
+const safeSetUserToStorage = (user: any) => {
+  const minimalUser = {
+    id: user.id,
+    username: user.username,
+    role: user.role,
+    avatar: user.avatar,
+    nickname: user.nickname,
+    level: user.level,
+    token: user.token,
+  };
+  try {
+    localStorage.setItem("zhige_user", JSON.stringify(minimalUser));
+  } catch (e) {
+    console.warn("localStorage 存储失败，清理旧数据:", e);
+    localStorage.removeItem("zhige_user");
+    localStorage.removeItem("zhige_token");
+    try {
+      localStorage.setItem("zhige_user", JSON.stringify(minimalUser));
+    } catch (e2) {
+      console.warn("localStorage 仍然存储失败:", e2);
+    }
+  }
 };
 
 // ==========================================
@@ -378,7 +463,7 @@ function HomeContent() {
     amount: 50,
     type: "help",
     tags: [] as string[],
-    deadline: "7",
+    deadline: "7" as string,
     urgency: "normal",
     contact: "",
     isPublic: true,
@@ -389,6 +474,7 @@ function HomeContent() {
     content: { valid: true, message: "" },
   });
   const [userPoints, setUserPoints] = useState(0);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   // --- 客服聊天状态 ---
   const [isChatOpen, setIsChatOpen] = useState(false);
@@ -1191,8 +1277,10 @@ function HomeContent() {
               nickname: result.user.nickname,
               level: result.user.level,
             };
-            localStorage.setItem("zhige_user", JSON.stringify(userData));
+            safeSetUserToStorage(userData);
             localStorage.setItem("zhige_token", result.user.id);
+            // 同时设置 zhige_token cookie
+            document.cookie = `zhige_token=${result.user.id}; path=/; max-age=604800;`;
             setUser(userData);
             setIsLoginOpen(false);
             toast.success(result.message);
@@ -1242,11 +1330,13 @@ function HomeContent() {
             nickname: loginResult.user.nickname,
             level: loginResult.user.level,
           };
-          localStorage.setItem("zhige_user", JSON.stringify(userData));
+          safeSetUserToStorage(userData);
           localStorage.setItem("zhige_token", loginResult.user.id);
+          // 同时设置 zhige_token cookie
+          document.cookie = `zhige_token=${loginResult.user.id}; path=/; max-age=604800;`;
           setUser(userData);
           setIsLoginOpen(false);
-          toast.success("注册成功，欢迎加入知阁！");
+          toast.success(loginResult.message);
           // 触发自定义事件通知 Navbar 更新
           window.dispatchEvent(new Event("userLogin"));
           router.refresh();
@@ -1314,7 +1404,7 @@ function HomeContent() {
             avatar: result.data.avatar || undefined,
             nickname: result.data.nickname || undefined,
           };
-          localStorage.setItem("zhige_user", JSON.stringify(userWithToken));
+          safeSetUserToStorage(userWithToken);
           localStorage.setItem("zhige_token", result.data.id || "");
           setUser(userWithToken);
           // 触发自定义事件通知 Navbar 更新
@@ -1375,21 +1465,23 @@ function HomeContent() {
     const currentUserId = currentUserRes.user.id;
 
     setIsLoading(true);
-    const resourceData = {
-      title: resourceForm.title,
-      description: resourceForm.description,
-      fileDescription: "",
-      price: parseFloat(resourceForm.price || "0"),
-      userId: currentUserId,
-      authorName: user.nickname || user.username,
-      file: uploadedFile, // 🔥 这是把真实文件传给后端的关键！
-      fileType: uploadedFile ? uploadedFile.type : "file",
-      fileSize: uploadedFile
-        ? `${Math.round(uploadedFile.size / 1024)} KB`
-        : "0 KB",
-    };
+    const formData = new FormData();
+    formData.append("title", resourceForm.title);
+    formData.append("description", resourceForm.description);
+    formData.append("fileDescription", "");
+    formData.append("price", resourceForm.price || "0");
+    formData.append("userId", currentUserId);
+    formData.append("authorName", user.nickname || user.username);
+    if (uploadedFile) {
+      formData.append("file", uploadedFile);
+    }
+    formData.append("fileType", uploadedFile ? uploadedFile.type : "file");
+    formData.append(
+      "fileSize",
+      uploadedFile ? `${Math.round(uploadedFile.size / 1024)} KB` : "0 KB",
+    );
 
-    const res = await createResourceAction(resourceData);
+    const res = await createResourceAction(formData);
     setIsLoading(false);
 
     if (res.success) {
@@ -1407,102 +1499,99 @@ function HomeContent() {
     }
   };
 
+  // 验证表单
+  const validateForm = () => {
+    const newValidation = {
+      title: {
+        valid: bountyForm.title.trim().length >= 5,
+        message:
+          bountyForm.title.trim().length < 5 ? "标题至少需要5个字符" : "",
+      },
+      content: {
+        valid: bountyForm.content.trim().length >= 10,
+        message:
+          bountyForm.content.trim().length < 10 ? "描述至少需要10个字符" : "",
+      },
+    };
+    setBountyValidation(newValidation);
+    return newValidation.title.valid && newValidation.content.valid;
+  };
+
   // 真实悬赏提交逻辑
   const handleRealBountySubmit = async () => {
-    if (!user) return openAuth("login");
-
-    // 验证表单
-    if (!bountyForm.title || bountyForm.title.trim().length < 5) {
-      setBountyValidation({
-        ...bountyValidation,
-        title: { valid: false, message: "标题至少需要5个字符" },
-      });
+    if (!user) {
+      toast.error("请先登录");
+      router.push("/?login=true");
       return;
     }
 
-    // 检查积分是否足够
-    if (bountyForm.amount > userPoints) {
-      toast.error("积分不足，无法发布悬赏", {
-        description: `需要 ${bountyForm.amount} 积分，当前余额 ${userPoints} 积分`,
-        action: {
-          label: "去充值",
-          onClick: () => router.push("/dashboard/wallet"),
-        },
-      });
+    if (!validateForm()) {
+      toast.error("请完善表单信息");
       return;
     }
 
-    // 从后端获取正确的用户 ID
-    const currentUserRes = await getCurrentUser();
-    if (!currentUserRes.success || !currentUserRes.user) {
-      toast.error("获取用户信息失败，请重新登录");
+    if (bountyForm.amount > 0 && bountyForm.amount > userPoints) {
+      toast.error("积分不足，请先充值");
       return;
     }
-    const currentUserId = currentUserRes.user.id;
 
-    setIsLoading(true);
-    const formData = new FormData();
-    formData.append("title", bountyForm.title);
-    formData.append("content", bountyForm.content);
-    formData.append("bountyAmount", bountyForm.amount.toString());
-    formData.append("userId", currentUserId);
-    formData.append("authorName", user.nickname || user.username);
-    formData.append("type", bountyForm.type);
-    formData.append("tags", JSON.stringify(bountyForm.tags));
-    formData.append("deadline", bountyForm.deadline);
-    formData.append("urgency", bountyForm.urgency);
-    formData.append("contact", bountyForm.contact);
-    formData.append("isPublic", bountyForm.isPublic.toString());
-    formData.append(
-      "attachmentRequired",
-      bountyForm.attachmentRequired.toString(),
-    );
+    setIsSubmitting(true);
+    try {
+      // 计算截止时间
+      const deadline = new Date();
+      deadline.setDate(deadline.getDate() + parseInt(bountyForm.deadline));
 
-    const res = await createBountyAction(formData);
-    setIsLoading(false);
+      const res = await createBountyAction(
+        user.id,
+        bountyForm.title,
+        bountyForm.content,
+        bountyForm.amount,
+        bountyForm.type,
+        deadline,
+      );
 
-    if (res.success) {
-      toast.success(res.message);
-      setIsRequestOpen(false);
-      setBountyForm({
-        title: "",
-        content: "",
-        amount: 50,
-        type: "help",
-        tags: [],
-        deadline: "7",
-        urgency: "normal",
-        contact: "",
-        isPublic: true,
-        attachmentRequired: false,
-      });
-      setBountyValidation({
-        title: { valid: true, message: "" },
-        content: { valid: true, message: "" },
-      });
-      // 更新积分
-      if (bountyForm.amount > 0) {
-        setUserPoints((prev) => prev - bountyForm.amount);
+      if (res.success) {
+        toast.success("悬赏发布成功！");
+        setIsRequestOpen(false);
+        setBountyForm({
+          title: "",
+          content: "",
+          amount: 50,
+          type: "help",
+          tags: [],
+          deadline: "7",
+          urgency: "normal",
+          contact: "",
+          isPublic: true,
+          attachmentRequired: false,
+        });
+        setBountyValidation({
+          title: { valid: true, message: "" },
+          content: { valid: true, message: "" },
+        });
+        // 更新用户积分
+        if (bountyForm.amount > 0) {
+          setUserPoints((prev) => prev - bountyForm.amount);
+        }
+        router.refresh();
+      } else {
+        toast.error(res.message || "发布失败");
       }
-      router.refresh();
-    } else {
-      toast.error(res.message);
+    } catch (error) {
+      toast.error("发布失败，请重试");
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
   // 标签切换
   const toggleTag = (tag: string) => {
-    if (bountyForm.tags.includes(tag)) {
-      setBountyForm({
-        ...bountyForm,
-        tags: bountyForm.tags.filter((t) => t !== tag),
-      });
-    } else if (bountyForm.tags.length < 5) {
-      setBountyForm({
-        ...bountyForm,
-        tags: [...bountyForm.tags, tag],
-      });
-    }
+    setBountyForm((prev) => ({
+      ...prev,
+      tags: prev.tags.includes(tag)
+        ? prev.tags.filter((t) => t !== tag)
+        : [...prev.tags, tag].slice(0, 5), // 最多5个标签
+    }));
   };
 
   // --- 当悬赏弹窗打开时，刷新用户积分 ---
@@ -3094,58 +3183,32 @@ function HomeContent() {
                     悬赏类型
                   </label>
                   <div className="grid grid-cols-2 gap-2">
-                    {[
-                      {
-                        key: "help",
-                        label: "求助解答",
-                        desc: "寻求专业解答",
-                        icon: <HelpCircle className="h-3.5 w-3.5" />,
-                        color: "from-blue-500 to-cyan-500",
-                      },
-                      {
-                        key: "resource",
-                        label: "求资源",
-                        desc: "寻找特定资料",
-                        icon: <FileText className="h-3.5 w-3.5" />,
-                        color: "from-emerald-500 to-teal-500",
-                      },
-                      {
-                        key: "collab",
-                        label: "找人合作",
-                        desc: "寻求合作伙伴",
-                        icon: <Users className="h-3.5 w-3.5" />,
-                        color: "from-violet-500 to-purple-500",
-                      },
-                      {
-                        key: "other",
-                        label: "其他",
-                        desc: "其他类型需求",
-                        icon: <FileQuestion className="h-3.5 w-3.5" />,
-                        color: "from-slate-500 to-gray-500",
-                      },
-                    ].map((type) => (
+                    {Object.entries(typeConfig).map(([key, config]) => (
                       <button
-                        key={type.key}
+                        key={key}
                         onClick={() =>
-                          setBountyForm({ ...bountyForm, type: type.key })
+                          setBountyForm({ ...bountyForm, type: key })
                         }
                         className={`flex items-center gap-2 rounded-lg border p-2.5 text-left transition-all ${
-                          bountyForm.type === type.key
+                          bountyForm.type === key
                             ? "border-amber-500 bg-amber-50"
                             : "border-slate-200 hover:border-amber-300 hover:bg-amber-50/30"
                         }`}
                       >
                         <div
-                          className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-gradient-to-r ${type.color} text-white`}
+                          className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-gradient-to-r ${config.color} text-white`}
                         >
-                          {type.icon}
+                          <IconComponent
+                            icon={config.icon}
+                            className="h-3.5 w-3.5"
+                          />
                         </div>
                         <div>
                           <div className="text-[11px] font-bold text-slate-700">
-                            {type.label}
+                            {config.label}
                           </div>
                           <div className="text-[9px] text-slate-400">
-                            {type.desc}
+                            {config.desc.slice(0, 6)}...
                           </div>
                         </div>
                       </button>
@@ -3206,16 +3269,7 @@ function HomeContent() {
                     添加标签（最多5个）
                   </label>
                   <div className="flex flex-wrap gap-1.5">
-                    {[
-                      "行业报告",
-                      "技术文档",
-                      "求职辅导",
-                      "法律咨询",
-                      "设计素材",
-                      "数据分析",
-                      "商业计划",
-                      "论文写作",
-                    ].map((tag) => (
+                    {suggestedTags.map((tag) => (
                       <button
                         key={tag}
                         onClick={() => toggleTag(tag)}
@@ -3464,36 +3518,17 @@ function HomeContent() {
 
             {/* 底部按钮区 - shrink-0 */}
             <div className="shrink-0 border-t border-slate-100 p-5">
-              {/* 积分不足提示 */}
-              {bountyForm.amount > userPoints && (
-                <div className="mb-3 flex items-center justify-center gap-1.5 rounded-lg bg-red-50 px-3 py-2 text-[11px] text-red-600">
-                  <AlertCircle className="h-4 w-4" />
-                  <span>积分不足，无法发布悬赏</span>
-                  <button
-                    onClick={() => router.push("/dashboard/wallet")}
-                    className="font-bold underline hover:text-red-700"
-                  >
-                    去充值
-                  </button>
-                </div>
-              )}
-
               <button
                 onClick={handleRealBountySubmit}
-                disabled={isLoading || !bountyForm.title.trim()}
-                className={`flex h-10 w-full items-center justify-center rounded-xl text-xs font-black text-white shadow-lg shadow-orange-500/20 transition-all hover:scale-[1.02] hover:shadow-orange-500/40 disabled:scale-100 disabled:opacity-50 ${
-                  bountyForm.amount > userPoints
-                    ? "cursor-not-allowed bg-slate-400"
-                    : "bg-gradient-to-r from-amber-500 to-orange-500"
-                }`}
+                disabled={
+                  isSubmitting ||
+                  bountyForm.amount > userPoints ||
+                  !bountyForm.title.trim()
+                }
+                className="flex h-10 w-full items-center justify-center rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-xs font-black text-white shadow-lg shadow-orange-500/20 transition-all hover:scale-[1.02] hover:shadow-orange-500/40 disabled:scale-100 disabled:opacity-70"
               >
-                {isLoading ? (
+                {isSubmitting ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
-                ) : bountyForm.amount > userPoints ? (
-                  <span className="flex items-center gap-1.5">
-                    <AlertCircle className="h-4 w-4" />
-                    积分不足，请先充值
-                  </span>
                 ) : (
                   <span className="flex items-center gap-1.5">
                     <Crown className="h-4 w-4" />

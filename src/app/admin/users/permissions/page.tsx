@@ -1,0 +1,1 @@
+export default function Page() { return <div className="p-8"><h1 className="text-2xl font-bold">权限配置</h1></div> }

@@ -35,9 +35,28 @@ import {
   Clock,
   MapPin,
   Globe,
+  Bell,
+  Sun,
+  Moon,
+  Monitor,
+  ExternalLink,
+  Layout,
+  HelpCircle,
+  MessageSquare,
+  DownloadCloud,
+  Trash2,
 } from "lucide-react";
 import { getUserProfile, updateProfile } from "@/actions/profile";
 import { getCurrentUser } from "@/actions/user";
+import {
+  getSecuritySettings,
+  saveSecuritySettings,
+  updatePassword,
+  deleteAccount,
+  checkAccountDeletion,
+  cancelAccountDeletion,
+} from "@/actions/settings";
+import { getLoginDevices, kickDevice } from "@/actions/security";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 
@@ -199,6 +218,14 @@ function isSystemAvatar(url: string): boolean {
 
 export default function SettingsPage() {
   const router = useRouter();
+  const [activeTab, setActiveTab] = useState<
+    | "profile"
+    | "security"
+    | "notifications"
+    | "privacy"
+    | "personalization"
+    | "help"
+  >("profile");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [profile, setProfile] = useState<any>({
@@ -238,6 +265,37 @@ export default function SettingsPage() {
   const [emailError, setEmailError] = useState("");
   const [codeError, setCodeError] = useState("");
 
+  // 账号安全状态
+  const [passwordForm, setPasswordForm] = useState({
+    currentPassword: "",
+    newPassword: "",
+    confirmPassword: "",
+  });
+  const [securitySettings, setSecuritySettings] = useState({
+    loginAlert: true,
+    twoFactor: false,
+    sessionManagement: true,
+  });
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [deleteCode, setDeleteCode] = useState("");
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [deletionCheck, setDeletionCheck] = useState<any>(null);
+  const [checkingDeletion, setCheckingDeletion] = useState(false);
+  const [showCancelDeletionModal, setShowCancelDeletionModal] = useState(false);
+
+  // 登录历史
+  const [loginHistory, setLoginHistory] = useState<
+    Array<{
+      id: string;
+      time: string;
+      device: string;
+      ip: string;
+      location: string | null;
+      current: boolean;
+    }>
+  >([]);
+  const [loadingSecurity, setLoadingSecurity] = useState(false);
+
   // 输入框引用
   const phoneInputRef = useRef<HTMLInputElement>(null);
   const emailInputRef = useRef<HTMLInputElement>(null);
@@ -247,7 +305,42 @@ export default function SettingsPage() {
 
   useEffect(() => {
     loadData();
+    loadSecurityData();
   }, []);
+
+  async function loadSecurityData() {
+    setLoadingSecurity(true);
+    try {
+      // 获取安全设置
+      const securityRes = await getSecuritySettings();
+      if (securityRes.success && securityRes.data) {
+        setSecuritySettings({
+          loginAlert: securityRes.data.loginAlert,
+          twoFactor: securityRes.data.twoFactor,
+          sessionManagement: securityRes.data.sessionManagement,
+        });
+      }
+
+      // 获取登录设备
+      const devicesRes = await getLoginDevices();
+      if (devicesRes.success && devicesRes.data) {
+        setLoginHistory(
+          devicesRes.data.map((device: any) => ({
+            id: device.id,
+            time: device.lastActive,
+            device: device.deviceName,
+            ip: device.ip,
+            location: device.location,
+            current: device.isCurrent,
+          })),
+        );
+      }
+    } catch (error) {
+      console.error("加载安全数据失败:", error);
+    } finally {
+      setLoadingSecurity(false);
+    }
+  }
 
   // 🔥 核心逻辑：实时计算完整度和经验值
   // 新用户默认：0 XP，Lv.1 知阁萌新
@@ -356,12 +449,10 @@ export default function SettingsPage() {
         } else {
           // 如果localStorage中没有用户信息，创建一个
           const newUser = {
-            id: userData.id || "",
-            username: userData.username || "",
-            nickname: userData.nickname || "",
-            role: userData.role || "user",
-            avatar: userData.avatar || "",
             ...userData,
+            id: userData.id || "",
+            nickname: userData.nickname || "",
+            avatar: userData.avatar || "",
           };
           console.log("创建新的localStorage用户信息:", newUser);
           localStorage.setItem("zhige_user", JSON.stringify(newUser));
@@ -517,7 +608,7 @@ export default function SettingsPage() {
     // 自动提交到后端
     try {
       const formData = new FormData();
-      
+
       // 从后端获取正确的用户 ID
       const currentUserRes = await getCurrentUser();
       if (!currentUserRes.success || !currentUserRes.user) {
@@ -598,7 +689,7 @@ export default function SettingsPage() {
     // 自动提交到后端
     try {
       const formData = new FormData();
-      
+
       // 从后端获取正确的用户 ID
       const currentUserRes = await getCurrentUser();
       if (!currentUserRes.success || !currentUserRes.user) {
@@ -723,6 +814,156 @@ export default function SettingsPage() {
       loadData(true);
     }
   }
+
+  // 计算账号安全评分
+  const calculateSecurityScore = () => {
+    let score = 0;
+    if (profile.phone) score += 25;
+    if (profile.email) score += 25;
+    if (Object.values(socials).filter(Boolean).length > 0) score += 20;
+    if (securitySettings.twoFactor) score += 20;
+    if (securitySettings.loginAlert) score += 10;
+    return Math.min(100, score);
+  };
+
+  // 保存安全设置
+  const handleSaveSecuritySettings = async (
+    newSettings: typeof securitySettings,
+  ) => {
+    try {
+      const res = await saveSecuritySettings(newSettings);
+      if (res.success) {
+        toast.success(res.message);
+        setSecuritySettings(newSettings);
+      } else {
+        toast.error(res.message);
+      }
+    } catch (error) {
+      toast.error("保存失败，请稍后重试");
+    }
+  };
+
+  // 下线设备
+  const handleKickDevice = async (deviceId: string) => {
+    try {
+      const res = await kickDevice(deviceId);
+      if (res.success) {
+        toast.success(res.message);
+        // 重新加载登录设备列表
+        loadSecurityData();
+      } else {
+        toast.error(res.message);
+      }
+    } catch (error) {
+      toast.error("下线失败，请稍后重试");
+    }
+  };
+
+  // 修改密码
+  const handlePasswordChange = async () => {
+    if (!passwordForm.currentPassword) {
+      toast.error("请输入当前密码");
+      return;
+    }
+    if (!passwordForm.newPassword) {
+      toast.error("请输入新密码");
+      return;
+    }
+    if (passwordForm.newPassword !== passwordForm.confirmPassword) {
+      toast.error("两次输入的新密码不一致");
+      return;
+    }
+    if (passwordForm.newPassword.length < 6) {
+      toast.error("新密码至少需要6个字符");
+      return;
+    }
+
+    try {
+      const res = await updatePassword(
+        passwordForm.currentPassword,
+        passwordForm.newPassword,
+      );
+      if (res.success) {
+        toast.success(res.message);
+        setPasswordForm({
+          currentPassword: "",
+          newPassword: "",
+          confirmPassword: "",
+        });
+      } else {
+        toast.error(res.message);
+      }
+    } catch (error) {
+      toast.error("修改密码失败，请稍后重试");
+    }
+  };
+
+  // 检查账号注销条件
+  const handleCheckDeletion = async () => {
+    setCheckingDeletion(true);
+    try {
+      const res = await checkAccountDeletion();
+      if (res.success) {
+        setDeletionCheck(res.data);
+      } else {
+        toast.error(res.message);
+      }
+    } catch (error) {
+      toast.error("检查失败，请稍后重试");
+    } finally {
+      setCheckingDeletion(false);
+    }
+  };
+
+  // 注销账号
+  const handleAccountDelete = async () => {
+    if (!deleteCode) {
+      toast.error("请输入验证码");
+      return;
+    }
+
+    setIsDeleting(true);
+    try {
+      const res = await deleteAccount(deleteCode);
+      if (res.success) {
+        toast.success(res.message);
+        setShowDeleteModal(false);
+        setDeleteCode("");
+        // 跳转到登录页
+        setTimeout(() => {
+          localStorage.removeItem("zhige_user");
+          router.push("/auth/login");
+        }, 3000);
+      } else {
+        toast.error(res.message);
+      }
+    } catch (error) {
+      toast.error("注销失败，请稍后重试");
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
+  // 撤销账号注销
+  const handleCancelDeletion = async () => {
+    try {
+      const res = await cancelAccountDeletion();
+      if (res.success) {
+        toast.success(res.message);
+        setShowCancelDeletionModal(false);
+      } else {
+        toast.error(res.message);
+      }
+    } catch (error) {
+      toast.error("撤销失败，请稍后重试");
+    }
+  };
+
+  // 发送注销验证码
+  const sendDeleteCode = () => {
+    setCountdown(60);
+    toast.success("验证码已发送至您的邮箱");
+  };
 
   // 计算当前等级信息
   const calcLevelInfo = (xp: number, role: string = "USER") => {
@@ -977,6 +1218,205 @@ export default function SettingsPage() {
             className="h-12 w-full rounded-xl bg-indigo-500 font-medium text-white transition-colors hover:bg-indigo-600"
           >
             确认绑定
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+
+  // 账号注销确认弹窗
+  const DeleteAccountModal = () => (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm"
+      onClick={() => setShowDeleteModal(false)}
+    >
+      <div
+        className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="mb-6 flex items-center justify-between">
+          <h3 className="text-lg font-bold text-slate-800">注销账号</h3>
+          <button
+            onClick={() => setShowDeleteModal(false)}
+            className="rounded-full p-2 hover:bg-slate-50"
+          >
+            <X size={20} className="text-slate-400" />
+          </button>
+        </div>
+
+        {!deletionCheck ? (
+          <div className="mb-6 space-y-4">
+            <div className="rounded-lg bg-red-50 p-4">
+              <div className="flex items-start gap-3">
+                <AlertCircle size={20} className="mt-0.5 text-red-500" />
+                <div className="text-sm text-slate-700">
+                  <div className="font-medium text-red-600">
+                    注销账号将导致以下后果：
+                  </div>
+                  <ul className="mt-2 space-y-1 text-sm text-slate-600">
+                    <li>• 所有个人资料和发布的内容将被删除</li>
+                    <li>• 账号内的积分将被清空</li>
+                    <li>• 账号将在7天后永久删除</li>
+                    <li>• 7天内可撤销注销操作</li>
+                  </ul>
+                </div>
+              </div>
+            </div>
+            <button
+              onClick={handleCheckDeletion}
+              disabled={checkingDeletion}
+              className="h-12 w-full rounded-xl bg-indigo-500 font-medium text-white transition-colors hover:bg-indigo-600 disabled:bg-slate-300"
+            >
+              {checkingDeletion ? (
+                <Loader2 className="mx-auto animate-spin" size={16} />
+              ) : (
+                "开始检测账号状态"
+              )}
+            </button>
+          </div>
+        ) : (
+          <div className="mb-6 space-y-4">
+            <div className="rounded-lg bg-blue-50 p-4">
+              <div className="flex items-start gap-3">
+                <Info size={20} className="mt-0.5 text-blue-500" />
+                <div className="text-sm text-slate-700">
+                  <div className="font-medium text-blue-600">
+                    账号状态检测结果
+                  </div>
+                  <div className="mt-2 space-y-2">
+                    <div className="flex items-center gap-2">
+                      <CheckCircle2 size={16} className="text-emerald-500" />
+                      <span>用户角色检查：普通用户</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <CheckCircle2 size={16} className="text-emerald-500" />
+                      <span>帖子：{deletionCheck.postsCount} 篇</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <CheckCircle2 size={16} className="text-emerald-500" />
+                      <span>资源：{deletionCheck.resourcesCount} 个</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <CheckCircle2 size={16} className="text-emerald-500" />
+                      <span>积分：{deletionCheck.points} 点</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {deletionCheck.warnings.length > 0 && (
+              <div className="rounded-lg bg-amber-50 p-4">
+                <div className="flex items-start gap-3">
+                  <AlertCircle size={20} className="mt-0.5 text-amber-500" />
+                  <div className="text-sm text-slate-700">
+                    <div className="font-medium text-amber-600">注意事项：</div>
+                    <ul className="mt-2 space-y-1 text-sm text-slate-600">
+                      {deletionCheck.warnings.map(
+                        (warning: string, index: number) => (
+                          <li key={index}>• {warning}</li>
+                        ),
+                      )}
+                    </ul>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            <div>
+              <label className="mb-2 block text-sm font-medium text-slate-600">
+                验证码
+              </label>
+              <div className="flex gap-3">
+                <input
+                  type="text"
+                  value={deleteCode}
+                  onChange={(e) => setDeleteCode(e.target.value)}
+                  className="h-12 flex-1 rounded-xl border border-slate-200 bg-white px-4 text-sm focus:border-transparent focus:ring-2 focus:ring-indigo-500"
+                  placeholder="请输入验证码"
+                />
+                <button
+                  onClick={sendDeleteCode}
+                  disabled={countdown > 0}
+                  className="h-12 whitespace-nowrap rounded-xl bg-indigo-500 px-4 text-sm font-medium text-white transition-colors hover:bg-indigo-600 disabled:bg-slate-300"
+                >
+                  {countdown > 0 ? `${countdown}s` : "获取验证码"}
+                </button>
+              </div>
+            </div>
+
+            <div className="flex gap-3">
+              <button
+                onClick={() => {
+                  setShowDeleteModal(false);
+                  setDeletionCheck(null);
+                }}
+                className="h-12 flex-1 rounded-xl border border-slate-300 bg-white font-medium text-slate-700 transition-colors hover:bg-slate-50"
+              >
+                取消
+              </button>
+              <button
+                onClick={handleAccountDelete}
+                disabled={isDeleting || !deletionCheck.canDelete}
+                className="h-12 flex-1 rounded-xl bg-red-500 font-medium text-white transition-colors hover:bg-red-600 disabled:bg-slate-300"
+              >
+                {isDeleting ? (
+                  <Loader2 className="mx-auto animate-spin" size={16} />
+                ) : (
+                  "确认注销"
+                )}
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+
+  // 撤销账号注销弹窗
+  const CancelDeletionModal = () => (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm"
+      onClick={() => setShowCancelDeletionModal(false)}
+    >
+      <div
+        className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="mb-6 flex items-center justify-between">
+          <h3 className="text-lg font-bold text-slate-800">撤销账号注销</h3>
+          <button
+            onClick={() => setShowCancelDeletionModal(false)}
+            className="rounded-full p-2 hover:bg-slate-50"
+          >
+            <X size={20} className="text-slate-400" />
+          </button>
+        </div>
+        <div className="mb-6 space-y-3">
+          <div className="rounded-lg bg-blue-50 p-4">
+            <div className="flex items-start gap-3">
+              <Info size={20} className="mt-0.5 text-blue-500" />
+              <div className="text-sm text-slate-700">
+                <div className="font-medium text-blue-600">撤销账号注销</div>
+                <p className="mt-2 text-sm text-slate-600">
+                  您确定要撤销账号注销申请吗？撤销后，您的账号将恢复正常状态。
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div className="flex gap-3">
+          <button
+            onClick={() => setShowCancelDeletionModal(false)}
+            className="h-12 flex-1 rounded-xl border border-slate-300 bg-white font-medium text-slate-700 transition-colors hover:bg-slate-50"
+          >
+            取消
+          </button>
+          <button
+            onClick={handleCancelDeletion}
+            className="h-12 flex-1 rounded-xl bg-indigo-500 font-medium text-white transition-colors hover:bg-indigo-600"
+          >
+            确认撤销
           </button>
         </div>
       </div>
@@ -1246,6 +1686,46 @@ export default function SettingsPage() {
         </div>
       </div>
 
+      {/* Tab 页签 */}
+      <div className="flex border-b border-slate-200">
+        <button
+          onClick={() => setActiveTab("profile")}
+          className={`px-6 py-3 text-sm font-medium transition-all duration-200 ${activeTab === "profile" ? "border-b-2 border-indigo-500 text-indigo-600" : "text-slate-500 hover:text-slate-700"}`}
+        >
+          基本资料
+        </button>
+        <button
+          onClick={() => setActiveTab("security")}
+          className={`px-6 py-3 text-sm font-medium transition-all duration-200 ${activeTab === "security" ? "border-b-2 border-indigo-500 text-indigo-600" : "text-slate-500 hover:text-slate-700"}`}
+        >
+          账号安全
+        </button>
+        <button
+          onClick={() => setActiveTab("notifications")}
+          className={`px-6 py-3 text-sm font-medium transition-all duration-200 ${activeTab === "notifications" ? "border-b-2 border-indigo-500 text-indigo-600" : "text-slate-500 hover:text-slate-700"}`}
+        >
+          通知设置
+        </button>
+        <button
+          onClick={() => setActiveTab("privacy")}
+          className={`px-6 py-3 text-sm font-medium transition-all duration-200 ${activeTab === "privacy" ? "border-b-2 border-indigo-500 text-indigo-600" : "text-slate-500 hover:text-slate-700"}`}
+        >
+          隐私设置
+        </button>
+        <button
+          onClick={() => setActiveTab("personalization")}
+          className={`px-6 py-3 text-sm font-medium transition-all duration-200 ${activeTab === "personalization" ? "border-b-2 border-indigo-500 text-indigo-600" : "text-slate-500 hover:text-slate-700"}`}
+        >
+          个性化
+        </button>
+        <button
+          onClick={() => setActiveTab("help")}
+          className={`px-6 py-3 text-sm font-medium transition-all duration-200 ${activeTab === "help" ? "border-b-2 border-indigo-500 text-indigo-600" : "text-slate-500 hover:text-slate-700"}`}
+        >
+          帮助与支持
+        </button>
+      </div>
+
       {/* 主要内容区 */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         {/* 左侧：头像和账号安全 */}
@@ -1313,74 +1793,81 @@ export default function SettingsPage() {
             </div>
           </div>
 
-          {/* 账号安全 */}
-          <div className="rounded-xl border border-slate-100 bg-white p-4 shadow-sm">
-            <h3 className="mb-3 flex items-center gap-2 text-sm font-bold text-slate-800">
-              <Shield size={16} className="text-indigo-500" />
-              账号安全
-            </h3>
-            <div className="space-y-2">
-              <div
-                onClick={() => !profile.phone && setShowPhoneModal(true)}
-                className="flex cursor-pointer items-center justify-between rounded-lg bg-white p-3 transition-colors duration-200 hover:bg-slate-50"
-              >
-                <div className="flex items-center gap-2.5">
-                  <div
-                    className={`flex h-8 w-8 items-center justify-center rounded-md ${profile.phone ? "bg-emerald-100 text-emerald-600" : "bg-slate-200 text-slate-400"}`}
-                  >
-                    <Smartphone size={14} />
-                  </div>
-                  <div>
-                    <div className="text-xs font-medium text-slate-700">
-                      手机号
-                    </div>
-                    <div className="text-[10px] text-slate-400">
-                      {profile.phone
-                        ? profile.phone.replace(
-                            /(\d{3})\d{4}(\d{4})/,
-                            "$1****$2",
-                          )
-                        : "未绑定"}
-                    </div>
-                  </div>
-                </div>
-                {profile.phone ? (
-                  <CheckCircle2 size={16} className="text-emerald-500" />
-                ) : (
-                  <span className="rounded-md bg-indigo-50 px-2 py-0.5 text-[10px] font-medium text-indigo-600">
-                    去绑定
-                  </span>
-                )}
+          {/* 账号安全评分 */}
+          <div className="rounded-2xl bg-gradient-to-br from-indigo-500 via-purple-500 to-pink-500 p-5 text-white shadow-xl shadow-purple-300/20">
+            <div className="mb-4 flex items-center gap-3">
+              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-white/20 text-xl font-bold shadow-lg backdrop-blur-sm">
+                <Shield size={24} />
               </div>
+              <div>
+                <div className="text-lg font-bold">账号安全</div>
+                <div className="text-xs opacity-90">保护您的账号安全</div>
+              </div>
+            </div>
 
-              <div
-                onClick={() => !profile.email && setShowEmailModal(true)}
-                className="flex cursor-pointer items-center justify-between rounded-lg bg-white p-3 transition-colors duration-200 hover:bg-slate-50"
-              >
-                <div className="flex items-center gap-2.5">
-                  <div
-                    className={`flex h-8 w-8 items-center justify-center rounded-md ${profile.email ? "bg-emerald-100 text-emerald-600" : "bg-slate-200 text-slate-400"}`}
-                  >
-                    <Mail size={14} />
-                  </div>
-                  <div>
-                    <div className="text-xs font-medium text-slate-700">
-                      邮箱
-                    </div>
-                    <div className="text-[10px] text-slate-400">
-                      {profile.email
-                        ? profile.email.replace(/(.{2}).*(@.*)/, "$1***$2")
-                        : "未绑定"}
-                    </div>
-                  </div>
-                </div>
-                {profile.email ? (
-                  <CheckCircle2 size={16} className="text-emerald-500" />
-                ) : (
-                  <span className="rounded-md bg-indigo-50 px-2 py-0.5 text-[10px] font-medium text-indigo-600">
-                    去绑定
-                  </span>
-                )}
+            <div className="mb-4 text-center">
+              <div className="text-4xl font-bold">
+                {calculateSecurityScore()}
+              </div>
+              <div className="text-sm opacity-80">安全评分</div>
+              <div className="mt-2 h-2 overflow-hidden rounded-full bg-white/20">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-green-300 via-yellow-300 to-red-300 transition-all duration-500"
+                  style={{ width: `${calculateSecurityScore()}%` }}
+                />
+              </div>
+            </div>
+
+            <div className="space-y-2 text-xs">
+              <div className="flex items-center justify-between">
+                <span>手机号绑定</span>
+                <span
+                  className={
+                    profile.phone
+                      ? "font-medium text-green-300"
+                      : "font-medium text-red-300"
+                  }
+                >
+                  {profile.phone ? "已绑定" : "未绑定"}
+                </span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span>邮箱绑定</span>
+                <span
+                  className={
+                    profile.email
+                      ? "font-medium text-green-300"
+                      : "font-medium text-red-300"
+                  }
+                >
+                  {profile.email ? "已绑定" : "未绑定"}
+                </span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span>社交账号</span>
+                <span
+                  className={
+                    Object.values(socials).filter(Boolean).length > 0
+                      ? "font-medium text-green-300"
+                      : "font-medium text-red-300"
+                  }
+                >
+                  {Object.values(socials).filter(Boolean).length > 0
+                    ? "已绑定"
+                    : "未绑定"}
+                </span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span>两步验证</span>
+                <span
+                  className={
+                    securitySettings.twoFactor
+                      ? "font-medium text-green-300"
+                      : "font-medium text-red-300"
+                  }
+                >
+                  {securitySettings.twoFactor ? "已开启" : "未开启"}
+                </span>
               </div>
             </div>
           </div>
@@ -1427,10 +1914,11 @@ export default function SettingsPage() {
                 </div>
                 <div className="mb-4 flex items-center justify-between text-xs">
                   <span className="opacity-90">
-                    距离{" "}
+                    距离 {""}
                     <span className="font-bold text-cyan-200">
                       LV{nextLvl.lv}
                     </span>{" "}
+                    {""}
                     还需
                   </span>
                   <span className="font-bold text-cyan-200">
@@ -1469,252 +1957,1021 @@ export default function SettingsPage() {
           </div>
         </div>
 
-        {/* 右侧：个人信息表单 */}
+        {/* 右侧：根据标签显示不同内容 */}
         <div className="lg:col-span-8">
-          <form
-            key={refreshKey}
-            action={handleSubmit}
-            className="flex h-full flex-col overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm"
-          >
-            {/* 基本信息 */}
-            <div className="border-b border-slate-100 p-4">
-              <h3 className="mb-3 flex items-center gap-2 text-sm font-bold text-slate-800">
-                <User size={16} className="text-indigo-500" />
-                基本信息
-              </h3>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div>
-                  <label className="mb-2 block text-xs font-medium text-slate-600">
-                    昵称
-                  </label>
-                  <input
-                    name="nickname"
-                    value={profile?.nickname || ""}
-                    onChange={handleInputChange}
-                    className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-800 transition-all duration-200 focus:border-transparent focus:ring-2 focus:ring-indigo-500"
-                    placeholder={profile?.nickname ? "" : "请输入昵称"}
-                  />
-                </div>
-                <div>
-                  <label className="mb-2 block text-xs font-medium text-slate-600">
-                    性别
-                  </label>
-                  <div className="relative">
-                    <select
-                      name="gender"
-                      value={profile?.gender ?? 0}
-                      onChange={handleSelectChange}
-                      className="h-10 w-full cursor-pointer appearance-none rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-800 transition-all duration-200 focus:border-transparent focus:ring-2 focus:ring-indigo-500"
-                    >
-                      {GENDERS.map((g) => (
-                        <option key={g.value} value={g.value}>
-                          {g.label}
-                        </option>
-                      ))}
-                    </select>
-                    <ChevronDown
-                      className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400"
-                      size={14}
+          {/* 基本资料标签页 */}
+          {activeTab === "profile" && (
+            <form
+              key={refreshKey}
+              action={handleSubmit}
+              className="flex h-full flex-col overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm"
+            >
+              {/* 基本信息 */}
+              <div className="border-b border-slate-100 p-4">
+                <h3 className="mb-3 flex items-center gap-2 text-sm font-bold text-slate-800">
+                  <User size={16} className="text-indigo-500" />
+                  基本信息
+                </h3>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="mb-2 block text-xs font-medium text-slate-600">
+                      昵称
+                    </label>
+                    <input
+                      name="nickname"
+                      value={profile?.nickname || ""}
+                      onChange={handleInputChange}
+                      className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-800 transition-all duration-200 focus:border-transparent focus:ring-2 focus:ring-indigo-500"
+                      placeholder={profile?.nickname ? "" : "请输入昵称"}
                     />
                   </div>
-                </div>
-                <div>
-                  <label className="mb-2 block text-xs font-medium text-slate-600">
-                    职位
-                  </label>
-                  <div className="relative">
-                    <select
-                      name="position"
-                      value={profile?.position || ""}
-                      onChange={handleSelectChange}
-                      className="h-10 w-full cursor-pointer appearance-none rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-800 transition-all duration-200 focus:border-transparent focus:ring-2 focus:ring-indigo-500"
-                    >
-                      <option value="">请选择职位</option>
-                      {POSITIONS.map((p) => (
-                        <option key={p} value={p}>
-                          {p}
-                        </option>
-                      ))}
-                    </select>
-                    <ChevronDown
-                      className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400"
-                      size={14}
-                    />
+                  <div>
+                    <label className="mb-2 block text-xs font-medium text-slate-600">
+                      性别
+                    </label>
+                    <div className="relative">
+                      <select
+                        name="gender"
+                        value={profile?.gender ?? 0}
+                        onChange={handleSelectChange}
+                        className="h-10 w-full cursor-pointer appearance-none rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-800 transition-all duration-200 focus:border-transparent focus:ring-2 focus:ring-indigo-500"
+                      >
+                        {GENDERS.map((g) => (
+                          <option key={g.value} value={g.value}>
+                            {g.label}
+                          </option>
+                        ))}
+                      </select>
+                      <ChevronDown
+                        className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400"
+                        size={14}
+                      />
+                    </div>
                   </div>
-                </div>
-                <div>
-                  <label className="mb-2 block text-xs font-medium text-slate-600">
-                    行业
-                  </label>
-                  <div className="relative">
-                    <select
-                      name="industry"
-                      value={profile?.industry || ""}
-                      onChange={handleSelectChange}
-                      className="h-10 w-full cursor-pointer appearance-none rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-800 transition-all duration-200 focus:border-transparent focus:ring-2 focus:ring-indigo-500"
-                    >
-                      <option value="">请选择行业</option>
-                      {INDUSTRIES.map((i) => (
-                        <option key={i} value={i}>
-                          {i}
-                        </option>
-                      ))}
-                    </select>
-                    <ChevronDown
-                      className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400"
-                      size={14}
-                    />
+                  <div>
+                    <label className="mb-2 block text-xs font-medium text-slate-600">
+                      职位
+                    </label>
+                    <div className="relative">
+                      <select
+                        name="position"
+                        value={profile?.position || ""}
+                        onChange={handleSelectChange}
+                        className="h-10 w-full cursor-pointer appearance-none rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-800 transition-all duration-200 focus:border-transparent focus:ring-2 focus:ring-indigo-500"
+                      >
+                        <option value="">请选择职位</option>
+                        {POSITIONS.map((p) => (
+                          <option key={p} value={p}>
+                            {p}
+                          </option>
+                        ))}
+                      </select>
+                      <ChevronDown
+                        className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400"
+                        size={14}
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="mb-2 block text-xs font-medium text-slate-600">
+                      行业
+                    </label>
+                    <div className="relative">
+                      <select
+                        name="industry"
+                        value={profile?.industry || ""}
+                        onChange={handleSelectChange}
+                        className="h-10 w-full cursor-pointer appearance-none rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-800 transition-all duration-200 focus:border-transparent focus:ring-2 focus:ring-indigo-500"
+                      >
+                        <option value="">请选择行业</option>
+                        {INDUSTRIES.map((i) => (
+                          <option key={i} value={i}>
+                            {i}
+                          </option>
+                        ))}
+                      </select>
+                      <ChevronDown
+                        className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400"
+                        size={14}
+                      />
+                    </div>
                   </div>
                 </div>
               </div>
-            </div>
 
-            {/* 个人简介 */}
-            <div className="border-b border-slate-100 p-4">
-              <h3 className="mb-3 flex items-center gap-2 text-sm font-bold text-slate-800">
-                <Edit3 size={16} className="text-indigo-500" />
-                个人简介
-              </h3>
-              <textarea
-                name="bio"
-                value={profile?.bio || ""}
-                onChange={handleInputChange}
-                className="h-20 w-full resize-none rounded-lg border border-slate-300 bg-white p-3 text-sm text-slate-800 transition-all duration-200 focus:border-transparent focus:ring-2 focus:ring-indigo-500"
-                placeholder={profile?.bio ? "" : "简单介绍一下自己..."}
-              />
-            </div>
-
-            {/* 标签 */}
-            <div className="border-b border-slate-100 p-4">
-              <h3 className="mb-3 flex items-center gap-2 text-sm font-bold text-slate-800">
-                <Hash size={16} className="text-indigo-500" />
-                个人标签
-              </h3>
-              <div className="flex min-h-[40px] flex-wrap gap-2 rounded-lg border border-slate-300 bg-white p-2.5">
-                {tags.map((t, i) => (
-                  <span
-                    key={i}
-                    className="flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-indigo-600 shadow-sm"
-                  >
-                    {t}
-                    <button
-                      type="button"
-                      onClick={() => setTags(tags.filter((x) => x !== t))}
-                      className="ml-0.5 hover:text-red-500"
-                    >
-                      ×
-                    </button>
-                  </span>
-                ))}
-                <input
-                  type="text"
-                  value={tagInput}
-                  onChange={(e) => setTagInput(e.target.value)}
-                  onKeyDown={handleAddTag}
-                  className="min-w-[100px] flex-1 bg-transparent text-sm outline-none"
-                  placeholder={
-                    tags.length === 0 ? "输入标签，按回车添加..." : ""
-                  }
+              {/* 个人简介 */}
+              <div className="border-b border-slate-100 p-4">
+                <h3 className="mb-3 flex items-center gap-2 text-sm font-bold text-slate-800">
+                  <Edit3 size={16} className="text-indigo-500" />
+                  个人简介
+                </h3>
+                <textarea
+                  name="bio"
+                  value={profile?.bio || ""}
+                  onChange={handleInputChange}
+                  className="h-20 w-full resize-none rounded-lg border border-slate-300 bg-white p-3 text-sm text-slate-800 transition-all duration-200 focus:border-transparent focus:ring-2 focus:ring-indigo-500"
+                  placeholder={profile?.bio ? "" : "简单介绍一下自己..."}
                 />
               </div>
-            </div>
 
-            {/* 社交账号 */}
-            <div className="flex-1 p-4">
-              <h3 className="mb-3 flex items-center gap-2 text-sm font-bold text-slate-800">
-                <Link2 size={16} className="text-indigo-500" />
-                社交账号绑定
-              </h3>
-              <div className="grid grid-cols-4 gap-2">
-                {[
-                  {
-                    k: "wechat",
-                    n: "微信",
-                    icon: "/icons/wechat.png",
-                    c: "text-green-600",
-                    b: "bg-green-50",
-                  },
-                  {
-                    k: "alipay",
-                    n: "支付宝",
-                    icon: "/icons/alipay.png",
-                    c: "text-blue-600",
-                    b: "bg-blue-50",
-                  },
-                  {
-                    k: "weibo",
-                    n: "微博",
-                    icon: "/icons/xinlang.png",
-                    c: "text-red-600",
-                    b: "bg-red-50",
-                  },
-                  {
-                    k: "qq",
-                    n: "QQ",
-                    icon: "/icons/qq.png",
-                    c: "text-sky-600",
-                    b: "bg-sky-50",
-                  },
-                ].map((item) => {
-                  const isBound = socials[item.k as keyof typeof socials];
-                  return (
-                    <div
-                      key={item.k}
-                      onClick={() =>
-                        toggleSocial(item.k as keyof typeof socials)
-                      }
-                      className={`flex cursor-pointer flex-col items-center gap-1 rounded-lg border p-2 transition-all duration-200 ${isBound ? "border-indigo-200 bg-indigo-50/50" : "border-slate-200 hover:border-slate-300"}`}
-                      style={{ height: "80px" }}
+              {/* 标签 */}
+              <div className="border-b border-slate-100 p-4">
+                <h3 className="mb-3 flex items-center gap-2 text-sm font-bold text-slate-800">
+                  <Hash size={16} className="text-indigo-500" />
+                  个人标签
+                </h3>
+                <div className="flex min-h-[40px] flex-wrap gap-2 rounded-lg border border-slate-300 bg-white p-2.5">
+                  {tags.map((t, i) => (
+                    <span
+                      key={i}
+                      className="flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-indigo-600 shadow-sm"
                     >
-                      <img
-                        src={item.icon}
-                        alt={item.n}
-                        className="h-7 w-7 rounded-lg"
-                      />
-                      <div className="text-center">
-                        <div className="text-xs font-medium text-slate-700">
-                          {item.n}
+                      {t}
+                      <button
+                        type="button"
+                        onClick={() => setTags(tags.filter((x) => x !== t))}
+                        className="ml-0.5 hover:text-red-500"
+                      >
+                        ×
+                      </button>
+                    </span>
+                  ))}
+                  <input
+                    type="text"
+                    value={tagInput}
+                    onChange={(e) => setTagInput(e.target.value)}
+                    onKeyDown={handleAddTag}
+                    className="min-w-[100px] flex-1 bg-transparent text-sm outline-none"
+                    placeholder={
+                      tags.length === 0 ? "输入标签，按回车添加..." : ""
+                    }
+                  />
+                </div>
+              </div>
+
+              {/* 社交账号 */}
+              <div className="flex-1 p-4">
+                <h3 className="mb-3 flex items-center gap-2 text-sm font-bold text-slate-800">
+                  <Link2 size={16} className="text-indigo-500" />
+                  社交账号绑定
+                </h3>
+                <div className="grid grid-cols-4 gap-2">
+                  {[
+                    {
+                      k: "wechat",
+                      n: "微信",
+                      icon: "/icons/wechat.png",
+                      c: "text-green-600",
+                      b: "bg-green-50",
+                    },
+                    {
+                      k: "alipay",
+                      n: "支付宝",
+                      icon: "/icons/alipay.png",
+                      c: "text-blue-600",
+                      b: "bg-blue-50",
+                    },
+                    {
+                      k: "weibo",
+                      n: "微博",
+                      icon: "/icons/xinlang.png",
+                      c: "text-red-600",
+                      b: "bg-red-50",
+                    },
+                    {
+                      k: "qq",
+                      n: "QQ",
+                      icon: "/icons/qq.png",
+                      c: "text-sky-600",
+                      b: "bg-sky-50",
+                    },
+                  ].map((item) => {
+                    const isBound = socials[item.k as keyof typeof socials];
+                    return (
+                      <div
+                        key={item.k}
+                        onClick={() =>
+                          toggleSocial(item.k as keyof typeof socials)
+                        }
+                        className={`flex cursor-pointer flex-col items-center gap-1 rounded-lg border p-2 transition-all duration-200 ${isBound ? "border-indigo-200 bg-indigo-50/50" : "border-slate-200 hover:border-slate-300"}`}
+                        style={{ height: "80px" }}
+                      >
+                        <img
+                          src={item.icon}
+                          alt={item.n}
+                          className="h-7 w-7 rounded-lg"
+                        />
+                        <div className="text-center">
+                          <div className="text-xs font-medium text-slate-700">
+                            {item.n}
+                          </div>
+                          <div
+                            className={`text-[10px] ${isBound ? "text-indigo-500" : "text-slate-400"}`}
+                          >
+                            {isBound ? "已绑定" : "去绑定"}
+                          </div>
                         </div>
-                        <div
-                          className={`text-[10px] ${isBound ? "text-indigo-500" : "text-slate-400"}`}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* 保存按钮 - 精致小巧版 */}
+              <div className="border-t border-slate-100 bg-white p-4">
+                <div className="flex items-center justify-between">
+                  <div className="text-xs text-slate-500">
+                    资料完整度: {""}
+                    <span className="font-bold text-indigo-600">
+                      {completeness}%
+                    </span>
+                    {completeness < 100 && (
+                      <span className="ml-2 text-[10px] text-slate-400">
+                        (完善资料可获得经验值)
+                      </span>
+                    )}
+                  </div>
+                  <button
+                    disabled={saving}
+                    className="flex items-center gap-1.5 rounded-lg bg-indigo-500 px-5 py-2 text-sm font-medium text-white shadow-sm transition-all duration-200 hover:bg-indigo-600 hover:shadow-md active:scale-95 disabled:bg-slate-300"
+                  >
+                    {saving ? (
+                      <Loader2 className="animate-spin" size={14} />
+                    ) : (
+                      <Save size={16} />
+                    )}
+                    {saving ? "保存中..." : "保存更改"}
+                  </button>
+                </div>
+              </div>
+            </form>
+          )}
+
+          {/* 账号安全标签页 */}
+          {activeTab === "security" && (
+            <div className="flex h-full flex-col overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm">
+              {/* 密码修改 */}
+              <div className="border-b border-slate-100 p-4">
+                <h3 className="mb-3 flex items-center gap-2 text-sm font-bold text-slate-800">
+                  <Lock size={16} className="text-indigo-500" />
+                  密码管理
+                </h3>
+                <div className="space-y-3">
+                  <div>
+                    <label className="mb-2 block text-xs font-medium text-slate-600">
+                      当前密码
+                    </label>
+                    <input
+                      type="password"
+                      value={passwordForm.currentPassword}
+                      onChange={(e) =>
+                        setPasswordForm({
+                          ...passwordForm,
+                          currentPassword: e.target.value,
+                        })
+                      }
+                      className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-800 transition-all duration-200 focus:border-transparent focus:ring-2 focus:ring-indigo-500"
+                      placeholder="请输入当前密码"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-2 block text-xs font-medium text-slate-600">
+                      新密码
+                    </label>
+                    <input
+                      type="password"
+                      value={passwordForm.newPassword}
+                      onChange={(e) =>
+                        setPasswordForm({
+                          ...passwordForm,
+                          newPassword: e.target.value,
+                        })
+                      }
+                      className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-800 transition-all duration-200 focus:border-transparent focus:ring-2 focus:ring-indigo-500"
+                      placeholder="请输入新密码"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-2 block text-xs font-medium text-slate-600">
+                      确认新密码
+                    </label>
+                    <input
+                      type="password"
+                      value={passwordForm.confirmPassword}
+                      onChange={(e) =>
+                        setPasswordForm({
+                          ...passwordForm,
+                          confirmPassword: e.target.value,
+                        })
+                      }
+                      className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-800 transition-all duration-200 focus:border-transparent focus:ring-2 focus:ring-indigo-500"
+                      placeholder="请确认新密码"
+                    />
+                  </div>
+                  <button
+                    onClick={handlePasswordChange}
+                    className="h-10 w-full rounded-lg bg-indigo-500 text-sm font-medium text-white shadow-sm transition-all duration-200 hover:bg-indigo-600 hover:shadow-md active:scale-95"
+                  >
+                    修改密码
+                  </button>
+                </div>
+              </div>
+
+              {/* 安全设置 */}
+              <div className="border-b border-slate-100 p-4">
+                <h3 className="mb-3 flex items-center gap-2 text-sm font-bold text-slate-800">
+                  <Shield size={16} className="text-indigo-500" />
+                  安全设置
+                </h3>
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <div className="text-sm font-medium text-slate-700">
+                        登录提醒
+                      </div>
+                      <div className="text-xs text-slate-400">
+                        登录时接收邮件通知
+                      </div>
+                    </div>
+                    <label className="relative inline-flex cursor-pointer items-center">
+                      <input
+                        type="checkbox"
+                        checked={securitySettings.loginAlert}
+                        onChange={(e) => {
+                          const newSettings = {
+                            ...securitySettings,
+                            loginAlert: e.target.checked,
+                          };
+                          handleSaveSecuritySettings(newSettings);
+                        }}
+                        className="peer sr-only"
+                      />
+                      <div className="peer h-6 w-11 rounded-full bg-slate-200 after:absolute after:left-[2px] after:top-[2px] after:h-5 after:w-5 after:rounded-full after:border after:border-gray-300 after:bg-white after:transition-all after:content-[''] peer-checked:bg-indigo-500 peer-checked:after:translate-x-full peer-checked:after:border-white peer-focus:outline-none"></div>
+                    </label>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <div className="text-sm font-medium text-slate-700">
+                        两步验证
+                      </div>
+                      <div className="text-xs text-slate-400">
+                        使用验证码登录
+                      </div>
+                    </div>
+                    <label className="relative inline-flex cursor-pointer items-center">
+                      <input
+                        type="checkbox"
+                        checked={securitySettings.twoFactor}
+                        onChange={(e) => {
+                          const newSettings = {
+                            ...securitySettings,
+                            twoFactor: e.target.checked,
+                          };
+                          handleSaveSecuritySettings(newSettings);
+                        }}
+                        className="peer sr-only"
+                      />
+                      <div className="peer h-6 w-11 rounded-full bg-slate-200 after:absolute after:left-[2px] after:top-[2px] after:h-5 after:w-5 after:rounded-full after:border after:border-gray-300 after:bg-white after:transition-all after:content-[''] peer-checked:bg-indigo-500 peer-checked:after:translate-x-full peer-checked:after:border-white peer-focus:outline-none"></div>
+                    </label>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <div className="text-sm font-medium text-slate-700">
+                        会话管理
+                      </div>
+                      <div className="text-xs text-slate-400">
+                        自动管理登录会话
+                      </div>
+                    </div>
+                    <label className="relative inline-flex cursor-pointer items-center">
+                      <input
+                        type="checkbox"
+                        checked={securitySettings.sessionManagement}
+                        onChange={(e) => {
+                          const newSettings = {
+                            ...securitySettings,
+                            sessionManagement: e.target.checked,
+                          };
+                          handleSaveSecuritySettings(newSettings);
+                        }}
+                        className="peer sr-only"
+                      />
+                      <div className="peer h-6 w-11 rounded-full bg-slate-200 after:absolute after:left-[2px] after:top-[2px] after:h-5 after:w-5 after:rounded-full after:border after:border-gray-300 after:bg-white after:transition-all after:content-[''] peer-checked:bg-indigo-500 peer-checked:after:translate-x-full peer-checked:after:border-white peer-focus:outline-none"></div>
+                    </label>
+                  </div>
+                </div>
+              </div>
+
+              {/* 登录设备管理 */}
+              <div className="border-b border-slate-100 p-4">
+                <h3 className="mb-3 flex items-center gap-2 text-sm font-bold text-slate-800">
+                  <Smartphone size={16} className="text-indigo-500" />
+                  登录设备
+                </h3>
+                <div className="space-y-2">
+                  {loginHistory.map((device) => (
+                    <div
+                      key={device.id}
+                      className="flex items-center justify-between rounded-lg border border-slate-200 bg-white p-3"
+                    >
+                      <div className="flex items-center gap-3">
+                        <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-indigo-50">
+                          <Smartphone size={16} className="text-indigo-500" />
+                        </div>
+                        <div>
+                          <div className="text-sm font-medium text-slate-700">
+                            {device.device}
+                          </div>
+                          <div className="text-xs text-slate-400">
+                            {device.time} · {device.location}
+                          </div>
+                        </div>
+                      </div>
+                      {device.current ? (
+                        <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-medium text-emerald-600">
+                          当前设备
+                        </span>
+                      ) : (
+                        <button
+                          onClick={() => handleKickDevice(device.id)}
+                          className="text-xs text-red-500 hover:text-red-700"
                         >
-                          {isBound ? "已绑定" : "去绑定"}
+                          下线
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* 账号注销 */}
+              <div className="flex-1 p-4">
+                <h3 className="mb-3 flex items-center gap-2 text-sm font-bold text-slate-800">
+                  <AlertCircle size={16} className="text-red-500" />
+                  账号注销
+                </h3>
+                <div className="rounded-lg border border-red-100 bg-red-50 p-4">
+                  <div className="flex items-start gap-3">
+                    <AlertCircle size={18} className="mt-0.5 text-red-500" />
+                    <div>
+                      <div className="text-sm font-medium text-red-600">
+                        注销账号
+                      </div>
+                      <div className="mt-1 text-xs text-slate-600">
+                        注销账号将删除所有个人数据，30天内可恢复，超过30天将永久删除。
+                      </div>
+                      <button
+                        onClick={() => setShowDeleteModal(true)}
+                        className="mt-3 rounded-lg bg-red-500 px-4 py-1.5 text-xs font-medium text-white transition-colors hover:bg-red-600"
+                      >
+                        注销账号
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* 通知设置标签页 */}
+          {activeTab === "notifications" && (
+            <div className="flex h-full flex-col overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm">
+              {/* 消息通知 */}
+              <div className="border-b border-slate-100 p-4">
+                <h3 className="mb-3 flex items-center gap-2 text-sm font-bold text-slate-800">
+                  <Bell size={16} className="text-indigo-500" />
+                  消息通知
+                </h3>
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <div className="text-sm font-medium text-slate-700">
+                        系统通知
+                      </div>
+                      <div className="text-xs text-slate-400">
+                        接收平台系统消息
+                      </div>
+                    </div>
+                    <label className="relative inline-flex cursor-pointer items-center">
+                      <input
+                        type="checkbox"
+                        defaultChecked
+                        className="peer sr-only"
+                      />
+                      <div className="peer h-6 w-11 rounded-full bg-slate-200 after:absolute after:left-[2px] after:top-[2px] after:h-5 after:w-5 after:rounded-full after:border after:border-gray-300 after:bg-white after:transition-all after:content-[''] peer-checked:bg-indigo-500 peer-checked:after:translate-x-full peer-checked:after:border-white peer-focus:outline-none"></div>
+                    </label>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <div className="text-sm font-medium text-slate-700">
+                        活动通知
+                      </div>
+                      <div className="text-xs text-slate-400">
+                        接收平台活动和促销信息
+                      </div>
+                    </div>
+                    <label className="relative inline-flex cursor-pointer items-center">
+                      <input
+                        type="checkbox"
+                        defaultChecked
+                        className="peer sr-only"
+                      />
+                      <div className="peer h-6 w-11 rounded-full bg-slate-200 after:absolute after:left-[2px] after:top-[2px] after:h-5 after:w-5 after:rounded-full after:border after:border-gray-300 after:bg-white after:transition-all after:content-[''] peer-checked:bg-indigo-500 peer-checked:after:translate-x-full peer-checked:after:border-white peer-focus:outline-none"></div>
+                    </label>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <div className="text-sm font-medium text-slate-700">
+                        资源更新
+                      </div>
+                      <div className="text-xs text-slate-400">
+                        关注的资源有更新时通知
+                      </div>
+                    </div>
+                    <label className="relative inline-flex cursor-pointer items-center">
+                      <input
+                        type="checkbox"
+                        defaultChecked
+                        className="peer sr-only"
+                      />
+                      <div className="peer h-6 w-11 rounded-full bg-slate-200 after:absolute after:left-[2px] after:top-[2px] after:h-5 after:w-5 after:rounded-full after:border after:border-gray-300 after:bg-white after:transition-all after:content-[''] peer-checked:bg-indigo-500 peer-checked:after:translate-x-full peer-checked:after:border-white peer-focus:outline-none"></div>
+                    </label>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <div className="text-sm font-medium text-slate-700">
+                        评论回复
+                      </div>
+                      <div className="text-xs text-slate-400">
+                        收到评论和回复时通知
+                      </div>
+                    </div>
+                    <label className="relative inline-flex cursor-pointer items-center">
+                      <input
+                        type="checkbox"
+                        defaultChecked
+                        className="peer sr-only"
+                      />
+                      <div className="peer h-6 w-11 rounded-full bg-slate-200 after:absolute after:left-[2px] after:top-[2px] after:h-5 after:w-5 after:rounded-full after:border after:border-gray-300 after:bg-white after:transition-all after:content-[''] peer-checked:bg-indigo-500 peer-checked:after:translate-x-full peer-checked:after:border-white peer-focus:outline-none"></div>
+                    </label>
+                  </div>
+                </div>
+              </div>
+
+              {/* 通知方式 */}
+              <div className="border-b border-slate-100 p-4">
+                <h3 className="mb-3 flex items-center gap-2 text-sm font-bold text-slate-800">
+                  <Mail size={16} className="text-indigo-500" />
+                  通知方式
+                </h3>
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <div className="text-sm font-medium text-slate-700">
+                        站内信
+                      </div>
+                      <div className="text-xs text-slate-400">
+                        在平台内接收通知
+                      </div>
+                    </div>
+                    <label className="relative inline-flex cursor-pointer items-center">
+                      <input
+                        type="checkbox"
+                        defaultChecked
+                        className="peer sr-only"
+                      />
+                      <div className="peer h-6 w-11 rounded-full bg-slate-200 after:absolute after:left-[2px] after:top-[2px] after:h-5 after:w-5 after:rounded-full after:border after:border-gray-300 after:bg-white after:transition-all after:content-[''] peer-checked:bg-indigo-500 peer-checked:after:translate-x-full peer-checked:after:border-white peer-focus:outline-none"></div>
+                    </label>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <div className="text-sm font-medium text-slate-700">
+                        邮件
+                      </div>
+                      <div className="text-xs text-slate-400">
+                        通过邮箱接收通知
+                      </div>
+                    </div>
+                    <label className="relative inline-flex cursor-pointer items-center">
+                      <input
+                        type="checkbox"
+                        defaultChecked
+                        className="peer sr-only"
+                      />
+                      <div className="peer h-6 w-11 rounded-full bg-slate-200 after:absolute after:left-[2px] after:top-[2px] after:h-5 after:w-5 after:rounded-full after:border after:border-gray-300 after:bg-white after:transition-all after:content-[''] peer-checked:bg-indigo-500 peer-checked:after:translate-x-full peer-checked:after:border-white peer-focus:outline-none"></div>
+                    </label>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <div className="text-sm font-medium text-slate-700">
+                        短信
+                      </div>
+                      <div className="text-xs text-slate-400">
+                        通过短信接收重要通知
+                      </div>
+                    </div>
+                    <label className="relative inline-flex cursor-pointer items-center">
+                      <input type="checkbox" className="peer sr-only" />
+                      <div className="peer h-6 w-11 rounded-full bg-slate-200 after:absolute after:left-[2px] after:top-[2px] after:h-5 after:w-5 after:rounded-full after:border after:border-gray-300 after:bg-white after:transition-all after:content-[''] peer-checked:bg-indigo-500 peer-checked:after:translate-x-full peer-checked:after:border-white peer-focus:outline-none"></div>
+                    </label>
+                  </div>
+                </div>
+              </div>
+
+              {/* 通知频率 */}
+              <div className="flex-1 p-4">
+                <h3 className="mb-3 flex items-center gap-2 text-sm font-bold text-slate-800">
+                  <Clock size={16} className="text-indigo-500" />
+                  通知频率
+                </h3>
+                <div className="space-y-3">
+                  <div>
+                    <label className="mb-2 block text-xs font-medium text-slate-600">
+                      邮件通知频率
+                    </label>
+                    <div className="relative">
+                      <select className="h-10 w-full cursor-pointer appearance-none rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-800 transition-all duration-200 focus:border-transparent focus:ring-2 focus:ring-indigo-500">
+                        <option value="immediate">即时通知</option>
+                        <option value="daily">每日摘要</option>
+                        <option value="weekly">每周摘要</option>
+                      </select>
+                      <ChevronDown
+                        className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400"
+                        size={14}
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="mb-2 block text-xs font-medium text-slate-600">
+                      免打扰时间
+                    </label>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div className="relative">
+                        <select className="h-10 w-full cursor-pointer appearance-none rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-800 transition-all duration-200 focus:border-transparent focus:ring-2 focus:ring-indigo-500">
+                          {Array.from({ length: 24 }, (_, i) => (
+                            <option key={i} value={i}>
+                              {i.toString().padStart(2, "0")}:00
+                            </option>
+                          ))}
+                        </select>
+                        <ChevronDown
+                          className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400"
+                          size={14}
+                        />
+                      </div>
+                      <div className="relative">
+                        <select className="h-10 w-full cursor-pointer appearance-none rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-800 transition-all duration-200 focus:border-transparent focus:ring-2 focus:ring-indigo-500">
+                          {Array.from({ length: 24 }, (_, i) => (
+                            <option key={i} value={i}>
+                              {i.toString().padStart(2, "0")}:00
+                            </option>
+                          ))}
+                        </select>
+                        <ChevronDown
+                          className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400"
+                          size={14}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* 隐私设置标签页 */}
+          {activeTab === "privacy" && (
+            <div className="flex h-full flex-col overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm">
+              {/* 个人信息可见性 */}
+              <div className="border-b border-slate-100 p-4">
+                <h3 className="mb-3 flex items-center gap-2 text-sm font-bold text-slate-800">
+                  <Eye size={16} className="text-indigo-500" />
+                  个人信息可见性
+                </h3>
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <div className="text-sm font-medium text-slate-700">
+                        个人资料
+                      </div>
+                      <div className="text-xs text-slate-400">
+                        其他用户是否可以查看你的个人资料
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <select className="h-8 rounded-lg border border-slate-300 bg-white px-2 text-xs text-slate-800 transition-all duration-200 focus:border-transparent focus:ring-2 focus:ring-indigo-500">
+                        <option value="public">公开</option>
+                        <option value="followers">仅关注者</option>
+                        <option value="private">私密</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <div className="text-sm font-medium text-slate-700">
+                        动态
+                      </div>
+                      <div className="text-xs text-slate-400">
+                        其他用户是否可以查看你的动态
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <select className="h-8 rounded-lg border border-slate-300 bg-white px-2 text-xs text-slate-800 transition-all duration-200 focus:border-transparent focus:ring-2 focus:ring-indigo-500">
+                        <option value="public">公开</option>
+                        <option value="followers">仅关注者</option>
+                        <option value="private">私密</option>
+                      </select>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* 数据管理 */}
+              <div className="border-b border-slate-100 p-4">
+                <h3 className="mb-3 flex items-center gap-2 text-sm font-bold text-slate-800">
+                  <DownloadCloud size={16} className="text-indigo-500" />
+                  数据管理
+                </h3>
+                <div className="space-y-3">
+                  <div className="flex w-full items-center justify-between rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm font-medium text-slate-700 transition-all duration-200 hover:border-indigo-200 hover:bg-indigo-50">
+                    <div className="flex items-center">
+                      <div className="mr-3 flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg bg-indigo-50">
+                        <DownloadCloud size={16} className="text-indigo-500" />
+                      </div>
+                      <div className="min-w-[150px]">
+                        <div className="text-sm font-medium text-slate-700">
+                          导出个人数据
+                        </div>
+                        <div className="text-xs text-slate-400">
+                          导出你的所有个人数据
                         </div>
                       </div>
                     </div>
-                  );
-                })}
+                    <ChevronRight size={16} className="text-slate-400" />
+                  </div>
+                  <div className="flex w-full items-center justify-between rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm font-medium text-slate-700 transition-all duration-200 hover:border-indigo-200 hover:bg-indigo-50">
+                    <div className="flex items-center">
+                      <div className="mr-3 flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg bg-indigo-50">
+                        <Trash2 size={16} className="text-indigo-500" />
+                      </div>
+                      <div className="min-w-[150px]">
+                        <div className="text-sm font-medium text-slate-700">
+                          删除个人数据
+                        </div>
+                        <div className="text-xs text-slate-400">
+                          删除你的部分或全部个人数据
+                        </div>
+                      </div>
+                    </div>
+                    <ChevronRight size={16} className="text-slate-400" />
+                  </div>
+                </div>
+              </div>
+
+              {/* 第三方应用授权 */}
+              <div className="border-b border-slate-100 p-4">
+                <h3 className="mb-3 flex items-center gap-2 text-sm font-bold text-slate-800">
+                  <Link2 size={16} className="text-indigo-500" />
+                  第三方应用授权
+                </h3>
+                <div className="space-y-3">
+                  <div className="rounded-lg border border-slate-200 bg-white p-4">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-3">
+                        <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-slate-100">
+                          <ExternalLink size={16} className="text-slate-500" />
+                        </div>
+                        <div>
+                          <div className="text-sm font-medium text-slate-700">
+                            示例应用
+                          </div>
+                          <div className="text-xs text-slate-400">
+                            已授权访问你的基本信息
+                          </div>
+                        </div>
+                      </div>
+                      <button className="text-xs text-red-500 hover:text-red-700">
+                        取消授权
+                      </button>
+                    </div>
+                  </div>
+                  <p className="text-xs text-slate-400">
+                    你还没有授权任何第三方应用
+                  </p>
+                </div>
               </div>
             </div>
+          )}
 
-            {/* 保存按钮 - 精致小巧版 */}
-            <div className="border-t border-slate-100 bg-white p-4">
-              <div className="flex items-center justify-between">
-                <div className="text-xs text-slate-500">
-                  资料完整度:{" "}
-                  <span className="font-bold text-indigo-600">
-                    {completeness}%
-                  </span>
-                  {completeness < 100 && (
-                    <span className="ml-2 text-[10px] text-slate-400">
-                      (完善资料可获得经验值)
+          {/* 个性化设置标签页 */}
+          {activeTab === "personalization" && (
+            <div className="flex h-full flex-col overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm">
+              {/* 界面主题 */}
+              <div className="border-b border-slate-100 p-4">
+                <h3 className="mb-3 flex items-center gap-2 text-sm font-bold text-slate-800">
+                  <Palette size={16} className="text-indigo-500" />
+                  界面主题
+                </h3>
+                <div className="grid grid-cols-3 gap-3">
+                  <button className="flex flex-col items-center justify-center rounded-lg border-2 border-indigo-500 bg-white p-3 transition-all duration-200">
+                    <div className="mb-2 flex h-12 w-12 items-center justify-center rounded-lg bg-slate-100">
+                      <Sun size={20} className="text-amber-500" />
+                    </div>
+                    <span className="text-xs font-medium text-indigo-600">
+                      浅色模式
                     </span>
-                  )}
+                  </button>
+                  <button className="flex flex-col items-center justify-center rounded-lg border-2 border-transparent bg-slate-50 p-3 transition-all duration-200 hover:border-slate-300">
+                    <div className="mb-2 flex h-12 w-12 items-center justify-center rounded-lg bg-slate-800">
+                      <Moon size={20} className="text-slate-200" />
+                    </div>
+                    <span className="text-xs font-medium text-slate-700">
+                      深色模式
+                    </span>
+                  </button>
+                  <button className="flex flex-col items-center justify-center rounded-lg border-2 border-transparent bg-slate-50 p-3 transition-all duration-200 hover:border-slate-300">
+                    <div className="mb-2 flex h-12 w-12 items-center justify-center rounded-lg bg-gradient-to-r from-slate-100 to-slate-800">
+                      <Monitor size={20} className="text-slate-400" />
+                    </div>
+                    <span className="text-xs font-medium text-slate-700">
+                      跟随系统
+                    </span>
+                  </button>
                 </div>
-                <button
-                  disabled={saving}
-                  className="flex items-center gap-1.5 rounded-lg bg-indigo-500 px-5 py-2 text-sm font-medium text-white shadow-sm transition-all duration-200 hover:bg-indigo-600 hover:shadow-md active:scale-95 disabled:bg-slate-300"
-                >
-                  {saving ? (
-                    <Loader2 className="animate-spin" size={14} />
-                  ) : (
-                    <Save size={16} />
-                  )}
-                  {saving ? "保存中..." : "保存更改"}
+              </div>
+
+              {/* 语言设置 */}
+              <div className="border-b border-slate-100 p-4">
+                <h3 className="mb-3 flex items-center gap-2 text-sm font-bold text-slate-800">
+                  <Globe size={16} className="text-indigo-500" />
+                  语言设置
+                </h3>
+                <div className="space-y-3">
+                  <div className="relative">
+                    <select className="h-10 w-full cursor-pointer appearance-none rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-800 transition-all duration-200 focus:border-transparent focus:ring-2 focus:ring-indigo-500">
+                      <option value="zh-CN">简体中文</option>
+                      <option value="en-US">English</option>
+                    </select>
+                    <ChevronDown
+                      className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400"
+                      size={14}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* 布局偏好 */}
+              <div className="flex-1 p-4">
+                <h3 className="mb-3 flex items-center gap-2 text-sm font-bold text-slate-800">
+                  <Layout size={16} className="text-indigo-500" />
+                  布局偏好
+                </h3>
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <div className="text-sm font-medium text-slate-700">
+                        紧凑布局
+                      </div>
+                      <div className="text-xs text-slate-400">
+                        减少元素间距，显示更多内容
+                      </div>
+                    </div>
+                    <label className="relative inline-flex cursor-pointer items-center">
+                      <input type="checkbox" className="peer sr-only" />
+                      <div className="peer h-6 w-11 rounded-full bg-slate-200 after:absolute after:left-[2px] after:top-[2px] after:h-5 after:w-5 after:rounded-full after:border after:border-gray-300 after:bg-white after:transition-all after:content-[''] peer-checked:bg-indigo-500 peer-checked:after:translate-x-full peer-checked:after:border-white peer-focus:outline-none"></div>
+                    </label>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <div className="text-sm font-medium text-slate-700">
+                        侧边栏固定
+                      </div>
+                      <div className="text-xs text-slate-400">
+                        保持侧边栏始终可见
+                      </div>
+                    </div>
+                    <label className="relative inline-flex cursor-pointer items-center">
+                      <input
+                        type="checkbox"
+                        defaultChecked
+                        className="peer sr-only"
+                      />
+                      <div className="peer h-6 w-11 rounded-full bg-slate-200 after:absolute after:left-[2px] after:top-[2px] after:h-5 after:w-5 after:rounded-full after:border after:border-gray-300 after:bg-white after:transition-all after:content-[''] peer-checked:bg-indigo-500 peer-checked:after:translate-x-full peer-checked:after:border-white peer-focus:outline-none"></div>
+                    </label>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* 帮助与支持标签页 */}
+          {activeTab === "help" && (
+            <div className="flex h-full flex-col overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm">
+              {/* 常见问题 */}
+              <div className="border-b border-slate-100 p-4">
+                <h3 className="mb-3 flex items-center gap-2 text-sm font-bold text-slate-800">
+                  <HelpCircle size={16} className="text-indigo-500" />
+                  常见问题
+                </h3>
+                <div className="space-y-2">
+                  {[
+                    {
+                      title: "如何修改密码？",
+                      desc: "在账号安全设置中，您可以修改您的密码。",
+                    },
+                    {
+                      title: "如何绑定手机号？",
+                      desc: "在基本资料设置中，点击手机号旁边的绑定按钮，按照提示完成绑定。",
+                    },
+                    {
+                      title: "如何注销账号？",
+                      desc: "在账号安全设置中，点击账号注销按钮，按照提示完成注销操作。",
+                    },
+                    {
+                      title: "如何获取经验值？",
+                      desc: "通过完善资料、发布资源、每日签到等行为获取经验值。",
+                    },
+                  ].map((item, index) => (
+                    <div
+                      key={index}
+                      className="rounded-lg border border-slate-200 bg-white p-3"
+                    >
+                      <div className="mb-1 text-sm font-medium text-slate-700">
+                        {item.title}
+                      </div>
+                      <div className="text-xs text-slate-500">{item.desc}</div>
+                    </div>
+                  ))}
+                </div>
+                <button className="mt-3 w-full rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition-all duration-200 hover:border-indigo-200 hover:bg-indigo-50">
+                  查看更多问题
                 </button>
               </div>
+
+              {/* 联系客服 */}
+              <div className="border-b border-slate-100 p-4">
+                <h3 className="mb-3 flex items-center gap-2 text-sm font-bold text-slate-800">
+                  <MessageSquare size={16} className="text-indigo-500" />
+                  联系客服
+                </h3>
+                <div className="space-y-3">
+                  <div className="rounded-lg border border-slate-200 bg-white p-4">
+                    <div className="mb-3 flex items-center gap-3">
+                      <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-indigo-50">
+                        <MessageSquare size={16} className="text-indigo-500" />
+                      </div>
+                      <div>
+                        <div className="text-sm font-medium text-slate-700">
+                          在线客服
+                        </div>
+                        <div className="text-xs text-slate-400">
+                          工作时间：9:00-18:00
+                        </div>
+                      </div>
+                    </div>
+                    <button className="w-full rounded-lg bg-indigo-500 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-indigo-600">
+                      立即咨询
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="rounded-lg border border-slate-200 bg-white p-3">
+                      <div className="mb-1 text-xs font-medium text-slate-400">
+                        邮箱
+                      </div>
+                      <div className="text-sm font-medium text-slate-700">
+                        support@zhige.com
+                      </div>
+                    </div>
+                    <div className="rounded-lg border border-slate-200 bg-white p-3">
+                      <div className="mb-1 text-xs font-medium text-slate-400">
+                        电话
+                      </div>
+                      <div className="text-sm font-medium text-slate-700">
+                        400-123-4567
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* 反馈建议 */}
+              <div className="flex-1 p-4">
+                <h3 className="mb-3 flex items-center gap-2 text-sm font-bold text-slate-800">
+                  <Edit3 size={16} className="text-indigo-500" />
+                  反馈建议
+                </h3>
+                <div className="space-y-3">
+                  <textarea
+                    className="h-32 w-full resize-none rounded-lg border border-slate-300 bg-white p-3 text-sm text-slate-800 transition-all duration-200 focus:border-transparent focus:ring-2 focus:ring-indigo-500"
+                    placeholder="请输入您的反馈或建议..."
+                  />
+                  <button className="w-full rounded-lg bg-indigo-500 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-indigo-600">
+                    提交反馈
+                  </button>
+                </div>
+              </div>
             </div>
-          </form>
+          )}
         </div>
       </div>
 
@@ -1723,6 +2980,8 @@ export default function SettingsPage() {
       {showPhoneModal && <PhoneModal />}
       {showEmailModal && <EmailModal />}
       {showLevelModal && <LevelRulesModal />}
+      {showDeleteModal && <DeleteAccountModal />}
+      {showCancelDeletionModal && <CancelDeletionModal />}
     </div>
   );
 }

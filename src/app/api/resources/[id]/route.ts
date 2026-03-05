@@ -51,7 +51,6 @@ export async function GET(
           ? Number(resource.fileSize)
           : resource.fileSize || "未知",
       createdAt: resource.createdAt.toISOString(),
-      updatedAt: resource.updatedAt.toISOString(),
     };
 
     return NextResponse.json({

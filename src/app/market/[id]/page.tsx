@@ -108,8 +108,22 @@ export default function ResourceDetailPage({
         const result = await getCurrentUser();
         if (result.success && result.user) {
           setUser(result.user);
-          // 更新 localStorage 中的用户信息
-          localStorage.setItem("zhige_user", JSON.stringify(result.user));
+          // 只存储必要的用户信息到 localStorage，避免配额超限
+          const minimalUser = {
+            id: result.user.id,
+            username: result.user.username,
+            role: result.user.role,
+            avatar: result.user.avatar,
+            nickname: result.user.nickname,
+            level: result.user.level,
+          };
+          try {
+            localStorage.setItem("zhige_user", JSON.stringify(minimalUser));
+          } catch (e) {
+            console.warn("localStorage 存储失败，清理旧数据:", e);
+            localStorage.removeItem("zhige_user");
+            localStorage.removeItem("zhige_token");
+          }
         }
       } catch (error) {
         console.error("获取当前用户失败:", error);

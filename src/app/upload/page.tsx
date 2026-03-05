@@ -450,6 +450,11 @@ export default function UploadPage() {
               <p className="mt-1 text-sm text-slate-500">
                 已成功发布 {publishedFiles.length} 个资源
               </p>
+              {unpublishedFiles.length > 0 && (
+                <p className="mt-1 text-sm text-amber-500">
+                  还有 {unpublishedFiles.length} 个资源待发布
+                </p>
+              )}
             </div>
             <div className="mb-4 max-h-40 overflow-y-auto rounded-lg bg-slate-50 p-3">
               <p className="mb-2 text-xs font-bold text-slate-600">
@@ -464,6 +469,22 @@ export default function UploadPage() {
                   <span className="truncate">{file.title}</span>
                 </div>
               ))}
+              {unpublishedFiles.length > 0 && (
+                <>
+                  <p className="mt-3 mb-2 text-xs font-bold text-amber-600">
+                    待发布文件：
+                  </p>
+                  {unpublishedFiles.map((file) => (
+                    <div
+                      key={file.id}
+                      className="flex items-center gap-2 py-1 text-sm text-slate-700"
+                    >
+                      <AlertCircle size={14} className="text-amber-500" />
+                      <span className="truncate">{file.title}</span>
+                    </div>
+                  ))}
+                </>
+              )}
             </div>
             {/* 快捷操作按钮 */}
             <div className="mb-4 grid grid-cols-2 gap-2">
@@ -489,12 +510,21 @@ export default function UploadPage() {
               >
                 完成并关闭
               </button>
-              <button
-                onClick={handleContinueUpload}
-                className="flex-1 rounded-lg bg-indigo-600 py-2.5 text-sm font-bold text-white hover:bg-indigo-700"
-              >
-                继续上传
-              </button>
+              {unpublishedFiles.length > 0 ? (
+                <button
+                  onClick={() => setShowPublishModal(false)}
+                  className="flex-1 rounded-lg bg-indigo-600 py-2.5 text-sm font-bold text-white hover:bg-indigo-700"
+                >
+                  继续发布
+                </button>
+              ) : (
+                <button
+                  onClick={handleContinueUpload}
+                  className="flex-1 rounded-lg bg-indigo-600 py-2.5 text-sm font-bold text-white hover:bg-indigo-700"
+                >
+                  继续上传
+                </button>
+              )}
             </div>
           </div>
         </div>

@@ -107,8 +107,8 @@ export async function getUserProfile() {
       success: true,
       data: {
         ...(user?.userProfile || {}),
-        id: user.id,
-        username: user.username,
+        id: user!.id,
+        username: user!.username,
         role: user?.role,
         deletionRequestedAt: user?.userProfile?.deletionRequestedAt,
       },

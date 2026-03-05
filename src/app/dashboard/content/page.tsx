@@ -1,678 +1,1180 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import {
-  FileText,
   Search,
-  Filter,
-  MoreHorizontal,
-  Eye,
-  Heart,
-  MessageCircle,
-  Calendar,
-  ChevronDown,
   Plus,
-  Edit3,
-  Trash2,
-  ExternalLink,
-  Clock,
-  CheckCircle2,
-  XCircle,
+  UploadCloud,
+  FileText,
+  FileArchive,
+  LayoutTemplate,
+  Network,
+  Download,
+  Wallet,
+  ThumbsUp,
+  Eye,
+  FileCheck2,
   AlertCircle,
-  Loader2,
+  Edit3,
+  MessageSquareText,
+  FileCode2,
+  BarChart3,
+  TrendingUp,
+  PieChart,
+  Calendar,
 } from "lucide-react";
-import { toast } from "sonner";
-import { getContents, deleteContent } from "@/actions/profile";
 
-// 内容类型
-type ContentType = "post" | "resource";
-type ContentStatus = "published" | "draft" | "pending" | "rejected";
-
-interface ContentItem {
-  id: string;
-  title: string;
-  type: ContentType;
-  status: ContentStatus;
-  cover?: string;
-  summary: string;
-  views: number;
-  likes: number;
-  comments: number;
-  createdAt: string;
-  updatedAt: string;
-  category: string;
-  author: {
-    name: string;
-    avatar: string;
-  };
-}
-
-// 模拟数据 - 新用户也能看到效果
-const MOCK_CONTENTS: ContentItem[] = [
+// ================= 模拟数据 =================
+const myResources = [
   {
-    id: "1",
-    title: "React 18 新特性详解：并发模式与自动批处理",
-    type: "post",
-    status: "published",
-    summary:
-      "深入解析 React 18 带来的重大更新，包括并发渲染、自动批处理、Suspense 改进等核心特性...",
-    views: 2341,
-    likes: 156,
-    comments: 23,
-    createdAt: "2024-03-15",
-    updatedAt: "2024-03-20",
-    category: "前端开发",
-    author: {
-      name: "张三",
-      avatar: "https://api.dicebear.com/9.x/avataaars/svg?seed=1",
-    },
+    id: 1,
+    title: "2026 互联网大厂面试知识图谱全集",
+    type: "xmind",
+    price: 50,
+    status: "active",
+    downloads: 342,
+    earned: 17100,
+    createdAt: "2026-03-01",
   },
   {
-    id: "2",
-    title: "Vue3 + TypeScript 企业级项目实战教程",
-    type: "resource",
-    status: "published",
-    summary:
-      "从零搭建 Vue3 企业级项目，包含路由配置、状态管理、组件封装、权限控制等完整方案...",
-    views: 1892,
-    likes: 98,
-    comments: 15,
-    createdAt: "2024-03-10",
-    updatedAt: "2024-03-18",
-    category: "实战教程",
-    author: {
-      name: "李四",
-      avatar: "https://api.dicebear.com/9.x/avataaars/svg?seed=2",
-    },
+    id: 2,
+    title: "B端后台管理系统 Figma 高级组件库 (包含亮色规范)",
+    type: "figma",
+    price: 200,
+    status: "active",
+    downloads: 89,
+    earned: 17800,
+    createdAt: "2026-02-28",
   },
   {
-    id: "3",
-    title: "Node.js 性能优化指南：从入门到精通",
-    type: "post",
-    status: "pending",
-    summary:
-      "全面讲解 Node.js 应用性能优化技巧，包括内存管理、异步优化、缓存策略等...",
-    views: 0,
-    likes: 0,
-    comments: 0,
-    createdAt: "2024-03-21",
-    updatedAt: "2024-03-21",
-    category: "后端开发",
-    author: {
-      name: "王五",
-      avatar: "https://api.dicebear.com/9.x/avataaars/svg?seed=3",
-    },
+    id: 3,
+    title: "字节跳动产品经理内部培训手册 V3",
+    type: "pdf",
+    price: 100,
+    status: "reviewing",
+    downloads: 0,
+    earned: 0,
+    createdAt: "2026-03-05",
   },
   {
-    id: "4",
-    title: "Docker 容器化部署最佳实践",
-    type: "resource",
-    status: "draft",
-    summary:
-      "Docker 容器化部署的完整流程，包含 Dockerfile 编写、镜像优化、多阶段构建等...",
-    views: 0,
-    likes: 0,
-    comments: 0,
-    createdAt: "2024-03-19",
-    updatedAt: "2024-03-20",
-    category: "运维部署",
-    author: {
-      name: "赵六",
-      avatar: "https://api.dicebear.com/9.x/avataaars/svg?seed=4",
-    },
-  },
-  {
-    id: "5",
-    title: "AI 辅助编程：Copilot 使用技巧分享",
-    type: "post",
+    id: 4,
+    title: "黑客帝国代码雨网页特效源码",
+    type: "zip",
+    price: 10,
     status: "rejected",
-    summary: "分享 GitHub Copilot 的高效使用技巧，提升编程效率的实用方法...",
-    views: 0,
-    likes: 0,
-    comments: 0,
-    createdAt: "2024-03-14",
-    updatedAt: "2024-03-16",
-    category: "AI工具",
-    author: {
-      name: "钱七",
-      avatar: "https://api.dicebear.com/9.x/avataaars/svg?seed=5",
-    },
+    rejectReason: "包含跨域脚本，请清理后重新上传",
+    downloads: 0,
+    earned: 0,
+    createdAt: "2026-02-10",
   },
 ];
 
-export default function ContentPage() {
-  const [contents, setContents] = useState<ContentItem[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [typeFilter, setTypeFilter] = useState<ContentType | "all">("all");
-  const [statusFilter, setStatusFilter] = useState<ContentStatus | "all">(
-    "all",
-  );
-  const [viewMode, setViewMode] = useState<"list" | "card">("list");
-  const [selectedItems, setSelectedItems] = useState<string[]>([]);
-
-  // 分页状态
-  const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
-
-  // 删除确认弹窗状态
-  const [deleteModal, setDeleteModal] = useState<{
-    show: boolean;
-    id?: string;
-    isBatch: boolean;
-  }>({ show: false, isBatch: false });
-
-  // 加载数据
-  useEffect(() => {
-    loadContents();
-  }, []);
-
-  const loadContents = async () => {
-    setLoading(true);
-    try {
-      const res = await getContents();
-      if (res.success && res.data) {
-        setContents(res.data);
-      } else {
-        toast.error("加载内容失败");
-      }
-    } catch (error) {
-      toast.error("加载内容失败");
-    } finally {
-      setLoading(false);
-    }
+// ================= 极其通透的小徽章 =================
+const FileIconBadge = ({ type }: { type: string }) => {
+  const config: Record<string, { icon: any; color: string; bg: string }> = {
+    pdf: { icon: FileText, color: "text-rose-500", bg: "bg-rose-50" },
+    zip: { icon: FileArchive, color: "text-purple-500", bg: "bg-purple-50" },
+    xmind: { icon: Network, color: "text-emerald-500", bg: "bg-emerald-50" },
+    figma: { icon: LayoutTemplate, color: "text-pink-500", bg: "bg-pink-50" },
   };
-
-  // 筛选内容
-  const filteredContents = contents.filter((item) => {
-    const matchSearch =
-      item.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      item.summary.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchType = typeFilter === "all" || item.type === typeFilter;
-    const matchStatus = statusFilter === "all" || item.status === statusFilter;
-    return matchSearch && matchType && matchStatus;
-  });
-
-  // 分页计算
-  const totalItems = filteredContents.length;
-  const totalPages = Math.ceil(totalItems / pageSize);
-  const startIndex = (currentPage - 1) * pageSize;
-  const endIndex = startIndex + pageSize;
-  const paginatedContents = filteredContents.slice(startIndex, endIndex);
-
-  // 页码计算
-  const getPageNumbers = () => {
-    const pages: (number | string)[] = [];
-    const maxVisiblePages = 5;
-
-    if (totalPages <= maxVisiblePages) {
-      for (let i = 1; i <= totalPages; i++) {
-        pages.push(i);
-      }
-    } else {
-      if (currentPage <= 3) {
-        for (let i = 1; i <= 4; i++) pages.push(i);
-        pages.push("...");
-        pages.push(totalPages);
-      } else if (currentPage >= totalPages - 2) {
-        pages.push(1);
-        pages.push("...");
-        for (let i = totalPages - 3; i <= totalPages; i++) pages.push(i);
-      } else {
-        pages.push(1);
-        pages.push("...");
-        for (let i = currentPage - 1; i <= currentPage + 1; i++) pages.push(i);
-        pages.push("...");
-        pages.push(totalPages);
-      }
-    }
-    return pages;
+  const ui = config[type] || {
+    icon: FileCode2,
+    color: "text-indigo-500",
+    bg: "bg-indigo-50",
   };
-
-  // 状态配置
-  const statusConfig = {
-    published: {
-      label: "已发布",
-      color: "bg-emerald-50 text-emerald-600 border-emerald-200",
-      icon: CheckCircle2,
-    },
-    draft: {
-      label: "草稿",
-      color: "bg-slate-50 text-slate-600 border-slate-200",
-      icon: Clock,
-    },
-    pending: {
-      label: "审核中",
-      color: "bg-amber-50 text-amber-600 border-amber-200",
-      icon: AlertCircle,
-    },
-    rejected: {
-      label: "已驳回",
-      color: "bg-rose-50 text-rose-600 border-rose-200",
-      icon: XCircle,
-    },
-  };
-
-  // 类型配置
-  const typeConfig = {
-    post: { label: "文章", color: "bg-blue-50 text-blue-600" },
-    resource: { label: "资源", color: "bg-purple-50 text-purple-600" },
-  };
-
-  // 打开删除确认弹窗
-  const openDeleteModal = (id?: string) => {
-    setDeleteModal({ show: true, id, isBatch: !id });
-  };
-
-  // 关闭删除确认弹窗
-  const closeDeleteModal = () => {
-    setDeleteModal({ show: false, isBatch: false });
-  };
-
-  // 确认删除
-  const confirmDelete = async () => {
-    try {
-      if (deleteModal.isBatch) {
-        // 批量删除
-        let allSuccess = true;
-        for (const id of selectedItems) {
-          const result = await deleteContent(id);
-          if (!result.success) {
-            allSuccess = false;
-            console.error("删除失败:", result.message);
-          }
-        }
-        if (allSuccess) {
-          setContents(contents.filter((c) => !selectedItems.includes(c.id)));
-          setSelectedItems([]);
-          toast.success("批量删除成功");
-        } else {
-          toast.error("部分内容删除失败");
-        }
-      } else if (deleteModal.id) {
-        // 单个删除
-        const result = await deleteContent(deleteModal.id);
-        if (result.success) {
-          setContents(contents.filter((c) => c.id !== deleteModal.id));
-          toast.success("删除成功");
-        } else {
-          toast.error(`删除失败: ${result.message}`);
-        }
-      }
-      closeDeleteModal();
-    } catch (error) {
-      console.error("删除操作异常:", error);
-      toast.error("删除失败");
-    }
-  };
-
-  // 删除内容（旧方法，保留兼容）
-  const handleDelete = async (id: string) => {
-    openDeleteModal(id);
-  };
-
-  // 批量删除（旧方法，保留兼容）
-  const handleBatchDelete = async () => {
-    openDeleteModal();
-  };
-
-  // 切换选中
-  const toggleSelect = (id: string) => {
-    setSelectedItems((prev) =>
-      prev.includes(id) ? prev.filter((i) => i !== id) : [...prev, id],
-    );
-  };
-
-  // 全选
-  const toggleSelectAll = () => {
-    if (selectedItems.length === filteredContents.length) {
-      setSelectedItems([]);
-    } else {
-      setSelectedItems(filteredContents.map((c) => c.id));
-    }
-  };
-
-  if (loading) {
-    return (
-      <div className="flex h-64 items-center justify-center">
-        <Loader2 className="h-8 w-8 animate-spin text-indigo-500" />
-      </div>
-    );
-  }
+  const Icon = ui.icon;
 
   return (
-    <div className="animate-fade-in-up space-y-4">
-      {/* 页面标题 */}
-      <div className="relative overflow-hidden rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 p-5 text-white shadow-md">
-        <div className="relative z-10 flex items-center justify-between">
+    <div
+      className={`flex h-10 w-10 items-center justify-center rounded-xl ${ui.bg} shrink-0`}
+    >
+      <Icon size={18} className={ui.color} />
+    </div>
+  );
+};
+
+export default function ContentManagementPage() {
+  const [activeTab, setActiveTab] = useState<"resources" | "posts">(
+    "resources",
+  );
+  const [selectedResources, setSelectedResources] = useState<Set<number>>(
+    new Set(),
+  );
+
+  // 切换资源选择状态
+  const toggleResourceSelection = (id: number) => {
+    setSelectedResources((prev) => {
+      const newSelected = new Set(prev);
+      if (newSelected.has(id)) {
+        newSelected.delete(id);
+      } else {
+        newSelected.add(id);
+      }
+      return newSelected;
+    });
+  };
+
+  // 全选/取消全选
+  const toggleSelectAll = () => {
+    if (selectedResources.size > 0) {
+      setSelectedResources(new Set());
+    } else {
+      const allIds = myResources.map((r) => r.id);
+      setSelectedResources(new Set(allIds));
+    }
+  };
+
+  // 批量操作
+  const handleBulkAction = (action: string) => {
+    console.log(
+      `执行批量操作: ${action}，选中的资源:`,
+      Array.from(selectedResources),
+    );
+    // 这里可以添加具体的批量操作逻辑
+    setSelectedResources(new Set());
+  };
+
+  // 标签管理
+  const [tags, setTags] = useState<string[]>([
+    "前端开发",
+    "后端开发",
+    "设计",
+    "产品经理",
+    "AI",
+    "数据分析",
+  ]);
+  const [showTagsModal, setShowTagsModal] = useState(false);
+
+  // 草稿与计划管理
+  const [showScheduleModal, setShowScheduleModal] = useState(false);
+  const [scheduleTime, setScheduleTime] = useState("2026-03-06T00:00");
+
+  // 智能建议
+  const [showSuggestions, setShowSuggestions] = useState(false);
+  const [suggestions, setSuggestions] = useState({
+    title: "建议优化标题，增加关键词",
+    tags: ["前端开发", "React", "TypeScript"],
+    price: "建议定价 99 PT，与同类资源相比更具竞争力",
+    description: "建议增加详细的资源描述，提高转化率",
+  });
+
+  // 批量导入/导出
+  const [showImportExportModal, setShowImportExportModal] = useState(false);
+
+  return (
+    <div className="min-h-screen bg-[#F8FAFC] p-4 pb-24 font-sans text-slate-800 selection:bg-indigo-500 selection:text-white md:p-8">
+      {/* 1. 页面头部 (彻底抛弃任何深色) */}
+      <div className="mb-8 flex flex-col justify-between gap-4 md:flex-row md:items-center">
+        <div>
+          <h1 className="text-2xl font-black tracking-tight text-slate-900">
+            创作管理
+          </h1>
+          <p className="mt-1 text-sm font-medium text-slate-500">
+            管理您的干货资源与社区帖子，让每一次分享都产生价值。
+          </p>
+        </div>
+        {/* 绝对纯净的知阁蓝渐变按钮，拒绝黑色 */}
+        <button className="flex shrink-0 transform items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-indigo-500 to-blue-500 px-6 py-3 text-sm font-black text-white transition-all hover:-translate-y-0.5 hover:shadow-lg hover:shadow-indigo-500/30">
+          <UploadCloud size={18} /> 上传干货赚积分
+        </button>
+      </div>
+
+      {/* 2. 经营大盘 (极度清爽的白底数据卡片) */}
+      <div className="mb-8 grid grid-cols-1 gap-5 md:grid-cols-3">
+        <div className="flex items-center gap-5 rounded-[1.25rem] border border-slate-100 bg-white p-6 shadow-[0_2px_15px_-3px_rgba(0,0,0,0.02)] transition-colors hover:border-indigo-100">
+          <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-500">
+            <FileCheck2 size={24} />
+          </div>
           <div>
-            <h1 className="text-xl font-black">内容管理</h1>
-            <p className="mt-0.5 text-xs text-indigo-100">管理您的文章和资源</p>
+            <p className="mb-1 text-[11px] font-bold uppercase tracking-widest text-slate-400">
+              上架中资源
+            </p>
+            <p className="text-3xl font-black tracking-tighter text-slate-800">
+              128
+            </p>
           </div>
-          <FileText className="h-12 w-12 text-white/20" />
+        </div>
+        <div className="flex items-center gap-5 rounded-[1.25rem] border border-slate-100 bg-white p-6 shadow-[0_2px_15px_-3px_rgba(0,0,0,0.02)] transition-colors hover:border-blue-100">
+          <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-blue-50 text-blue-500">
+            <Download size={24} />
+          </div>
+          <div>
+            <p className="mb-1 text-[11px] font-bold uppercase tracking-widest text-slate-400">
+              全网累计下载
+            </p>
+            <p className="text-3xl font-black tracking-tighter text-slate-800">
+              856
+            </p>
+          </div>
+        </div>
+        <div className="flex items-center gap-5 rounded-[1.25rem] border border-slate-100 bg-white p-6 shadow-[0_2px_15px_-3px_rgba(0,0,0,0.02)] transition-colors hover:border-amber-100">
+          <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-amber-50 text-amber-500">
+            <Wallet size={24} />
+          </div>
+          <div>
+            <p className="mb-1 text-[11px] font-bold uppercase tracking-widest text-amber-500/70">
+              累计创收 (PT)
+            </p>
+            <p className="text-3xl font-black tracking-tighter text-amber-500">
+              34,900
+            </p>
+          </div>
         </div>
       </div>
 
-      {/* 统计卡片 */}
-      <div className="grid grid-cols-4 gap-2 sm:gap-3">
-        <div className="rounded-xl border border-slate-100 bg-white p-2 text-center shadow-sm sm:p-3">
-          <p className="text-base font-black text-slate-800 sm:text-lg">
-            {contents.length}
-          </p>
-          <p className="text-[10px] text-slate-500">全部内容</p>
+      {/* 4. 数据可视化分析 */}
+      <div className="mb-8 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+        {/* 下载趋势 */}
+        <div className="rounded-[1.25rem] border border-slate-100 bg-white p-6 shadow-[0_2px_15px_-3px_rgba(0,0,0,0.02)]">
+          <div className="mb-4 flex items-center justify-between">
+            <div>
+              <p className="text-sm font-bold text-slate-700">下载趋势</p>
+              <p className="text-xs text-slate-400">最近7天</p>
+            </div>
+            <BarChart3 size={20} className="text-indigo-500" />
+          </div>
+          <div className="flex h-40 w-full items-end justify-around rounded-lg bg-slate-50 p-4">
+            {[12, 19, 15, 25, 22, 30, 28].map((value, index) => (
+              <div key={index} className="flex flex-col items-center">
+                <div
+                  className="w-6 rounded-t-md bg-indigo-500 transition-all"
+                  style={{ height: `${(value / 30) * 100}%` }}
+                ></div>
+                <span className="mt-2 text-[10px] text-slate-500">
+                  {index + 1}日
+                </span>
+              </div>
+            ))}
+          </div>
         </div>
-        <div className="rounded-xl border border-slate-100 bg-white p-2 text-center shadow-sm sm:p-3">
-          <p className="text-base font-black text-emerald-600 sm:text-lg">
-            {contents.filter((c) => c.status === "published").length}
-          </p>
-          <p className="text-[10px] text-slate-500">已发布</p>
+
+        {/* 收入分析 */}
+        <div className="rounded-[1.25rem] border border-slate-100 bg-white p-6 shadow-[0_2px_15px_-3px_rgba(0,0,0,0.02)]">
+          <div className="mb-4 flex items-center justify-between">
+            <div>
+              <p className="text-sm font-bold text-slate-700">收入分析</p>
+              <p className="text-xs text-slate-400">本月</p>
+            </div>
+            <TrendingUp size={20} className="text-amber-500" />
+          </div>
+          <div className="flex h-40 w-full items-end justify-around rounded-lg bg-slate-50 p-4">
+            {[500, 800, 650, 900, 750, 1200, 1000].map((value, index) => (
+              <div key={index} className="flex flex-col items-center">
+                <div
+                  className="w-6 rounded-t-md bg-amber-500 transition-all"
+                  style={{ height: `${(value / 1200) * 100}%` }}
+                ></div>
+                <span className="mt-2 text-[10px] text-slate-500">
+                  {index + 1}周
+                </span>
+              </div>
+            ))}
+          </div>
         </div>
-        <div className="rounded-xl border border-slate-100 bg-white p-2 text-center shadow-sm sm:p-3">
-          <p className="text-base font-black text-amber-600 sm:text-lg">
-            {contents.filter((c) => c.status === "pending").length}
-          </p>
-          <p className="text-[10px] text-slate-500">审核中</p>
-        </div>
-        <div className="rounded-xl border border-slate-100 bg-white p-2 text-center shadow-sm sm:p-3">
-          <p className="text-base font-black text-blue-600 sm:text-lg">
-            {contents.filter((c) => c.type === "post").length}
-          </p>
-          <p className="text-[10px] text-slate-500">文章</p>
+
+        {/* 资源类型分布 */}
+        <div className="rounded-[1.25rem] border border-slate-100 bg-white p-6 shadow-[0_2px_15px_-3px_rgba(0,0,0,0.02)]">
+          <div className="mb-4 flex items-center justify-between">
+            <div>
+              <p className="text-sm font-bold text-slate-700">资源类型分布</p>
+              <p className="text-xs text-slate-400">全部资源</p>
+            </div>
+            <PieChart size={20} className="text-emerald-500" />
+          </div>
+          <div className="flex h-40 w-full items-center justify-center">
+            <div className="flex w-full flex-col gap-3">
+              {[
+                { type: "PDF文档", percentage: 35, color: "bg-rose-500" },
+                { type: "Figma设计", percentage: 25, color: "bg-pink-500" },
+                {
+                  type: "XMind思维导图",
+                  percentage: 20,
+                  color: "bg-emerald-500",
+                },
+                { type: "压缩文件", percentage: 20, color: "bg-purple-500" },
+              ].map((item, index) => (
+                <div key={index} className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <div className={`h-3 w-3 rounded-full ${item.color}`}></div>
+                    <span className="text-xs text-slate-600">{item.type}</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <div className="h-1.5 w-20 overflow-hidden rounded-full bg-slate-100">
+                      <div
+                        className={`h-full ${item.color} transition-all`}
+                        style={{ width: `${item.percentage}%` }}
+                      ></div>
+                    </div>
+                    <span className="text-xs font-bold text-slate-700">
+                      {item.percentage}%
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
         </div>
       </div>
 
-      {/* 工具栏 */}
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex flex-wrap items-center gap-2">
-          {/* 搜索 */}
-          <div className="relative w-full sm:w-auto">
-            <Search
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-              size={14}
-            />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="搜索内容..."
-              className="h-9 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-sm outline-none focus:border-indigo-500 sm:w-48"
-            />
-          </div>
-
-          {/* 类型筛选 */}
-          <select
-            value={typeFilter}
-            onChange={(e) => setTypeFilter(e.target.value as any)}
-            className="h-9 rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-600 outline-none"
+      {/* 3. 功能操作栏 */}
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-slate-100 bg-white p-4 shadow-sm">
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            onClick={() => setShowImportExportModal(true)}
+            className="flex items-center gap-2 rounded-lg border border-slate-200/60 bg-white px-4 py-2 text-sm font-bold text-slate-600 transition-colors hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-600"
           >
+            <FileArchive size={16} />
+            导入/导出
+          </button>
+          <button
+            onClick={() => setShowSuggestions(true)}
+            className="flex items-center gap-2 rounded-lg border border-slate-200/60 bg-white px-4 py-2 text-sm font-bold text-slate-600 transition-colors hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-600"
+          >
+            <MessageSquareText size={16} />
+            智能建议
+          </button>
+          <button
+            onClick={() => setShowScheduleModal(true)}
+            className="flex items-center gap-2 rounded-lg border border-slate-200/60 bg-white px-4 py-2 text-sm font-bold text-slate-600 transition-colors hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-600"
+          >
+            <Calendar size={16} />
+            计划管理
+          </button>
+        </div>
+        <div className="flex items-center gap-3">
+          <button className="flex items-center gap-2 rounded-lg border border-slate-200/60 bg-white px-4 py-2 text-sm font-bold text-slate-600 transition-colors hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-600">
+            <UploadCloud size={16} />
+            上传资源
+          </button>
+          <button className="flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-indigo-700">
+            <Plus size={16} />
+            发布新资源
+          </button>
+        </div>
+      </div>
+
+      {/* 4. 胶囊 Tab & 极简搜索 */}
+      <div className="mb-4 flex flex-col items-center justify-between gap-4 sm:flex-row">
+        <div className="flex w-full rounded-full border border-slate-100 bg-white p-1.5 shadow-sm sm:w-auto">
+          {[
+            { id: "resources", title: "我的资源库", icon: FileText },
+            { id: "posts", title: "社区发帖", icon: MessageSquareText },
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              onClick={() => setActiveTab(tab.id as any)}
+              // 亮色高亮：不用深色，用纯粹的 indigo-500
+              className={`flex flex-1 items-center justify-center gap-2 rounded-full px-4 py-2 text-xs font-black transition-all sm:w-36 ${activeTab === tab.id ? "bg-indigo-500 text-white shadow-md shadow-indigo-500/20" : "text-slate-500 hover:bg-indigo-50/50 hover:text-indigo-600"}`}
+            >
+              <tab.icon size={14} /> {tab.title}
+            </button>
+          ))}
+        </div>
+
+        <div className="relative w-full sm:w-72">
+          <Search
+            className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-300"
+            size={16}
+          />
+          <input
+            type="text"
+            placeholder="搜索资源标题..."
+            className="w-full rounded-full border border-slate-200/60 bg-white py-2.5 pl-10 pr-4 text-sm shadow-sm outline-none transition-all placeholder:text-slate-300 focus:border-indigo-300 focus:ring-2 focus:ring-indigo-50"
+          />
+        </div>
+      </div>
+
+      {/* 4. 高级筛选与排序 */}
+      <div className="mb-6 rounded-xl border border-slate-100 bg-white p-4 shadow-sm">
+        <div className="flex flex-wrap items-center gap-3">
+          {/* 资源类型筛选 */}
+          <select className="rounded-lg border border-slate-200/60 bg-white px-3 py-2 text-sm outline-none focus:border-indigo-300 focus:ring-2 focus:ring-indigo-50">
             <option value="all">全部类型</option>
-            <option value="post">文章</option>
-            <option value="resource">资源</option>
+            <option value="pdf">PDF文档</option>
+            <option value="figma">Figma设计</option>
+            <option value="xmind">XMind思维导图</option>
+            <option value="zip">压缩文件</option>
           </select>
 
           {/* 状态筛选 */}
-          <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value as any)}
-            className="h-9 rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-600 outline-none"
-          >
+          <select className="rounded-lg border border-slate-200/60 bg-white px-3 py-2 text-sm outline-none focus:border-indigo-300 focus:ring-2 focus:ring-indigo-50">
             <option value="all">全部状态</option>
-            <option value="published">已发布</option>
-            <option value="draft">草稿</option>
-            <option value="pending">审核中</option>
-            <option value="rejected">已驳回</option>
+            <option value="active">已上架</option>
+            <option value="reviewing">审核中</option>
+            <option value="rejected">被驳回</option>
           </select>
-        </div>
 
-        <div className="flex items-center gap-2">
-          {/* 批量操作 */}
-          {selectedItems.length > 0 && (
-            <button
-              onClick={handleBatchDelete}
-              className="flex h-9 items-center gap-1.5 rounded-lg bg-rose-50 px-3 text-xs font-bold text-rose-600 hover:bg-rose-100"
-            >
-              <Trash2 size={14} /> 删除({selectedItems.length})
-            </button>
-          )}
-
-          {/* 新建按钮 */}
-          <a
-            href="/upload"
-            className="flex h-9 items-center gap-1.5 rounded-lg bg-indigo-600 px-4 text-sm font-bold text-white hover:bg-indigo-700"
-          >
-            <Plus size={16} /> 新建
-          </a>
-        </div>
-      </div>
-
-      {/* 内容列表 */}
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-        {/* 表头 */}
-        <div className="flex items-center border-b border-slate-100 bg-slate-50/50 px-3 py-3 sm:px-4">
-          <input
-            type="checkbox"
-            checked={
-              selectedItems.length === filteredContents.length &&
-              filteredContents.length > 0
-            }
-            onChange={toggleSelectAll}
-            className="h-4 w-4 shrink-0 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 mr-3"
-          />
-          <span className="text-xs font-bold text-slate-600 flex-1 min-w-0 mr-4">
-            内容信息
-          </span>
-          <span className="w-16 sm:w-20 text-center text-xs font-bold text-slate-600 shrink-0 mr-4">
-            状态
-          </span>
-          <span className="hidden sm:block w-20 lg:w-24 text-center text-xs font-bold text-slate-600 shrink-0 mr-4">
-            数据
-          </span>
-          <span className="hidden md:block w-24 lg:w-28 text-center text-xs font-bold text-slate-600 shrink-0 mr-4">
-            更新时间
-          </span>
-          <span className="w-12 text-center text-xs font-bold text-slate-600 shrink-0">
-            操作
-          </span>
-        </div>
-
-        {/* 列表内容 */}
-        <div className="divide-y divide-slate-100">
-          {filteredContents.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-12 text-slate-400">
-              <FileText size={48} className="mb-3 opacity-30" />
-              <p className="text-sm">暂无内容</p>
-              <p className="mt-1 text-xs">点击右上角"新建"创建您的第一条内容</p>
-            </div>
-          ) : (
-            paginatedContents.map((item) => {
-              const status = statusConfig[item.status];
-              const type = typeConfig[item.type];
-              const StatusIcon = status.icon;
-
-              return (
-                <div
-                  key={item.id}
-                  className="group flex items-center px-3 py-3 hover:bg-slate-50/50 sm:px-4"
-                >
-                  <input
-                    type="checkbox"
-                    checked={selectedItems.includes(item.id)}
-                    onChange={() => toggleSelect(item.id)}
-                    className="h-4 w-4 shrink-0 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 mr-3"
-                  />
-
-                  {/* 内容信息 - 固定最大宽度 */}
-                  <div className="flex items-center gap-2 flex-1 min-w-0 max-w-[280px] sm:max-w-[360px] md:max-w-[420px] lg:max-w-[480px] mr-4">
-                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-100">
-                      <FileText size={16} className="text-slate-400" />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-1.5">
-                        <h3
-                          className="truncate text-sm font-bold text-slate-800 group-hover:text-indigo-600"
-                          title={item.title}
-                        >
-                          {item.title}
-                        </h3>
-                      </div>
-                      <p
-                        className="mt-0.5 truncate text-xs text-slate-500"
-                        title={item.summary}
-                      >
-                        {item.summary}
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* 状态 */}
-                  <div className="w-16 sm:w-20 shrink-0 text-center mr-4">
-                    <span
-                      className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[10px] font-bold whitespace-nowrap ${status.color}`}
-                    >
-                      <StatusIcon size={10} />
-                      {status.label}
-                    </span>
-                  </div>
-
-                  {/* 数据 */}
-                  <div className="hidden sm:block w-20 lg:w-24 shrink-0 text-center mr-4">
-                    {item.status === "published" ? (
-                      <div className="flex items-center justify-center gap-3 text-xs text-slate-500">
-                        <span
-                          className="flex items-center gap-0.5"
-                          title="浏览"
-                        >
-                          <Eye size={12} /> {item.views}
-                        </span>
-                        <span
-                          className="flex items-center gap-0.5"
-                          title="点赞"
-                        >
-                          <Heart size={12} /> {item.likes}
-                        </span>
-                      </div>
-                    ) : (
-                      <span className="text-xs text-slate-400">-</span>
-                    )}
-                  </div>
-
-                  {/* 更新时间 */}
-                  <div className="hidden md:block w-24 lg:w-28 shrink-0 text-center mr-4">
-                    <span className="text-xs text-slate-500">
-                      {item.updatedAt}
-                    </span>
-                  </div>
-
-                  {/* 操作 */}
-                  <div className="w-12 shrink-0 text-center">
-                    <div className="flex items-center justify-center gap-1 opacity-0 transition-opacity group-hover:opacity-100">
-                      <button
-                        className="rounded p-1 text-slate-400 hover:bg-indigo-50 hover:text-indigo-600"
-                        title="编辑"
-                      >
-                        <Edit3 size={14} />
-                      </button>
-                      <button
-                        onClick={() => handleDelete(item.id)}
-                        className="rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
-                        title="删除"
-                      >
-                        <Trash2 size={14} />
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              );
-            })
-          )}
-        </div>
-      </div>
-
-      {/* 分页 */}
-      {filteredContents.length > 0 && (
-        <div className="mt-6 flex items-center justify-center gap-3 pb-4">
-          <div className="text-xs text-slate-500">共 {totalItems} 条</div>
-          <select
-            value={pageSize}
-            onChange={(e) => {
-              setPageSize(Number(e.target.value));
-              setCurrentPage(1);
-            }}
-            className="rounded-md border border-slate-200 bg-white px-2 py-1 text-xs font-medium outline-none focus:border-indigo-500"
-          >
-            <option value={10}>10条/页</option>
-            <option value={20}>20条/页</option>
-            <option value={50}>50条/页</option>
+          {/* 时间筛选 */}
+          <select className="rounded-lg border border-slate-200/60 bg-white px-3 py-2 text-sm outline-none focus:border-indigo-300 focus:ring-2 focus:ring-indigo-50">
+            <option value="all">全部时间</option>
+            <option value="today">今天</option>
+            <option value="week">本周</option>
+            <option value="month">本月</option>
+            <option value="year">今年</option>
           </select>
-          <div className="flex items-center gap-1">
-            <button
-              onClick={() => setCurrentPage((prev) => Math.max(1, prev - 1))}
-              disabled={currentPage === 1}
-              className="flex h-7 w-7 items-center justify-center rounded-md border border-slate-200 bg-white text-xs text-slate-500 transition-all hover:border-indigo-300 hover:text-indigo-600 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              &lt;
-            </button>
-            {getPageNumbers().map((page, index) => (
-              <button
-                key={index}
-                onClick={() => typeof page === "number" && setCurrentPage(page)}
-                disabled={page === "..."}
-                className={`flex h-7 w-7 items-center justify-center rounded-md text-xs font-medium transition-all ${
-                  page === currentPage
-                    ? "bg-indigo-500 text-white"
-                    : page === "..."
-                      ? "cursor-default text-slate-400"
-                      : "border border-slate-200 bg-white text-slate-500 hover:border-indigo-300 hover:text-indigo-600"
-                }`}
-              >
-                {page}
-              </button>
+
+          {/* 标签筛选 */}
+          <select className="rounded-lg border border-slate-200/60 bg-white px-3 py-2 text-sm outline-none focus:border-indigo-300 focus:ring-2 focus:ring-indigo-50">
+            <option value="all">全部标签</option>
+            {tags.map((tag, index) => (
+              <option key={index} value={tag}>
+                {tag}
+              </option>
             ))}
-            <button
-              onClick={() =>
-                setCurrentPage((prev) => Math.min(totalPages, prev + 1))
-              }
-              disabled={currentPage === totalPages}
-              className="flex h-7 w-7 items-center justify-center rounded-md border border-slate-200 bg-white text-xs text-slate-500 transition-all hover:border-indigo-300 hover:text-indigo-600 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              &gt;
-            </button>
-          </div>
-          <div className="text-xs text-slate-500">
-            第 {currentPage}/{totalPages} 页
+          </select>
+
+          {/* 排序 */}
+          <select className="rounded-lg border border-slate-200/60 bg-white px-3 py-2 text-sm outline-none focus:border-indigo-300 focus:ring-2 focus:ring-indigo-50">
+            <option value="createdAt-desc">最新上传</option>
+            <option value="createdAt-asc">最早上传</option>
+            <option value="downloads-desc">下载量从高到低</option>
+            <option value="earned-desc">收入从高到低</option>
+            <option value="price-desc">价格从高到低</option>
+            <option value="price-asc">价格从低到高</option>
+          </select>
+
+          {/* 标签管理按钮 */}
+          <button
+            onClick={() => setShowTagsModal(true)}
+            className="rounded-lg border border-slate-200/60 bg-white px-3 py-2 text-sm font-bold text-slate-600 transition-colors hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-600"
+          >
+            管理标签
+          </button>
+
+          {/* 重置按钮 */}
+          <button className="rounded-lg border border-slate-200/60 bg-white px-3 py-2 text-sm font-bold text-slate-600 transition-colors hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-600">
+            重置
+          </button>
+        </div>
+      </div>
+
+      {/* 5. 批量操作工具栏 */}
+      {selectedResources.size > 0 && (
+        <div className="mb-6 rounded-xl border border-slate-100 bg-white p-4 shadow-sm">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <input
+                type="checkbox"
+                checked={selectedResources.size === myResources.length}
+                onChange={toggleSelectAll}
+                className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+              />
+              <span className="text-sm font-bold text-slate-700">
+                已选择 {selectedResources.size} 个资源
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => handleBulkAction("edit")}
+                className="rounded-lg border border-slate-200/60 bg-white px-3 py-2 text-sm font-bold text-slate-600 transition-colors hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-600"
+              >
+                批量编辑
+              </button>
+              <button
+                onClick={() => handleBulkAction("deactivate")}
+                className="rounded-lg border border-slate-200/60 bg-white px-3 py-2 text-sm font-bold text-slate-600 transition-colors hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-600"
+              >
+                批量下架
+              </button>
+              <button
+                onClick={() => handleBulkAction("delete")}
+                className="rounded-lg border border-rose-200/60 bg-rose-50 px-3 py-2 text-sm font-bold text-rose-600 transition-colors hover:bg-rose-100"
+              >
+                批量删除
+              </button>
+            </div>
           </div>
         </div>
       )}
 
-      {/* 删除确认弹窗 */}
-      {deleteModal.show && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-sm rounded-xl bg-white p-6 shadow-xl">
-            <div className="mb-4 text-center">
-              <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-rose-100">
-                <Trash2 size={24} className="text-rose-600" />
+      {/* 4. 无边框通透数据流 (Linear Style Clean List) */}
+      <div className="overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-[0_4px_20px_-4px_rgba(0,0,0,0.02)]">
+        {/* 表头 (极浅灰底色，极度克制) */}
+        <div className="hidden grid-cols-12 gap-4 border-b border-slate-100 bg-slate-50/50 px-6 py-3 text-[11px] font-bold uppercase tracking-wider text-slate-400 lg:grid">
+          <div className="col-span-1">
+            <input
+              type="checkbox"
+              checked={
+                selectedResources.size === myResources.length &&
+                myResources.length > 0
+              }
+              onChange={toggleSelectAll}
+              className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+            />
+          </div>
+          <div className="col-span-4">资源信息</div>
+          <div className="col-span-2">状态</div>
+          <div className="col-span-2">定价 (PT)</div>
+          <div className="col-span-1 text-center">下载量</div>
+          <div className="col-span-2 text-right">操作</div>
+        </div>
+
+        {/* 列表内容区 */}
+        <div className="divide-y divide-slate-100/80">
+          {activeTab === "resources" &&
+            myResources.map((resource) => (
+              <div
+                key={resource.id}
+                className="group flex flex-col items-start gap-4 px-6 py-5 transition-colors hover:bg-slate-50/60 lg:grid lg:grid-cols-12 lg:items-center"
+              >
+                {/* 选择框 */}
+                <div className="col-span-1 flex items-start pt-0.5 lg:pt-0">
+                  <input
+                    type="checkbox"
+                    checked={selectedResources.has(resource.id)}
+                    onChange={() => toggleResourceSelection(resource.id)}
+                    className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                  />
+                </div>
+
+                {/* 信息列 */}
+                <div className="col-span-4 flex w-full items-start gap-4">
+                  <FileIconBadge type={resource.type} />
+                  <div className="relative">
+                    <h3 className="line-clamp-1 text-sm font-black tracking-tight text-slate-800 transition-colors group-hover:text-indigo-600">
+                      {resource.title}
+                    </h3>
+                    <div className="mt-1.5 flex items-center gap-3 text-[11px] font-medium text-slate-400">
+                      <span className="rounded bg-slate-100 px-1.5 py-0.5 font-bold uppercase tracking-widest text-slate-500">
+                        {resource.type}
+                      </span>
+                      <span>{resource.createdAt} 上传</span>
+                    </div>
+
+                    {/* 资源快速预览 */}
+                    <div className="absolute left-0 right-0 top-full z-10 hidden w-full max-w-md translate-y-2 rounded-xl border border-slate-100 bg-white p-4 shadow-lg group-hover:block">
+                      <div className="flex flex-col gap-3">
+                        <h4 className="font-bold text-slate-800">资源详情</h4>
+                        <p className="text-sm text-slate-600">
+                          {resource.title}
+                        </p>
+                        <div className="flex flex-col gap-1.5 text-xs text-slate-500">
+                          <div className="flex justify-between">
+                            <span>资源类型：</span>
+                            <span className="font-medium">
+                              {resource.type.toUpperCase()}
+                            </span>
+                          </div>
+                          <div className="flex justify-between">
+                            <span>定价：</span>
+                            <span className="font-medium text-amber-500">
+                              {resource.price} PT
+                            </span>
+                          </div>
+                          <div className="flex justify-between">
+                            <span>状态：</span>
+                            <span className="font-medium">
+                              {resource.status === "active"
+                                ? "已上架"
+                                : resource.status === "reviewing"
+                                  ? "审核中"
+                                  : "被驳回"}
+                            </span>
+                          </div>
+                          {resource.status === "active" && (
+                            <>
+                              <div className="flex justify-between">
+                                <span>下载量：</span>
+                                <span className="font-medium">
+                                  {resource.downloads} 次
+                                </span>
+                              </div>
+                              <div className="flex justify-between">
+                                <span>累计收入：</span>
+                                <span className="font-medium text-amber-500">
+                                  {resource.earned} PT
+                                </span>
+                              </div>
+                            </>
+                          )}
+                          <div className="flex justify-between">
+                            <span>上传时间：</span>
+                            <span className="font-medium">
+                              {resource.createdAt}
+                            </span>
+                          </div>
+                        </div>
+                        <div className="mt-2 flex justify-end">
+                          <button className="text-xs font-bold text-indigo-600 hover:underline">
+                            查看完整详情
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* 状态列 */}
+                <div className="col-span-2 mt-2 flex w-full items-center justify-between lg:mt-0 lg:block">
+                  <span className="text-xs font-bold text-slate-400 lg:hidden">
+                    状态：
+                  </span>
+                  {resource.status === "active" && (
+                    <span className="inline-flex items-center gap-1.5 rounded-md bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-600">
+                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
+                      已上架
+                    </span>
+                  )}
+                  {resource.status === "reviewing" && (
+                    <span className="inline-flex items-center gap-1.5 rounded-md bg-blue-50 px-2.5 py-1 text-xs font-bold text-blue-600">
+                      <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-blue-500"></span>
+                      审核中
+                    </span>
+                  )}
+                  {resource.status === "rejected" && (
+                    <span className="inline-flex items-center gap-1 rounded-md bg-rose-50 px-2.5 py-1 text-xs font-bold text-rose-600">
+                      <AlertCircle size={12} />
+                      被驳回
+                    </span>
+                  )}
+                </div>
+
+                {/* 定价列 */}
+                <div className="col-span-2 flex w-full items-center justify-between lg:block">
+                  <span className="text-xs font-bold text-slate-400 lg:hidden">
+                    定价：
+                  </span>
+                  <span className="text-base font-black text-amber-500">
+                    {resource.price === 0 ? "免费" : resource.price}{" "}
+                    <span className="text-[10px] text-amber-400">PT</span>
+                  </span>
+                </div>
+
+                {/* 下载量列 */}
+                <div className="col-span-1 flex w-full items-center justify-between lg:justify-center">
+                  <span className="text-xs font-bold text-slate-400 lg:hidden">
+                    下载量：
+                  </span>
+                  {resource.status === "active" ? (
+                    <span className="text-sm font-bold text-slate-600">
+                      {resource.downloads}
+                    </span>
+                  ) : (
+                    <span className="text-slate-300">-</span>
+                  )}
+                </div>
+
+                {/* 亮色行动按钮 (拒绝暗色) */}
+                <div className="col-span-2 mt-3 flex w-full justify-end gap-2 border-t border-slate-100 pt-3 lg:mt-0 lg:border-none lg:pt-0">
+                  {resource.status === "rejected" ? (
+                    <button className="flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-4 py-2 text-xs font-black text-rose-600 transition-colors hover:bg-rose-100 lg:flex-none">
+                      <Edit3 size={14} /> 查阅并修改
+                    </button>
+                  ) : (
+                    <>
+                      <button className="flex-1 rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-600 transition-colors hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-600 lg:flex-none">
+                        编辑
+                      </button>
+                      {/* 新增功能闭环：下架按钮 */}
+                      {resource.status === "active" && (
+                        <button className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-400 transition-colors hover:border-rose-200 hover:bg-rose-50 hover:text-rose-500">
+                          下架
+                        </button>
+                      )}
+                    </>
+                  )}
+                </div>
+
+                {/* 被驳回时的独占一行警告 (纯亮色系警报) */}
+                {resource.status === "rejected" && (
+                  <div className="col-span-12 mt-2 flex items-start gap-2 rounded-lg border border-rose-100 bg-rose-50/50 p-3 lg:ml-[3.5rem] lg:mt-0">
+                    <AlertCircle
+                      size={14}
+                      className="mt-0.5 shrink-0 text-rose-500"
+                    />
+                    <p className="text-xs font-medium text-rose-600">
+                      <span className="font-bold">平台风控拦截：</span>
+                      {resource.rejectReason}
+                    </p>
+                  </div>
+                )}
               </div>
-              <h3 className="text-base font-bold text-slate-800">
-                {deleteModal.isBatch ? "确认批量删除" : "确认删除"}
-              </h3>
-              <p className="mt-2 text-sm text-slate-500">
-                {deleteModal.isBatch
-                  ? `确定要删除选中的 ${selectedItems.length} 条内容吗？此操作不可恢复。`
-                  : "确定要删除这条内容吗？此操作不可恢复。"}
-              </p>
+            ))}
+
+          {/* 列表底部快速引导区 (纯白底色) */}
+          <div className="flex flex-col items-center justify-center bg-white px-6 py-6 text-center">
+            <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-indigo-50 text-indigo-400">
+              <Plus size={24} />
             </div>
-            <div className="flex gap-3">
+            <p className="text-sm font-black text-slate-800">
+              准备好上架下一个爆款了吗？
+            </p>
+            <p className="mb-4 mt-1 text-xs font-medium text-slate-400">
+              平台目前最紧缺 AI 与 Figma 相关的资源模板
+            </p>
+            <button className="rounded-lg bg-indigo-50 px-5 py-2.5 text-xs font-black text-indigo-600 transition-colors hover:text-indigo-700">
+              立即发布新资源
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* 标签管理弹窗 */}
+      {showTagsModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="flex max-h-[85vh] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-lg">
+            {/* 弹窗头部 */}
+            <div className="flex shrink-0 items-center justify-between border-b border-slate-100 p-6">
+              <h3 className="text-lg font-bold text-slate-800">管理标签</h3>
               <button
-                onClick={closeDeleteModal}
-                className="flex-1 rounded-lg border border-slate-200 py-2.5 text-sm font-bold text-slate-600 hover:bg-slate-50"
+                onClick={() => setShowTagsModal(false)}
+                className="rounded-full p-2 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600"
               >
-                取消
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="20"
+                  height="20"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <line x1="18" y1="6" x2="6" y2="18"></line>
+                  <line x1="6" y1="6" x2="18" y2="18"></line>
+                </svg>
               </button>
+            </div>
+
+            {/* 弹窗内容 */}
+            <div className="flex-1 overflow-y-auto p-6">
+              <div className="mb-6">
+                <label className="mb-2 block text-sm font-bold text-slate-700">
+                  添加新标签
+                </label>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    placeholder="输入标签名称"
+                    className="flex-1 rounded-lg border border-slate-200/60 bg-white px-3 py-2 text-sm outline-none focus:border-indigo-300 focus:ring-2 focus:ring-indigo-50"
+                  />
+                  <button className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-indigo-700">
+                    添加
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <h4 className="mb-3 text-sm font-bold text-slate-700">
+                  现有标签
+                </h4>
+                <div className="space-y-2">
+                  {tags.map((tag, index) => (
+                    <div
+                      key={index}
+                      className="flex items-center justify-between rounded-lg border border-slate-100 bg-slate-50 p-3"
+                    >
+                      <span className="text-sm text-slate-700">{tag}</span>
+                      <div className="flex gap-2">
+                        <button className="rounded-full p-1.5 text-slate-400 transition-colors hover:bg-slate-200 hover:text-slate-600">
+                          <Edit3 size={16} />
+                        </button>
+                        <button className="rounded-full p-1.5 text-slate-400 transition-colors hover:bg-rose-100 hover:text-rose-600">
+                          <svg
+                            xmlns="http://www.w3.org/2000/svg"
+                            width="16"
+                            height="16"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                          >
+                            <line x1="18" y1="6" x2="6" y2="18"></line>
+                            <line x1="6" y1="6" x2="18" y2="18"></line>
+                          </svg>
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* 弹窗底部 */}
+            <div className="shrink-0 border-t border-slate-100 p-6">
               <button
-                onClick={confirmDelete}
-                className="flex-1 rounded-lg bg-rose-600 py-2.5 text-sm font-bold text-white hover:bg-rose-700"
+                onClick={() => setShowTagsModal(false)}
+                className="w-full rounded-lg bg-indigo-600 px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-indigo-700"
               >
-                确认删除
+                保存并关闭
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 计划管理弹窗 */}
+      {showScheduleModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="flex max-h-[85vh] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-lg">
+            {/* 弹窗头部 */}
+            <div className="flex shrink-0 items-center justify-between border-b border-slate-100 p-6">
+              <h3 className="text-lg font-bold text-slate-800">计划管理</h3>
+              <button
+                onClick={() => setShowScheduleModal(false)}
+                className="rounded-full p-2 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600"
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="20"
+                  height="20"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <line x1="18" y1="6" x2="6" y2="18"></line>
+                  <line x1="6" y1="6" x2="18" y2="18"></line>
+                </svg>
+              </button>
+            </div>
+
+            {/* 弹窗内容 */}
+            <div className="flex-1 overflow-y-auto p-6">
+              <div className="space-y-6">
+                <div>
+                  <h4 className="mb-3 text-sm font-bold text-slate-700">
+                    草稿管理
+                  </h4>
+                  <div className="space-y-2">
+                    <div className="rounded-lg border border-slate-100 bg-slate-50 p-4">
+                      <div className="flex justify-between">
+                        <h5 className="text-sm font-bold text-slate-800">
+                          React 组件库设计方案
+                        </h5>
+                        <span className="text-xs font-medium text-slate-400">
+                          2026-03-04
+                        </span>
+                      </div>
+                      <div className="mt-2 flex justify-end gap-2">
+                        <button className="rounded-lg border border-slate-200 bg-white px-3 py-1 text-xs font-bold text-slate-600 transition-colors hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-600">
+                          编辑
+                        </button>
+                        <button className="rounded-lg bg-indigo-600 px-3 py-1 text-xs font-bold text-white transition-colors hover:bg-indigo-700">
+                          发布
+                        </button>
+                      </div>
+                    </div>
+                    <div className="rounded-lg border border-slate-100 bg-slate-50 p-4">
+                      <div className="flex justify-between">
+                        <h5 className="text-sm font-bold text-slate-800">
+                          Figma 设计系统模板
+                        </h5>
+                        <span className="text-xs font-medium text-slate-400">
+                          2026-03-03
+                        </span>
+                      </div>
+                      <div className="mt-2 flex justify-end gap-2">
+                        <button className="rounded-lg border border-slate-200 bg-white px-3 py-1 text-xs font-bold text-slate-600 transition-colors hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-600">
+                          编辑
+                        </button>
+                        <button className="rounded-lg bg-indigo-600 px-3 py-1 text-xs font-bold text-white transition-colors hover:bg-indigo-700">
+                          发布
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div>
+                  <h4 className="mb-3 text-sm font-bold text-slate-700">
+                    定时发布
+                  </h4>
+                  <div className="rounded-lg border border-slate-100 bg-slate-50 p-4">
+                    <div className="mb-4">
+                      <label className="mb-2 block text-sm font-bold text-slate-700">
+                        选择资源
+                      </label>
+                      <select className="w-full rounded-lg border border-slate-200/60 bg-white px-3 py-2 text-sm outline-none focus:border-indigo-300 focus:ring-2 focus:ring-indigo-50">
+                        <option value="">选择要定时发布的资源</option>
+                        <option value="1">React 组件库设计方案</option>
+                        <option value="2">Figma 设计系统模板</option>
+                      </select>
+                    </div>
+                    <div className="mb-4">
+                      <label className="mb-2 block text-sm font-bold text-slate-700">
+                        发布时间
+                      </label>
+                      <input
+                        type="datetime-local"
+                        value={scheduleTime}
+                        onChange={(e) => setScheduleTime(e.target.value)}
+                        className="w-full rounded-lg border border-slate-200/60 bg-white px-3 py-2 text-sm outline-none focus:border-indigo-300 focus:ring-2 focus:ring-indigo-50"
+                      />
+                    </div>
+                    <button className="w-full rounded-lg bg-indigo-600 px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-indigo-700">
+                      设置定时发布
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* 弹窗底部 */}
+            <div className="flex shrink-0 border-t border-slate-100 p-6">
+              <button
+                onClick={() => setShowScheduleModal(false)}
+                className="w-full rounded-lg bg-indigo-600 px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-indigo-700"
+              >
+                关闭
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 智能建议弹窗 */}
+      {showSuggestions && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="flex max-h-[85vh] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-lg">
+            {/* 弹窗头部 */}
+            <div className="flex shrink-0 items-center justify-between border-b border-slate-100 p-6">
+              <h3 className="text-lg font-bold text-slate-800">智能建议</h3>
+              <button
+                onClick={() => setShowSuggestions(false)}
+                className="rounded-full p-2 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600"
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="20"
+                  height="20"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <line x1="18" y1="6" x2="6" y2="18"></line>
+                  <line x1="6" y1="6" x2="18" y2="18"></line>
+                </svg>
+              </button>
+            </div>
+
+            {/* 弹窗内容 */}
+            <div className="flex-1 overflow-y-auto p-6">
+              <div className="space-y-6">
+                <div className="rounded-lg border border-slate-100 bg-slate-50 p-4">
+                  <div className="flex items-start gap-3">
+                    <div className="flex h-8 w-8 items-center justify-center rounded-full bg-indigo-50 text-indigo-500">
+                      <FileText size={16} />
+                    </div>
+                    <div>
+                      <h4 className="text-sm font-bold text-slate-800">
+                        标题优化
+                      </h4>
+                      <p className="mt-1 text-sm text-slate-600">
+                        {suggestions.title}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="rounded-lg border border-slate-100 bg-slate-50 p-4">
+                  <div className="flex items-start gap-3">
+                    <div className="flex h-8 w-8 items-center justify-center rounded-full bg-indigo-50 text-indigo-500">
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        width="16"
+                        height="16"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      >
+                        <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path>
+                        <line x1="7" y1="7" x2="7.01" y2="7"></line>
+                      </svg>
+                    </div>
+                    <div>
+                      <h4 className="text-sm font-bold text-slate-800">
+                        标签建议
+                      </h4>
+                      <div className="mt-1 flex flex-wrap gap-2">
+                        {suggestions.tags.map((tag, index) => (
+                          <span
+                            key={index}
+                            className="rounded-full bg-indigo-50 px-3 py-1 text-xs font-medium text-indigo-600"
+                          >
+                            {tag}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="rounded-lg border border-slate-100 bg-slate-50 p-4">
+                  <div className="flex items-start gap-3">
+                    <div className="flex h-8 w-8 items-center justify-center rounded-full bg-indigo-50 text-indigo-500">
+                      <Wallet size={16} />
+                    </div>
+                    <div>
+                      <h4 className="text-sm font-bold text-slate-800">
+                        定价建议
+                      </h4>
+                      <p className="mt-1 text-sm text-slate-600">
+                        {suggestions.price}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="rounded-lg border border-slate-100 bg-slate-50 p-4">
+                  <div className="flex items-start gap-3">
+                    <div className="flex h-8 w-8 items-center justify-center rounded-full bg-indigo-50 text-indigo-500">
+                      <MessageSquareText size={16} />
+                    </div>
+                    <div>
+                      <h4 className="text-sm font-bold text-slate-800">
+                        描述优化
+                      </h4>
+                      <p className="mt-1 text-sm text-slate-600">
+                        {suggestions.description}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* 弹窗底部 */}
+            <div className="flex shrink-0 border-t border-slate-100 p-6">
+              <div className="flex gap-3">
+                <button
+                  onClick={() => setShowSuggestions(false)}
+                  className="flex-1 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-bold text-slate-600 transition-colors hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-600"
+                >
+                  忽略
+                </button>
+                <button
+                  onClick={() => setShowSuggestions(false)}
+                  className="flex-1 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-indigo-700"
+                >
+                  应用建议
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 导入/导出弹窗 */}
+      {showImportExportModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="flex max-h-[85vh] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-lg">
+            {/* 弹窗头部 */}
+            <div className="flex shrink-0 items-center justify-between border-b border-slate-100 p-6">
+              <h3 className="text-lg font-bold text-slate-800">导入/导出</h3>
+              <button
+                onClick={() => setShowImportExportModal(false)}
+                className="rounded-full p-2 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600"
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="20"
+                  height="20"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <line x1="18" y1="6" x2="6" y2="18"></line>
+                  <line x1="6" y1="6" x2="18" y2="18"></line>
+                </svg>
+              </button>
+            </div>
+
+            {/* 弹窗内容 */}
+            <div className="flex-1 overflow-y-auto p-6">
+              <div className="space-y-6">
+                <div>
+                  <h4 className="mb-3 text-sm font-bold text-slate-700">
+                    导出资源
+                  </h4>
+                  <div className="rounded-lg border border-slate-100 bg-slate-50 p-4">
+                    <div className="mb-4">
+                      <label className="mb-2 block text-sm font-bold text-slate-700">
+                        导出格式
+                      </label>
+                      <select className="w-full rounded-lg border border-slate-200/60 bg-white px-3 py-2 text-sm outline-none focus:border-indigo-300 focus:ring-2 focus:ring-indigo-50">
+                        <option value="csv">CSV 格式</option>
+                        <option value="json">JSON 格式</option>
+                      </select>
+                    </div>
+                    <div className="mb-4">
+                      <label className="mb-2 block text-sm font-bold text-slate-700">
+                        导出范围
+                      </label>
+                      <div className="space-y-2">
+                        <label className="flex items-center gap-2">
+                          <input
+                            type="radio"
+                            name="exportScope"
+                            value="all"
+                            className="h-4 w-4 text-indigo-600 focus:ring-indigo-500"
+                          />
+                          <span className="text-sm text-slate-700">
+                            全部资源
+                          </span>
+                        </label>
+                        <label className="flex items-center gap-2">
+                          <input
+                            type="radio"
+                            name="exportScope"
+                            value="selected"
+                            className="h-4 w-4 text-indigo-600 focus:ring-indigo-500"
+                          />
+                          <span className="text-sm text-slate-700">
+                            已选择的资源 ({selectedResources.size})
+                          </span>
+                        </label>
+                      </div>
+                    </div>
+                    <button className="w-full rounded-lg bg-indigo-600 px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-indigo-700">
+                      导出资源
+                    </button>
+                  </div>
+                </div>
+
+                <div>
+                  <h4 className="mb-3 text-sm font-bold text-slate-700">
+                    导入资源
+                  </h4>
+                  <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50 p-6 text-center">
+                    <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-indigo-50 text-indigo-500">
+                      <UploadCloud size={24} />
+                    </div>
+                    <p className="mb-2 text-sm font-bold text-slate-800">
+                      拖放文件到此处
+                    </p>
+                    <p className="mb-4 text-xs text-slate-400">
+                      支持 CSV 或 JSON 格式
+                    </p>
+                    <button className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-bold text-slate-600 transition-colors hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-600">
+                      选择文件
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* 弹窗底部 */}
+            <div className="flex shrink-0 border-t border-slate-100 p-6">
+              <button
+                onClick={() => setShowImportExportModal(false)}
+                className="w-full rounded-lg bg-indigo-600 px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-indigo-700"
+              >
+                关闭
               </button>
             </div>
           </div>

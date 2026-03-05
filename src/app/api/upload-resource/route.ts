@@ -65,27 +65,30 @@ export async function POST(request: NextRequest) {
     // 检查用户是否存在并获取用户信息
     let finalAuthorName = authorName || "匿名创作者";
     let validUserId = userId;
-    
-    console.log('检查用户存在性，userId:', userId);
-    
+
+    console.log("检查用户存在性，userId:", userId);
+
     const user = await prisma.user.findUnique({
       where: { id: userId },
       include: {
-        userProfile: true
-      }
+        userProfile: true,
+      },
     });
-    
-    console.log('用户查询结果:', user);
-    
+
+    console.log("用户查询结果:", user);
+
     if (user) {
       // 用户存在，使用真实的用户信息
       finalAuthorName = user.userProfile?.nickname || user.username;
-      console.log('用户存在，使用真实信息:', { userId: user.id, authorName: finalAuthorName });
+      console.log("用户存在，使用真实信息:", {
+        userId: user.id,
+        authorName: finalAuthorName,
+      });
     } else {
       // 用户不存在，userId设为null
       validUserId = null;
       finalAuthorName = "特殊用户";
-      console.log('用户不存在，标记为特殊用户');
+      console.log("用户不存在，标记为特殊用户");
     }
 
     // 创建资源记录
@@ -110,7 +113,6 @@ export async function POST(request: NextRequest) {
       views: Number(newResource.views) || 0,
       downloads: Number(newResource.downloads) || 0,
       createdAt: newResource.createdAt.toISOString(),
-      updatedAt: newResource.updatedAt.toISOString(),
     };
 
     return NextResponse.json({

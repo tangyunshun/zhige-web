@@ -8,17 +8,15 @@ import {
   FileText,
   Wallet,
   Settings,
-  Users,
   LogOut,
   Menu,
   X,
-  Bell,
-  Package,
-  ChevronLeft,
+  Target,
+  Puzzle,
+  Heart,
+  Gift,
   Shield,
-  Scissors,
 } from "lucide-react";
-import UserBadge from "@/components/UserBadge";
 import { toast } from "sonner";
 import { getUserProfile } from "@/actions/profile";
 
@@ -43,16 +41,16 @@ export default function DashboardLayout({
       setUser({
         avatar: res.data.avatar || "",
         name: res.data.nickname || "",
-        role: (res.data as any).role || "user", // 使用从数据库获取的角色
+        role: (res.data as any).role || "user",
       });
     }
   };
 
   useEffect(() => {
     loadUserInfo();
-  }, []); // 只在组件挂载时获取一次
+  }, []);
 
-  // 监听 storage 事件，当设置页面更新头像时重新获取
+  // 监听 storage 事件
   useEffect(() => {
     const handleStorageChange = () => {
       loadUserInfo();
@@ -62,21 +60,21 @@ export default function DashboardLayout({
     return () => window.removeEventListener("storage", handleStorageChange);
   }, []);
 
-  // src/app/dashboard/layout.tsx
-
+  // 工作台侧边栏菜单（清理超管功能，仅保留C端功能）
   const MENU_ITEMS = [
-    { label: "数据概览", icon: LayoutDashboard, href: "/dashboard/analytics" },
-    { label: "内容管理", icon: FileText, href: "/dashboard/content" },
-    { label: "知识乐高", icon: Scissors, href: "/dashboard/lego" },
+    { label: "数据概览", icon: LayoutDashboard, href: "/dashboard" },
+    { label: "创作管理", icon: FileText, href: "/dashboard/content" },
+    { label: "我的悬赏", icon: Target, href: "/dashboard/bounty" },
+    { label: "我的乐高", icon: Puzzle, href: "/dashboard/lego" },
+    { label: "我的收藏", icon: Heart, href: "/dashboard/favorites" },
+    { label: "任务与推广", icon: Gift, href: "/dashboard/tasks" },
     { label: "资产中心", icon: Wallet, href: "/dashboard/wallet" },
-    { label: "用户管理", icon: Users, href: "/dashboard/users" },
-    { label: "财务中心", icon: Wallet, href: "/dashboard/finance" },
-    { label: "个人设置", icon: Settings, href: "/dashboard/settings" },
-    { label: "账号安全", icon: Shield, href: "/dashboard/security" },
+    { label: "账号设置", icon: Settings, href: "/dashboard/settings" },
   ];
 
   const handleLogout = () => {
     localStorage.removeItem("zhige_user");
+    localStorage.removeItem("zhige_token");
     toast.success("已安全退出");
     router.push("/");
   };
@@ -98,139 +96,129 @@ export default function DashboardLayout({
   };
 
   return (
-    <div className="flex min-h-screen bg-gradient-to-br from-slate-50 via-indigo-50/30 to-purple-50/20 font-sans text-slate-800">
-      {/* 1. 侧边栏 (Sidebar) - PC端常驻 */}
+    <div className="flex min-h-screen bg-slate-50">
+      {/* 侧边栏 */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 w-64 border-r border-indigo-100/50 bg-gradient-to-b from-white via-white to-indigo-50/30 shadow-[4px_0_24px_rgba(99,102,241,0.08)] transition-transform duration-300 ease-in-out ${isMobileMenuOpen ? "translate-x-0" : "-translate-x-full"} flex flex-col md:translate-x-0`}
+        className={`fixed left-0 top-0 z-40 h-full w-64 transform border-r border-blue-100 bg-gradient-to-br from-blue-50 to-cyan-50 shadow-sm transition-transform duration-300 lg:static lg:translate-x-0 ${
+          isMobileMenuOpen ? "translate-x-0" : "-translate-x-full"
+        }`}
       >
-        {/* Logo 区 */}
-        <div className="flex h-20 items-center border-b border-indigo-100/50 bg-gradient-to-r from-white to-indigo-50/20 px-8">
-          <Link href="/" className="group flex items-center gap-3">
-            <div className="relative">
-              <img
-                src="/icons/zhige.png"
-                alt="知阁 Logo"
-                className="h-9 w-9 rounded-xl bg-white object-cover shadow-lg shadow-indigo-200/50 ring-2 ring-indigo-100 transition-all duration-300 group-hover:shadow-indigo-300/50 group-hover:ring-indigo-200"
-              />
-              <div className="absolute -bottom-1 -right-1 h-3 w-3 rounded-full bg-emerald-400 ring-2 ring-white"></div>
-            </div>
-            <div className="flex flex-col">
-              <span className="bg-gradient-to-r from-slate-800 to-indigo-600 bg-clip-text text-lg font-black tracking-tight text-transparent">
-                知阁工作台
-              </span>
-              <span className="text-[10px] font-medium text-indigo-400">
-                Workspace
-              </span>
-            </div>
+        {/* Logo区域 */}
+        <div className="flex h-16 items-center border-b border-blue-100 px-6">
+          <Link href="/" className="flex items-center gap-2">
+            <img
+              src="/icons/zhige.png"
+              alt="知阁"
+              className="h-8 w-8 rounded-lg object-cover shadow-sm"
+            />
+            <span className="text-lg font-bold text-blue-800">知阁工作台</span>
           </Link>
         </div>
 
-        {/* 菜单区 */}
-        <div className="flex-1 space-y-1 overflow-y-auto px-3 py-6">
-          {MENU_ITEMS.map((item, index) => {
-            const isActive = pathname === item.href;
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={`group relative flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-bold transition-all duration-300 ${
-                  isActive
-                    ? "bg-gradient-to-r from-indigo-500 to-purple-500 text-white shadow-lg shadow-indigo-200"
-                    : "text-slate-500 hover:bg-white hover:text-indigo-600 hover:shadow-md"
-                }`}
-              >
-                {/* 活跃指示器 */}
-                {isActive && (
-                  <div className="absolute left-0 top-1/2 h-8 w-1 -translate-y-1/2 rounded-r-full bg-white/50"></div>
-                )}
-                <item.icon
-                  size={18}
-                  className={
-                    isActive
-                      ? "text-white"
-                      : "text-slate-400 transition-colors group-hover:text-indigo-500"
-                  }
-                />
-                <span className="relative z-10">{item.label}</span>
-                {isActive && (
-                  <div className="ml-auto flex items-center gap-1">
-                    <div className="h-1.5 w-1.5 animate-pulse rounded-full bg-white"></div>
-                  </div>
-                )}
-              </Link>
-            );
-          })}
+        {/* 用户信息 */}
+        <div className="border-b border-blue-100 p-4">
+          <div className="flex items-center gap-3">
+            {user.avatar ? (
+              <img
+                src={user.avatar}
+                alt="头像"
+                className="h-10 w-10 rounded-full border border-blue-200 object-cover shadow-sm"
+              />
+            ) : (
+              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-br from-blue-500 to-cyan-400 text-sm font-bold text-white shadow-md">
+                {(user.name || "U").charAt(0)}
+              </div>
+            )}
+            <div className="min-w-0 flex-1">
+              <div className="truncate text-sm font-bold text-blue-800">
+                {user.name || "用户"}
+              </div>
+              <div className="text-xs text-blue-600">
+                {getRoleDisplayName(user.role)}
+              </div>
+            </div>
+          </div>
         </div>
 
-        {/* 底部用户信息 */}
-        <div className="m-3 rounded-2xl border border-indigo-100/50 bg-gradient-to-br from-white to-indigo-50/30 p-4 shadow-lg shadow-indigo-100/50">
-          <div className="mb-3 flex items-center justify-between">
-            <UserBadge
-              avatar={user.avatar}
-              name={user.name}
-              subText={getRoleDisplayName(user.role)}
-              size="md"
-            />
+        {/* 菜单列表 */}
+        <nav className="flex-1 overflow-y-auto p-3">
+          <div className="space-y-1">
+            {MENU_ITEMS.map((item) => {
+              const isActive =
+                pathname === item.href ||
+                (item.href !== "/dashboard" && pathname.startsWith(item.href));
+
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  onClick={() => setIsMobileMenuOpen(false)}
+                  className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-all duration-300 ${
+                    isActive
+                      ? "bg-gradient-to-r from-blue-100 to-cyan-100 text-blue-700 shadow-sm"
+                      : "text-blue-700 hover:bg-blue-100/50 hover:text-blue-900"
+                  }`}
+                >
+                  <item.icon size={18} className={isActive ? "text-blue-600" : "text-blue-500"} />
+                  <span>{item.label}</span>
+                </Link>
+              );
+            })}
           </div>
-          <div className="space-y-2">
-            <button
-              onClick={handleLogout}
-              className="flex w-full items-center justify-center gap-2 rounded-xl py-2.5 text-xs font-bold text-slate-500 transition-all duration-300 hover:bg-white hover:text-indigo-600 hover:shadow-md"
-            >
-              <LogOut size={14} /> 退出登录
-            </button>
-          </div>
+        </nav>
+
+        {/* 底部退出 */}
+        <div className="border-t border-blue-100 p-3">
+          <button
+            onClick={handleLogout}
+            className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-red-600 transition-all duration-300 hover:bg-red-50 hover:shadow-sm"
+          >
+            <LogOut size={18} />
+            <span>退出登录</span>
+          </button>
         </div>
       </aside>
 
-      {/* 2. 主内容区 */}
-      <div className="flex min-h-screen flex-1 flex-col md:ml-64">
-        {/* 顶部通栏 (Mobile Toggle + Breadcrumb/Actions) */}
-        <header className="sticky top-0 z-40 flex h-16 items-center justify-between border-b border-indigo-100/50 bg-white/90 px-6 shadow-sm shadow-indigo-100/30 backdrop-blur-xl">
-          <div className="flex items-center gap-4">
-            <button
-              onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-              className="rounded-xl p-2 text-slate-500 transition-all hover:bg-indigo-50 hover:text-indigo-600 md:hidden"
-            >
-              {isMobileMenuOpen ? <X size={20} /> : <Menu size={20} />}
-            </button>
-            <div className="hidden items-center gap-2 md:flex">
-              <div className="h-2 w-2 animate-pulse rounded-full bg-emerald-400"></div>
-              <h2 className="bg-gradient-to-r from-slate-600 to-indigo-600 bg-clip-text text-sm font-bold text-transparent">
-                欢迎回来，开始今天的创作吧！
-              </h2>
-            </div>
+      {/* 遮罩层（移动端） */}
+      {isMobileMenuOpen && (
+        <div
+          className="fixed inset-0 z-30 bg-black/50 lg:hidden"
+          onClick={() => setIsMobileMenuOpen(false)}
+        />
+      )}
+
+      {/* 主内容区 */}
+      <div className="flex flex-1 flex-col">
+        {/* 顶部栏 */}
+        <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-slate-200 bg-white px-6 shadow-sm">
+          <button
+            className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 lg:hidden"
+            onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+          >
+            {isMobileMenuOpen ? <X size={20} /> : <Menu size={20} />}
+          </button>
+
+          <div className="text-sm font-medium text-slate-500">
+            {MENU_ITEMS.find(
+              (item) =>
+                pathname === item.href ||
+                (item.href !== "/dashboard" && pathname.startsWith(item.href)),
+            )?.label || "工作台"}
           </div>
+
           <div className="flex items-center gap-3">
             <Link
               href="/"
-              className="group flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold text-slate-500 transition-all hover:bg-indigo-50 hover:text-indigo-600"
+              className="text-sm font-medium text-slate-600 hover:text-indigo-600"
             >
-              <ChevronLeft
-                size={14}
-                className="transition-transform group-hover:-translate-x-0.5"
-              />
               返回首页
             </Link>
-            <div className="h-5 w-px bg-indigo-100"></div>
-            <button className="relative rounded-xl p-2.5 text-slate-400 transition-all hover:bg-indigo-50 hover:text-indigo-600">
-              <Bell size={18} />
-              <span className="absolute right-1.5 top-1.5 h-2.5 w-2.5 animate-pulse rounded-full border-2 border-white bg-gradient-to-r from-red-400 to-pink-500"></span>
-            </button>
           </div>
         </header>
 
-        {/* 页面内容注入点 */}
-        <main className="flex-1 overflow-x-hidden p-6 md:p-8">{children}</main>
+        {/* 页面内容 */}
+        <main className="flex-1 p-6">{children}</main>
       </div>
-
-      {/* Mobile Overlay */}
-      {isMobileMenuOpen && (
-        <div
-          className="fixed inset-0 z-40 bg-slate-900/20 backdrop-blur-sm md:hidden"
-          onClick={() => setIsMobileMenuOpen(false)}
-        ></div>
-      )}
     </div>
   );
 }

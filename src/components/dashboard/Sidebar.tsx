@@ -186,17 +186,17 @@ export default function Sidebar() {
     return (
       <Link href={item.href} className="mb-1 block" title={item.description}>
         <div
-          className={`group flex items-center gap-3 rounded-xl px-4 py-3 transition-all duration-200 ${
+          className={`group flex items-center gap-3 rounded-xl px-4 py-3 transition-all duration-300 ${
             isActive
-              ? "border border-indigo-50 bg-white font-bold text-indigo-600 shadow-sm"
-              : "text-slate-500 hover:bg-white/60 hover:text-indigo-600"
+              ? "border border-indigo-200 bg-gradient-to-r from-indigo-50 to-purple-50 font-bold text-indigo-600 shadow-md transform scale-102"
+              : "text-slate-500 hover:bg-white hover:text-indigo-600 hover:shadow-sm"
           }`}
         >
           <item.icon
             size={18}
-            className={`transition-colors ${isActive ? "text-indigo-600" : "text-slate-400 group-hover:text-indigo-500"}`}
+            className={`transition-all duration-300 ${isActive ? "text-indigo-600 scale-110" : "text-slate-400 group-hover:text-indigo-500 group-hover:scale-110"}`}
           />
-          <span className="text-sm">{item.label}</span>
+          <span className="text-sm transition-colors duration-300">{item.label}</span>
         </div>
       </Link>
     );
@@ -220,12 +220,12 @@ export default function Sidebar() {
       {/* Logo 区域 */}
       <Link
         href="/"
-        className="group flex h-16 cursor-pointer items-center border-b border-slate-200/50 px-6 transition-colors hover:bg-slate-100/50"
+        className="group flex h-16 cursor-pointer items-center border-b border-slate-200/50 px-6 transition-all duration-300 hover:bg-gradient-to-r from-indigo-50 to-purple-50"
       >
-        <div className="mr-3 flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-indigo-600 to-purple-600 text-lg font-black text-white shadow-lg shadow-indigo-200 transition-transform group-hover:scale-105">
+        <div className="mr-3 flex h-9 w-9 items-center justify-center rounded-lg bg-gradient-to-br from-indigo-500 via-purple-500 to-pink-500 text-lg font-black text-white shadow-xl shadow-indigo-200/30 transition-all duration-300 group-hover:scale-110 group-hover:shadow-purple-300/40">
           阁
         </div>
-        <span className="text-lg font-black tracking-tight text-slate-800">
+        <span className="text-lg font-black tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-indigo-600 to-purple-600 transition-all duration-300 group-hover:scale-105">
           知阁工作台
         </span>
       </Link>
@@ -235,8 +235,8 @@ export default function Sidebar() {
         {/* 返回首页按钮 */}
         <div className="mb-2">
           <Link href="/">
-            <button className="mb-4 flex w-full items-center gap-2 rounded-xl border border-indigo-100 bg-indigo-50/50 px-4 py-2.5 text-sm font-bold text-indigo-600 transition-all hover:bg-indigo-100">
-              <ChevronLeft size={16} /> 返回知阁首页
+            <button className="mb-4 flex w-full items-center gap-2 rounded-xl border border-indigo-200 bg-gradient-to-r from-indigo-50 to-purple-50 px-4 py-2.5 text-sm font-bold text-indigo-600 shadow-sm transition-all duration-300 hover:bg-gradient-to-r from-indigo-100 to-purple-100 hover:shadow-md hover:scale-102">
+              <ChevronLeft size={16} className="transition-transform duration-300 hover:translate-x-[-2px]" /> 返回知阁首页
             </button>
           </Link>
         </div>
@@ -268,23 +268,23 @@ export default function Sidebar() {
 
       {/* 底部用户信息 */}
       <div className="border-t border-slate-200/50 p-4">
-        <div className="flex cursor-pointer items-center gap-3 rounded-xl border border-slate-100 bg-white p-3 shadow-sm transition-all hover:shadow-md">
+        <div className="flex cursor-pointer items-center gap-3 rounded-xl border border-slate-200 bg-gradient-to-r from-white to-slate-50 p-3 shadow-md transition-all duration-300 hover:shadow-lg hover:border-indigo-200 hover:from-indigo-50 hover:to-purple-50">
           {userAvatar ? (
             <img
               src={userAvatar}
               alt="avatar"
-              className="h-10 w-10 rounded-full border-2 border-slate-50 object-cover"
+              className="h-10 w-10 rounded-full border-2 border-white object-cover shadow-md transition-all duration-300 hover:scale-110"
             />
           ) : (
-            <div className="flex h-10 w-10 items-center justify-center rounded-full border-2 border-slate-50 bg-slate-100 text-slate-500">
+            <div className="flex h-10 w-10 items-center justify-center rounded-full border-2 border-white bg-gradient-to-br from-indigo-100 to-purple-100 text-indigo-600 shadow-md transition-all duration-300 hover:scale-110">
               <User size={20} />
             </div>
           )}
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-bold text-slate-800">
+            <p className="truncate text-sm font-bold text-slate-800 transition-colors duration-300 hover:text-indigo-600">
               {userName}
             </p>
-            <p className="truncate text-xs text-slate-400">
+            <p className="truncate text-xs text-transparent bg-clip-text bg-gradient-to-r from-indigo-500 to-purple-500 transition-all duration-300">
               {getRoleLabel(userRole)}
             </p>
           </div>
@@ -295,10 +295,11 @@ export default function Sidebar() {
               window.location.href = "/";
             }}
             title="退出登录"
+            className="p-2 rounded-full transition-all duration-300 hover:bg-red-50 hover:shadow-sm"
           >
             <LogOut
               size={16}
-              className="text-slate-300 transition-colors hover:text-red-500"
+              className="text-slate-400 transition-all duration-300 hover:text-red-500 hover:scale-110"
             />
           </button>
         </div>

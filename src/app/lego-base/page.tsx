@@ -44,9 +44,9 @@ export default function LegoBasePage() {
   useEffect(() => {
     const init = async () => {
       const userRes = await getCurrentUser();
-      if (userRes.success && userRes.data) {
-        setUser(userRes.data);
-        const clipsRes = await getUserLegoClipsAction(userRes.data.id);
+      if (userRes.success && userRes.user) {
+        setUser(userRes.user);
+        const clipsRes = await getUserLegoClipsAction(userRes.user.id);
         if (clipsRes.success && clipsRes.data) {
           setClips(clipsRes.data);
         }

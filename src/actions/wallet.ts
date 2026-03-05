@@ -21,6 +21,12 @@ export async function getUserWalletDataAction(userId: string) {
       take: 50, // 首屏先拉取最近 50 条
     });
 
+    // 序列化记录数据
+    const serializedRecords = records.map((record) => ({
+      ...record,
+      createdAt: record.createdAt.toISOString(),
+    }));
+
     // 计算累计总收入（把所有带 '+' 号的流水加起来）
     const totalIncome = records.reduce((sum, record) => {
       if (record.amountDisplay.startsWith("+")) {
@@ -34,7 +40,7 @@ export async function getUserWalletDataAction(userId: string) {
       data: {
         currentPoints: profile.points || 0,
         totalIncome: totalIncome,
-        history: records,
+        history: serializedRecords,
       },
     };
   } catch (error) {

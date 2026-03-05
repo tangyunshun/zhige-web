@@ -261,6 +261,8 @@ export default function MarketPage() {
     fileTypeFilter,
     minPrice,
     maxPrice,
+    currentPage,
+    pageSize,
   ]);
 
   const totalPages = Math.ceil(totalResources / pageSize);
