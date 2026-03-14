@@ -6,6 +6,21 @@ import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { randomUUID } from "crypto";
 
+// 辅助函数：获取用户角色
+async function getUserRole(userId: string): Promise<string> {
+  const userRoles = await prisma.userRole.findMany({
+    where: { userId },
+    include: { role: true },
+  });
+
+  if (userRoles.length === 0) return "user";
+
+  const roleIds = userRoles.map((ur) => ur.role.roleId);
+  if (roleIds.includes("super_admin")) return "super_admin";
+  if (roleIds.includes("admin")) return "admin";
+  return "user";
+}
+
 // 默认头像列表
 const DEFAULT_AVATARS = [
   "https://api.dicebear.com/9.x/adventurer/svg?seed=Alexander&backgroundColor=b6e3f4",
@@ -22,7 +37,13 @@ export async function getUserProfile() {
   try {
     // 从 cookies 获取用户 ID
     const cookieStore = await cookies();
-    const userId = cookieStore.get("zhige_token")?.value;
+    const cookieValue = cookieStore.get("zhige_token")?.value;
+
+    // 解析 cookie 值（格式：userId:role）
+    let userId = cookieValue;
+    if (cookieValue && cookieValue.includes(":")) {
+      userId = cookieValue.split(":")[0];
+    }
 
     if (!userId) {
       return { success: false, message: "用户未登录" };
@@ -42,17 +63,20 @@ export async function getUserProfile() {
       return { success: false, message: "用户不存在" };
     }
 
+    // 获取用户角色
+    const userRole = await getUserRole(userId);
+
     // 如果用户存在但没有个人资料，创建一个默认的
     if (!user.userProfile) {
       // 检查用户角色，管理员直接设置为最高等级
       let defaultLevel = 1;
       let defaultExperience = 0;
       if (
-        user.role === "ADMIN" ||
-        user.role === "SUPER_ADMIN" ||
-        user.role === "admin" ||
-        user.role === "superadmin" ||
-        user.role === "super_admin"
+        userRole === "ADMIN" ||
+        userRole === "SUPER_ADMIN" ||
+        userRole === "admin" ||
+        userRole === "superadmin" ||
+        userRole === "super_admin"
       ) {
         defaultLevel = 5;
         // 移除硬编码的经验值，使用默认值0
@@ -80,11 +104,11 @@ export async function getUserProfile() {
 
     // 检查并更新管理员和超级管理员的等级
     if (
-      user.role === "ADMIN" ||
-      user.role === "SUPER_ADMIN" ||
-      user.role === "admin" ||
-      user.role === "superadmin" ||
-      user.role === "super_admin"
+      userRole === "ADMIN" ||
+      userRole === "SUPER_ADMIN" ||
+      userRole === "admin" ||
+      userRole === "superadmin" ||
+      userRole === "super_admin"
     ) {
       if (user.userProfile.level !== 5) {
         // 保持当前经验值不变，只更新等级
@@ -103,15 +127,21 @@ export async function getUserProfile() {
       }
     }
 
+    // 统一角色名称格式：转换为小写+下划线
+    const normalizedRole = userRole.toLowerCase().replace("-", "_");
+
+    const resultData = {
+      ...(user?.userProfile || {}),
+      id: user!.id,
+      username: user!.username,
+      role: normalizedRole,
+      deletionRequestedAt: user?.userProfile?.deletionRequestedAt,
+    };
+    console.log("getUserProfile 返回数据:", resultData);
+    console.log("getUserProfile 经验值:", resultData.experience);
     return {
       success: true,
-      data: {
-        ...(user?.userProfile || {}),
-        id: user!.id,
-        username: user!.username,
-        role: user?.role,
-        deletionRequestedAt: user?.userProfile?.deletionRequestedAt,
-      },
+      data: resultData,
     };
   } catch (error) {
     console.error("❌ 获取资料失败:", error);
@@ -127,7 +157,13 @@ export async function updateProfile(formData: FormData) {
   try {
     // 从 cookies 获取用户 ID
     const cookieStore = await cookies();
-    const userId = cookieStore.get("zhige_token")?.value;
+    const cookieValue = cookieStore.get("zhige_token")?.value;
+
+    // 解析 cookie 值（格式：userId:role）
+    let userId = cookieValue;
+    if (cookieValue && cookieValue.includes(":")) {
+      userId = cookieValue.split(":")[0];
+    }
 
     if (!userId) {
       return { success: false, message: "用户未登录" };
@@ -145,15 +181,15 @@ export async function updateProfile(formData: FormData) {
     console.log("使用当前登录用户ID:", userId);
 
     // 从FormData获取其他数据
-    const nickname = formData.get("nickname") as string;
+    const nickname = (formData.get("nickname") as string) || null;
     const gender = Number(formData.get("gender")) || 0;
-    const phone = formData.get("phone") as string;
+    const phone = (formData.get("phone") as string) || null;
     // 注意：Prisma schema 中使用的是 job 字段（映射到数据库的 industry 列）
-    const job = formData.get("industry") as string;
-    const position = formData.get("position") as string;
-    const bio = formData.get("bio") as string;
-    const tags = formData.get("tags") as string;
-    const avatar = formData.get("avatar") as string;
+    const job = (formData.get("industry") as string) || null;
+    const position = (formData.get("position") as string) || null;
+    const bio = (formData.get("bio") as string) || null;
+    const tags = (formData.get("tags") as string) || null;
+    const avatar = (formData.get("avatar") as string) || null;
     const wechatId =
       formData.get("wechatId") === "bound" ? "wx_mock_id_123" : null;
     const alipayId =
@@ -216,53 +252,314 @@ export async function updateProfile(formData: FormData) {
     let currentExp = existingProfile?.experience || 0;
     let currentLevel = existingProfile?.level || 1;
 
-    // 2. 计算经验值 (详细的游戏化逻辑)
-    newExp = 0;
-    if (rawData.nickname) newExp += 50;
-    if (rawData.job) newExp += 100;
-    if (rawData.position) newExp += 50;
-    if (rawData.phone) newExp += 50;
-    if (rawData.bio) newExp += 100;
-    if (rawData.tags && rawData.tags.length > 0) newExp += 50;
-    if (rawData.wechatId) newExp += 150;
-    if (rawData.alipayId) newExp += 100;
-    if (rawData.weiboId) newExp += 100;
-    if (rawData.qqId) newExp += 100;
+    console.log("当前用户资料:", existingProfile);
+    console.log("当前经验值:", currentExp);
+    console.log("提交的表单数据:", rawData);
 
-    // 头像经验值：只有当用户之前没有头像，现在有了，才增加经验值
-    let avatarExp = 0;
-    if (rawData.avatar && rawData.avatar.length > 100) {
-      if (!existingProfile || !existingProfile.avatar) {
-        avatarExp = 200;
+    // 检查是否需要补回经验值（如果有资料但经验值为0）
+    // 只有当用户确实有历史资料（非首次保存）时才补回经验值
+    let backfillExp = 0;
+    if (existingProfile && currentExp === 0) {
+      // 检查是否有实际的历史资料
+      // 注意：
+      // 1. 系统默认头像（来自dicebear.com）不算作实际资料
+      // 2. 注册时自动填充的字段不算作实际资料（用户未主动填写）：
+      //    - 手机号（phone）
+      //    - 邮箱（email）
+      //    - 职业（job）默认为"其他"
+      //    - 职位（position）默认为"其他"
+      //    - 昵称（如果是注册时自动填充的）
+      //    - 简介（如果是注册时自动填充的）
+      //    - 标签（如果是注册时自动填充的）
+      //    - 社交账号（如果是注册时自动填充的）
+      const isDefaultAvatar =
+        existingProfile.avatar &&
+        (existingProfile.avatar.includes("dicebear.com") ||
+          existingProfile.avatar.includes("api.dicebear.com"));
+
+      // 检查是否是用户主动填写的资料（排除注册时自动填充的默认值）
+      const isUserFilledJob =
+        existingProfile.job &&
+        existingProfile.job.trim() &&
+        existingProfile.job.trim() !== "其他";
+
+      const isUserFilledPosition =
+        existingProfile.position &&
+        existingProfile.position.trim() &&
+        existingProfile.position.trim() !== "其他";
+
+      // 只有当用户主动填写了非默认值的资料时，才认为有历史资料
+      // 排除所有可能是注册时自动填充的字段
+      const hasExistingData =
+        // 昵称：如果是注册时自动填充的，不算
+        // (existingProfile.nickname && existingProfile.nickname.trim()) ||
+
+        // 职业和职位：只有非"其他"才算
+        isUserFilledJob ||
+        isUserFilledPosition ||
+        // 简介：如果是注册时自动填充的，不算
+        // (existingProfile.bio && existingProfile.bio.trim()) ||
+
+        // 标签：如果是注册时自动填充的，不算
+        // (existingProfile.tags && existingProfile.tags.length > 0) ||
+
+        // 头像：只有非默认头像才算
+        (!isDefaultAvatar &&
+          existingProfile.avatar &&
+          existingProfile.avatar.length > 100) ||
+        // 社交账号：如果是注册时自动填充的，不算
+        // (existingProfile.wechatId && existingProfile.wechatId.trim()) ||
+        // (existingProfile.alipayId && existingProfile.alipayId.trim()) ||
+        // (existingProfile.weiboId && existingProfile.weiboId.trim()) ||
+        // (existingProfile.qqId && existingProfile.qqId.trim());
+        false; // 暂时禁用补回经验值逻辑，避免误计算
+
+      // 注意：phone、email、job（默认"其他"）、position（默认"其他"）不参与hasExistingData的判断
+      // 因为它们可能是注册时自动填充的，无法确定用户是否主动填写
+
+      if (hasExistingData) {
+        console.log("检测到需要补回经验值，重新计算现有资料...");
+        console.log("existingProfile详情:", {
+          nickname: existingProfile.nickname,
+          job: existingProfile.job,
+          position: existingProfile.position,
+          phone: existingProfile.phone,
+          bio: existingProfile.bio,
+          tags: existingProfile.tags,
+          avatar: existingProfile.avatar
+            ? existingProfile.avatar.substring(0, 50) + "..."
+            : null,
+          wechatId: existingProfile.wechatId,
+          alipayId: existingProfile.alipayId,
+          weiboId: existingProfile.weiboId,
+          qqId: existingProfile.qqId,
+          isDefaultAvatar: isDefaultAvatar,
+        });
+        // 暂时禁用补回经验值计算，避免误计算
+        // if (existingProfile.nickname && existingProfile.nickname.trim())
+        //   backfillExp += 50;
+        // // 注意：job和position不参与补回经验值的计算
+        // // 因为它们可能是注册时自动填充的默认值"其他"
+        // // 只有当用户主动修改过（不是"其他"）时才计算
+        // // 这里使用前面已经计算好的isUserFilledJob和isUserFilledPosition变量
+        // if (isUserFilledJob) backfillExp += 100;
+        // if (isUserFilledPosition) backfillExp += 50;
+        // // 注意：phone和email不参与补回经验值的计算
+        // // 因为它们可能是注册时自动填充的，无法确定用户是否主动填写
+        // // 只有当用户填写了其他资料项时，才认为phone是用户主动填写的
+        // // 这里不计算phone的经验值，避免误补回
+        // if (existingProfile.bio && existingProfile.bio.trim()) backfillExp += 100;
+        // if (existingProfile.tags && existingProfile.tags.length > 0)
+        //   backfillExp += 50;
+        // // 头像经验值：只有当不是系统默认头像时才计算
+        // // 使用前面已经计算好的isDefaultAvatar变量
+        // if (!isDefaultAvatar && existingProfile.avatar && existingProfile.avatar.length > 100) {
+        //   backfillExp += 200;
+        // }
+        // if (existingProfile.wechatId && existingProfile.wechatId.trim()) backfillExp += 150;
+        // if (existingProfile.alipayId && existingProfile.alipayId.trim()) backfillExp += 100;
+        // if (existingProfile.weiboId && existingProfile.weiboId.trim()) backfillExp += 100;
+        // if (existingProfile.qqId && existingProfile.qqId.trim()) backfillExp += 100;
+        console.log("需要补回的经验值:", backfillExp);
       }
     }
-    newExp += avatarExp;
+
+    // 2. 计算经验值增量 (详细的游戏化逻辑)
+    let expIncrease = 0;
+    if (
+      rawData.nickname &&
+      rawData.nickname.trim() &&
+      (!existingProfile || !existingProfile.nickname)
+    )
+      expIncrease += 50;
+    // 注意：job和position的经验值计算需要排除默认值"其他"
+    // 因为"其他"可能是注册时自动填充的，用户未主动选择
+    if (
+      rawData.job &&
+      rawData.job.trim() &&
+      rawData.job.trim() !== "其他" &&
+      (!existingProfile ||
+        !existingProfile.job ||
+        existingProfile.job.trim() === "其他")
+    )
+      expIncrease += 100;
+    if (
+      rawData.position &&
+      rawData.position.trim() &&
+      rawData.position.trim() !== "其他" &&
+      (!existingProfile ||
+        !existingProfile.position ||
+        existingProfile.position.trim() === "其他")
+    )
+      expIncrease += 50;
+    if (
+      rawData.phone &&
+      rawData.phone.trim() &&
+      (!existingProfile || !existingProfile.phone)
+    )
+      expIncrease += 50;
+    if (
+      rawData.bio &&
+      rawData.bio.trim() &&
+      (!existingProfile || !existingProfile.bio)
+    )
+      expIncrease += 100;
+    if (
+      rawData.tags &&
+      rawData.tags.length > 0 &&
+      (!existingProfile || !existingProfile.tags)
+    )
+      expIncrease += 50;
+    if (
+      rawData.wechatId &&
+      rawData.wechatId.trim() &&
+      (!existingProfile || !existingProfile.wechatId)
+    )
+      expIncrease += 150;
+    if (
+      rawData.alipayId &&
+      rawData.alipayId.trim() &&
+      (!existingProfile || !existingProfile.alipayId)
+    )
+      expIncrease += 100;
+    if (
+      rawData.weiboId &&
+      rawData.weiboId.trim() &&
+      (!existingProfile || !existingProfile.weiboId)
+    )
+      expIncrease += 100;
+    if (
+      rawData.qqId &&
+      rawData.qqId.trim() &&
+      (!existingProfile || !existingProfile.qqId)
+    )
+      expIncrease += 100;
+
+    // 头像经验值计算规则：
+    // 1. 从默认头像换为自定义头像：+200
+    // 2. 从自定义头像换回默认头像：-200
+    // 3. 自定义头像之间互相更换：0
+    // 4. 默认头像之间互相更换：0
+    let avatarExp = 0;
+    if (rawData.avatar) {
+      // 检查新头像是否是系统默认头像
+      const isNewAvatarDefault =
+        rawData.avatar.includes("dicebear.com") ||
+        rawData.avatar.includes("api.dicebear.com");
+
+      // 检查旧头像是否是系统默认头像
+      const isOldAvatarDefault =
+        existingProfile?.avatar &&
+        (existingProfile.avatar.includes("dicebear.com") ||
+          existingProfile.avatar.includes("api.dicebear.com"));
+
+      // 情况1：从默认头像换为自定义头像 -> +200
+      if (isOldAvatarDefault && !isNewAvatarDefault) {
+        avatarExp = 200;
+      }
+      // 情况2：从自定义头像换回默认头像 -> -200
+      else if (!isOldAvatarDefault && isNewAvatarDefault) {
+        avatarExp = -200;
+      }
+      // 情况3：自定义头像之间互相更换 -> 0
+      else if (!isOldAvatarDefault && !isNewAvatarDefault) {
+        avatarExp = 0;
+      }
+      // 情况4：默认头像之间互相更换 -> 0
+      else if (isOldAvatarDefault && isNewAvatarDefault) {
+        avatarExp = 0;
+      }
+    }
+    expIncrease += avatarExp;
 
     // 检查是否有信息被删除，导致经验值减少
+    // 只有当用户之前有该信息，现在删除了，才计算经验值减少
+    // 注意：头像不能删除，用户始终有头像，所以不处理头像删除的情况
+    // 注意：job和position的默认值"其他"不算作用户主动填写的信息，删除时不扣除经验值
     let expDecrease = 0;
     if (existingProfile) {
-      if (!rawData.nickname && existingProfile.nickname) expDecrease += 50;
-      if (!rawData.job && existingProfile.job) expDecrease += 100;
-      if (!rawData.position && existingProfile.position) expDecrease += 50;
-      if (!rawData.phone && existingProfile.phone) expDecrease += 50;
-      if (!rawData.bio && existingProfile.bio) expDecrease += 100;
-      if (!rawData.avatar && existingProfile.avatar) expDecrease += 200;
-      if (!rawData.tags && existingProfile.tags) expDecrease += 50;
-      if (!rawData.wechatId && existingProfile.wechatId) expDecrease += 150;
-      if (!rawData.alipayId && existingProfile.alipayId) expDecrease += 100;
-      if (!rawData.weiboId && existingProfile.weiboId) expDecrease += 100;
-      if (!rawData.qqId && existingProfile.qqId) expDecrease += 100;
+      // 昵称
+      if (
+        (!rawData.nickname || !rawData.nickname.trim()) &&
+        existingProfile.nickname &&
+        existingProfile.nickname.trim()
+      )
+        expDecrease += 50;
+      // 职业
+      // 只有当旧值不是"其他"（默认值）时才扣除经验值
+      if (
+        (!rawData.job || !rawData.job.trim()) &&
+        existingProfile.job &&
+        existingProfile.job.trim() &&
+        existingProfile.job.trim() !== "其他"
+      )
+        expDecrease += 100;
+      // 职位
+      // 只有当旧值不是"其他"（默认值）时才扣除经验值
+      if (
+        (!rawData.position || !rawData.position.trim()) &&
+        existingProfile.position &&
+        existingProfile.position.trim() &&
+        existingProfile.position.trim() !== "其他"
+      )
+        expDecrease += 50;
+      // 手机号
+      if (
+        (!rawData.phone || !rawData.phone.trim()) &&
+        existingProfile.phone &&
+        existingProfile.phone.trim()
+      )
+        expDecrease += 50;
+      // 简介
+      if (
+        (!rawData.bio || !rawData.bio.trim()) &&
+        existingProfile.bio &&
+        existingProfile.bio.trim()
+      )
+        expDecrease += 100;
+      // 标签
+      if (
+        (!rawData.tags || rawData.tags.length === 0) &&
+        existingProfile.tags &&
+        existingProfile.tags.length > 0
+      )
+        expDecrease += 50;
+      // 社交账号
+      if (
+        (!rawData.wechatId || !rawData.wechatId.trim()) &&
+        existingProfile.wechatId &&
+        existingProfile.wechatId.trim()
+      )
+        expDecrease += 150;
+      if (
+        (!rawData.alipayId || !rawData.alipayId.trim()) &&
+        existingProfile.alipayId &&
+        existingProfile.alipayId.trim()
+      )
+        expDecrease += 100;
+      if (
+        (!rawData.weiboId || !rawData.weiboId.trim()) &&
+        existingProfile.weiboId &&
+        existingProfile.weiboId.trim()
+      )
+        expDecrease += 100;
+      if (
+        (!rawData.qqId || !rawData.qqId.trim()) &&
+        existingProfile.qqId &&
+        existingProfile.qqId.trim()
+      )
+        expDecrease += 100;
     }
 
-    // 计算最终经验值
-    if (expDecrease > 0) {
-      newExp = currentExp - expDecrease;
-      // 确保经验值不会小于0
-      newExp = Math.max(newExp, 0);
-    } else {
-      // 经验值只能增加或保持不变
-      newExp = Math.max(newExp, currentExp);
-    }
+    // 计算最终经验值：当前经验值 + 补回的经验值 + 新增经验值 - 减少的经验值
+    newExp = currentExp + backfillExp + expIncrease - expDecrease;
+    // 确保经验值不会小于0
+    newExp = Math.max(newExp, 0);
+
+    console.log("补回的经验值:", backfillExp);
+    console.log("经验值增加:", expIncrease);
+    console.log("经验值减少:", expDecrease);
+    console.log("最终经验值:", newExp);
 
     // 4. 计算等级 - 所有用户都按照普通用户的等级规则升级
     newLevel = 1;
@@ -317,10 +614,23 @@ export async function updateProfile(formData: FormData) {
 
     // 4. 刷新页面数据
     revalidatePath("/dashboard/settings");
+    revalidatePath("/profile");
 
     // 5. 返回最新的用户资料
     let message = `保存成功！当前经验值 ${newExp}，等级 Lv.${newLevel}`;
-    if (expDecrease > 0) {
+    if (backfillExp > 0 && expIncrease > 0 && expDecrease > 0) {
+      message = `保存成功！补回 ${backfillExp} 经验值，新增 ${expIncrease} 经验值，删除信息减少 ${expDecrease}，当前经验值 ${newExp}，等级 Lv.${newLevel}`;
+    } else if (backfillExp > 0 && expIncrease > 0) {
+      message = `保存成功！补回 ${backfillExp} 经验值，获得 ${expIncrease} 经验值，当前经验值 ${newExp}，等级 Lv.${newLevel}`;
+    } else if (backfillExp > 0 && expDecrease > 0) {
+      message = `保存成功！补回 ${backfillExp} 经验值，删除信息减少 ${expDecrease}，当前经验值 ${newExp}，等级 Lv.${newLevel}`;
+    } else if (backfillExp > 0) {
+      message = `保存成功！补回 ${backfillExp} 经验值，当前经验值 ${newExp}，等级 Lv.${newLevel}`;
+    } else if (expIncrease > 0 && expDecrease > 0) {
+      message = `保存成功！新增经验值 ${expIncrease}，删除信息减少 ${expDecrease}，当前经验值 ${newExp}，等级 Lv.${newLevel}`;
+    } else if (expIncrease > 0) {
+      message = `保存成功！获得 ${expIncrease} 经验值，当前经验值 ${newExp}，等级 Lv.${newLevel}`;
+    } else if (expDecrease > 0) {
       message = `保存成功！由于删除了部分信息，经验值减少了 ${expDecrease}，当前经验值 ${newExp}，等级 Lv.${newLevel}`;
     }
 
@@ -387,7 +697,13 @@ export async function completeOnboarding(data: OnboardingData) {
   try {
     // 从 cookies 获取用户 ID
     const cookieStore = await cookies();
-    let userId = cookieStore.get("zhige_token")?.value;
+    const cookieValue = cookieStore.get("zhige_token")?.value;
+
+    // 解析 cookie 值（格式：userId:role）
+    let userId = cookieValue;
+    if (cookieValue && cookieValue.includes(":")) {
+      userId = cookieValue.split(":")[0];
+    }
 
     if (!userId) {
       // 如果没有用户 ID，尝试从数据库中获取最新注册的用户
@@ -524,28 +840,41 @@ export async function getUsers() {
         userProfile: true,
         posts: true,
         resources: true,
+        userRoles: {
+          include: { role: true },
+        },
       },
     });
 
     // 转换数据格式
-    const formattedUsers = users.map((user) => ({
-      id: user.id,
-      nickname: user.userProfile?.nickname || "未设置昵称",
-      email: user.userProfile?.email || "未设置邮箱",
-      phone: user.userProfile?.phone,
-      role: user.role as any,
-      status: "active" as string,
-      avatar:
-        user.userProfile?.avatar ||
-        "https://api.dicebear.com/9.x/avataaars/svg?seed=default",
-      createdAt: user.createdAt.toISOString().split("T")[0],
-      lastLoginAt: user.userProfile?.updatedAt
-        ? user.userProfile.updatedAt.toISOString().replace("T", " ")
-        : undefined,
-      contentCount: user.posts.length + user.resources.length,
-      experience: user.userProfile?.experience || 0,
-      points: user.userProfile?.points || 0,
-    }));
+    const formattedUsers = users.map((user) => {
+      // 从userRoles获取角色
+      let userRole = "user";
+      if (user.userRoles && user.userRoles.length > 0) {
+        const roleIds = user.userRoles.map((ur) => ur.role.roleId);
+        if (roleIds.includes("super_admin")) userRole = "super_admin";
+        else if (roleIds.includes("admin")) userRole = "admin";
+      }
+
+      return {
+        id: user.id,
+        nickname: user.userProfile?.nickname || "未设置昵称",
+        email: user.userProfile?.email || "未设置邮箱",
+        phone: user.userProfile?.phone,
+        role: userRole.toLowerCase().replace("-", "_"),
+        status: "active" as string,
+        avatar:
+          user.userProfile?.avatar ||
+          "https://api.dicebear.com/9.x/avataaars/svg?seed=default",
+        createdAt: user.createdAt.toISOString().split("T")[0],
+        lastLoginAt: user.userProfile?.updatedAt
+          ? user.userProfile.updatedAt.toISOString().replace("T", " ")
+          : undefined,
+        contentCount: user.posts.length + user.resources.length,
+        experience: user.userProfile?.experience || 0,
+        points: user.userProfile?.points || 0,
+      };
+    });
 
     return { success: true, data: formattedUsers };
   } catch (error) {

@@ -597,7 +597,7 @@ export default function BountyHallPage() {
                   <span className="text-2xl font-black text-white">
                     {totalReward.toLocaleString()}
                   </span>
-                  <span className="text-sm text-white/70">PT</span>
+                  <span className="text-sm text-white/70">积分(PT)</span>
                 </div>
               </div>
 

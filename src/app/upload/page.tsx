@@ -75,9 +75,41 @@ export default function UploadPage() {
   // 获取当前登录用户
   const [user, setUser] = useState<any>(null);
   useEffect(() => {
-    const stored = localStorage.getItem("zhige_user");
-    if (stored) setUser(JSON.parse(stored));
-  }, []);
+    const fetchUserInfo = async () => {
+      try {
+        // 从 API 获取最新数据
+        const response = await fetch("/api/auth/me", {
+          credentials: "include",
+        });
+        if (response.ok) {
+          const data = await response.json();
+          if (data.success && data.data) {
+            setUser(data.data);
+          } else {
+            // 用户未登录，重定向到首页
+            const homeUrl = new URL(window.location.origin);
+            homeUrl.searchParams.set("auth", "login");
+            homeUrl.searchParams.set("redirect", "/upload");
+            window.location.href = homeUrl.toString();
+          }
+        } else {
+          // 用户未登录，重定向到首页
+          const homeUrl = new URL(window.location.origin);
+          homeUrl.searchParams.set("auth", "login");
+          homeUrl.searchParams.set("redirect", "/upload");
+          window.location.href = homeUrl.toString();
+        }
+      } catch (error) {
+        // 发生错误，重定向到首页
+        const homeUrl = new URL(window.location.origin);
+        homeUrl.searchParams.set("auth", "login");
+        homeUrl.searchParams.set("redirect", "/upload");
+        window.location.href = homeUrl.toString();
+      }
+    };
+
+    fetchUserInfo();
+  }, [router]);
 
   // 1. 模拟底层分片上传引擎 (断点续传核心逻辑展示)
   useEffect(() => {
@@ -471,7 +503,7 @@ export default function UploadPage() {
               ))}
               {unpublishedFiles.length > 0 && (
                 <>
-                  <p className="mt-3 mb-2 text-xs font-bold text-amber-600">
+                  <p className="mb-2 mt-3 text-xs font-bold text-amber-600">
                     待发布文件：
                   </p>
                   {unpublishedFiles.map((file) => (

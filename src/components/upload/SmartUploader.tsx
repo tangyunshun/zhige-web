@@ -524,7 +524,7 @@ export default function SmartUploader({
     files.length > 0 && files.every((f) => f.status === "success");
 
   return (
-    <div className="flex h-full max-h-[80vh] flex-col">
+    <div className="flex h-full max-h-[85vh] flex-col">
       {/* 头部 */}
       <div className="flex shrink-0 items-center justify-between border-b border-slate-100 p-5">
         <div>

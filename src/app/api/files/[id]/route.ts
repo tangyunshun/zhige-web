@@ -271,6 +271,7 @@ export async function GET(
       userRating: userResourceRating,
       views: file.views || 0,
       downloads: file.downloads || 0,
+      likes: file.likes || 0,
       fileType: file.fileType || "文件",
       fileSize: file.fileSize || "未知",
       totalPages: 1,

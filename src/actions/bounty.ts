@@ -124,7 +124,16 @@ export async function createBountyAction(
       },
     });
 
-    return { success: true, message: "悬赏发布成功", data: bounty };
+    // 序列化数据，将 Decimal 转换为 number
+    const serializedBounty = {
+      ...bounty,
+      bountyAmount: Number(bounty.bountyAmount),
+      createdAt: bounty.createdAt.toISOString(),
+      updatedAt: bounty.updatedAt.toISOString(),
+      deadline: bounty.deadline ? bounty.deadline.toISOString() : null,
+    };
+
+    return { success: true, message: "悬赏发布成功", data: serializedBounty };
   } catch (error) {
     console.error("创建悬赏失败:", error);
     return { success: false, message: "发布悬赏失败，请重试" };

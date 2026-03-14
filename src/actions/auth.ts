@@ -4,11 +4,27 @@ import { prisma } from "@/lib/prisma";
 import bcrypt from "bcryptjs";
 import { cookies } from "next/headers";
 import { randomUUID } from "crypto";
+import { parseUserIdFromCookie } from "@/lib/auth-utils";
 
 interface AuthResult {
   success: boolean;
   message: string;
   user?: any;
+}
+
+// 辅助函数：获取用户角色
+async function getUserRole(userId: string): Promise<string> {
+  const userRoles = await prisma.userRole.findMany({
+    where: { userId },
+    include: { role: true },
+  });
+
+  if (userRoles.length === 0) return "user";
+
+  const roleIds = userRoles.map((ur) => ur.role.roleId);
+  if (roleIds.includes("super_admin")) return "super_admin";
+  if (roleIds.includes("admin")) return "admin";
+  return "user";
 }
 
 // 默认头像列表
@@ -38,7 +54,8 @@ export async function registerAction(formData: FormData): Promise<AuthResult> {
     if (existingUser)
       return { success: false, message: "用户名已被太多的才华抢注啦" };
 
-    const passwordToHash = loginMode === "password" && password ? password : "defaultPassword123";
+    const passwordToHash =
+      loginMode === "password" && password ? password : "defaultPassword123";
     const hashedPassword = await bcrypt.hash(passwordToHash, 10);
 
     // 采用嵌套写入 (Nested Writes)，保证 User 和 UserProfile 强一致性
@@ -52,7 +69,10 @@ export async function registerAction(formData: FormData): Promise<AuthResult> {
             id: randomUUID(),
             phone: /^\d{11}$/.test(account) ? account : null,
             email: account.includes("@") ? account : null,
-            avatar: DEFAULT_AVATARS[Math.floor(Math.random() * DEFAULT_AVATARS.length)],
+            avatar:
+              DEFAULT_AVATARS[
+                Math.floor(Math.random() * DEFAULT_AVATARS.length)
+              ],
             level: 1,
             experience: 0,
             // nickname、job、position、tags、gender 等其他信息默认为空
@@ -62,33 +82,39 @@ export async function registerAction(formData: FormData): Promise<AuthResult> {
       include: { userProfile: true },
     });
 
-    // 注册成功后设置 cookie，以便后续完善信息流程能识别用户
+    // 注册成功后获取用户角色并设置 cookie
+    const userRole = await getUserRole(newUser.id);
     const cookieStore = await cookies();
-    cookieStore.set("zhige_token", newUser.id, {
+    const tokenValue = `${newUser.id}:${userRole}`;
+    cookieStore.set("zhige_token", tokenValue, {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
       maxAge: 60 * 60 * 24, // 1天
       path: "/",
     });
 
-    return { success: true, message: "注册成功，欢迎加入知阁", user: newUser };
+    return {
+      success: true,
+      message: "注册成功，欢迎加入知阁",
+      user: { ...newUser, role: userRole },
+    };
   } catch (error: any) {
     console.error("注册事务失败:", error);
-    
+
     // 处理 Prisma 唯一约束冲突错误
-    if (error.code === 'P2002') {
-      const target = error.meta?.target?.[0] || '';
-      if (target.includes('phone')) {
+    if (error.code === "P2002") {
+      const target = error.meta?.target?.[0] || "";
+      if (target.includes("phone")) {
         return { success: false, message: "该手机号已被注册，请直接登录" };
       }
-      if (target.includes('email')) {
+      if (target.includes("email")) {
         return { success: false, message: "该邮箱已被注册，请直接登录" };
       }
-      if (target.includes('username')) {
+      if (target.includes("username")) {
         return { success: false, message: "用户名已被太多的才华抢注啦" };
       }
     }
-    
+
     return { success: false, message: "系统繁忙，请稍后再试" };
   }
 }
@@ -96,7 +122,9 @@ export async function registerAction(formData: FormData): Promise<AuthResult> {
 // ================= 2. 登录核心逻辑 =================
 export async function loginAction(formData: FormData): Promise<AuthResult> {
   // 兼容前端发送的 username 或 account 字段
-  const account = ((formData.get("account") as string) || (formData.get("username") as string))?.trim();
+  const account = (
+    (formData.get("account") as string) || (formData.get("username") as string)
+  )?.trim();
   const password = formData.get("password") as string;
   const loginMode = formData.get("loginMode") as "password" | "sms";
   const rememberMe = formData.get("rememberMe") === "true";
@@ -123,30 +151,42 @@ export async function loginAction(formData: FormData): Promise<AuthResult> {
       if (!isValid) return { success: false, message: "密码错误，请重试" };
     }
 
-    // 颁发通行证
+    // 颁发通行证，从 UserRole 表获取用户角色
+    const userRole = await getUserRole(user.id);
     const cookieStore = await cookies();
     const maxAge = rememberMe ? 60 * 60 * 24 * 30 : 60 * 60 * 24; // 记住我=30天，否则1天
 
-    cookieStore.set("zhige_token", user.id, {
+    const tokenValue = `${user.id}:${userRole}`;
+
+    cookieStore.set("zhige_token", tokenValue, {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
       maxAge,
       path: "/",
     });
 
-    // 统一角色名称格式：转换为小写+下划线
-    const normalizedRole = user.role.toLowerCase().replace('-', '_');
-    
+    // 检查是否是密码重置用户
+    const isPasswordReset = user.userProfile?.passwordReset || false;
+
+    // 如果是密码重置用户，登录成功后清除标记
+    if (isPasswordReset && user.userProfile) {
+      await prisma.userProfile.update({
+        where: { userId: user.id },
+        data: { passwordReset: false },
+      });
+    }
+
     return {
       success: true,
-      message: "登录成功",
+      message: isPasswordReset ? "您的账号密码已经被管理员重置，为了账号安全，建议立即修改密码！" : "登录成功",
       user: {
         id: user.id,
         username: user.username,
-        role: normalizedRole as any,
+        role: userRole,
         avatar: user.userProfile?.avatar,
         nickname: user.userProfile?.nickname || "",
         level: user.userProfile?.level || 1,
+        passwordReset: isPasswordReset,
       },
     };
   } catch (error) {
@@ -168,10 +208,12 @@ export async function deleteAccountAction(
 ): Promise<AuthResult> {
   // 从 cookie 中获取用户ID，而不是依赖前端传递
   const cookieStore = await cookies();
-  const userId = cookieStore.get("zhige_token")?.value;
-  
+  const userId = await parseUserIdFromCookie(
+    cookieStore.get("zhige_token")?.value,
+  );
+
   console.log("注销账号 - 从cookie获取的 userId:", userId);
-  
+
   if (!userId) return { success: false, message: "身份校验失败，请重新登录" };
 
   try {
@@ -188,7 +230,8 @@ export async function deleteAccountAction(
     }
 
     // 检查是否为管理员或超级管理员 - 不允许注销
-    const normalizedRole = user.role?.toLowerCase();
+    const userRole = await getUserRole(userId);
+    const normalizedRole = userRole.toLowerCase();
     if (
       normalizedRole === "admin" ||
       normalizedRole === "super_admin" ||
@@ -223,8 +266,10 @@ export async function cancelAccountDeletionAction(
 ): Promise<AuthResult> {
   // 从 cookie 中获取用户ID
   const cookieStore = await cookies();
-  const userId = cookieStore.get("zhige_token")?.value;
-  
+  const userId = await parseUserIdFromCookie(
+    cookieStore.get("zhige_token")?.value,
+  );
+
   if (!userId) return { success: false, message: "身份校验失败，请重新登录" };
 
   try {
@@ -245,7 +290,8 @@ export async function cancelAccountDeletionAction(
     // 检查是否超过7天
     const deletionDate = new Date(userProfile.deletionRequestedAt);
     const now = new Date();
-    const daysSinceRequest = (now.getTime() - deletionDate.getTime()) / (1000 * 60 * 60 * 24);
+    const daysSinceRequest =
+      (now.getTime() - deletionDate.getTime()) / (1000 * 60 * 60 * 24);
 
     if (daysSinceRequest >= 7) {
       return { success: false, message: "已超过撤销期限，账号已被删除" };
@@ -291,7 +337,8 @@ export async function executeAccountDeletionAction(
     // 检查是否超过7天
     const deletionDate = new Date(user.userProfile.deletionRequestedAt);
     const now = new Date();
-    const daysSinceRequest = (now.getTime() - deletionDate.getTime()) / (1000 * 60 * 60 * 24);
+    const daysSinceRequest =
+      (now.getTime() - deletionDate.getTime()) / (1000 * 60 * 60 * 24);
 
     if (daysSinceRequest < 7) {
       return { success: false, message: "7天冷静期未满，无法删除" };
@@ -384,10 +431,7 @@ export async function sendEmailResetLinkAction(
   try {
     const user = await prisma.user.findFirst({
       where: {
-        OR: [
-          { username: email },
-          { userProfile: { email: email } },
-        ],
+        OR: [{ username: email }, { userProfile: { email: email } }],
       },
       include: { userProfile: true },
     });
@@ -398,7 +442,7 @@ export async function sendEmailResetLinkAction(
 
     // 生成重置令牌（模拟）
     const resetToken = Math.random().toString(36).substring(2, 15);
-    
+
     // TODO: 实际项目中应该：
     // 1. 将 resetToken 保存到数据库，设置过期时间
     // 2. 调用邮件服务发送重置链接邮件
@@ -427,10 +471,7 @@ export async function checkAccountExistsAction(
     // 检查手机号或邮箱是否已存在
     const existingProfile = await prisma.userProfile.findFirst({
       where: {
-        OR: [
-          { phone: account },
-          { email: account },
-        ],
+        OR: [{ phone: account }, { email: account }],
       },
     });
 
@@ -493,7 +534,9 @@ export async function changePasswordAction(
 
   // 从 cookie 中获取用户ID
   const cookieStore = await cookies();
-  const userId = cookieStore.get("zhige_token")?.value;
+  const userId = await parseUserIdFromCookie(
+    cookieStore.get("zhige_token")?.value,
+  );
 
   if (!userId) {
     return { success: false, message: "身份校验失败，请重新登录" };
@@ -526,7 +569,7 @@ export async function changePasswordAction(
     if (mode === "remember") {
       // 记得密码模式 - 验证当前密码
       const currentPassword = formData.get("currentPassword") as string;
-      
+
       if (!currentPassword) {
         return { success: false, message: "请输入当前密码" };
       }
@@ -578,6 +621,14 @@ export async function changePasswordAction(
       data: { password: hashedPassword },
     });
 
+    // 清除密码重置标记
+    if (user.userProfile) {
+      await prisma.userProfile.update({
+        where: { userId: userId },
+        data: { passwordReset: false },
+      });
+    }
+
     return { success: true, message: "密码修改成功" };
   } catch (error) {
     console.error("修改密码失败:", error);
@@ -598,7 +649,7 @@ export async function socialLoginAction(params: SocialLoginParams) {
   try {
     // 根据平台查找用户
     let existingUser = null;
-    
+
     if (platform === "wechat") {
       existingUser = await prisma.user.findFirst({
         where: { userProfile: { wechatId: socialId } },
@@ -624,12 +675,17 @@ export async function socialLoginAction(params: SocialLoginParams) {
     // 登录模式
     if (type === "login") {
       if (!existingUser) {
-        return { success: false, message: "该社交账号未绑定任何用户，请先注册" };
+        return {
+          success: false,
+          message: "该社交账号未绑定任何用户，请先注册",
+        };
       }
 
-      // 设置登录 cookie
+      // 设置登录 cookie，从 UserRole 表获取用户角色
+      const userRole = await getUserRole(existingUser.id);
       const cookieStore = await cookies();
-      cookieStore.set("zhige_token", existingUser.id, {
+      const tokenValue = `${existingUser.id}:${userRole}`;
+      cookieStore.set("zhige_token", tokenValue, {
         httpOnly: true,
         secure: process.env.NODE_ENV === "production",
         maxAge: 60 * 60 * 24 * 7, // 7天
@@ -642,7 +698,7 @@ export async function socialLoginAction(params: SocialLoginParams) {
         data: {
           id: existingUser.id,
           username: existingUser.username,
-          role: existingUser.role,
+          role: userRole,
           ...existingUser.userProfile,
         },
         isNewUser: false,
@@ -658,7 +714,7 @@ export async function socialLoginAction(params: SocialLoginParams) {
       // 生成随机用户名
       const randomSuffix = Math.random().toString(36).substring(2, 8);
       const username = `${platform}_user_${randomSuffix}`;
-      
+
       // 生成随机密码
       const randomPassword = Math.random().toString(36).substring(2, 15);
       const hashedPassword = await bcrypt.hash(randomPassword, 10);
@@ -671,7 +727,10 @@ export async function socialLoginAction(params: SocialLoginParams) {
           password: hashedPassword,
           userProfile: {
             create: {
-              avatar: DEFAULT_AVATARS[Math.floor(Math.random() * DEFAULT_AVATARS.length)],
+              avatar:
+                DEFAULT_AVATARS[
+                  Math.floor(Math.random() * DEFAULT_AVATARS.length)
+                ],
               level: 1,
               experience: 0,
               // 根据平台设置对应的社交账号ID
@@ -685,9 +744,11 @@ export async function socialLoginAction(params: SocialLoginParams) {
         include: { userProfile: true },
       });
 
-      // 设置登录 cookie
+      // 设置登录 cookie，使用 userId:role 格式
       const cookieStore = await cookies();
-      cookieStore.set("zhige_token", newUser.id, {
+      const normalizedRole = "user";
+      const tokenValue = `${newUser.id}:${normalizedRole}`;
+      cookieStore.set("zhige_token", tokenValue, {
         httpOnly: true,
         secure: process.env.NODE_ENV === "production",
         maxAge: 60 * 60 * 24, // 1天
@@ -700,7 +761,7 @@ export async function socialLoginAction(params: SocialLoginParams) {
         data: {
           id: newUser.id,
           username: newUser.username,
-          role: newUser.role,
+          role: normalizedRole,
           ...newUser.userProfile,
         },
         isNewUser: true,

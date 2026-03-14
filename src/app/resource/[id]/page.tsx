@@ -4,6 +4,7 @@ import React, { useState, useEffect, use } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { getResourceDetailAction } from "@/actions/market";
+import { useAuth } from "@/components/auth/AuthProvider";
 import {
   Search,
   FileText,
@@ -187,6 +188,7 @@ export default function ResourceDetailPage({
   const router = useRouter();
   const resolvedParams = use(params);
   const resourceId = parseInt(resolvedParams.id);
+  const { requireAuth } = useAuth();
 
   const [user, setUser] = useState<any>(null);
   const [scrolled, setScrolled] = useState(false);
@@ -198,7 +200,7 @@ export default function ResourceDetailPage({
   >("preview");
   const [zoom, setZoom] = useState(100);
   const [previewPage, setPreviewPage] = useState(1);
-  
+
   // 评论相关状态
   const [comments, setComments] = useState<any[]>([]);
   const [currentPage, setCurrentPage] = useState(1);
@@ -208,12 +210,31 @@ export default function ResourceDetailPage({
   // 资源数据
   const [resource, setResource] = useState<any>(null);
 
+  // 点赞状态
+  const [isLiked, setIsLiked] = useState(false);
+  const [likesCount, setLikesCount] = useState(0);
+  const [likeLoading, setLikeLoading] = useState(false);
+
   useEffect(() => {
     const handleScroll = () => setScrolled(window.scrollY > 20);
     window.addEventListener("scroll", handleScroll);
 
-    const storedUser = localStorage.getItem("zhige_user");
-    if (storedUser) setUser(JSON.parse(storedUser));
+    // 从 API 获取用户信息
+    const fetchUserInfo = async () => {
+      try {
+        const response = await fetch("/api/auth/me", {
+          credentials: "include",
+        });
+        if (response.ok) {
+          const data = await response.json();
+          if (data.success && data.data) {
+            setUser(data.data);
+          }
+        }
+      } catch (error) {
+        console.error("获取用户信息失败:", error);
+      }
+    };
 
     // 从数据库获取真实数据
     const fetchResource = async () => {
@@ -222,6 +243,7 @@ export default function ResourceDetailPage({
         const res = await getResourceDetailAction(resourceId);
         if (res.success && res.data) {
           setResource(res.data);
+          setLikesCount(res.data.likes || 0);
         } else {
           toast.error(res.message || "获取资源失败");
         }
@@ -233,22 +255,117 @@ export default function ResourceDetailPage({
       }
     };
 
+    // 获取点赞状态
+    const fetchLikeStatus = async () => {
+      try {
+        const response = await fetch("/api/auth/me", {
+          credentials: "include",
+        });
+        let userId = null;
+        if (response.ok) {
+          const data = await response.json();
+          if (data.success && data.data) {
+            userId = data.data.id;
+          }
+        }
+
+        const likeResponse = await fetch(
+          `/api/resource/like?resourceId=${resourceId}&userId=${userId || ""}`,
+        );
+        if (likeResponse.ok) {
+          const data = await likeResponse.json();
+          setIsLiked(data.isLiked);
+          setLikesCount(data.likes);
+        }
+      } catch (error) {
+        console.error("获取点赞状态失败:", error);
+      }
+    };
+
+    fetchUserInfo();
     fetchResource();
+    fetchLikeStatus();
 
     return () => window.removeEventListener("scroll", handleScroll);
   }, [resourceId]);
 
   // 交互功能
   const handleDownload = () => {
-    if (!user) return toast.error("请先登录后下载");
-    const toastId = toast.loading("正在准备资源...");
-    setTimeout(() => toast.success("资源下载已开始！", { id: toastId }), 1500);
+    requireAuth(() => {
+      const toastId = toast.loading("正在准备资源...");
+      setTimeout(
+        () => toast.success("资源下载已开始！", { id: toastId }),
+        1500,
+      );
+    }, "请先登录后下载");
+  };
+
+  const handleFavorite = () => {
+    requireAuth(() => {
+      toast.success("已收藏该资源");
+    }, "请先登录后收藏");
+  };
+
+  const handleLike = async () => {
+    requireAuth(async () => {
+      if (likeLoading) return;
+
+      setLikeLoading(true);
+      try {
+        // 从 API 获取用户信息
+        const userResponse = await fetch("/api/auth/me", {
+          credentials: "include",
+        });
+        if (!userResponse.ok) {
+          toast.error("请先登录");
+          setLikeLoading(false);
+          return;
+        }
+        const userData = await userResponse.json();
+        if (!userData.success || !userData.data) {
+          toast.error("请先登录");
+          setLikeLoading(false);
+          return;
+        }
+        const userId = userData.data.id;
+
+        const action = isLiked ? "unlike" : "like";
+        const response = await fetch("/api/resource/like", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            resourceId,
+            userId,
+            action,
+          }),
+        });
+
+        if (response.ok) {
+          const data = await response.json();
+          setIsLiked(!isLiked);
+          setLikesCount((prev) => (isLiked ? prev - 1 : prev + 1));
+          toast.success(isLiked ? "已取消点赞" : "已点赞");
+        } else {
+          const error = await response.json();
+          toast.error(error.error || "操作失败");
+        }
+      } catch (error) {
+        console.error("点赞操作失败:", error);
+        toast.error("操作失败，请稍后重试");
+      } finally {
+        setLikeLoading(false);
+      }
+    }, "请先登录后点赞");
   };
 
   const handleLegoClip = () => {
-    toast.success("已将当前段落剪藏至【知识乐高库】！", {
-      icon: <Scissors className="text-emerald-500" />,
-    });
+    requireAuth(() => {
+      toast.success("已将当前段落剪藏至【知识乐高库】！", {
+        icon: <Scissors className="text-emerald-500" />,
+      });
+    }, "请先登录后剪藏");
   };
 
   const handleAIChat = () => {
@@ -268,7 +385,7 @@ export default function ResourceDetailPage({
   // 获取评论数据
   const fetchComments = async (page: number = 1) => {
     if (!resourceId) return;
-    
+
     setCommentsLoading(true);
     try {
       // 模拟获取评论数据
@@ -284,7 +401,7 @@ export default function ResourceDetailPage({
         rating: Math.floor(Math.random() * 5) + 1,
         createdAt: new Date(Date.now() - i * 24 * 60 * 60 * 1000).toISOString(),
       }));
-      
+
       setComments(mockComments);
       setTotalPages(3); // 模拟总页数
       setCurrentPage(page);
@@ -574,16 +691,19 @@ export default function ResourceDetailPage({
                       <h3 className="mb-6 text-lg font-bold text-slate-800">
                         评论 ({resource.reviewsCount})
                       </h3>
-                      
+
                       {commentsLoading ? (
                         <div className="flex items-center justify-center py-10">
-                          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-500"></div>
+                          <div className="h-8 w-8 animate-spin rounded-full border-b-2 border-indigo-500"></div>
                         </div>
                       ) : comments.length > 0 ? (
                         <>
                           <div className="space-y-4">
                             {comments.map((comment) => (
-                              <div key={comment.id} className="border-b border-slate-100 pb-4">
+                              <div
+                                key={comment.id}
+                                className="border-b border-slate-100 pb-4"
+                              >
                                 <div className="flex items-start gap-3">
                                   <img
                                     src={comment.user.avatar}
@@ -596,45 +716,59 @@ export default function ResourceDetailPage({
                                         {comment.user.nickname}
                                       </h4>
                                       <div className="flex items-center gap-0.5">
-                                        {Array.from({ length: 5 }).map((_, i) => (
-                                          <Star
-                                            key={i}
-                                            size={12}
-                                            className={i < comment.rating ? "fill-amber-400 text-amber-400" : "text-slate-300"}
-                                          />
-                                        ))}
+                                        {Array.from({ length: 5 }).map(
+                                          (_, i) => (
+                                            <Star
+                                              key={i}
+                                              size={12}
+                                              className={
+                                                i < comment.rating
+                                                  ? "fill-amber-400 text-amber-400"
+                                                  : "text-slate-300"
+                                              }
+                                            />
+                                          ),
+                                        )}
                                       </div>
                                     </div>
                                     <p className="mt-2 text-sm text-slate-600">
                                       {comment.content}
                                     </p>
                                     <p className="mt-2 text-xs text-slate-400">
-                                      {new Date(comment.createdAt).toLocaleString()}
+                                      {new Date(
+                                        comment.createdAt,
+                                      ).toLocaleString()}
                                     </p>
                                   </div>
                                 </div>
                               </div>
                             ))}
                           </div>
-                          
+
                           {/* 分页控件 */}
                           <div className="mt-8 flex items-center justify-center gap-2">
                             <button
-                              onClick={() => fetchComments(Math.max(1, currentPage - 1))}
+                              onClick={() =>
+                                fetchComments(Math.max(1, currentPage - 1))
+                              }
                               disabled={currentPage === 1}
-                              className={`px-4 py-2 rounded-lg text-sm font-bold transition-colors ${currentPage === 1 ? "bg-slate-100 text-slate-400 cursor-not-allowed" : "bg-indigo-50 text-indigo-600 hover:bg-indigo-100"}`}
+                              className={`rounded-lg px-4 py-2 text-sm font-bold transition-colors ${currentPage === 1 ? "cursor-not-allowed bg-slate-100 text-slate-400" : "bg-indigo-50 text-indigo-600 hover:bg-indigo-100"}`}
                             >
                               上一页
                             </button>
-                            
+
                             <span className="text-sm font-bold text-slate-600">
                               {currentPage} / {totalPages}
                             </span>
-                            
+
                             <button
-                              onClick={() => fetchComments(Math.min(totalPages, currentPage + 1))}
+                              onClick={() =>
+                                fetchComments(
+                                  Math.min(totalPages, currentPage + 1),
+                                )
+                              }
                               disabled={currentPage === totalPages}
-                              className={`px-4 py-2 rounded-lg text-sm font-bold transition-colors ${currentPage === totalPages ? "bg-slate-100 text-slate-400 cursor-not-allowed" : "bg-indigo-50 text-indigo-600 hover:bg-indigo-100"}`}
+                              className={`rounded-lg px-4 py-2 text-sm font-bold transition-colors ${currentPage === totalPages ? "cursor-not-allowed bg-slate-100 text-slate-400" : "bg-indigo-50 text-indigo-600 hover:bg-indigo-100"}`}
                             >
                               下一页
                             </button>
@@ -642,7 +776,10 @@ export default function ResourceDetailPage({
                         </>
                       ) : (
                         <div className="flex flex-col items-center justify-center py-10 text-slate-400">
-                          <MessageSquare size={48} className="mb-4 opacity-20" />
+                          <MessageSquare
+                            size={48}
+                            className="mb-4 opacity-20"
+                          />
                           <p className="text-sm font-bold">暂无评论内容</p>
                           <button className="mt-4 rounded-full bg-indigo-50 px-4 py-2 text-xs font-bold text-indigo-600">
                             成为第一个评论的人
@@ -721,19 +858,35 @@ export default function ResourceDetailPage({
                   {resource.price === 0
                     ? "免费下载"
                     : user && resource.purchased
-                    ? "立即下载"
-                    : `支付 ${resource.price} 积分下载`}
+                      ? "立即下载"
+                      : `支付 ${resource.price} 积分下载`}
                 </button>
 
                 {/* 辅助操作 (点赞/收藏/分享) */}
                 <div className="grid grid-cols-3 gap-3 border-t border-slate-100 pt-4">
-                  <button className="flex flex-col items-center justify-center gap-1.5 text-slate-500 transition-colors hover:text-rose-500">
-                    <Heart size={18} />
+                  <button
+                    onClick={handleLike}
+                    disabled={likeLoading}
+                    className={`flex flex-col items-center justify-center gap-1.5 transition-colors ${
+                      isLiked
+                        ? "text-rose-500"
+                        : "text-slate-500 hover:text-rose-500"
+                    } ${likeLoading ? "cursor-not-allowed opacity-50" : ""}`}
+                  >
+                    <Heart
+                      size={18}
+                      className={isLiked ? "fill-rose-500" : ""}
+                    />
                     <span className="text-[10px] font-bold">
-                      {resource.views > 1000 ? "1k+" : resource.views}
+                      {likesCount > 1000
+                        ? `${(likesCount / 1000).toFixed(1)}k`
+                        : likesCount}
                     </span>
                   </button>
-                  <button className="flex flex-col items-center justify-center gap-1.5 text-slate-500 transition-colors hover:text-amber-500">
+                  <button
+                    onClick={handleFavorite}
+                    className="flex flex-col items-center justify-center gap-1.5 text-slate-500 transition-colors hover:text-amber-500"
+                  >
                     <Bookmark size={18} />
                     <span className="text-[10px] font-bold">收藏</span>
                   </button>

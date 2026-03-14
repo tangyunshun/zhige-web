@@ -3,12 +3,13 @@
 import { prisma } from "@/lib/prisma";
 import { cookies } from "next/headers";
 import { randomUUID } from "crypto";
+import { parseUserIdFromCookie } from "@/lib/auth-utils";
 
 // ================= 获取登录设备列表 =================
 export async function getLoginDevices() {
   try {
     const cookieStore = await cookies();
-    const userId = cookieStore.get("zhige_token")?.value;
+    const userId = await parseUserIdFromCookie(cookieStore.get("zhige_token")?.value);
 
     if (!userId) {
       return { success: false, message: "用户未登录" };
@@ -30,7 +31,9 @@ export async function getLoginDevices() {
         os: d.os || "",
         ip: d.ip,
         location: d.location || "未知",
-        lastActive: d.lastActive.toLocaleString("zh-CN", { timeZone: "Asia/Shanghai" }),
+        lastActive: d.lastActive.toLocaleString("zh-CN", {
+          timeZone: "Asia/Shanghai",
+        }),
         isActive: d.isActive,
         isCurrent: d.deviceId === (process.env.CURRENT_DEVICE_ID || "current"),
       })),
@@ -45,7 +48,7 @@ export async function getLoginDevices() {
 export async function kickDevice(deviceId: string) {
   try {
     const cookieStore = await cookies();
-    const userId = cookieStore.get("zhige_token")?.value;
+    const userId = await parseUserIdFromCookie(cookieStore.get("zhige_token")?.value);
 
     if (!userId) {
       return { success: false, message: "用户未登录" };
@@ -66,7 +69,7 @@ export async function kickDevice(deviceId: string) {
 export async function getLoginLogs() {
   try {
     const cookieStore = await cookies();
-    const userId = cookieStore.get("zhige_token")?.value;
+    const userId = await parseUserIdFromCookie(cookieStore.get("zhige_token")?.value);
 
     if (!userId) {
       return { success: false, message: "用户未登录" };
@@ -82,7 +85,9 @@ export async function getLoginLogs() {
       success: true,
       data: logs.map((log) => ({
         id: String(log.id),
-        time: log.createdAt.toLocaleString("zh-CN", { timeZone: "Asia/Shanghai" }),
+        time: log.createdAt.toLocaleString("zh-CN", {
+          timeZone: "Asia/Shanghai",
+        }),
         ip: log.ip,
         location: log.location || "未知",
         device: log.device,
@@ -110,7 +115,16 @@ export async function recordLogin(params: {
   message?: string;
 }) {
   try {
-    const { userId, ip, device, browser, os, location, status = "success", message } = params;
+    const {
+      userId,
+      ip,
+      device,
+      browser,
+      os,
+      location,
+      status = "success",
+      message,
+    } = params;
 
     // 记录登录日志
     await prisma.loginLog.create({
@@ -128,8 +142,10 @@ export async function recordLogin(params: {
 
     // 如果登录成功，更新或创建设备记录
     if (status === "success") {
-      const deviceId = `${browser}-${os}-${ip}`.replace(/\s+/g, "-").toLowerCase();
-      
+      const deviceId = `${browser}-${os}-${ip}`
+        .replace(/\s+/g, "-")
+        .toLowerCase();
+
       await prisma.loginDevice.upsert({
         where: {
           userId_deviceId: {
@@ -167,24 +183,25 @@ export async function recordLogin(params: {
 export async function checkAccountDeletion() {
   try {
     const cookieStore = await cookies();
-    const userId = cookieStore.get("zhige_token")?.value;
+    const userId = await parseUserIdFromCookie(cookieStore.get("zhige_token")?.value);
 
     if (!userId) {
       return { success: false, message: "用户未登录" };
     }
 
     // 并行查询所有数据
-    const [user, posts, resources, purchases, favorites, downloadRecords] = await Promise.all([
-      prisma.user.findUnique({
-        where: { id: userId },
-        include: { userProfile: true },
-      }),
-      prisma.post.count({ where: { userId } }),
-      prisma.resource.count({ where: { userId } }),
-      prisma.purchase.count({ where: { userId } }),
-      prisma.favorite.count({ where: { userId } }),
-      prisma.downloadRecord.count({ where: { userId } }),
-    ]);
+    const [user, posts, resources, purchases, favorites, downloadRecords] =
+      await Promise.all([
+        prisma.user.findUnique({
+          where: { id: userId },
+          include: { userProfile: true },
+        }),
+        prisma.post.count({ where: { userId } }),
+        prisma.resource.count({ where: { userId } }),
+        prisma.purchase.count({ where: { userId } }),
+        prisma.favorite.count({ where: { userId } }),
+        prisma.downloadRecord.count({ where: { userId } }),
+      ]);
 
     if (!user) {
       return { success: false, message: "用户不存在" };
@@ -214,7 +231,9 @@ export async function checkAccountDeletion() {
         warnings: [
           posts > 0 ? `您有 ${posts} 篇帖子将被删除` : null,
           resources > 0 ? `您有 ${resources} 个资源将被删除` : null,
-          hasPoints ? `您有 ${user.userProfile?.experience || 0} 经验值将被清零` : null,
+          hasPoints
+            ? `您有 ${user.userProfile?.experience || 0} 经验值将被清零`
+            : null,
           hasBalance ? "您有余额未提现，请先提现后再注销" : null,
         ].filter(Boolean),
       },
@@ -229,7 +248,7 @@ export async function checkAccountDeletion() {
 export async function toggle2FA(enable: boolean) {
   try {
     const cookieStore = await cookies();
-    const userId = cookieStore.get("zhige_token")?.value;
+    const userId = await parseUserIdFromCookie(cookieStore.get("zhige_token")?.value);
 
     if (!userId) {
       return { success: false, message: "用户未登录" };
@@ -238,15 +257,15 @@ export async function toggle2FA(enable: boolean) {
     // 更新用户资料中的双重验证状态
     await prisma.userProfile.update({
       where: { userId },
-      data: { 
+      data: {
         twoFAEnabled: enable,
         // 如果关闭，清除密钥
         twoFASecret: enable ? null : null,
       },
     });
 
-    return { 
-      success: true, 
+    return {
+      success: true,
       message: enable ? "双重验证已开启" : "双重验证已关闭",
       enabled: enable,
     };
@@ -260,7 +279,7 @@ export async function toggle2FA(enable: boolean) {
 export async function getSecurityScore() {
   try {
     const cookieStore = await cookies();
-    const userId = cookieStore.get("zhige_token")?.value;
+    const userId = await parseUserIdFromCookie(cookieStore.get("zhige_token")?.value);
 
     if (!userId) {
       return { success: false, message: "用户未登录" };
@@ -277,21 +296,23 @@ export async function getSecurityScore() {
 
     // 检查密码是否设置（通过用户是否存在判断）
     const hasPassword = !!user.password;
-    
+
     // 检查手机绑定
-    const hasPhone = !!user.userProfile?.phone && user.userProfile.phone.trim() !== "";
-    
+    const hasPhone =
+      !!user.userProfile?.phone && user.userProfile.phone.trim() !== "";
+
     // 检查邮箱绑定
-    const hasEmail = !!user.userProfile?.email && user.userProfile.email.trim() !== "";
-    
+    const hasEmail =
+      !!user.userProfile?.email && user.userProfile.email.trim() !== "";
+
     // 检查双重验证（暂时从 userProfile 读取）
     const has2FA = user.userProfile?.twoFAEnabled === true;
-    
+
     // 检查社交账号绑定
     const hasSocial = !!(
-      user.userProfile?.wechatId || 
-      user.userProfile?.qqId || 
-      user.userProfile?.alipayId || 
+      user.userProfile?.wechatId ||
+      user.userProfile?.qqId ||
+      user.userProfile?.alipayId ||
       user.userProfile?.weiboId
     );
 
@@ -302,45 +323,48 @@ export async function getSecurityScore() {
     const hasNormalDevices = devices <= 3;
 
     const items = [
-      { 
-        name: "登录密码", 
-        status: hasPassword, 
+      {
+        name: "登录密码",
+        status: hasPassword,
         score: 25,
-        desc: "设置强密码保护账号" 
+        desc: "设置强密码保护账号",
       },
-      { 
-        name: "手机绑定", 
-        status: hasPhone, 
+      {
+        name: "手机绑定",
+        status: hasPhone,
         score: 20,
-        desc: "绑定手机号可找回密码" 
+        desc: "绑定手机号可找回密码",
       },
-      { 
-        name: "邮箱绑定", 
-        status: hasEmail, 
+      {
+        name: "邮箱绑定",
+        status: hasEmail,
         score: 15,
-        desc: "绑定邮箱接收重要通知" 
+        desc: "绑定邮箱接收重要通知",
       },
-      { 
-        name: "双重验证", 
-        status: has2FA, 
+      {
+        name: "双重验证",
+        status: has2FA,
         score: 20,
-        desc: "登录时需要额外验证码" 
+        desc: "登录时需要额外验证码",
       },
-      { 
-        name: "社交账号", 
-        status: hasSocial, 
+      {
+        name: "社交账号",
+        status: hasSocial,
         score: 10,
-        desc: "绑定社交账号提升安全性" 
+        desc: "绑定社交账号提升安全性",
       },
-      { 
-        name: "设备管理", 
-        status: hasNormalDevices, 
+      {
+        name: "设备管理",
+        status: hasNormalDevices,
         score: 10,
-        desc: "管理登录设备，及时踢出异常设备" 
+        desc: "管理登录设备，及时踢出异常设备",
       },
     ];
 
-    const totalScore = items.reduce((acc, item) => acc + (item.status ? item.score : 0), 0);
+    const totalScore = items.reduce(
+      (acc, item) => acc + (item.status ? item.score : 0),
+      0,
+    );
 
     return {
       success: true,

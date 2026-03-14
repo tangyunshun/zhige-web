@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Target, Plus, Upload, Calendar, Tag, Users } from "lucide-react";
 
 export default function CreateBountyPage() {
@@ -13,14 +13,46 @@ export default function CreateBountyPage() {
     visibility: "public",
   });
 
+  useEffect(() => {
+    const checkAuth = async () => {
+      try {
+        // 从 API 获取用户信息
+        const response = await fetch("/api/auth/me", {
+          credentials: "include",
+        });
+        if (response.ok) {
+          const data = await response.json();
+          if (data.success && data.data) {
+            // 用户已登录，继续显示页面
+            return;
+          }
+        }
+        // 用户未登录，重定向到首页
+        const homeUrl = new URL(window.location.origin);
+        homeUrl.searchParams.set("auth", "login");
+        homeUrl.searchParams.set("redirect", "/bounty/create");
+        window.location.href = homeUrl.toString();
+      } catch (error) {
+        console.error("获取用户信息失败:", error);
+        // 发生错误，重定向到首页
+        const homeUrl = new URL(window.location.origin);
+        homeUrl.searchParams.set("auth", "login");
+        homeUrl.searchParams.set("redirect", "/bounty/create");
+        window.location.href = homeUrl.toString();
+      }
+    };
+
+    checkAuth();
+  }, []);
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     // 这里应该有提交逻辑
-    console.log('提交悬赏:', formData);
+    console.log("提交悬赏:", formData);
   };
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6">
+    <div className="mx-auto max-w-4xl space-y-6">
       {/* 页面标题 */}
       <div>
         <h1 className="text-2xl font-bold text-slate-800">发布悬赏</h1>
@@ -39,7 +71,9 @@ export default function CreateBountyPage() {
           <input
             type="text"
             value={formData.title}
-            onChange={(e) => setFormData({ ...formData, title: e.target.value })}
+            onChange={(e) =>
+              setFormData({ ...formData, title: e.target.value })
+            }
             placeholder="请输入悬赏标题"
             className="w-full rounded-lg border border-slate-200 px-4 py-2.5 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
             required
@@ -54,7 +88,9 @@ export default function CreateBountyPage() {
           <textarea
             rows={6}
             value={formData.description}
-            onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+            onChange={(e) =>
+              setFormData({ ...formData, description: e.target.value })
+            }
             placeholder="请详细描述您的需求..."
             className="w-full rounded-lg border border-slate-200 px-4 py-2.5 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
             required
@@ -69,7 +105,9 @@ export default function CreateBountyPage() {
           <input
             type="number"
             value={formData.reward}
-            onChange={(e) => setFormData({ ...formData, reward: e.target.value })}
+            onChange={(e) =>
+              setFormData({ ...formData, reward: e.target.value })
+            }
             placeholder="请输入奖励金额"
             className="w-full rounded-lg border border-slate-200 px-4 py-2.5 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
             required
@@ -84,7 +122,9 @@ export default function CreateBountyPage() {
           <input
             type="date"
             value={formData.deadline}
-            onChange={(e) => setFormData({ ...formData, deadline: e.target.value })}
+            onChange={(e) =>
+              setFormData({ ...formData, deadline: e.target.value })
+            }
             className="w-full rounded-lg border border-slate-200 px-4 py-2.5 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
             required
           />
@@ -97,7 +137,9 @@ export default function CreateBountyPage() {
           </label>
           <select
             value={formData.category}
-            onChange={(e) => setFormData({ ...formData, category: e.target.value })}
+            onChange={(e) =>
+              setFormData({ ...formData, category: e.target.value })
+            }
             className="w-full rounded-lg border border-slate-200 px-4 py-2.5 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
             required
           >
@@ -115,24 +157,28 @@ export default function CreateBountyPage() {
             可见性
           </label>
           <div className="flex gap-4">
-            <label className="flex items-center gap-2 cursor-pointer">
+            <label className="flex cursor-pointer items-center gap-2">
               <input
                 type="radio"
                 name="visibility"
                 value="public"
                 checked={formData.visibility === "public"}
-                onChange={(e) => setFormData({ ...formData, visibility: e.target.value })}
+                onChange={(e) =>
+                  setFormData({ ...formData, visibility: e.target.value })
+                }
                 className="h-4 w-4 text-indigo-600 focus:ring-indigo-500"
               />
               <span className="text-sm text-slate-600">公开</span>
             </label>
-            <label className="flex items-center gap-2 cursor-pointer">
+            <label className="flex cursor-pointer items-center gap-2">
               <input
                 type="radio"
                 name="visibility"
                 value="private"
                 checked={formData.visibility === "private"}
-                onChange={(e) => setFormData({ ...formData, visibility: e.target.value })}
+                onChange={(e) =>
+                  setFormData({ ...formData, visibility: e.target.value })
+                }
                 className="h-4 w-4 text-indigo-600 focus:ring-indigo-500"
               />
               <span className="text-sm text-slate-600">私密</span>

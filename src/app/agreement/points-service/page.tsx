@@ -4,7 +4,7 @@ import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { getCurrentUser } from "@/actions/user";
 import { createLegoClipAction } from "@/actions/lego";
-import { getAgreementAction } from "@/actions/agreement";
+import { getAgreement } from "@/lib/agreement";
 import { toast } from "sonner";
 import {
   ChevronLeft,
@@ -46,14 +46,14 @@ export default function PointsServiceAgreementPage() {
     const init = async () => {
       const [userRes, agreementRes] = await Promise.all([
         getCurrentUser(),
-        getAgreementAction("points_service"),
+        getAgreement("points_service"),
       ]);
 
       if (userRes.success && userRes.user) {
         setUser(userRes.user);
       }
 
-      if (agreementRes.success && agreementRes.data) {
+      if (agreementRes && agreementRes.success && agreementRes.data) {
         setAgreementTitle(agreementRes.data.title);
         // 解析协议内容为章节
         const sections = parseAgreementContent(agreementRes.data.content);

@@ -1,9 +1,18 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { getAuthUser } from "@/lib/auth-utils";
 import fs from 'fs';
 import path from 'path';
 
 export async function POST(request: NextRequest) {
   try {
+    const user = await getAuthUser();
+    if (!user) {
+      return NextResponse.json(
+        { success: false, message: "请先登录后再上传文件" },
+        { status: 401 }
+      );
+    }
+
     const formData = await request.formData();
     const fileName = formData.get('fileName') as string;
     const uploadId = formData.get('uploadId') as string;

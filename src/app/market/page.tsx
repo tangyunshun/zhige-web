@@ -4,6 +4,7 @@ import React, { useState, useEffect, useMemo } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
 import Navbar from "@/components/Navbar";
+import { useAuth } from "@/components/auth/AuthProvider";
 import {
   Search,
   FileText,
@@ -29,7 +30,7 @@ import {
   List,
   Flame,
   Gift,
-  DollarSign,
+  Coins,
   SlidersHorizontal,
   ArrowRight,
   Scissors,
@@ -165,6 +166,7 @@ const formatTime = (dateString: string) => {
 
 export default function MarketPage() {
   const router = useRouter();
+  const { requireAuth } = useAuth();
   const [scrolled, setScrolled] = useState(false);
   const [user, setUser] = useState<UserType | null>(null);
   const [resources, setResources] = useState<Resource[]>([]);
@@ -275,6 +277,12 @@ export default function MarketPage() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
+  const handleUploadClick = () => {
+    requireAuth(() => {
+      router.push("/upload");
+    }, "请先登录后上传资源");
+  };
+
   return (
     <div className="flex min-h-screen flex-col bg-[#E5E5E5] font-sans selection:bg-indigo-500 selection:text-white">
       <Navbar variant="white" />
@@ -334,7 +342,7 @@ export default function MarketPage() {
                 </div>
               </div>
               <button
-                onClick={() => router.push("/upload")}
+                onClick={handleUploadClick}
                 className="flex shrink-0 items-center gap-1.5 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-black text-white shadow-md transition-all hover:-translate-y-0.5 hover:bg-indigo-700 hover:shadow-lg"
               >
                 <UploadCloud size={16} /> 上传发布
@@ -910,34 +918,6 @@ export default function MarketPage() {
           )}
         </div>
       </main>
-
-      <footer className="mt-auto border-t border-slate-200 bg-white py-8 text-slate-500">
-        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-6 md:flex-row">
-          <div className="text-sm font-medium">
-            © 2026 知阁 ZhiGe rights reserved.
-          </div>
-          <div className="flex gap-6 text-sm font-medium">
-            <Link
-              href="/agreement?type=terms"
-              className="transition-colors hover:text-indigo-600"
-            >
-              服务条款
-            </Link>
-            <Link
-              href="/agreement?type=privacy"
-              className="transition-colors hover:text-indigo-600"
-            >
-              隐私政策
-            </Link>
-            <Link
-              href="/help"
-              className="transition-colors hover:text-indigo-600"
-            >
-              帮助中心
-            </Link>
-          </div>
-        </div>
-      </footer>
     </div>
   );
 }

@@ -710,6 +710,8 @@ function HomeContent() {
     exists: boolean;
     message: string;
   } | null>(null);
+  // 检查密码重置状态
+  const [showPasswordResetTip, setShowPasswordResetTip] = useState(false);
 
   // --- 系统设置 ---
   const [systemSettings, setSystemSettings] = useState<SystemSettings>({
@@ -854,6 +856,8 @@ function HomeContent() {
     window.addEventListener("storage", handleStorageChange);
     return () => window.removeEventListener("storage", handleStorageChange);
   }, []);
+
+
 
   // --- 初始化: 获取首页数据 (完全保留您的后端拉取逻辑) ---
   useEffect(() => {
@@ -1283,7 +1287,24 @@ function HomeContent() {
             document.cookie = `zhige_token=${result.user.id}; path=/; max-age=604800;`;
             setUser(userData);
             setIsLoginOpen(false);
-            toast.success(result.message);
+            
+            // 检查是否是密码重置用户
+            if (result.user.passwordReset) {
+              // 密码重置用户，显示特殊提示
+              toast.success("登录成功！", {
+                description: "您的密码已被管理员重置，请立即修改密码！",
+                action: {
+                  label: "去修改",
+                  onClick: () => {
+                    router.push("/profile/security");
+                  },
+                },
+                duration: 10000,
+              });
+            } else {
+              toast.success(result.message);
+            }
+            
             // 触发自定义事件通知 Navbar 更新
             window.dispatchEvent(new Event("userLogin"));
             router.refresh();
@@ -1731,6 +1752,7 @@ function HomeContent() {
     setIsLoginOpen(true);
     setError("");
     setShowPassword(false);
+    setShowPasswordResetTip(false);
     setFormData((prev) => ({ ...prev, password: "", confirmPassword: "" }));
   };
 
@@ -1943,9 +1965,7 @@ function HomeContent() {
       {/* ================= 3. 核心功能 (文案升级版) ================= */}
       <div className="mx-auto max-w-7xl px-4 pb-20 pt-8 md:px-6">
         <div className="mb-12 text-center">
-          <h2 className="mb-2 text-3xl font-black text-slate-800">
-            平台杀手锏
-          </h2>
+          <h2 className="mb-2 text-3xl font-black text-slate-800">核心功能</h2>
           <p className="text-slate-600">为什么知阁会让你“上头”？</p>
         </div>
         <div className="grid grid-cols-1 gap-8 md:grid-cols-3">
@@ -2373,103 +2393,6 @@ function HomeContent() {
         </div>
       </div>
 
-      {/* ================= 8. 页脚 (保持原样) ================= */}
-      <footer className="border-t border-slate-100 bg-[#E0F2FE] py-12 text-slate-800">
-        <div className="mx-auto mb-8 max-w-7xl px-6">
-          <div className="grid grid-cols-1 gap-16 md:grid-cols-2">
-            <div>
-              <h3 className="mb-6 text-lg font-bold text-slate-800">
-                有疑问？联系我们
-              </h3>
-              <p className="mb-6 text-sm text-slate-500">
-                如果您有任何问题或建议，欢迎通过以下方式与我们联系。我们会在24小时内回复您。
-              </p>
-              <div className="space-y-4">
-                <div className="flex items-center gap-3">
-                  <Phone size={16} className="text-blue-400" />
-                  <span className="text-sm text-slate-600">
-                    客服热线 029-123-456
-                  </span>
-                </div>
-                <div className="flex items-center gap-3">
-                  <Mail size={16} className="text-blue-400" />
-                  <span className="text-sm text-slate-600">
-                    电子邮箱 yunshun@zhige.com
-                  </span>
-                </div>
-                <div className="flex items-center gap-3">
-                  <Clock size={16} className="text-blue-400" />
-                  <span className="text-sm text-slate-600">
-                    工作时间 周一至周五 9:00-21:00
-                  </span>
-                </div>
-                <button
-                  onClick={() =>
-                    handleAuthCheck(
-                      () => setIsChatOpen(true),
-                      "登录后才能在线留言",
-                    )
-                  }
-                  className="flex items-center gap-2 rounded-full bg-blue-600 px-4 py-2 text-sm font-bold text-white transition-all hover:bg-blue-500"
-                >
-                  <MessageCircle size={14} /> 在线留言
-                </button>
-              </div>
-            </div>
-            <div>
-              <h3 className="mb-6 text-lg font-bold text-slate-800">
-                关注我们
-              </h3>
-              <div className="grid grid-cols-3 gap-4">
-                {["微信公众号", "微信小程序", "新浪微博"].map((txt) => (
-                  <div key={txt} className="text-center">
-                    <div className="mb-2 flex items-center justify-center rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
-                      <QrCode size={120} className="text-slate-900" />
-                    </div>
-                    <p className="text-xs font-medium text-slate-700">{txt}</p>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        </div>
-        <div className="mx-auto max-w-7xl border-t border-slate-200 px-6 pt-8">
-          <div className="flex flex-col items-center justify-between gap-4 md:flex-row">
-            <div className="flex items-center gap-8 text-sm">
-              <div className="text-slate-500">
-                © 2026 知阁 ZhiGe rights reserved. 陕ICP备XXXXXXXX号-1
-              </div>
-              <div className="flex gap-8">
-                <a
-                  href="/agreement?type=terms"
-                  className="text-xs text-slate-500 transition-colors hover:text-blue-600"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  服务条款
-                </a>
-                <a
-                  href="/agreement?type=privacy"
-                  className="text-xs text-slate-500 transition-colors hover:text-blue-600"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  隐私政策
-                </a>
-                <a
-                  href="/help"
-                  className="text-xs text-slate-500 transition-colors hover:text-blue-600"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  帮助中心
-                </a>
-              </div>
-            </div>
-          </div>
-        </div>
-      </footer>
-
       {/* ================= 9. 智能客服悬浮窗 ================= */}
       <SmartChatWidget
         isOpen={isChatOpen}
@@ -2571,9 +2494,29 @@ function HomeContent() {
                                 : "手机号 / 邮箱"
                             }
                             value={formData.account}
-                            onChange={(e) =>
-                              handleInputChange("account", e.target.value)
-                            }
+                            onChange={(e) => handleInputChange("account", e.target.value)}
+                            onBlur={async (e) => {
+                              if (authType === "login") {
+                                const account = e.target.value;
+                                if (!account || account.trim() === "") {
+                                  setShowPasswordResetTip(false);
+                                  return;
+                                }
+                                
+                                try {
+                                  const response = await fetch("/api/auth/check-password-reset", {
+                                    method: "POST",
+                                    headers: { "Content-Type": "application/json" },
+                                    body: JSON.stringify({ account }),
+                                  });
+                                  const data = await response.json();
+                                  setShowPasswordResetTip(data.success && data.passwordReset);
+                                } catch (error) {
+                                  console.error("检查密码重置状态失败:", error);
+                                  setShowPasswordResetTip(false);
+                                }
+                              }
+                            }}
                             autoComplete="username"
                             className="h-10 w-full rounded-lg border border-slate-200 bg-slate-50 pl-10 text-sm font-bold text-slate-800 outline-none transition-all placeholder:font-medium focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
                           />
@@ -2603,6 +2546,25 @@ function HomeContent() {
                               </div>
                             )}
                         </div>
+                        
+                        {/* 密码重置提示 - 只在登录页面显示 */}
+                        {showPasswordResetTip && (
+                          <div className="mt-3 flex items-start gap-2 rounded-xl bg-gradient-to-r from-amber-50 to-orange-50 p-4 border-2 border-amber-200 shadow-sm">
+                            <AlertCircle size={20} className="text-amber-600 shrink-0 mt-0.5" />
+                            <div className="flex-1 text-left">
+                              <p className="text-sm font-bold text-amber-800 mb-1">
+                                ⚠️ 您的密码已被管理员重置
+                              </p>
+                              <p className="text-xs text-amber-700">
+                                请使用管理员提供的临时密码登录
+                              </p>
+                              <p className="text-[11px] text-amber-600 mt-1">
+                                登录成功后请立即修改密码
+                              </p>
+                            </div>
+                          </div>
+                        )}
+
                         {/* 只在注册时显示验证消息，登录时不显示 */}
                         {authType === "register" &&
                           formData.account &&

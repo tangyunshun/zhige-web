@@ -9,16 +9,34 @@ import {
   Menu,
   X,
   LayoutDashboard,
-  Package,
   Settings,
   LogOut,
   User,
   Crown,
+  Sun,
+  Moon,
+  Globe,
+  Heart,
+  FileText,
+  Shield,
+  HelpCircle,
+  Info,
+  Check,
 } from "lucide-react";
+import { useAuth } from "@/components/auth/AuthProvider";
+import { useTheme } from "@/components/providers/ThemeProvider";
+import { useLanguage } from "@/components/providers/LanguageProvider";
+import {
+  UserRole,
+  USER_DROPDOWN_MENU,
+  filterByRole,
+  getRoleLabel,
+  getRoleIcon,
+} from "@/config/permissions";
 
 type UserType = {
   username: string;
-  role: "user" | "creator" | "admin" | "super_admin";
+  role: UserRole;
   token: string;
   id: string;
   avatarColor?: string;
@@ -33,9 +51,13 @@ interface NavbarProps {
 export default function Navbar({ variant = "white" }: NavbarProps) {
   const router = useRouter();
   const pathname = usePathname();
+  const { requireAuth, openLoginModal, user, logout } = useAuth();
+  const { theme, setTheme, isDark } = useTheme();
+  const { language, setLanguage } = useLanguage();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const [user, setUser] = useState<UserType | null>(null);
   const [scrolled, setScrolled] = useState(false);
+  const [showLangDropdown, setShowLangDropdown] = useState(false);
+  const [showUserDropdown, setShowUserDropdown] = useState(false);
 
   useEffect(() => {
     if (variant === "transparent") {
@@ -45,50 +67,40 @@ export default function Navbar({ variant = "white" }: NavbarProps) {
     }
   }, [variant]);
 
-  useEffect(() => {
-    const loadUser = () => {
-      const storedUser = localStorage.getItem("zhige_user");
-      if (storedUser) {
-        try {
-          const userData = JSON.parse(storedUser);
-          setUser(userData);
-        } catch (e) {
-          console.error("解析用户数据失败:", e);
-        }
-      } else {
-        setUser(null);
+  const handleLogout = async () => {
+    try {
+      // 调用后端退出登录接口
+      const response = await fetch("/api/auth/logout", {
+        method: "POST",
+        credentials: "include",
+      });
+    } catch (error) {
+      console.error("退出登录失败:", error);
+    } finally {
+      // 清除本地存储的数据
+      localStorage.removeItem("zhige_user");
+      localStorage.removeItem("zhige_token");
+      // 清除 cookie
+      document.cookie =
+        "zhige_token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 UTC;";
+      // 调用 AuthProvider 的 logout 方法
+      logout();
+      // 触发自定义事件，通知其他组件用户已退出登录
+      if (typeof window !== "undefined") {
+        const event = new CustomEvent("userLogout");
+        window.dispatchEvent(event);
       }
-    };
+      // 刷新页面
+      window.location.href = "/";
+    }
+  };
 
-    // 初始加载
-    loadUser();
+  const handleUploadClick = () => {
+    requireAuth(() => router.push("/upload"), "请先登录后上传资源");
+  };
 
-    // 监听 storage 变化（跨标签页）
-    const handleStorageChange = (e: StorageEvent) => {
-      if (e.key === "zhige_user") {
-        loadUser();
-      }
-    };
-
-    // 监听自定义事件（同标签页）
-    const handleUserLogin = () => {
-      loadUser();
-    };
-
-    window.addEventListener("storage", handleStorageChange);
-    window.addEventListener("userLogin", handleUserLogin);
-
-    return () => {
-      window.removeEventListener("storage", handleStorageChange);
-      window.removeEventListener("userLogin", handleUserLogin);
-    };
-  }, []);
-
-  const handleLogout = () => {
-    localStorage.removeItem("zhige_user");
-    localStorage.removeItem("zhige_token");
-    setUser(null);
-    router.refresh();
+  const handleBountyClick = () => {
+    requireAuth(() => router.push("/bounty/create"), "请先登录后发布悬赏");
   };
 
   const navItems = [
@@ -96,11 +108,33 @@ export default function Navbar({ variant = "white" }: NavbarProps) {
     { name: "数据仪表", path: "/data-board" },
     { name: "灵感文库", path: "/market" },
     { name: "互动社区", path: "/community" },
-    { name: "版块广场", path: "/forums" },
     { name: "悬赏大厅", path: "/bounty" },
   ];
 
   const isTransparent = variant === "transparent" && !scrolled;
+
+  const filteredDropdownMenus = user
+    ? filterByRole(USER_DROPDOWN_MENU, user.role)
+    : [];
+
+  // 调试信息
+  console.log("Navbar - 当前路径:", pathname);
+  console.log("Navbar - 用户状态:", user);
+  console.log("Navbar - 用户角色:", user?.role);
+  console.log("Navbar - 过滤后的菜单:", filteredDropdownMenus);
+
+  const getDropdownIcon = (label: string) => {
+    const iconMap: Record<string, any> = {
+      知阁工作台: LayoutDashboard,
+      个人主页: User,
+      我的收藏: Heart,
+      申请创作者: Crown,
+      创作中心: FileText,
+      账号设置: Settings,
+      管理后台: LayoutDashboard,
+    };
+    return iconMap[label] || User;
+  };
 
   return (
     <nav
@@ -111,7 +145,7 @@ export default function Navbar({ variant = "white" }: NavbarProps) {
       }`}
     >
       <div className="mx-auto flex h-[72px] max-w-7xl items-center justify-between px-6">
-        <div className="flex items-center gap-10">
+        <div className="flex items-center gap-4 md:gap-8">
           <div
             className="flex cursor-pointer items-center gap-2 text-2xl font-black tracking-tight"
             onClick={() => router.push("/")}
@@ -130,7 +164,7 @@ export default function Navbar({ variant = "white" }: NavbarProps) {
             </span>
           </div>
 
-          <div className="hidden items-center gap-8 text-[15px] md:flex">
+          <div className="hidden flex-1 items-center gap-8 text-[15px] md:flex">
             {navItems.map((item) => {
               const isActive =
                 pathname === item.path ||
@@ -164,7 +198,6 @@ export default function Navbar({ variant = "white" }: NavbarProps) {
               );
             })}
 
-            {/* 会员 - 金黄色高亮 */}
             <Link
               href="/vip"
               className={`flex items-center gap-1 rounded-full px-3 py-1.5 text-sm font-bold transition-all hover:scale-105 ${
@@ -179,11 +212,10 @@ export default function Navbar({ variant = "white" }: NavbarProps) {
           </div>
         </div>
 
-        <div className="flex items-center gap-3">
-          {/* 发布悬赏 - 金黄色 */}
+        <div className="flex items-center gap-2">
           <button
-            onClick={() => router.push("/?bounty=true")}
-            className={`hidden h-9 items-center gap-2 rounded-full px-4 text-xs font-bold shadow-md transition-all hover:scale-105 active:scale-95 sm:flex ${
+            onClick={handleBountyClick}
+            className={`hidden h-9 items-center gap-2 rounded-full px-3 text-xs font-bold shadow-md transition-all hover:scale-105 active:scale-95 sm:flex ${
               isTransparent
                 ? "bg-gradient-to-r from-amber-400 to-yellow-300 text-amber-900 shadow-lg shadow-amber-500/30"
                 : "bg-gradient-to-r from-amber-400 to-yellow-300 text-amber-900 shadow-md shadow-amber-500/20 hover:shadow-lg hover:shadow-amber-500/30"
@@ -192,10 +224,9 @@ export default function Navbar({ variant = "white" }: NavbarProps) {
             <Sparkles size={14} className="fill-current" /> 发布悬赏
           </button>
 
-          {/* 共享知识 - 靛蓝色高亮 */}
           <button
-            onClick={() => router.push("/upload")}
-            className={`hidden h-9 items-center gap-2 rounded-full px-4 text-xs font-bold shadow-md transition-all hover:scale-105 active:scale-95 sm:flex ${
+            onClick={handleUploadClick}
+            className={`hidden h-9 items-center gap-2 rounded-full px-3 text-xs font-bold shadow-md transition-all hover:scale-105 active:scale-95 sm:flex ${
               isTransparent
                 ? "bg-gradient-to-r from-indigo-500 to-purple-500 text-white shadow-lg shadow-indigo-500/30"
                 : "bg-gradient-to-r from-indigo-500 to-purple-500 text-white shadow-md shadow-indigo-500/20 hover:shadow-lg hover:shadow-indigo-500/30"
@@ -204,165 +235,197 @@ export default function Navbar({ variant = "white" }: NavbarProps) {
             <UploadCloud size={14} /> 共享知识
           </button>
 
-          {user ? (
-            <div className="relative flex items-center gap-3">
-              {(user.role === "admin" ||
-                user.role === "super_admin" ||
-                user.role === "creator") && (
-                <button
-                  onClick={() => router.push(user.role === "creator" ? "/dashboard" : "/admin")}
-                  className={`hidden items-center gap-1 text-xs font-bold transition-colors lg:flex ${
-                    isTransparent
-                      ? "text-white/80 hover:text-white"
-                      : "text-slate-600 hover:text-indigo-600"
-                  }`}
-                >
-                  <LayoutDashboard size={14} />
-                  {user.role === "creator" ? "创作中枢" : "管理后台"}
-                </button>
-              )}
+          {/* 主题切换按钮 */}
+          <button
+            onClick={() => setTheme(isDark ? "light" : "dark")}
+            className={`rounded-full p-2 transition-colors ${
+              isTransparent
+                ? "text-white hover:bg-white/10"
+                : "text-slate-600 hover:bg-slate-100"
+            }`}
+            title={isDark ? "切换到浅色模式" : "切换到深色模式"}
+          >
+            {isDark ? <Sun size={18} /> : <Moon size={18} />}
+          </button>
 
-              <div className="group relative">
-                <div className="flex cursor-pointer items-center gap-2">
-                  {user.avatar ? (
-                    <img
-                      src={user.avatar}
-                      alt="头像"
-                      className="h-8 w-8 rounded-full border-2 border-white object-cover shadow-sm transition-transform group-hover:scale-105"
-                    />
-                  ) : (
-                    <div
-                      className={`flex h-8 w-8 items-center justify-center rounded-full border-2 border-white text-xs font-bold text-white shadow-sm transition-transform group-hover:scale-105 ${
-                        user.avatarColor ||
-                        "bg-gradient-to-br from-indigo-500 to-purple-600"
-                      }`}
-                    >
-                      {(user.nickname || user.username || "U").charAt(0)}
+          {/* 语言切换按钮 */}
+          <div className="relative">
+            <button
+              onClick={() => setShowLangDropdown(!showLangDropdown)}
+              className={`rounded-full p-2 transition-colors ${
+                isTransparent
+                  ? "text-white hover:bg-white/10"
+                  : "text-slate-600 hover:bg-slate-100"
+              }`}
+              title="语言设置"
+            >
+              <Globe size={18} />
+            </button>
+
+            {/* 语言下拉菜单 */}
+            {showLangDropdown && (
+              <div className="absolute right-0 top-full z-50 mt-2 w-40 rounded-xl border border-slate-200 bg-white py-2 shadow-lg dark:border-slate-700 dark:bg-slate-800">
+                {[
+                  { id: "zh-CN", label: "简体中文" },
+                  { id: "zh-TW", label: "繁體中文" },
+                  { id: "en-US", label: "English" },
+                  { id: "ja-JP", label: "日本語" },
+                  { id: "ko-KR", label: "한국어" },
+                ].map((lang) => (
+                  <button
+                    key={lang.id}
+                    onClick={() => {
+                      setLanguage(lang.id as any);
+                      setShowLangDropdown(false);
+                    }}
+                    className={`flex w-full items-center justify-between px-4 py-2 text-left text-sm transition hover:bg-slate-50 dark:hover:bg-slate-700 ${
+                      language === lang.id
+                        ? "text-indigo-600 dark:text-indigo-400"
+                        : "text-slate-700 dark:text-slate-300"
+                    }`}
+                  >
+                    {lang.label}
+                    {language === lang.id && <Check size={14} />}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* 管理员后台页面不显示用户信息 */}
+          {!pathname.startsWith("/admin") && (
+            user ? (
+              <div className="relative flex items-center gap-2">
+                <div className="relative">
+                  <div
+                    className="flex cursor-pointer items-center gap-1"
+                    onClick={() => setShowUserDropdown(!showUserDropdown)}
+                  >
+                    <div className="relative h-8 w-8">
+                      {/* 头像图片 */}
+                      {user.avatar ? (
+                        <img
+                          src={user.avatar}
+                          alt="头像"
+                          className="h-full w-full rounded-full border-2 border-white object-cover shadow-sm transition-all duration-300 hover:scale-105"
+                        />
+                      ) : (
+                        /* 占位符 */
+                        <div
+                          className={`flex h-full w-full items-center justify-center rounded-full border-2 border-white text-xs font-bold text-white shadow-sm transition-transform hover:scale-105 ${
+                            user.avatarColor ||
+                            "bg-gradient-to-br from-indigo-500 to-purple-600"
+                          }`}
+                        >
+                          {(user.nickname || user.username || "U").charAt(0)}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {showUserDropdown && (
+                    <div className="absolute right-0 top-full z-50 w-44 pt-2">
+                      <div className="overflow-hidden rounded-lg border border-slate-100 bg-white shadow-lg">
+                        <div className="flex items-center justify-between bg-gradient-to-r from-indigo-500 to-purple-500 px-3 py-2">
+                          <span className="text-xs font-bold text-white">
+                            {user.nickname || user.username}
+                          </span>
+                          <span className="text-[10px] text-white/80">
+                            {getRoleIcon(user.role)} {getRoleLabel(user.role)}
+                          </span>
+                        </div>
+
+                        <div className="p-1">
+                          {filteredDropdownMenus.map((item, idx) => {
+                            const Icon = getDropdownIcon(item.label);
+                            return (
+                              <button
+                                key={idx}
+                                onClick={(e) => {
+                                  e.preventDefault();
+                                  e.stopPropagation();
+                                  // 1. 优先执行强制路由跳转
+                                  router.push(item.href);
+                                  // 2. 延迟 100ms 关闭下拉菜单，确保路由指令已成功进入 Next.js 调度栈
+                                  setTimeout(() => {
+                                    setShowUserDropdown(false);
+                                  }, 100);
+                                }}
+                                className="flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs text-slate-600 transition-colors hover:bg-indigo-50 hover:text-indigo-600"
+                              >
+                                <span className="flex items-center gap-2">
+                                  <Icon size={13} className="text-indigo-500" />
+                                  <span>{item.label}</span>
+                                </span>
+                                {item.badge && (
+                                  <span className="rounded bg-indigo-100 px-1.5 py-0.5 text-[10px] font-medium text-indigo-600">
+                                    {item.badge}
+                                  </span>
+                                )}
+                              </button>
+                            );
+                          })}
+
+                          <Link
+                            href="/profile/security"
+                            onClick={() => setShowUserDropdown(false)}
+                            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-700"
+                          >
+                            <Shield size={13} className="text-amber-500" />
+                            <span>安全中心</span>
+                          </Link>
+
+                          <Link
+                            href="/profile/settings/help"
+                            onClick={() => setShowUserDropdown(false)}
+                            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-700"
+                          >
+                            <HelpCircle size={13} className="text-amber-500" />
+                            <span>帮助中心</span>
+                          </Link>
+
+                          <Link
+                            href="/about"
+                            onClick={() => setShowUserDropdown(false)}
+                            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-700"
+                          >
+                            <Info size={13} className="text-violet-500" />
+                            <span>关于知阁</span>
+                          </Link>
+
+                          <div className="my-1 h-px bg-slate-100"></div>
+
+                          <button
+                            onClick={() => {
+                              setShowUserDropdown(false);
+                              handleLogout();
+                            }}
+                            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs text-rose-500 transition-colors hover:bg-rose-50"
+                          >
+                            <LogOut size={13} />
+                            <span>退出登录</span>
+                          </button>
+                        </div>
+                      </div>
                     </div>
                   )}
                 </div>
-                {/* 下拉菜单 - 精致小巧 */}
-                <div className="absolute right-0 top-full z-50 hidden w-40 pt-2 group-hover:block">
-                  <div className="overflow-hidden rounded-lg border border-slate-100 bg-white shadow-lg">
-                    {/* 用户信息头部 - 简洁 */}
-                    <div
-                      className="flex items-center justify-between bg-gradient-to-r from-indigo-500 to-purple-500 px-2 py-2"
-                      style={{ padding: "8px", margin: 0 }}
-                    >
-                      <span className="text-xs font-bold text-white">
-                        {user.nickname || user.username}
-                      </span>
-                      <span className="text-[10px] text-white/80">
-                        {user.role === "super_admin"
-                          ? "✨ 超级管理员"
-                          : user.role === "admin"
-                            ? "🔧 管理员"
-                            : user.role === "creator"
-                              ? "🎨 创作者"
-                              : "👤 用户"}
-                      </span>
-                    </div>
-
-                    {/* 菜单项 - 紧凑 */}
-                    <div className="p-1">
-                      {/* 1. 创作中枢 */}
-                      <button
-                        onClick={() => router.push("/dashboard")}
-                        className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs text-slate-600 transition-colors hover:bg-indigo-50 hover:text-indigo-600"
-                      >
-                        <Package size={13} className="text-indigo-500" />
-                        <span>创作中枢</span>
-                      </button>
-
-                      {/* 2. 个人设置 */}
-                      <button
-                        onClick={() => router.push("/dashboard/settings")}
-                        className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-700"
-                      >
-                        <Settings size={13} className="text-indigo-500" />
-                        <span>个人设置</span>
-                      </button>
-
-                      {/* 3. 修改密码 */}
-                      <button
-                        onClick={() => router.push("/dashboard/security")}
-                        className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-700"
-                      >
-                        <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-amber-500"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-                        <span>修改密码</span>
-                      </button>
-
-                      {/* 4. 帮助中心 */}
-                      <button
-                        onClick={() => router.push("/help")}
-                        className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-700"
-                      >
-                        <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-sky-500"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>
-                        <span>帮助中心</span>
-                      </button>
-
-                      {/* 5. 使用教程 */}
-                      <button
-                        onClick={() => router.push("/tutorial")}
-                        className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-700"
-                      >
-                        <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-emerald-500"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
-                        <span>使用教程</span>
-                      </button>
-
-                      {/* 6. 主题选择 */}
-                      <button
-                        onClick={() => {/* TODO: 主题切换功能 */}}
-                        className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-700"
-                      >
-                        <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-orange-500"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
-                        <span>主题选择</span>
-                      </button>
-
-                      {/* 7. Language */}
-                      <button
-                        onClick={() => {/* TODO: 语言切换功能 */}}
-                        className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-700"
-                      >
-                        <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-pink-500"><path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="m22 22-5-10-5 10"/><path d="M14 18h6"/></svg>
-                        <span>Language</span>
-                      </button>
-
-                      {/* 8. 关于知阁 */}
-                      <button
-                        onClick={() => router.push("/about")}
-                        className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-700"
-                      >
-                        <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-violet-500"><path d="M12 2v4"/><path d="m16.2 7.8 2.9-2.9"/><path d="M18 12h4"/><path d="m16.2 16.2 2.9 2.9"/><path d="M12 18v4"/><path d="m4.9 19.1 2.9-2.9"/><path d="M2 12h4"/><path d="m4.9 4.9 2.9 2.9"/></svg>
-                        <span>关于知阁</span>
-                      </button>
-
-                      <div className="my-1 h-px bg-slate-100"></div>
-
-                      {/* 9. 退出登录 */}
-                      <button
-                        onClick={handleLogout}
-                        className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs text-rose-500 transition-colors hover:bg-rose-50"
-                      >
-                        <LogOut size={13} />
-                        <span>退出登录</span>
-                      </button>
-                    </div>
-                  </div>
-                </div>
               </div>
-            </div>
-          ) : (
-            <button
-              onClick={() => router.push("/?login=true")}
-              className={`text-sm font-bold transition-colors ${
-                isTransparent
-                  ? "text-white hover:text-white/80"
-                  : "text-slate-600 hover:text-indigo-600"
-              }`}
-            >
-              登录 / 注册
-            </button>
+            ) : (
+              <button
+                onClick={() => {
+                  console.log("Navbar - 登录按钮被点击");
+                  openLoginModal();
+                }}
+                className={`text-sm font-bold transition-colors ${
+                  isTransparent
+                    ? "text-white hover:text-white/80"
+                    : "text-slate-600 hover:text-indigo-600"
+                }`}
+              >
+                登录 / 注册
+              </button>
+            )
           )}
 
           <button
@@ -411,7 +474,7 @@ export default function Navbar({ variant = "white" }: NavbarProps) {
             <div className="flex flex-col gap-3 px-6 pt-4">
               <button
                 onClick={() => {
-                  router.push("/?bounty=true");
+                  handleBountyClick();
                   setIsMenuOpen(false);
                 }}
                 className="flex h-9 w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-amber-400 to-yellow-300 px-5 text-xs font-bold text-amber-900 shadow-md"
@@ -422,7 +485,7 @@ export default function Navbar({ variant = "white" }: NavbarProps) {
 
               <button
                 onClick={() => {
-                  router.push("/upload");
+                  handleUploadClick();
                   setIsMenuOpen(false);
                 }}
                 className="flex h-9 w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-indigo-500 to-purple-500 px-5 text-xs font-bold text-white shadow-md"
@@ -434,7 +497,7 @@ export default function Navbar({ variant = "white" }: NavbarProps) {
               {!user && (
                 <button
                   onClick={() => {
-                    router.push("/?login=true");
+                    openLoginModal();
                     setIsMenuOpen(false);
                   }}
                   className={`flex h-9 w-full items-center justify-center gap-2 rounded-full border px-5 text-xs font-bold transition-all ${

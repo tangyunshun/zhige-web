@@ -3,26 +3,30 @@ const prisma = new PrismaClient();
 
 async function checkUserRole() {
   try {
-    // 检查用户表结构
-    const users = await prisma.user.findMany({
-      include: {
+    // 查找 userone 用户
+    const user = await prisma.user.findFirst({
+      where: {
+        username: 'userone'
+      },
+      select: {
+        id: true,
+        username: true,
+        role: true,
         userProfile: true
       }
     });
 
-    console.log('=== 用户详细信息 ===');
-    users.forEach(user => {
-      console.log('用户ID:', user.id);
-      console.log('用户名:', user.username);
-      console.log('邮箱:', user.email);
-      console.log('角色:', user.role);
-      console.log('昵称:', user.userProfile?.nickname || '无');
-      console.log('头像:', user.userProfile?.avatar || '无');
-      console.log('-------------------');
-    });
-
+    if (user) {
+      console.log('Userone 用户信息:');
+      console.log('ID:', user.id);
+      console.log('Username:', user.username);
+      console.log('Role:', user.role);
+      console.log('User Profile:', user.userProfile);
+    } else {
+      console.log('Userone 用户不存在');
+    }
   } catch (error) {
-    console.error('查询用户失败:', error);
+    console.error('查询用户信息失败:', error);
   } finally {
     await prisma.$disconnect();
   }

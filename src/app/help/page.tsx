@@ -17,7 +17,16 @@ interface HelpArticle {
 
 const HelpCenterPage: React.FC = () => {
   return (
-    <Suspense fallback={<div className="flex min-h-screen items-center justify-center bg-slate-50"><div className="text-center"><div className="mx-auto mb-4 h-8 w-8 animate-spin rounded-full border-4 border-indigo-200 border-t-indigo-600"></div><p className="text-slate-600">加载中...</p></div></div>}>
+    <Suspense
+      fallback={
+        <div className="flex min-h-screen items-center justify-center bg-slate-50">
+          <div className="text-center">
+            <div className="mx-auto mb-4 h-8 w-8 animate-spin rounded-full border-4 border-indigo-200 border-t-indigo-600"></div>
+            <p className="text-slate-600">加载中...</p>
+          </div>
+        </div>
+      }
+    >
       <HelpCenterContent />
     </Suspense>
   );
@@ -28,6 +37,11 @@ const HelpCenterContent: React.FC = () => {
   const searchParams = useSearchParams();
   const selectedCategory = searchParams.get("category");
   const articleId = searchParams.get("id");
+
+  // 重定向到 /profile/settings/help
+  useEffect(() => {
+    router.replace("/profile/settings/help");
+  }, [router]);
   const [articles, setArticles] = useState<HelpArticle[]>([]);
   const [selectedArticle, setSelectedArticle] = useState<HelpArticle | null>(
     null,
@@ -171,7 +185,7 @@ const HelpCenterContent: React.FC = () => {
             </h1>
             <button
               onClick={handleBackToList}
-              className="rounded-lg bg-slate-200 px-4 py-2 font-medium text-slate-700 transition-colors hover:bg-slate-300"
+              className="rounded-md bg-slate-200 px-4 py-2 font-medium text-slate-700 transition-colors hover:bg-slate-300"
             >
               返回列表
             </button>
@@ -202,7 +216,7 @@ const HelpCenterContent: React.FC = () => {
           <div className="mt-8 flex items-center justify-between">
             <button
               onClick={handleBackToList}
-              className="rounded-lg bg-indigo-600 px-6 py-2 font-medium text-white transition-colors hover:bg-indigo-700"
+              className="rounded-md bg-indigo-600 px-6 py-2 font-medium text-white transition-colors hover:bg-indigo-700"
             >
               返回列表
             </button>
@@ -215,7 +229,7 @@ const HelpCenterContent: React.FC = () => {
                     "登录后才能点赞",
                   )
                 }
-                className="flex items-center gap-1 rounded-lg bg-slate-100 px-4 py-2 font-medium text-slate-700 transition-colors hover:bg-slate-200"
+                className="flex items-center gap-1 rounded-md bg-slate-100 px-4 py-2 font-medium text-slate-700 transition-colors hover:bg-slate-200"
               >
                 👍 点赞
               </button>
@@ -227,7 +241,7 @@ const HelpCenterContent: React.FC = () => {
                     "登录后才能评论",
                   )
                 }
-                className="flex items-center gap-1 rounded-lg bg-slate-100 px-4 py-2 font-medium text-slate-700 transition-colors hover:bg-slate-200"
+                className="flex items-center gap-1 rounded-md bg-slate-100 px-4 py-2 font-medium text-slate-700 transition-colors hover:bg-slate-200"
               >
                 💬 评论
               </button>
@@ -239,7 +253,7 @@ const HelpCenterContent: React.FC = () => {
                     "登录后才能分享",
                   )
                 }
-                className="flex items-center gap-1 rounded-lg bg-slate-100 px-4 py-2 font-medium text-slate-700 transition-colors hover:bg-slate-200"
+                className="flex items-center gap-1 rounded-md bg-slate-100 px-4 py-2 font-medium text-slate-700 transition-colors hover:bg-slate-200"
               >
                 📤 分享
               </button>
@@ -268,7 +282,7 @@ const HelpCenterContent: React.FC = () => {
         <div className="mb-6 flex flex-wrap gap-2">
           <button
             onClick={() => handleCategoryChange("")}
-            className={`rounded-full px-4 py-2 text-sm font-medium transition-colors ${!selectedCategory ? "bg-indigo-600 text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200"}`}
+            className={`rounded-md px-4 py-2 text-sm font-medium transition-colors ${!selectedCategory ? "bg-indigo-600 text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200"}`}
           >
             全部
           </button>
@@ -276,7 +290,7 @@ const HelpCenterContent: React.FC = () => {
             <button
               key={category}
               onClick={() => handleCategoryChange(category)}
-              className={`rounded-full px-4 py-2 text-sm font-medium transition-colors ${selectedCategory === category ? "bg-indigo-600 text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200"}`}
+              className={`rounded-md px-4 py-2 text-sm font-medium transition-colors ${selectedCategory === category ? "bg-indigo-600 text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200"}`}
             >
               {category}
             </button>
@@ -289,7 +303,7 @@ const HelpCenterContent: React.FC = () => {
             <div
               key={article.id}
               onClick={() => handleArticleClick(article.id)}
-              className="cursor-pointer rounded-lg border border-slate-200 p-6 transition-shadow hover:shadow-md"
+              className="cursor-pointer rounded-md border border-slate-200 p-6 transition-shadow hover:shadow-md"
             >
               <h2 className="mb-2 text-lg font-semibold text-slate-800">
                 {article.title}
@@ -297,7 +311,11 @@ const HelpCenterContent: React.FC = () => {
               <div className="mb-4 flex items-center gap-4 text-sm text-slate-500">
                 <span>{article.category}</span>
                 <span>{article.views} 浏览</span>
-                <span>{new Date(article.updatedAt).toLocaleDateString('zh-CN', { timeZone: 'Asia/Shanghai' })}</span>
+                <span>
+                  {new Date(article.updatedAt).toLocaleDateString("zh-CN", {
+                    timeZone: "Asia/Shanghai",
+                  })}
+                </span>
               </div>
               <p className="line-clamp-3 text-slate-600">
                 {article.content.substring(0, 150)}...

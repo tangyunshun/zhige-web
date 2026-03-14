@@ -69,7 +69,7 @@ export default function SearchPage() {
     return <FileText size={16} className="text-slate-400" />;
   };
 
-  // 格式化日期
+  // 格式化日期（本地时间）
   const formatDate = (dateString: string) => {
     const date = new Date(dateString);
     return date.toLocaleDateString('zh-CN', {
@@ -110,7 +110,7 @@ export default function SearchPage() {
                 type="text" 
                 placeholder="搜索资源、用户..." 
                 defaultValue={query}
-                className="w-full pl-10 pr-4 py-2 rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm bg-slate-50"
+                className="w-full pl-10 pr-4 py-2 rounded-md border border-slate-200 bg-white text-sm text-slate-700 outline-none transition-all focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
               />
             </form>
           </div>

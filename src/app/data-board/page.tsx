@@ -94,19 +94,16 @@ export default function DataDashboard() {
           nextLevelExp: 10000,
           balance: "2,350.00",
         });
+        fetchDashboardData();
       } else {
-        setUser({
-          nickname: "知阁布道者",
-          role: "creator",
-          level: 3,
-          experience: 8500,
-          nextLevelExp: 10000,
-          balance: "2,350.00",
-        });
+        // 用户未登录，重定向到首页
+        const homeUrl = new URL(window.location.origin);
+        homeUrl.searchParams.set("auth", "login");
+        homeUrl.searchParams.set("redirect", "/data-board");
+        window.location.href = homeUrl.toString();
       }
     };
     fetchUserData();
-    fetchDashboardData();
   }, [timeRange]);
 
   const fetchDashboardData = async () => {

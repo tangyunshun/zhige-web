@@ -26,15 +26,31 @@ model Resource {
   userId          String?          @map("user_id")
   fileDescription String?          @map("file_description") @db.Text
   fileUrl         String?          @map("file_url")
+  likes           Int              @default(0)
   aiChats         AIChatSession[]
   downloadRecords DownloadRecord[]
   favorites       Favorite[]
   legoClips       LegoClip[]
   purchasesList   Purchase[]
   user            User?            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  resourceLikes   ResourceLike[]
 
   @@index([userId])
   @@map("resource")
+}
+
+model ResourceLike {
+  id         String   @id @default(uuid())
+  resourceId Int      @map("resource_id")
+  userId     String   @map("user_id")
+  createdAt  DateTime @default(now()) @map("created_at")
+  resource   Resource @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([resourceId, userId])
+  @@index([resourceId])
+  @@index([userId])
+  @@map("resource_like")
 }
 
 model Post {
@@ -129,32 +145,45 @@ model Purchase {
 }
 
 model User {
-  id                  String             @id @default(uuid())
-  username            String             @unique
+  id                  String              @id @default(uuid())
+  username            String              @unique
   password            String
-  role                String             @default("user")
-  createdAt           DateTime           @default(now()) @map("created_at")
+  createdAt           DateTime            @default(now()) @map("created_at")
+  status              String              @default("active")
   agreements          Agreement[]
   aiChats             AIChatSession[]
-  appealsAsAppellant  Appeal[]           @relation("AppellantRelation")
-  appealsAsRespondent Appeal[]           @relation("RespondentRelation")
+  appealsAsAppellant  Appeal[]            @relation("AppellantRelation")
+  appealsAsRespondent Appeal[]            @relation("RespondentRelation")
   assetRecords        AssetRecord[]
   bountySubmissions   BountySubmission[]
   comments            Comment[]
+  creatorApplication  CreatorApplication?
   downloadRecords     DownloadRecord[]
   favorites           Favorite[]
-  following           Follow[]           @relation("FollowerRelation")
-  followers           Follow[]           @relation("FollowingRelation")
+  following           Follow[]            @relation("FollowerRelation")
+  followers           Follow[]            @relation("FollowingRelation")
   helpArticles        HelpArticle[]
   legoClips           LegoClip[]
+  loginAnomalies      LoginAnomaly[]
   loginDevices        LoginDevice[]
   loginLogs           LoginLog[]
+  notifications       Notification[]
+  permissionLogs      PermissionLog[]
+  reviewedRequests    PermissionRequest[] @relation("PermissionRequestReviewer")
+  permissionRequests  PermissionRequest[] @relation("PermissionRequestUser")
+  popupNotifications  PopupNotification[]
   posts               Post[]
   purchases           Purchase[]
   reports             Report[]
   resources           Resource[]
+  resourceLikes       ResourceLike[]
   submissionReplies   SubmissionReply[]
+  reportsReceived     UserReport[]        @relation("ReportedUserRelation")
+  reportsMade         UserReport[]        @relation("ReporterRelation")
+  riskScore           UserRiskScore?
+  userRoles           UserRole[]
   userProfile         UserProfile?
+  violationRecords    ViolationRecord[]
 
   @@map("user")
 }
@@ -184,6 +213,7 @@ model UserProfile {
   twoFAEnabled        Boolean   @default(false) @map("two_fa_enabled")
   twoFASecret         String?   @map("two_fa_secret")
   deletionScheduledAt DateTime? @map("deletion_scheduled_at")
+  passwordReset       Boolean   @default(false) @map("password_reset")
   user                User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("userprofile")
@@ -440,29 +470,306 @@ model Report {
   @@map("report")
 }
 
-// ================= 系统配置：文件类型分类 =================
 model FileCategory {
-  id        Int             @id @default(autoincrement())
-  name      String          // 分类名称，如 "职场与商业文档"
-  code      String          @unique // 唯一编码，如 "DOCUMENT"
-  sort      Int             @default(0)
-  createdAt DateTime        @default(now()) @map("created_at")
-  
+  id         Int             @id @default(autoincrement())
+  name       String
+  code       String          @unique
+  sort       Int             @default(0)
+  createdAt  DateTime        @default(now()) @map("created_at")
   extensions FileExtension[]
-  
+
   @@map("sys_file_category")
 }
 
-// ================= 系统配置：文件后缀白名单 =================
 model FileExtension {
   id          Int          @id @default(autoincrement())
-  ext         String       @unique // 后缀名，如 "pdf" (不带点)
+  ext         String       @unique
   categoryId  Int          @map("category_id")
-  description String?      // 描述，如 "便携式文档"
-  isActive    Boolean      @default(true) // 是否开启允许上传
+  description String?
+  isActive    Boolean      @default(true)
   createdAt   DateTime     @default(now()) @map("created_at")
-  
   category    FileCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
-  
+
+  @@index([categoryId], map: "sys_file_extension_category_id_fkey")
   @@map("sys_file_extension")
+}
+
+model Permission {
+  id              Int              @id @default(autoincrement())
+  permissionId    String           @unique @map("permission_id")
+  name            String
+  description     String?          @db.Text
+  module          String
+  createdAt       DateTime         @default(now()) @map("created_at")
+  updatedAt       DateTime         @updatedAt @map("updated_at")
+  isActive        Boolean          @default(true) @map("is_active")
+  isSystem        Boolean          @default(false) @map("is_system")
+  rolePermissions RolePermission[]
+
+  @@index([module])
+  @@index([permissionId])
+  @@index([isActive])
+  @@map("permission")
+}
+
+model RoleConfig {
+  id              Int              @id @default(autoincrement())
+  roleId          String           @unique @map("role_id")
+  name            String
+  description     String?
+  isActive        Boolean          @default(true) @map("is_active")
+  createdAt       DateTime         @default(now()) @map("created_at")
+  updatedAt       DateTime         @updatedAt @map("updated_at")
+  rolePermissions RolePermission[]
+  userRoles       UserRole[]
+
+  @@index([roleId])
+  @@map("role_config")
+}
+
+model UserRoleHistory {
+  id         Int      @id @default(autoincrement())
+  userId     String   @map("user_id")
+  oldRole    String   @map("old_role")
+  newRole    String   @map("new_role")
+  reason     String?
+  operatorId String?  @map("operator_id")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@index([userId])
+  @@index([createdAt])
+  @@map("user_role_history")
+}
+
+model Notification {
+  id        Int       @id @default(autoincrement())
+  userId    String    @map("user_id")
+  type      String
+  title     String
+  content   String    @db.Text
+  link      String?
+  isRead    Boolean   @default(false) @map("is_read")
+  readAt    DateTime? @map("read_at")
+  senderId  String?   @map("sender_id")
+  metadata  String?   @db.Text
+  createdAt DateTime  @default(now()) @map("created_at")
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([type])
+  @@index([isRead])
+  @@index([createdAt])
+  @@map("notification")
+}
+
+model NotificationTemplate {
+  id        Int      @id @default(autoincrement())
+  code      String   @unique
+  title     String
+  content   String   @db.Text
+  type      String
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("notification_template")
+}
+
+model PopupNotification {
+  id          String    @id @default(uuid())
+  userId      String    @map("user_id")
+  type        String
+  title       String
+  content     String    @db.Text
+  link        String?
+  linkText    String?   @map("link_text")
+  isShown     Boolean   @default(false) @map("is_shown")
+  shownAt     DateTime? @map("shown_at")
+  isDismissed Boolean   @default(false) @map("is_dismissed")
+  dismissedAt DateTime? @map("dismissed_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([type])
+  @@index([isShown])
+  @@index([isDismissed])
+  @@index([createdAt])
+  @@map("popup_notification")
+}
+
+model CreatorApplication {
+  id         String    @id @default(uuid())
+  userId     String    @unique @map("user_id")
+  realName   String    @map("real_name")
+  idNumber   String    @map("id_number")
+  industry   String
+  expertise  String
+  experience String    @db.Text
+  sampleWork String    @map("sample_work")
+  motivation String    @db.Text
+  status     String    @default("pending")
+  reviewerId String?   @map("reviewer_id")
+  reviewNote String?   @map("review_note") @db.Text
+  reviewedAt DateTime? @map("reviewed_at")
+  createdAt  DateTime  @default(now()) @map("created_at")
+  updatedAt  DateTime  @updatedAt @map("updated_at")
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([status])
+  @@index([createdAt])
+  @@map("creator_application")
+}
+
+model UserRiskScore {
+  id             String   @id @default(uuid())
+  userId         String   @unique @map("user_id")
+  score          Int      @default(0)
+  level          String   @default("low")
+  factors        String   @db.Text
+  lastCalculated DateTime @default(now()) @map("last_calculated")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([score])
+  @@index([level])
+  @@map("user_risk_score")
+}
+
+model ViolationRecord {
+  id          String    @id @default(uuid())
+  userId      String    @map("user_id")
+  type        String
+  subtype     String
+  contentId   String?   @map("content_id")
+  contentType String?   @map("content_type")
+  reason      String    @db.Text
+  evidence    String?   @db.Text
+  status      String    @default("active")
+  severity    String    @default("low")
+  handledBy   String?   @map("handled_by")
+  handledAt   DateTime? @map("handled_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([type])
+  @@index([status])
+  @@index([createdAt])
+  @@map("violation_record")
+}
+
+model UserReport {
+  id             String    @id @default(uuid())
+  reporterId     String    @map("reporter_id")
+  reportedUserId String    @map("reported_user_id")
+  type           String
+  reason         String    @db.Text
+  evidence       String?   @db.Text
+  status         String    @default("pending")
+  result         String?
+  handledBy      String?   @map("handled_by")
+  handledAt      DateTime? @map("handled_at")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  reportedUser   User      @relation("ReportedUserRelation", fields: [reportedUserId], references: [id], onDelete: Cascade)
+  reporter       User      @relation("ReporterRelation", fields: [reporterId], references: [id], onDelete: Cascade)
+
+  @@index([reporterId])
+  @@index([reportedUserId])
+  @@index([status])
+  @@index([createdAt])
+  @@map("user_report")
+}
+
+model LoginAnomaly {
+  id         String    @id @default(uuid())
+  userId     String    @map("user_id")
+  type       String
+  ip         String
+  location   String?
+  device     String
+  details    String    @db.Text
+  riskLevel  String    @default("low") @map("risk_level")
+  isResolved Boolean   @default(false) @map("is_resolved")
+  resolvedAt DateTime? @map("resolved_at")
+  createdAt  DateTime  @default(now()) @map("created_at")
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([type])
+  @@index([riskLevel])
+  @@index([createdAt])
+  @@map("login_anomaly")
+}
+
+model PermissionRequest {
+  id           String    @id @default(uuid())
+  userId       String    @map("user_id")
+  permissionId String    @map("permission_id")
+  reason       String    @db.Text
+  status       String    @default("pending")
+  reviewerId   String?   @map("reviewer_id")
+  reviewNote   String?   @map("review_note") @db.Text
+  reviewedAt   DateTime? @map("reviewed_at")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+  reviewer     User?     @relation("PermissionRequestReviewer", fields: [reviewerId], references: [id])
+  user         User      @relation("PermissionRequestUser", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([permissionId])
+  @@index([status])
+  @@index([createdAt])
+  @@index([reviewerId], map: "permission_request_reviewer_id_fkey")
+  @@map("permission_request")
+}
+
+model UserRole {
+  id        Int        @id @default(autoincrement())
+  userId    String     @map("user_id")
+  roleId    String     @map("role_id")
+  createdAt DateTime   @default(now()) @map("created_at")
+  role      RoleConfig @relation(fields: [roleId], references: [roleId], onDelete: Cascade)
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, roleId])
+  @@index([userId])
+  @@index([roleId])
+  @@map("user_role")
+}
+
+model RolePermission {
+  id           Int        @id @default(autoincrement())
+  roleId       String     @map("role_id")
+  permissionId String     @map("permission_id")
+  createdAt    DateTime   @default(now()) @map("created_at")
+  permission   Permission @relation(fields: [permissionId], references: [permissionId], onDelete: Cascade)
+  role         RoleConfig @relation(fields: [roleId], references: [roleId], onDelete: Cascade)
+
+  @@unique([roleId, permissionId])
+  @@index([roleId])
+  @@index([permissionId])
+  @@map("role_permission")
+}
+
+model PermissionLog {
+  id           Int      @id @default(autoincrement())
+  action       String
+  userId       String   @map("user_id")
+  roleId       String?  @map("role_id")
+  permissionId String?  @map("permission_id")
+  ipAddress    String?  @map("ip_address")
+  userAgent    String?  @map("user_agent")
+  description  String?
+  createdAt    DateTime @default(now()) @map("created_at")
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([roleId])
+  @@index([permissionId])
+  @@index([createdAt])
+  @@map("permission_log")
 }

@@ -4,12 +4,30 @@ import { prisma } from "@/lib/prisma";
 import { cookies } from "next/headers";
 import bcrypt from "bcrypt";
 import { revalidatePath } from "next/cache";
+import { parseUserIdFromCookie } from "@/lib/auth-utils";
+
+// 辅助函数：获取用户角色
+async function getUserRole(userId: string): Promise<string> {
+  const userRoles = await prisma.userRole.findMany({
+    where: { userId },
+    include: { role: true },
+  });
+
+  if (userRoles.length === 0) return "user";
+
+  const roleIds = userRoles.map((ur) => ur.role.roleId);
+  if (roleIds.includes("super_admin")) return "super_admin";
+  if (roleIds.includes("admin")) return "admin";
+  return "user";
+}
 
 // 获取安全设置
 export async function getSecuritySettings() {
   try {
     const cookieStore = await cookies();
-    const userId = cookieStore.get("zhige_token")?.value;
+    const userId = await parseUserIdFromCookie(
+      cookieStore.get("zhige_token")?.value,
+    );
 
     if (!userId) {
       return { success: false, message: "用户未登录" };
@@ -33,7 +51,12 @@ export async function getSecuritySettings() {
     }
 
     // 检查社交账号绑定
-    const hasSocial = !!(userProfile.wechatId || userProfile.qqId || userProfile.alipayId || userProfile.weiboId);
+    const hasSocial = !!(
+      userProfile.wechatId ||
+      userProfile.qqId ||
+      userProfile.alipayId ||
+      userProfile.weiboId
+    );
 
     return {
       success: true,
@@ -60,7 +83,9 @@ export async function saveSecuritySettings(settings: {
 }) {
   try {
     const cookieStore = await cookies();
-    const userId = cookieStore.get("zhige_token")?.value;
+    const userId = await parseUserIdFromCookie(
+      cookieStore.get("zhige_token")?.value,
+    );
 
     if (!userId) {
       return { success: false, message: "用户未登录" };
@@ -87,7 +112,9 @@ export async function saveSecuritySettings(settings: {
 export async function updatePassword(oldPass: string, newPass: string) {
   try {
     const cookieStore = await cookies();
-    const userId = cookieStore.get("zhige_token")?.value;
+    const userId = await parseUserIdFromCookie(
+      cookieStore.get("zhige_token")?.value,
+    );
 
     if (!userId) {
       return { success: false, message: "用户未登录" };
@@ -133,7 +160,9 @@ export async function updatePassword(oldPass: string, newPass: string) {
 export async function checkAccountDeletion() {
   try {
     const cookieStore = await cookies();
-    const userId = cookieStore.get("zhige_token")?.value;
+    const userId = await parseUserIdFromCookie(
+      cookieStore.get("zhige_token")?.value,
+    );
 
     if (!userId) {
       return { success: false, message: "用户未登录" };
@@ -156,8 +185,11 @@ export async function checkAccountDeletion() {
       return { success: false, message: "用户不存在" };
     }
 
+    // 获取用户角色
+    const userRole = await getUserRole(userId);
+
     // 管理员不能注销账号
-    if (user.role === "admin" || user.role === "super_admin") {
+    if (userRole === "admin" || userRole === "super_admin") {
       return { success: false, message: "管理员账号不能注销" };
     }
 
@@ -183,9 +215,15 @@ export async function checkAccountDeletion() {
         points: user.userProfile?.points || 0,
         canDelete: !hasBalance,
         warnings: [
-          user.posts.length > 0 ? `您有 ${user.posts.length} 篇帖子将被删除` : null,
-          user.resources.length > 0 ? `您有 ${user.resources.length} 个资源将被删除` : null,
-          hasPoints ? `您有 ${user.userProfile?.points || 0} 积分将被清零` : null,
+          user.posts.length > 0
+            ? `您有 ${user.posts.length} 篇帖子将被删除`
+            : null,
+          user.resources.length > 0
+            ? `您有 ${user.resources.length} 个资源将被删除`
+            : null,
+          hasPoints
+            ? `您有 ${user.userProfile?.points || 0} 积分将被清零`
+            : null,
           hasBalance ? "您有余额未提现，请先提现后再注销" : null,
         ].filter(Boolean),
       },
@@ -200,7 +238,9 @@ export async function checkAccountDeletion() {
 export async function deleteAccount(verificationCode: string) {
   try {
     const cookieStore = await cookies();
-    const userId = cookieStore.get("zhige_token")?.value;
+    const userId = await parseUserIdFromCookie(
+      cookieStore.get("zhige_token")?.value,
+    );
 
     if (!userId) {
       return { success: false, message: "用户未登录" };
@@ -215,8 +255,11 @@ export async function deleteAccount(verificationCode: string) {
       return { success: false, message: "用户不存在" };
     }
 
+    // 获取用户角色
+    const userRole = await getUserRole(userId);
+
     // 管理员不能注销账号
-    if (user.role === "admin" || user.role === "super_admin") {
+    if (userRole === "admin" || userRole === "super_admin") {
       return { success: false, message: "管理员账号不能注销" };
     }
 
@@ -252,7 +295,9 @@ export async function deleteAccount(verificationCode: string) {
 export async function cancelAccountDeletion() {
   try {
     const cookieStore = await cookies();
-    const userId = cookieStore.get("zhige_token")?.value;
+    const userId = await parseUserIdFromCookie(
+      cookieStore.get("zhige_token")?.value,
+    );
 
     if (!userId) {
       return { success: false, message: "用户未登录" };

@@ -64,6 +64,11 @@ export default function ResourceDetailPage({
     "author" | "similar"
   >("author");
 
+  // ================= 👍 新增：点赞状态 =================
+  const [isLiked, setIsLiked] = useState(false);
+  const [likesCount, setLikesCount] = useState(0);
+  const [likeLoading, setLikeLoading] = useState(false);
+
   // ================= 🚀 新增：知识乐高 (划线剪藏) 状态 =================
   const [legoSelection, setLegoSelection] = useState<{
     text: string;
@@ -149,6 +154,8 @@ export default function ResourceDetailPage({
           );
         }
         const data = await response.json();
+        console.log("文件详情页 - API返回的原始数据:", data);
+        console.log("文件详情页 - API返回的likes:", data.likes);
         const resourceWithPreview = {
           ...data,
           fileUrl: data.fileUrl || `/api/files/${resourceId}/download`,
@@ -156,6 +163,18 @@ export default function ResourceDetailPage({
         setResource(resourceWithPreview);
         setResourceUserRating(data.userRating || null);
         setAuthorUserRating(data.author?.userRating || null);
+        setLikesCount(data.likes || 0);
+        console.log("文件详情页 - 设置的likesCount:", data.likes || 0);
+
+        // 获取点赞状态
+        const currentUser = await getCurrentUser();
+        if (currentUser.success && currentUser.user) {
+          const likeResponse = await fetch(`/api/resource/like?resourceId=${resourceId}&userId=${currentUser.user.id}`);
+          if (likeResponse.ok) {
+            const likeData = await likeResponse.json();
+            setIsLiked(likeData.isLiked);
+          }
+        }
       } catch (error) {
         console.error("获取资源详情失败:", error);
         // 容错处理：确保即使接口失败页面也不会白屏
@@ -348,6 +367,48 @@ export default function ResourceDetailPage({
     } finally {
       setLegoSelection(null);
       window.getSelection()?.removeAllRanges(); // 取消高亮选中
+    }
+  };
+
+  // ================= 👍 新增：点赞处理函数 =================
+  const handleLike = async () => {
+    if (!user) {
+      toast.error("请先登录后点赞");
+      router.push("/?login=true");
+      return;
+    }
+
+    if (likeLoading) return;
+
+    setLikeLoading(true);
+    try {
+      const action = isLiked ? "unlike" : "like";
+      const response = await fetch("/api/resource/like", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          resourceId: Number(resourceId),
+          userId: user.id,
+          action,
+        }),
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+        setIsLiked(!isLiked);
+        setLikesCount((prev) => (isLiked ? prev - 1 : prev + 1));
+        toast.success(isLiked ? "已取消点赞" : "已点赞");
+      } else {
+        const error = await response.json();
+        toast.error(error.error || "操作失败");
+      }
+    } catch (error) {
+      console.error("点赞操作失败:", error);
+      toast.error("操作失败，请稍后重试");
+    } finally {
+      setLikeLoading(false);
     }
   };
 
@@ -1348,14 +1409,22 @@ export default function ResourceDetailPage({
                         </span>
                         <span className="text-[10px] text-slate-400">下载</span>
                       </div>
-                      <button className="flex flex-1 flex-col items-center rounded-xl bg-gradient-to-b from-rose-50 to-white py-3 transition-all hover:shadow-md">
-                        <div className="mb-1.5 flex h-9 w-9 items-center justify-center rounded-full bg-rose-500 text-white shadow-md shadow-rose-200 transition-transform hover:scale-110">
-                          <Heart size={16} />
+                      <button
+                        onClick={handleLike}
+                        disabled={likeLoading}
+                        className={`flex flex-1 flex-col items-center rounded-xl bg-gradient-to-b from-rose-50 to-white py-3 transition-all hover:shadow-md ${
+                          likeLoading ? "opacity-50 cursor-not-allowed" : ""
+                        }`}
+                      >
+                        <div className={`mb-1.5 flex h-9 w-9 items-center justify-center rounded-full shadow-md shadow-rose-200 transition-transform hover:scale-110 ${
+                          isLiked ? "bg-rose-600" : "bg-rose-500"
+                        }`}>
+                          <Heart size={16} className={isLiked ? "fill-white" : ""} />
                         </div>
                         <span className="text-base font-bold text-slate-700">
-                          {resource.likes || 0}
+                          {likesCount}
                         </span>
-                        <span className="text-[10px] text-slate-400">点赞</span>
+                        <span className="text-[10px] text-slate-400">{isLiked ? "已点赞" : "点赞"}</span>
                       </button>
                       <button className="flex flex-1 flex-col items-center rounded-xl bg-gradient-to-b from-amber-50 to-white py-3 transition-all hover:shadow-md">
                         <div className="mb-1.5 flex h-9 w-9 items-center justify-center rounded-full bg-amber-500 text-white shadow-md shadow-amber-200 transition-transform hover:scale-110">

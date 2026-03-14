@@ -1,4 +1,4 @@
-'use server'
+"use server";
 
 import { prisma } from "@/lib/prisma";
 
@@ -9,15 +9,14 @@ export async function seedV2() {
       data: {
         username: "tech_master",
         password: "hashed_password_123", // 模拟密码
-        role: "CREATOR",
         userProfile: {
           create: {
             nickname: "AI折腾家",
             bio: "专注大模型落地应用",
-            avatar: "bg-blue-500" // 模拟头像颜色
-          }
-        }
-      }
+            avatar: "bg-blue-500", // 模拟头像颜色
+          },
+        },
+      },
     });
 
     console.log("✅ 用户创建成功:", creator.id);
@@ -29,15 +28,17 @@ export async function seedV2() {
           title: "DeepSeek-R1 本地部署全攻略",
           content: "详细教程内容...",
           authorName: "AI折腾家",
-          views: 890, likes: 120
+          views: 890,
+          likes: 120,
         },
         {
           title: "2026年适合程序员的副业路子",
           content: "详细教程内容...",
           authorName: "AI折腾家",
-          views: 1560, likes: 210
-        }
-      ]
+          views: 1560,
+          likes: 210,
+        },
+      ],
     });
 
     // 3. 创建一些资源
@@ -50,7 +51,7 @@ export async function seedV2() {
           price: 19,
           userId: creator.id,
           authorName: "AI折腾家",
-          downloads: 1200
+          downloads: 1200,
         },
         {
           title: "SaaS 后台设计组件库.fig",
@@ -59,9 +60,9 @@ export async function seedV2() {
           price: 99,
           userId: creator.id,
           authorName: "AI折腾家",
-          downloads: 560
-        }
-      ]
+          downloads: 560,
+        },
+      ],
     });
 
     return { success: true, message: "数据填充成功！" };

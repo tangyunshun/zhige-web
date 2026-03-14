@@ -81,7 +81,7 @@ export default function LegoSquarePage() {
     init();
   }, []);
 
-  // 格式化日期
+  // 格式化日期（本地时间）
   const formatDate = (dateStr: string) => {
     const date = new Date(dateStr);
     return date.toLocaleDateString("zh-CN", {

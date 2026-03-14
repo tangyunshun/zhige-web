@@ -1,0 +1,887 @@
+import { NextRequest, NextResponse } from "next/server";
+import { cookies } from "next/headers";
+import { parseUserIdFromCookie } from "@/lib/auth-utils";
+import { getLocalDateParts, getLocalTime } from "@/lib/utils";
+
+async function getDb() {
+  const { db } = await import("@/lib/db");
+  return db;
+}
+
+export async function GET(request: NextRequest) {
+  try {
+    const db = await getDb();
+    const cookieStore = await cookies();
+    const userId = await parseUserIdFromCookie(
+      cookieStore.get("zhige_token")?.value,
+    );
+
+    if (!userId) {
+      return NextResponse.json(
+        { success: false, message: "未登录" },
+        { status: 401 },
+      );
+    }
+
+    const admin = await db.user.findUnique({
+      where: { id: userId },
+      include: {
+        userRoles: {
+          include: { role: true },
+        },
+      },
+    });
+
+    if (!admin) {
+      return NextResponse.json(
+        { success: false, message: "未登录" },
+        { status: 401 },
+      );
+    }
+
+    const adminRoles = admin.userRoles.map((ur) => ur.role.roleId);
+    if (!adminRoles.includes("admin") && !adminRoles.includes("super_admin")) {
+      return NextResponse.json(
+        { success: false, message: "权限不足" },
+        { status: 403 },
+      );
+    }
+
+    const { searchParams } = new URL(request.url);
+    const monthParam = searchParams.get("month");
+    const timeRangeType = searchParams.get("timeRangeType") || "monthly";
+    const startDateParam = searchParams.get("startDate");
+    const endDateParam = searchParams.get("endDate");
+
+    const {
+      year: currentYear,
+      month: currentMonth,
+      day: currentDay,
+    } = getLocalDateParts();
+
+    const isCustomDateRange = !!(startDateParam && endDateParam);
+
+    let targetDate: Date;
+    let selectedYear: number;
+    let selectedMonthNum: number;
+    let startDate: Date;
+    let endDate: Date;
+
+    if (isCustomDateRange) {
+      startDate = new Date(startDateParam!);
+      startDate.setHours(0, 0, 0, 0);
+      endDate = new Date(endDateParam!);
+      endDate.setHours(23, 59, 59, 999);
+
+      targetDate = new Date(endDate);
+      selectedYear = targetDate.getFullYear();
+      selectedMonthNum = targetDate.getMonth() + 1;
+    } else if (monthParam) {
+      const [year, month] = monthParam.split("-").map(Number);
+      targetDate = new Date(year, month - 1, 1);
+      selectedYear = year;
+      selectedMonthNum = month;
+
+      startDate = new Date(targetDate.getFullYear(), targetDate.getMonth(), 1);
+
+      const isCurrentMonth =
+        selectedYear === currentYear && selectedMonthNum === currentMonth;
+      if (isCurrentMonth) {
+        const localTime = getLocalTime();
+        endDate = new Date(
+          localTime.getFullYear(),
+          localTime.getMonth(),
+          localTime.getDate(),
+          23,
+          59,
+          59,
+          999,
+        );
+      } else {
+        endDate = new Date(
+          targetDate.getFullYear(),
+          targetDate.getMonth() + 1,
+          0,
+        );
+        endDate.setHours(23, 59, 59, 999);
+      }
+    } else {
+      targetDate = new Date(currentYear, currentMonth - 1, 1);
+      selectedYear = currentYear;
+      selectedMonthNum = currentMonth;
+
+      startDate = new Date(targetDate.getFullYear(), targetDate.getMonth(), 1);
+
+      const localTime = getLocalTime();
+      endDate = new Date(
+        localTime.getFullYear(),
+        localTime.getMonth(),
+        localTime.getDate(),
+        23,
+        59,
+        59,
+        999,
+      );
+    }
+
+    const startOfMonth = startDate;
+    const endOfMonth = endDate;
+
+    const [
+      totalUsers,
+      totalCreators,
+      totalResources,
+      totalPostsAll,
+      totalDownloadsAll,
+      totalRevenueAll,
+      totalBountiesAll,
+      monthNewUsers,
+      monthNewCreators,
+      monthActiveCreators,
+      monthResources,
+      lastMonthResources,
+      monthPosts,
+      monthDownloads,
+      monthRevenue,
+      monthBounties,
+      pendingPosts,
+      pendingCreatorApplications,
+      pendingReports,
+      pendingAppeals,
+      totalComments,
+      totalLikes,
+      totalFavorites,
+      totalShares,
+    ] = await Promise.all([
+      db.user.count(),
+      db.user.count({
+        where: {
+          userRoles: {
+            some: {
+              roleId: "creator",
+            },
+          },
+        },
+      }),
+      db.resource.count(),
+      db.post.count(),
+      db.downloadRecord.count(),
+      db.purchase.aggregate({ _sum: { cost: true } }),
+      db.post.aggregate({ _sum: { bountyAmount: true } }),
+      db.user.count({
+        where: { createdAt: { gte: startOfMonth, lt: endOfMonth } },
+      }),
+      db.user.count({
+        where: {
+          userRoles: {
+            some: {
+              roleId: "creator",
+            },
+          },
+          createdAt: { gte: startOfMonth, lt: endOfMonth },
+        },
+      }),
+      db.user.count({
+        where: {
+          userRoles: {
+            some: {
+              roleId: "creator",
+            },
+          },
+          OR: [
+            {
+              resources: {
+                some: {
+                  createdAt: { gte: startOfMonth, lt: endOfMonth },
+                },
+              },
+            },
+            {
+              posts: {
+                some: {
+                  createdAt: { gte: startOfMonth, lt: endOfMonth },
+                },
+              },
+            },
+          ],
+        },
+      }),
+      db.resource.count({
+        where: { createdAt: { gte: startOfMonth, lt: endOfMonth } },
+      }),
+      db.resource.count({
+        where: {
+          createdAt: {
+            gte: new Date(
+              targetDate.getFullYear(),
+              targetDate.getMonth() - 1,
+              1,
+            ),
+            lt: startOfMonth,
+          },
+        },
+      }),
+      db.post.count({
+        where: { createdAt: { gte: startOfMonth, lt: endOfMonth } },
+      }),
+      db.downloadRecord.count({
+        where: { createdAt: { gte: startOfMonth, lt: endOfMonth } },
+      }),
+      db.purchase.aggregate({
+        where: { createdAt: { gte: startOfMonth, lt: endOfMonth } },
+        _sum: { cost: true },
+      }),
+      db.post.aggregate({
+        where: { createdAt: { gte: startOfMonth, lt: endOfMonth } },
+        _sum: { bountyAmount: true },
+      }),
+      db.post.count({
+        where: {
+          status: "open",
+          createdAt: { gte: startOfMonth, lt: endOfMonth },
+        },
+      }),
+      db.creatorApplication.count({
+        where: {
+          status: "pending",
+          createdAt: { gte: startOfMonth, lt: endOfMonth },
+        },
+      }),
+      db.report.count({
+        where: {
+          status: "pending",
+          createdAt: { gte: startOfMonth, lt: endOfMonth },
+        },
+      }),
+      db.appeal.count({
+        where: {
+          status: "pending",
+          createdAt: { gte: startOfMonth, lt: endOfMonth },
+        },
+      }),
+      db.comment.count({
+        where: { createdAt: { gte: startOfMonth, lt: endOfMonth } },
+      }),
+      db.resourceLike.count({
+        where: { createdAt: { gte: startOfMonth, lt: endOfMonth } },
+      }),
+      db.favorite.count({
+        where: { createdAt: { gte: startOfMonth, lt: endOfMonth } },
+      }),
+      Promise.resolve(0),
+    ]);
+
+    const recentActiveUsers = await db.user.count({
+      where: {
+        userProfile: {
+          updatedAt: { gte: startOfMonth, lt: endOfMonth },
+        },
+      },
+    });
+
+    const recentActivities = await db.user.findMany({
+      take: 10,
+      include: {
+        userProfile: {
+          select: { nickname: true, avatar: true, updatedAt: true },
+        },
+        resources: {
+          select: { createdAt: true },
+          where: { createdAt: { gte: startOfMonth, lt: endOfMonth } },
+          orderBy: { createdAt: "desc" },
+          take: 1,
+        },
+        resourceLikes: {
+          select: { createdAt: true },
+          where: { createdAt: { gte: startOfMonth, lt: endOfMonth } },
+          orderBy: { createdAt: "desc" },
+          take: 1,
+        },
+        downloadRecords: {
+          select: { createdAt: true },
+          where: { createdAt: { gte: startOfMonth, lt: endOfMonth } },
+          orderBy: { createdAt: "desc" },
+          take: 1,
+        },
+        comments: {
+          select: { createdAt: true },
+          where: { createdAt: { gte: startOfMonth, lt: endOfMonth } },
+          orderBy: { createdAt: "desc" },
+          take: 1,
+        },
+        posts: {
+          select: { createdAt: true, updatedAt: true },
+          where: { createdAt: { gte: startOfMonth, lt: endOfMonth } },
+          orderBy: { updatedAt: "desc" },
+          take: 1,
+        },
+      },
+    });
+
+    recentActivities.forEach((user) => {
+      const activityTimes = [];
+      if (user.userProfile?.updatedAt) {
+        activityTimes.push(user.userProfile.updatedAt);
+      }
+      if (user.resources && user.resources.length > 0) {
+        activityTimes.push(user.resources[0].createdAt);
+      }
+      if (user.resourceLikes && user.resourceLikes.length > 0) {
+        activityTimes.push(user.resourceLikes[0].createdAt);
+      }
+      if (user.downloadRecords && user.downloadRecords.length > 0) {
+        activityTimes.push(user.downloadRecords[0].createdAt);
+      }
+      if (user.comments && user.comments.length > 0) {
+        activityTimes.push(user.comments[0].createdAt);
+      }
+      if (user.posts && user.posts.length > 0) {
+        const postTime = user.posts[0].updatedAt || user.posts[0].createdAt;
+        activityTimes.push(postTime);
+      }
+      activityTimes.push(user.createdAt);
+
+      const lastActiveTime = new Date(
+        Math.max(...activityTimes.map((date) => date.getTime())),
+      );
+      (user as any).lastActiveTime = lastActiveTime;
+    });
+
+    recentActivities.sort((a, b) => {
+      return (
+        ((b as any).lastActiveTime?.getTime() || 0) -
+        ((a as any).lastActiveTime?.getTime() || 0)
+      );
+    });
+
+    recentActivities.splice(5);
+
+    const feed = recentActivities.map((user) => {
+      const getRelativeTime = (date: Date) => {
+        const now = new Date();
+        const diff = now.getTime() - date.getTime();
+        const minutes = Math.floor(diff / (1000 * 60));
+        const hours = Math.floor(diff / (1000 * 60 * 60));
+        const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+
+        if (minutes < 1) return "刚刚";
+        if (minutes < 60) return `${minutes}分钟前`;
+        if (hours < 24) return `${hours}小时前`;
+        if (days < 7) return `${days}天前`;
+        return date.toLocaleDateString("zh-CN");
+      };
+
+      const activityDate =
+        (user as any).lastActiveTime ||
+        user.userProfile?.updatedAt ||
+        user.createdAt;
+
+      let action = "活跃于";
+      let target = "平台";
+
+      if (user.resources && user.resources.length > 0) {
+        action = "发布了";
+        target = "资源";
+      } else if (user.resourceLikes && user.resourceLikes.length > 0) {
+        action = "点赞了";
+        target = "资源";
+      } else if (user.downloadRecords && user.downloadRecords.length > 0) {
+        action = "下载了";
+        target = "资源";
+      } else if (user.comments && user.comments.length > 0) {
+        action = "评论了";
+        target = "内容";
+      } else if (user.posts && user.posts.length > 0) {
+        action = "发布了";
+        target = "帖子";
+      }
+
+      return {
+        id: user.id,
+        user: user.userProfile?.nickname || user.username,
+        action: action,
+        target: target,
+        time: getRelativeTime(activityDate),
+        avatar: user.userProfile?.avatar,
+      };
+    });
+
+    const lastMonthStart = new Date(
+      targetDate.getFullYear(),
+      targetDate.getMonth() - 1,
+      1,
+    );
+    const lastMonthEnd = startOfMonth;
+
+    const [
+      monthLikes,
+      monthFavorites,
+      monthShares,
+      lastMonthLikes,
+      lastMonthFavorites,
+      lastMonthShares,
+      lastMonthComments,
+    ] = await Promise.all([
+      db.resourceLike.count({
+        where: { createdAt: { gte: startOfMonth, lt: endOfMonth } },
+      }),
+      db.favorite.count({
+        where: { createdAt: { gte: startOfMonth, lt: endOfMonth } },
+      }),
+      Promise.resolve(0),
+      db.resourceLike.count({
+        where: { createdAt: { gte: lastMonthStart, lt: lastMonthEnd } },
+      }),
+      db.favorite.count({
+        where: { createdAt: { gte: lastMonthStart, lt: lastMonthEnd } },
+      }),
+      Promise.resolve(0),
+      db.comment.count({
+        where: { createdAt: { gte: lastMonthStart, lt: lastMonthEnd } },
+      }),
+    ]);
+
+    const [
+      lastMonthRevenue,
+      lastMonthCreators,
+      lastMonthDownloads,
+      lastMonthBounties,
+      lastMonthPosts,
+      lastMonthActiveCreators,
+    ] = await Promise.all([
+      db.purchase.aggregate({
+        where: { createdAt: { gte: lastMonthStart, lt: lastMonthEnd } },
+        _sum: { cost: true },
+      }),
+      db.user.count({
+        where: {
+          userRoles: {
+            some: {
+              roleId: "creator",
+            },
+          },
+          createdAt: { gte: lastMonthStart, lt: lastMonthEnd },
+        },
+      }),
+      db.downloadRecord.count({
+        where: { createdAt: { gte: lastMonthStart, lt: lastMonthEnd } },
+      }),
+      db.post.aggregate({
+        where: { createdAt: { gte: lastMonthStart, lt: lastMonthEnd } },
+        _sum: { bountyAmount: true },
+      }),
+      db.post.count({
+        where: { createdAt: { gte: lastMonthStart, lt: lastMonthEnd } },
+      }),
+      db.user.count({
+        where: {
+          userRoles: {
+            some: {
+              roleId: "creator",
+            },
+          },
+          OR: [
+            {
+              resources: {
+                some: {
+                  createdAt: { gte: lastMonthStart, lt: lastMonthEnd },
+                },
+              },
+            },
+            {
+              posts: {
+                some: {
+                  createdAt: { gte: lastMonthStart, lt: lastMonthEnd },
+                },
+              },
+            },
+          ],
+        },
+      }),
+    ]);
+
+    const calculateTrend = (current: number, last: number) => {
+      if (last === 0) return current > 0 ? "+100.0%" : "0.0%";
+      const trend = ((current - last) / last) * 100;
+      return trend >= 0 ? `+${trend.toFixed(1)}%` : `${trend.toFixed(1)}%`;
+    };
+
+    const revenueTrendValue = calculateTrend(
+      monthRevenue._sum.cost || 0,
+      lastMonthRevenue._sum.cost || 0,
+    );
+    const creatorsTrendValue = calculateTrend(
+      monthActiveCreators,
+      lastMonthActiveCreators,
+    );
+    const bountiesTrendValue = calculateTrend(
+      Number(monthBounties._sum.bountyAmount || 0),
+      Number(lastMonthBounties._sum.bountyAmount || 0),
+    );
+    const downloadsTrendValue = calculateTrend(
+      monthDownloads,
+      lastMonthDownloads,
+    );
+    const resourcesTrendValue = calculateTrend(
+      monthResources,
+      lastMonthResources,
+    );
+    const commentsTrendValue = calculateTrend(totalComments, lastMonthComments);
+    const likesTrendValue = calculateTrend(monthLikes, lastMonthLikes);
+    const favoritesTrendValue = calculateTrend(
+      monthFavorites,
+      lastMonthFavorites,
+    );
+    const sharesTrendValue = calculateTrend(monthShares, lastMonthShares);
+    const featuredContentTrendValue = calculateTrend(
+      monthResources,
+      lastMonthResources,
+    );
+    const postsTrendValue = calculateTrend(
+      monthPosts + monthResources,
+      lastMonthPosts + lastMonthResources,
+    );
+
+    let revenueTrend: any[] = [];
+
+    if (timeRangeType === "monthly") {
+      for (let i = 5; i >= 0; i--) {
+        const monthStart = new Date(
+          targetDate.getFullYear(),
+          targetDate.getMonth() - i,
+          1,
+        );
+        const monthEnd = new Date(
+          targetDate.getFullYear(),
+          targetDate.getMonth() - i + 1,
+          0,
+        );
+        const monthRevenue = await db.purchase.aggregate({
+          where: {
+            createdAt: { gte: monthStart, lt: monthEnd },
+          },
+          _sum: { cost: true },
+        });
+        revenueTrend.push({
+          period: `${monthStart.getFullYear()}-${String(monthStart.getMonth() + 1).padStart(2, "0")}`,
+          label: `${monthStart.getMonth() + 1}月`,
+          value: monthRevenue._sum.cost || 0,
+        });
+      }
+    } else if (timeRangeType === "quarterly") {
+      for (let i = 3; i >= 0; i--) {
+        const currentQuarter =
+          Math.floor((targetDate.getMonth() - i * 3) / 3) + 1;
+        const currentQuarterYear =
+          targetDate.getFullYear() +
+          Math.floor((targetDate.getMonth() - i * 3) / 12);
+        const quarterMonth = (currentQuarter - 1) * 3;
+
+        const quarterStart = new Date(currentQuarterYear, quarterMonth, 1);
+        const quarterEnd = new Date(currentQuarterYear, quarterMonth + 3, 0);
+
+        const quarterRevenue = await db.purchase.aggregate({
+          where: {
+            createdAt: { gte: quarterStart, lt: quarterEnd },
+          },
+          _sum: { cost: true },
+        });
+
+        revenueTrend.push({
+          period: `${currentQuarterYear}Q${currentQuarter}`,
+          label: `${currentQuarterYear}Q${currentQuarter}`,
+          value: quarterRevenue._sum.cost || 0,
+        });
+      }
+    } else if (timeRangeType === "yearly") {
+      for (let i = 4; i >= 0; i--) {
+        const yearStart = new Date(targetDate.getFullYear() - i, 0, 1);
+        const yearEnd = new Date(targetDate.getFullYear() - i, 11, 31);
+
+        const yearRevenue = await db.purchase.aggregate({
+          where: {
+            createdAt: { gte: yearStart, lt: yearEnd },
+          },
+          _sum: { cost: true },
+        });
+
+        revenueTrend.push({
+          period: `${yearStart.getFullYear()}`,
+          label: `${yearStart.getFullYear()}年`,
+          value: yearRevenue._sum.cost || 0,
+        });
+      }
+    }
+
+    const [normalUsers, adminUsers, superAdminUsers] = await Promise.all([
+      db.user.count({
+        where: {
+          userRoles: {
+            some: {
+              role: {
+                roleId: "user",
+              },
+            },
+          },
+          createdAt: { gte: startOfMonth, lt: endOfMonth },
+        },
+      }),
+      db.user.count({
+        where: {
+          userRoles: {
+            some: {
+              role: {
+                roleId: "admin",
+              },
+            },
+          },
+          createdAt: { gte: startOfMonth, lt: endOfMonth },
+        },
+      }),
+      db.user.count({
+        where: {
+          userRoles: {
+            some: {
+              role: {
+                roleId: "super_admin",
+              },
+            },
+          },
+          createdAt: { gte: startOfMonth, lt: endOfMonth },
+        },
+      }),
+    ]);
+
+    const [
+      totalNormalUsers,
+      totalCreatorsCount,
+      totalAdminUsers,
+      totalSuperAdminUsers,
+    ] = await Promise.all([
+      db.user.count({
+        where: {
+          userRoles: {
+            some: {
+              role: {
+                roleId: "user",
+              },
+            },
+          },
+        },
+      }),
+      db.user.count({
+        where: {
+          userRoles: {
+            some: {
+              roleId: "creator",
+            },
+          },
+        },
+      }),
+      db.user.count({
+        where: {
+          userRoles: {
+            some: {
+              role: {
+                roleId: "admin",
+              },
+            },
+          },
+        },
+      }),
+      db.user.count({
+        where: {
+          userRoles: {
+            some: {
+              role: {
+                roleId: "super_admin",
+              },
+            },
+          },
+        },
+      }),
+    ]);
+
+    const userDistribution = [
+      { name: "普通用户", value: normalUsers, color: "#6366f1" },
+      { name: "创作者", value: monthNewCreators, color: "#8b5cf6" },
+      { name: "管理员", value: adminUsers, color: "#f59e0b" },
+      { name: "超级管理员", value: superAdminUsers, color: "#ef4444" },
+    ];
+
+    const totalUserDistribution = [
+      { name: "普通用户", value: totalNormalUsers, color: "#6366f1" },
+      { name: "创作者", value: totalCreatorsCount, color: "#8b5cf6" },
+      { name: "管理员", value: totalAdminUsers, color: "#f59e0b" },
+      { name: "超级管理员", value: totalSuperAdminUsers, color: "#ef4444" },
+    ];
+
+    return NextResponse.json({
+      success: true,
+      data: {
+        kpi: [
+          {
+            id: "revenue",
+            title: "本月总营收",
+            value: (monthRevenue._sum.cost || 0).toFixed(2),
+            unit: "积分(PT)",
+            trend: revenueTrendValue,
+            isUp: revenueTrendValue.includes("+"),
+            icon: "Coins",
+            color: "text-indigo-600",
+            bgColor: "bg-indigo-50",
+          },
+          {
+            id: "creators",
+            title: "活跃创作者",
+            value: monthActiveCreators.toString(),
+            unit: "人",
+            trend: creatorsTrendValue,
+            isUp: creatorsTrendValue.includes("+"),
+            icon: "Users",
+            color: "text-blue-600",
+            bgColor: "bg-blue-50",
+          },
+          {
+            id: "bounties",
+            title: "流转悬赏金",
+            value: (monthBounties._sum.bountyAmount || 0).toString(),
+            unit: "积分(PT)",
+            trend: bountiesTrendValue,
+            isUp: bountiesTrendValue.includes("+"),
+            icon: "Gift",
+            color: "text-amber-500",
+            bgColor: "bg-amber-50",
+          },
+          {
+            id: "downloads",
+            title: "干货总下载",
+            value: totalDownloadsAll.toString(),
+            unit: "次",
+            trend: downloadsTrendValue,
+            isUp: downloadsTrendValue.includes("+"),
+            icon: "DownloadCloud",
+            color: "text-emerald-600",
+            bgColor: "bg-emerald-50",
+          },
+          {
+            id: "posts",
+            title: "内容发布量",
+            value: (monthPosts + monthResources).toString(),
+            unit: "篇",
+            trend: postsTrendValue,
+            isUp: postsTrendValue.includes("+"),
+            icon: "FileText",
+            color: "text-purple-600",
+            bgColor: "bg-purple-50",
+          },
+          {
+            id: "comments",
+            title: "互动评论数",
+            value: totalComments.toString(),
+            unit: "条",
+            trend: commentsTrendValue,
+            isUp: commentsTrendValue.includes("+"),
+            icon: "MessageSquare",
+            color: "text-rose-500",
+            bgColor: "bg-rose-50",
+          },
+        ],
+        alerts: [
+          ...(pendingCreatorApplications > 0
+            ? [
+                {
+                  id: 1,
+                  title: "创作者申请待审核",
+                  count: pendingCreatorApplications,
+                  amount: null,
+                  type: "warning",
+                  time: "刚刚",
+                },
+              ]
+            : []),
+          ...(pendingPosts > 0
+            ? [
+                {
+                  id: 2,
+                  title: "内容审核待处理",
+                  count: pendingPosts,
+                  amount: null,
+                  type: "info",
+                  time: "刚刚",
+                },
+              ]
+            : []),
+          ...(pendingReports > 0
+            ? [
+                {
+                  id: 3,
+                  title: "举报内容待处理",
+                  count: pendingReports,
+                  amount: null,
+                  type: "danger",
+                  time: "刚刚",
+                },
+              ]
+            : []),
+          ...(pendingAppeals > 0
+            ? [
+                {
+                  id: 4,
+                  title: "申诉内容待处理",
+                  count: pendingAppeals,
+                  amount: null,
+                  type: "warning",
+                  time: "刚刚",
+                },
+              ]
+            : []),
+        ].filter(Boolean),
+        feed,
+        businessOverview: {
+          revenue: monthRevenue._sum.cost || 0,
+          creators: monthActiveCreators,
+          downloads: monthDownloads,
+          resources: monthResources,
+          trends: {
+            revenue: revenueTrendValue,
+            creators: creatorsTrendValue,
+            downloads: downloadsTrendValue,
+            resources: resourcesTrendValue,
+          },
+        },
+        stats: {
+          totalUsers,
+          totalCreators,
+          activeUsers: recentActiveUsers,
+          totalResources,
+          totalPosts: totalPostsAll,
+          totalDownloads: totalDownloadsAll,
+          monthRevenue: monthRevenue._sum.cost || 0,
+        },
+        revenueTrend,
+        userDistribution,
+        totalUserDistribution,
+        totalUsersCount:
+          totalNormalUsers +
+          totalCreatorsCount +
+          totalAdminUsers +
+          totalSuperAdminUsers,
+        monthUsersCount:
+          normalUsers + totalCreators + adminUsers + superAdminUsers,
+      },
+    });
+  } catch (error) {
+    return NextResponse.json(
+      {
+        success: false,
+        message:
+          "获取统计数据失败: " +
+          (error instanceof Error ? error.message : String(error)) +
+          " | 堆栈: " +
+          (error instanceof Error ? error.stack : ""),
+      },
+      { status: 500 },
+    );
+  }
+}

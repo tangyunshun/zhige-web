@@ -1,16 +1,714 @@
-export default function AdminDashboard() {
+"use client";
+
+import React, { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
+import { getLocalDateString } from "@/lib/utils";
+import {
+  Wallet,
+  Users,
+  Target,
+  DownloadCloud,
+  ArrowUpRight,
+  ArrowDownRight,
+  Clock,
+  ShieldAlert,
+  Activity,
+  ChevronRight,
+  CheckCircle2,
+  AlertTriangle,
+  Info,
+  Zap,
+  BarChart3,
+  LineChart,
+  PieChart,
+  Search,
+  Bell,
+  User,
+  Settings,
+  LogOut,
+  TrendingUp,
+  TrendingDown,
+  Coins,
+  Gift,
+  FileText,
+  Award,
+  Star,
+  ThumbsUp,
+  MessageSquare,
+  Eye,
+  Heart,
+  Share2,
+  Package,
+} from "lucide-react";
+import { useAdmin } from "./components/AdminContext";
+import AdminHeader from "./components/AdminHeader";
+import { getUserAvatar } from "@/lib/avatar-utils";
+
+interface KpiData {
+  id: string;
+  title: string;
+  value: string;
+  unit: string;
+  trend: string;
+  isUp: boolean;
+  icon: string;
+  color: string;
+  bgColor: string;
+}
+
+interface Alert {
+  id: number;
+  title: string;
+  count: number;
+  amount: string | null;
+  type: string;
+  time: string;
+}
+
+interface FeedItem {
+  id: number;
+  user: string;
+  action: string;
+  target: string;
+  time: string;
+  avatar: string;
+}
+
+interface BusinessOverview {
+  revenue: number;
+  creators: number;
+  downloads: number;
+  resources: number;
+  trends?: {
+    revenue?: string;
+    creators?: string;
+    downloads?: string;
+    resources?: string;
+  };
+}
+
+export default function AdminDashboardPage() {
+  const router = useRouter();
+  const {
+    selectedYear,
+    selectedMonth,
+    timeRangeType,
+    setTimeRangeType,
+    isCustomDateRange,
+    dateRange,
+    refreshTrigger,
+    exportTrigger,
+    getQueryParams,
+  } = useAdmin();
+
+  const [kpiData, setKpiData] = useState<KpiData[]>([]);
+  const [alerts, setAlerts] = useState<Alert[]>([]);
+  const [feed, setFeed] = useState<FeedItem[]>([]);
+  const [businessOverview, setBusinessOverview] = useState<BusinessOverview>({
+    revenue: 0,
+    creators: 0,
+    downloads: 0,
+    resources: 0,
+    trends: {
+      revenue: "0.0%",
+      creators: "0.0%",
+      downloads: "0.0%",
+      resources: "0.0%",
+    },
+  });
+  const [isLoading, setIsLoading] = useState(true);
+  const [revenueTrend, setRevenueTrend] = useState<any[]>([]);
+  const [userDistribution, setUserDistribution] = useState<any[]>([]);
+  const [totalUserDistribution, setTotalUserDistribution] = useState<any[]>([]);
+  const [totalUsersCount, setTotalUsersCount] = useState(0);
+  const [monthUsersCount, setMonthUsersCount] = useState(0);
+
+  // 监听日期、时间范围类型和刷新触发器的变化
+  useEffect(() => {
+    fetchStats();
+  }, [
+    selectedYear,
+    selectedMonth,
+    timeRangeType,
+    isCustomDateRange,
+    dateRange.startDate,
+    dateRange.endDate,
+    refreshTrigger,
+  ]);
+
+  // 监听导出触发器
+  useEffect(() => {
+    if (exportTrigger > 0) {
+      handleExportReport();
+    }
+  }, [exportTrigger]);
+
+  const fetchStats = async () => {
+    try {
+      setIsLoading(true);
+      const queryParams = getQueryParams();
+      const queryString = new URLSearchParams({
+        ...queryParams,
+        timeRangeType,
+      } as Record<string, string>).toString();
+
+      const response = await fetch(`/api/admin/stats?${queryString}`);
+      const data = await response.json();
+
+      if (data.success) {
+        setKpiData(data.data.kpi);
+        setAlerts(data.data.alerts || []);
+        setFeed(data.data.feed || []);
+        setBusinessOverview(
+          data.data.businessOverview || {
+            revenue: 0,
+            creators: 0,
+            downloads: 0,
+            resources: 0,
+            trends: {
+              revenue: "0.0%",
+              creators: "0.0%",
+              downloads: "0.0%",
+              resources: "0.0%",
+            },
+          },
+        );
+        setRevenueTrend(data.data.revenueTrend || []);
+        setUserDistribution(data.data.userDistribution || []);
+        setTotalUserDistribution(data.data.totalUserDistribution || []);
+        setTotalUsersCount(data.data.totalUsersCount || 0);
+        setMonthUsersCount(data.data.monthUsersCount || 0);
+      } else {
+        alert("数据获取失败: " + data.message);
+      }
+    } catch (error) {
+      alert("发生错误: " + error);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const getIconComponent = (iconName: string) => {
+    const icons: Record<string, any> = {
+      Coins,
+      Users,
+      Gift,
+      DownloadCloud,
+      FileText,
+      MessageSquare,
+    };
+    return icons[iconName] || Activity;
+  };
+
+  const handleExportReport = () => {
+    // 使用本地时间
+    const beijingDateStr = getLocalDateString();
+    const beijingTimeStr = new Date().toLocaleString("zh-CN", {
+      timeZone: "Asia/Shanghai",
+    });
+
+    const reportData = {
+      统计时间: beijingTimeStr,
+      KPI数据: kpiData,
+      业务概览: businessOverview,
+      系统预警: alerts,
+    };
+
+    const csvContent = [
+      ["指标", "数值", "单位", "趋势"],
+      ...kpiData.map((kpi) => [kpi.title, kpi.value, kpi.unit, kpi.trend]),
+      [],
+      ["业务概览"],
+      ["本月营收", businessOverview.revenue + " 积分(PT)"],
+      ["活跃创作者", businessOverview.creators],
+      ["本月下载", businessOverview.downloads],
+      ["本月资源", businessOverview.resources],
+    ]
+      .map((row) => row.join(","))
+      .join("\n");
+
+    const blob = new Blob(["\ufeff" + csvContent], {
+      type: "text/csv;charset=utf-8;",
+    });
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = `全站数据报表_${beijingDateStr}.csv`;
+    link.click();
+  };
+
   return (
-    <div className="container mx-auto px-6 py-8">
-      <h1 className="text-2xl font-bold text-slate-800">管理控制台</h1>
-      <p className="mt-2 text-slate-600">欢迎使用知阁管理后台</p>
-      <div className="mt-8 grid grid-cols-1 md:grid-cols-2 gap-6">
-        <div className="rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
-          <h2 className="text-lg font-semibold text-slate-800">系统概览</h2>
-          <p className="mt-2 text-slate-600">这里将显示系统的关键统计数据</p>
+    <div className="w-full space-y-4">
+      {/* 顶部功能区 - 使用共享组件 */}
+      <AdminHeader
+        title="全站数据罗盘"
+        subtitle="实时监控平台运行状态与业务数据"
+        isLoading={isLoading}
+      />
+
+      {/* 系统状态指示 */}
+      <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div className="flex items-center gap-2">
+          <span className="relative flex h-3 w-3">
+            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75"></span>
+            <span className="relative inline-flex h-3 w-3 rounded-full bg-emerald-500"></span>
+          </span>
+          <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
+            系统状态 · 全部正常
+          </span>
         </div>
-        <div className="rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
-          <h2 className="text-lg font-semibold text-slate-800">快捷操作</h2>
-          <p className="mt-2 text-slate-600">常用管理功能的快速入口</p>
+
+        {/* 快捷操作 */}
+        <div className="mt-5 border-t border-slate-100 pt-5">
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+            <button
+              onClick={() => router.push("/admin/users/list")}
+              className="flex items-center gap-3 rounded-xl bg-slate-50 p-4 transition-all hover:bg-slate-100 hover:shadow-sm"
+            >
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-100">
+                <Users size={20} className="text-indigo-600" />
+              </div>
+              <div>
+                <p className="text-sm font-semibold text-slate-700">用户管理</p>
+                <p className="text-xs text-slate-500">查看用户列表</p>
+              </div>
+            </button>
+            <button
+              onClick={() => router.push("/admin/content/audit")}
+              className="flex items-center gap-3 rounded-xl bg-slate-50 p-4 transition-all hover:bg-slate-100 hover:shadow-sm"
+            >
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-100">
+                <FileText size={20} className="text-blue-600" />
+              </div>
+              <div>
+                <p className="text-sm font-semibold text-slate-700">内容审核</p>
+                <p className="text-xs text-slate-500">待审核内容</p>
+              </div>
+            </button>
+            <button
+              onClick={() => router.push("/admin/finance/withdrawals")}
+              className="flex items-center gap-3 rounded-xl bg-slate-50 p-4 transition-all hover:bg-slate-100 hover:shadow-sm"
+            >
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-100">
+                <Wallet size={20} className="text-amber-600" />
+              </div>
+              <div>
+                <p className="text-sm font-semibold text-slate-700">财务审批</p>
+                <p className="text-xs text-slate-500">提现申请</p>
+              </div>
+            </button>
+            <button
+              onClick={() => router.push("/admin/users/risk")}
+              className="flex items-center gap-3 rounded-xl bg-slate-50 p-4 transition-all hover:bg-slate-100 hover:shadow-sm"
+            >
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-100">
+                <ShieldAlert size={20} className="text-emerald-600" />
+              </div>
+              <div>
+                <p className="text-sm font-semibold text-slate-700">风控管理</p>
+                <p className="text-xs text-slate-500">异常检测</p>
+              </div>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* KPI 数据卡片 */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+        {kpiData.map((kpi) => {
+          const IconComponent = getIconComponent(kpi.icon);
+          return (
+            <div
+              key={kpi.id}
+              className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm transition-all hover:translate-y-[-2px] hover:shadow-md"
+            >
+              <div className="mb-4 flex items-center justify-between">
+                <div className={`${kpi.bgColor} rounded-xl p-3`}>
+                  <IconComponent size={22} className={kpi.color} />
+                </div>
+                <div
+                  className={`flex items-center gap-1 ${kpi.isUp ? "text-emerald-600" : "text-rose-600"}`}
+                >
+                  {kpi.isUp ? (
+                    <ArrowUpRight size={18} />
+                  ) : (
+                    <ArrowDownRight size={18} />
+                  )}
+                  <span className="text-xs font-bold">{kpi.trend}</span>
+                </div>
+              </div>
+              <div className="space-y-1">
+                <p className="text-xs font-semibold text-slate-500">
+                  {kpi.title}
+                </p>
+                <div className="flex items-baseline gap-1">
+                  <span className="text-2xl font-bold text-slate-900">
+                    {kpi.value}
+                  </span>
+                  <span className="text-xs font-medium text-slate-400">
+                    {kpi.unit}
+                  </span>
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* 业务概览 */}
+      <div className="-mt-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div className="mb-5 flex items-center justify-between">
+          <h2 className="text-lg font-bold text-slate-900">业务概览</h2>
+          <button
+            onClick={() => router.push("/admin/analytics")}
+            className="flex items-center gap-1 text-sm font-semibold text-indigo-600 transition-colors hover:text-indigo-700"
+          >
+            查看详情
+            <ChevronRight size={16} />
+          </button>
+        </div>
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
+          <div className="rounded-xl bg-gradient-to-br from-slate-50 to-slate-100 p-5 transition-all hover:shadow-sm">
+            <div className="mb-4 flex items-center gap-2">
+              <Coins size={20} className="text-indigo-600" />
+              <h3 className="text-sm font-semibold text-slate-700">本月营收</h3>
+            </div>
+            <p className="mb-2 text-2xl font-bold text-slate-900">
+              {(businessOverview.revenue || 0).toFixed(2)} 积分(PT)
+            </p>
+            <p
+              className={`flex items-center gap-1 text-xs ${businessOverview.trends?.revenue?.includes("+") ? "text-emerald-600" : "text-rose-600"}`}
+            >
+              {businessOverview.trends?.revenue?.includes("+") ? (
+                <ArrowUpRight size={14} />
+              ) : (
+                <ArrowDownRight size={14} />
+              )}
+              {businessOverview.trends?.revenue || "0.0%"} 较上月
+            </p>
+          </div>
+          <div className="rounded-xl bg-gradient-to-br from-slate-50 to-slate-100 p-5 transition-all hover:shadow-sm">
+            <div className="mb-4 flex items-center gap-2">
+              <Users size={20} className="text-blue-600" />
+              <h3 className="text-sm font-semibold text-slate-700">
+                活跃创作者
+              </h3>
+            </div>
+            <p className="mb-2 text-2xl font-bold text-slate-900">
+              {businessOverview.creators}
+            </p>
+            <p
+              className={`flex items-center gap-1 text-xs ${businessOverview.trends?.creators?.includes("+") ? "text-emerald-600" : "text-rose-600"}`}
+            >
+              {businessOverview.trends?.creators?.includes("+") ? (
+                <ArrowUpRight size={14} />
+              ) : (
+                <ArrowDownRight size={14} />
+              )}
+              {businessOverview.trends?.creators || "0.0%"} 较上月
+            </p>
+          </div>
+          <div className="rounded-xl bg-gradient-to-br from-slate-50 to-slate-100 p-5 transition-all hover:shadow-sm">
+            <div className="mb-4 flex items-center gap-2">
+              <DownloadCloud size={20} className="text-emerald-600" />
+              <h3 className="text-sm font-semibold text-slate-700">本月下载</h3>
+            </div>
+            <p className="mb-2 text-2xl font-bold text-slate-900">
+              {businessOverview.downloads}
+            </p>
+            <p
+              className={`flex items-center gap-1 text-xs ${businessOverview.trends?.downloads?.includes("+") ? "text-emerald-600" : "text-rose-600"}`}
+            >
+              {businessOverview.trends?.downloads?.includes("+") ? (
+                <ArrowUpRight size={14} />
+              ) : (
+                <ArrowDownRight size={14} />
+              )}
+              {businessOverview.trends?.downloads || "0.0%"} 较上月
+            </p>
+          </div>
+          <div className="rounded-xl bg-gradient-to-br from-slate-50 to-slate-100 p-5 transition-all hover:shadow-sm">
+            <div className="mb-4 flex items-center gap-2">
+              <Package size={20} className="text-purple-600" />
+              <h3 className="text-sm font-semibold text-slate-700">本月资源</h3>
+            </div>
+            <p className="mb-2 text-2xl font-bold text-slate-900">
+              {businessOverview.resources}
+            </p>
+            <p
+              className={`flex items-center gap-1 text-xs ${businessOverview.trends?.resources?.includes("+") ? "text-emerald-600" : "text-rose-600"}`}
+            >
+              {businessOverview.trends?.resources?.includes("+") ? (
+                <ArrowUpRight size={14} />
+              ) : (
+                <ArrowDownRight size={14} />
+              )}
+              {businessOverview.trends?.resources || "0.0%"} 较上月
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* 系统预警与实时动态 */}
+      <div className="-mt-3 grid grid-cols-1 gap-4 lg:grid-cols-2">
+        {/* 系统预警 */}
+        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+          <div className="mb-4 flex items-center justify-between">
+            <h2 className="text-lg font-bold text-slate-900">系统预警</h2>
+            <span className="rounded-full bg-rose-50 px-3 py-1 text-xs font-bold text-rose-600">
+              {alerts.length} 条待处理
+            </span>
+          </div>
+          <div className="space-y-3">
+            {alerts.map((alert) => {
+              const getAlertUrl = () => {
+                if (alert.title.includes("创作者申请")) {
+                  return "/admin/creators/applications";
+                } else if (alert.title.includes("内容审核")) {
+                  return "/admin/content/audit";
+                } else if (alert.title.includes("举报内容")) {
+                  return "/admin/reports";
+                } else if (alert.title.includes("申诉内容")) {
+                  return "/admin/appeals";
+                } else if (alert.title.includes("提现申请")) {
+                  return "/admin/finance/withdrawals";
+                }
+                return "/admin/system/security";
+              };
+
+              return (
+                <div
+                  key={alert.id}
+                  onClick={() => router.push(getAlertUrl())}
+                  className={`cursor-pointer rounded-lg border p-4 ${alert.type === "critical" ? "border-rose-200 bg-rose-50" : alert.type === "warning" ? "border-amber-200 bg-amber-50" : "border-blue-200 bg-blue-50"} transition-all hover:border-indigo-300 hover:shadow-sm`}
+                >
+                  <div className="flex items-start justify-between">
+                    <div>
+                      <h4 className="text-sm font-semibold text-slate-800">
+                        {alert.title}
+                      </h4>
+                      <p className="mt-1 text-xs text-slate-500">
+                        {alert.amount ? alert.amount : `${alert.count} 项`}
+                      </p>
+                    </div>
+                    <span className="text-xs text-slate-400">{alert.time}</span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          <button
+            onClick={() => router.push("/admin/system/security")}
+            className="mt-5 flex w-full items-center justify-center gap-2 rounded-lg bg-slate-50 px-4 py-3 text-sm font-semibold text-indigo-600 transition-all hover:bg-slate-100 hover:text-indigo-700"
+          >
+            查看全部预警
+            <ChevronRight size={16} />
+          </button>
+        </div>
+
+        {/* 实时动态 */}
+        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+          <div className="mb-4 flex items-center justify-between">
+            <h2 className="text-lg font-bold text-slate-900">实时动态</h2>
+            <span className="text-xs font-medium text-slate-500">最近活动</span>
+          </div>
+          <div className="space-y-3">
+            {feed.map((item) => (
+              <div
+                key={item.id}
+                onClick={() => router.push(`/admin/users/detail/${item.id}`)}
+                className="flex cursor-pointer items-start gap-3 rounded-lg p-3 transition-all hover:bg-slate-50 hover:shadow-sm"
+              >
+                <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-indigo-100 to-purple-100">
+                  <img
+                    src={getUserAvatar(item.avatar, item.id, item.user)}
+                    alt={item.user}
+                    className="h-full w-full rounded-full object-cover"
+                  />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm text-slate-800">
+                    <span className="font-semibold text-slate-900">
+                      {item.user}
+                    </span>
+                    <span className="mx-1 text-slate-400">{item.action}</span>
+                    <span className="font-semibold text-indigo-600">
+                      {item.target}
+                    </span>
+                  </p>
+                  <p className="mt-1 text-xs text-slate-500">{item.time}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+          <button
+            onClick={() => router.push("/admin/users/list")}
+            className="mt-5 flex w-full items-center justify-center gap-2 rounded-lg bg-slate-50 px-4 py-3 text-sm font-semibold text-indigo-600 transition-all hover:bg-slate-100 hover:text-indigo-700"
+          >
+            查看更多动态
+            <ChevronRight size={16} />
+          </button>
+        </div>
+      </div>
+
+      {/* 图表区域 */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        {/* 营收趋势图 */}
+        <div className="rounded-md border border-slate-100 bg-white p-5 shadow-sm">
+          <div className="mb-4 flex items-center justify-between">
+            <div>
+              <h2 className="text-base font-bold text-slate-900">营收趋势</h2>
+              <p className="text-xs text-slate-500">
+                {timeRangeType === "monthly"
+                  ? "近6个月"
+                  : timeRangeType === "quarterly"
+                    ? "近4个季度"
+                    : "近5年"}
+                营收变化
+              </p>
+            </div>
+            <div className="flex items-center gap-1 rounded-md border border-slate-200 bg-white p-1">
+              {[
+                { key: "monthly", label: "月度" },
+                { key: "quarterly", label: "季度" },
+                { key: "yearly", label: "年度" },
+              ].map((type) => (
+                <button
+                  key={type.key}
+                  onClick={() => setTimeRangeType(type.key)}
+                  className={`rounded-md px-3 py-1.5 text-sm font-medium transition-all ${
+                    timeRangeType === type.key
+                      ? "bg-indigo-600 text-white shadow-sm"
+                      : "text-slate-600 hover:bg-slate-100"
+                  }`}
+                >
+                  {type.label}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="flex h-64 items-center justify-center rounded-md bg-gradient-to-br from-slate-50 to-slate-100">
+            {revenueTrend.length > 0 ? (
+              <div className="w-full px-6">
+                <div className="flex h-40 items-end justify-between gap-2">
+                  {revenueTrend.map((item, index) => (
+                    <div
+                      key={index}
+                      className="flex flex-1 flex-col items-center"
+                    >
+                      <div
+                        className="w-full rounded-t-md bg-indigo-400 transition-all hover:bg-indigo-500"
+                        style={{
+                          height: `${Math.max(
+                            20,
+                            (item.value /
+                              Math.max(
+                                ...revenueTrend.map((r) => r.value || 1),
+                              )) *
+                              120,
+                          )}px`,
+                          minHeight: "20px",
+                        }}
+                      />
+                      <p className="mt-2 text-xs text-slate-500">
+                        {item.label}
+                      </p>
+                      <p className="text-xs text-slate-400">
+                        {item.value} 积分(PT)
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <div className="text-center">
+                <BarChart3 size={48} className="mx-auto mb-3 text-slate-300" />
+                <p className="text-sm text-slate-400">暂无数据</p>
+                <p className="mt-2 text-xs text-slate-300">暂无营收记录</p>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* 用户分布 */}
+        <div className="rounded-md border border-slate-100 bg-white p-5 shadow-sm">
+          <div className="mb-4 flex items-center justify-between">
+            <div>
+              <h2 className="text-base font-bold text-slate-900">用户分布</h2>
+              <p className="text-xs text-slate-500">平台用户类型占比</p>
+            </div>
+            <button
+              onClick={() => router.push("/admin/users/list")}
+              className="rounded-md bg-slate-50 p-2 transition-colors hover:bg-slate-100 hover:shadow-sm"
+            >
+              <ChevronRight size={18} className="text-slate-600" />
+            </button>
+          </div>
+
+          {/* 总用户数和本月用户数统计 */}
+          <div className="mb-4 grid grid-cols-2 gap-3">
+            <div className="rounded-md bg-gradient-to-br from-indigo-50 to-indigo-100 p-3 text-center">
+              <p className="text-xs text-indigo-600">总共</p>
+              <p className="text-xl font-bold text-indigo-900">
+                {totalUsersCount}
+              </p>
+              <p className="text-xs text-indigo-500">人</p>
+            </div>
+            <div className="rounded-md bg-gradient-to-br from-emerald-50 to-emerald-100 p-3 text-center">
+              <p className="text-xs text-emerald-600">本月</p>
+              <p className="text-xl font-bold text-emerald-900">
+                {monthUsersCount}
+              </p>
+              <p className="text-xs text-emerald-500">人</p>
+            </div>
+          </div>
+
+          <div className="flex h-48 items-center justify-center rounded-md bg-gradient-to-br from-slate-50 to-slate-100">
+            {userDistribution && userDistribution.length > 0 ? (
+              <div className="w-full px-6">
+                <div className="space-y-3">
+                  {userDistribution.map((item, index) => (
+                    <div key={index} className="flex items-center gap-3">
+                      <div
+                        className="h-3 w-3 rounded-full"
+                        style={{ backgroundColor: item.color }}
+                      />
+                      <span className="flex-1 text-sm text-slate-600">
+                        {item.name}
+                      </span>
+                      <span className="text-sm font-medium text-slate-800">
+                        {item.value}人
+                      </span>
+                      <div className="h-2 w-24 rounded-full bg-slate-200">
+                        <div
+                          className="h-2 rounded-full transition-all"
+                          style={{
+                            backgroundColor: item.color,
+                            width: `${Math.max(5, (item.value / Math.max(1, ...userDistribution.map((u) => u.value))) * 100)}%`,
+                          }}
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                <div className="mt-4 border-t border-slate-200 pt-4">
+                  <p className="text-center text-xs text-slate-400">
+                    本月新增:{" "}
+                    {userDistribution.reduce(
+                      (sum, u) => sum + (u.value || 0),
+                      0,
+                    )}
+                    人
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <div className="text-center">
+                <PieChart size={48} className="mx-auto mb-3 text-slate-300" />
+                <p className="text-sm text-slate-400">暂无数据</p>
+                <p className="mt-2 text-xs text-slate-300">本月暂无新增用户</p>
+              </div>
+            )}
+          </div>
         </div>
       </div>
     </div>
