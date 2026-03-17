@@ -160,20 +160,20 @@ export default function AnalyticsPage() {
         analyticsData.comparisons.yearOverYear.users,
       ],
       [
-        "新增帖子",
-        analyticsData.dailyStats.today.newPosts,
-        analyticsData.dailyStats.yesterday.newPosts,
-        analyticsData.dailyStats.lastWeek.newPosts,
-        analyticsData.comparisons.monthOverMonth.posts,
-        analyticsData.comparisons.yearOverYear.posts,
-      ],
-      [
         "新增资源",
         analyticsData.dailyStats.today.newResources,
         analyticsData.dailyStats.yesterday.newResources,
         analyticsData.dailyStats.lastWeek.newResources,
         analyticsData.comparisons.monthOverMonth.resources,
         analyticsData.comparisons.yearOverYear.resources,
+      ],
+      [
+        "新增帖子",
+        analyticsData.dailyStats.today.newPosts,
+        analyticsData.dailyStats.yesterday.newPosts,
+        analyticsData.dailyStats.lastWeek.newPosts,
+        analyticsData.comparisons.monthOverMonth.posts,
+        analyticsData.comparisons.yearOverYear.posts,
       ],
       [
         "新增下载",
@@ -243,14 +243,6 @@ export default function AnalyticsPage() {
             color: "bg-indigo-100 text-indigo-600",
           },
           {
-            label: "新增帖子",
-            today: analyticsData?.dailyStats.today.newPosts || 0,
-            yesterday: analyticsData?.dailyStats.yesterday.newPosts || 0,
-            lastWeek: analyticsData?.dailyStats.lastWeek.newPosts || 0,
-            icon: FileText,
-            color: "bg-blue-100 text-blue-600",
-          },
-          {
             label: "新增资源",
             today: analyticsData?.dailyStats.today.newResources || 0,
             yesterday: analyticsData?.dailyStats.yesterday.newResources || 0,
@@ -265,6 +257,14 @@ export default function AnalyticsPage() {
             lastWeek: analyticsData?.dailyStats.lastWeek.newDownloads || 0,
             icon: Download,
             color: "bg-emerald-100 text-emerald-600",
+          },
+          {
+            label: "新增帖子",
+            today: analyticsData?.dailyStats.today.newPosts || 0,
+            yesterday: analyticsData?.dailyStats.yesterday.newPosts || 0,
+            lastWeek: analyticsData?.dailyStats.lastWeek.newPosts || 0,
+            icon: FileText,
+            color: "bg-blue-100 text-blue-600",
           },
           {
             label: "今日营收",
@@ -504,7 +504,7 @@ export default function AnalyticsPage() {
         )}
       </div>
 
-      {/* 内容分析和用户分布 */}
+      {/* 内容分析 */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         {/* 内容类型分布 */}
         <div className="rounded-xl border border-slate-100 bg-white p-6 shadow-sm">
@@ -555,47 +555,89 @@ export default function AnalyticsPage() {
           )}
         </div>
 
-        {/* 用户角色分布 */}
+        {/* 热门资源 */}
         <div className="rounded-xl border border-slate-100 bg-white p-6 shadow-sm">
           <h2 className="mb-4 text-lg font-bold text-slate-900">
-            用户角色分布
+            热门资源 TOP10
           </h2>
-          {analyticsData?.userBehavior?.roleDistribution &&
-          analyticsData.userBehavior.roleDistribution.length > 0 ? (
-            <div className="space-y-3">
-              {analyticsData.userBehavior.roleDistribution.map(
-                (item, index) => (
-                  <div
-                    key={index}
-                    className="flex items-center justify-between"
-                  >
-                    <span className="text-sm text-slate-600">
-                      {item.role === "user"
-                        ? "普通用户"
-                        : item.role === "creator"
-                          ? "创作者"
-                          : item.role === "admin"
-                            ? "管理员"
-                            : item.role === "super_admin"
-                              ? "超级管理员"
-                              : item.role}
-                    </span>
-                    <div className="flex items-center gap-3">
-                      <div className="h-2 w-32 overflow-hidden rounded-full bg-slate-100">
-                        <div
-                          className="h-full rounded-full bg-emerald-400"
-                          style={{
-                            width: `${(item.count / Math.max(...analyticsData.userBehavior.roleDistribution.map((t) => t.count))) * 100}%`,
-                          }}
-                        />
-                      </div>
-                      <span className="w-12 text-right text-sm font-medium text-slate-900">
-                        {item.count}人
-                      </span>
-                    </div>
-                  </div>
-                ),
-              )}
+          {analyticsData?.contentAnalysis?.topResources &&
+          analyticsData.contentAnalysis.topResources.length > 0 ? (
+            <div className="overflow-x-auto rounded-lg border border-slate-100">
+              <table className="w-full">
+                <thead>
+                  <tr className="bg-slate-50">
+                    <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">
+                      排名
+                    </th>
+                    <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">
+                      资源名称
+                    </th>
+                    <th className="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wider text-slate-600">
+                      下载量
+                    </th>
+                    <th className="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wider text-slate-600">
+                      浏览量
+                    </th>
+                    <th className="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wider text-slate-600">
+                      点赞数
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-200 bg-white">
+                  {analyticsData.contentAnalysis.topResources.map(
+                    (resource, index) => (
+                      <tr
+                        key={resource.id}
+                        onClick={() =>
+                          router.push(`/admin/resources/detail/${resource.id}`)
+                        }
+                        className="cursor-pointer transition-all duration-200 hover:bg-slate-50"
+                      >
+                        <td className="whitespace-nowrap px-4 py-3">
+                          <span
+                            className={`inline-flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold ${
+                              index < 3
+                                ? index === 0
+                                  ? "bg-amber-100 text-amber-600"
+                                  : index === 1
+                                    ? "bg-slate-100 text-slate-600"
+                                    : "bg-orange-50 text-orange-600"
+                                : "bg-slate-50 text-slate-500"
+                            }`}
+                          >
+                            {index + 1}
+                          </span>
+                        </td>
+                        <td className="max-w-xs truncate px-4 py-3">
+                          <div className="flex items-center">
+                            <div className="text-sm font-medium text-slate-900">
+                              {resource.title}
+                            </div>
+                          </div>
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3 text-right text-sm text-slate-700">
+                          <div className="flex items-center justify-end gap-1">
+                            <Download size={14} className="text-slate-400" />
+                            <span>{resource.downloads}</span>
+                          </div>
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3 text-right text-sm text-slate-700">
+                          <div className="flex items-center justify-end gap-1">
+                            <Eye size={14} className="text-slate-400" />
+                            <span>{resource.views}</span>
+                          </div>
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3 text-right text-sm text-slate-700">
+                          <div className="flex items-center justify-end gap-1">
+                            <Heart size={14} className="text-slate-400" />
+                            <span>{resource.likes}</span>
+                          </div>
+                        </td>
+                      </tr>
+                    ),
+                  )}
+                </tbody>
+              </table>
             </div>
           ) : (
             <div className="flex h-40 items-center justify-center">
@@ -603,97 +645,6 @@ export default function AnalyticsPage() {
             </div>
           )}
         </div>
-      </div>
-
-      {/* 热门资源 */}
-      <div className="rounded-xl border border-slate-100 bg-white p-6 shadow-sm">
-        <h2 className="mb-4 text-lg font-bold text-slate-900">
-          热门资源 TOP10
-        </h2>
-        {analyticsData?.contentAnalysis?.topResources &&
-        analyticsData.contentAnalysis.topResources.length > 0 ? (
-          <div className="overflow-x-auto rounded-lg border border-slate-100">
-            <table className="w-full">
-              <thead>
-                <tr className="bg-slate-50">
-                  <th className="px-6 py-4 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">
-                    排名
-                  </th>
-                  <th className="px-6 py-4 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">
-                    资源名称
-                  </th>
-                  <th className="px-6 py-4 text-right text-xs font-semibold uppercase tracking-wider text-slate-600">
-                    下载量
-                  </th>
-                  <th className="px-6 py-4 text-right text-xs font-semibold uppercase tracking-wider text-slate-600">
-                    浏览量
-                  </th>
-                  <th className="px-6 py-4 text-right text-xs font-semibold uppercase tracking-wider text-slate-600">
-                    点赞数
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-200 bg-white">
-                {analyticsData.contentAnalysis.topResources.map(
-                  (resource, index) => (
-                    <tr
-                      key={resource.id}
-                      onClick={() =>
-                        router.push(`/admin/resources/detail/${resource.id}`)
-                      }
-                      className="cursor-pointer transition-all duration-200 hover:bg-slate-50"
-                    >
-                      <td className="whitespace-nowrap px-6 py-4">
-                        <span
-                          className={`inline-flex h-8 w-8 items-center justify-center rounded-full text-sm font-bold ${
-                            index < 3
-                              ? index === 0
-                                ? "bg-amber-100 text-amber-600"
-                                : index === 1
-                                  ? "bg-slate-100 text-slate-600"
-                                  : "bg-orange-50 text-orange-600"
-                              : "bg-slate-50 text-slate-500"
-                          }`}
-                        >
-                          {index + 1}
-                        </span>
-                      </td>
-                      <td className="max-w-xs truncate px-6 py-4">
-                        <div className="flex items-center">
-                          <div className="text-sm font-medium text-slate-900">
-                            {resource.title}
-                          </div>
-                        </div>
-                      </td>
-                      <td className="whitespace-nowrap px-6 py-4 text-right text-sm text-slate-700">
-                        <div className="flex items-center justify-end gap-1">
-                          <Download size={14} className="text-slate-400" />
-                          <span>{resource.downloads}</span>
-                        </div>
-                      </td>
-                      <td className="whitespace-nowrap px-6 py-4 text-right text-sm text-slate-700">
-                        <div className="flex items-center justify-end gap-1">
-                          <Eye size={14} className="text-slate-400" />
-                          <span>{resource.views}</span>
-                        </div>
-                      </td>
-                      <td className="whitespace-nowrap px-6 py-4 text-right text-sm text-slate-700">
-                        <div className="flex items-center justify-end gap-1">
-                          <Heart size={14} className="text-slate-400" />
-                          <span>{resource.likes}</span>
-                        </div>
-                      </td>
-                    </tr>
-                  ),
-                )}
-              </tbody>
-            </table>
-          </div>
-        ) : (
-          <div className="flex h-40 items-center justify-center">
-            <p className="text-sm text-slate-400">暂无数据</p>
-          </div>
-        )}
       </div>
     </div>
   );

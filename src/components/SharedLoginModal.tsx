@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { toast } from "sonner";
@@ -73,6 +73,7 @@ export function SharedLoginModal() {
 
   // --- 弹窗状态管理 ---
   const [isLoginOpen, setIsLoginOpen] = useState(false);
+  const isLoginOpenRef = useRef(isLoginOpen);
   const [authType, setAuthType] = useState<"login" | "register">("login");
   const [authStep, setAuthStep] = useState<"form" | "onboarding">("form");
   const [loginMethod, setLoginMethod] = useState<"form" | "wechat" | "qq">(
@@ -83,6 +84,11 @@ export function SharedLoginModal() {
     "password" | "sms"
   >("password");
   const [isLoading, setIsLoading] = useState(false);
+
+  // 同步 ref 和 state
+  useEffect(() => {
+    isLoginOpenRef.current = isLoginOpen;
+  }, [isLoginOpen]);
 
   // --- 表单状态 ---
   const [formData, setFormData] = useState({
@@ -136,7 +142,7 @@ export function SharedLoginModal() {
     console.log("SharedLoginModal - useEffect 执行，开始监听事件");
 
     // 直接监听事件，不依赖 user 状态
-    const handleOpenLoginModal = (e: Event) => {
+    const handleOpenLoginModal = (e: CustomEvent) => {
       console.log("SharedLoginModal - 收到 openGlobalLoginModal 事件");
       // 直接打开弹窗，不检查用户状态
       setIsLoginOpen(true);
@@ -562,11 +568,12 @@ export function SharedLoginModal() {
             // 调用 AuthProvider 的 login 方法，更新全局用户状态
             login(userData);
             setIsLoginOpen(false);
-            
+
             // 检查是否是密码重置用户
             if (result.user.passwordReset) {
               toast.success("登录成功！", {
-                description: "您的账号密码已经被管理员重置，为了账号安全，建议立即修改密码！",
+                description:
+                  "您的账号密码已经被管理员重置，为了账号安全，建议立即修改密码！",
                 action: {
                   label: "去修改",
                   onClick: () => {
@@ -578,7 +585,7 @@ export function SharedLoginModal() {
             } else {
               toast.success(result.message);
             }
-            
+
             // 触发用户登录事件，通知其他组件更新状态
             window.dispatchEvent(new Event("userLogin"));
           }
@@ -941,32 +948,59 @@ export function SharedLoginModal() {
                                 handleInputChange("account", e.target.value)
                               }
                               onBlur={async (e) => {
-                                console.log("SharedLoginModal - onBlur 触发，authType:", authType);
+                                console.log(
+                                  "SharedLoginModal - onBlur 触发，authType:",
+                                  authType,
+                                );
                                 if (authType === "login") {
                                   const account = e.target.value;
-                                  console.log("SharedLoginModal - 检查账号:", account);
+                                  console.log(
+                                    "SharedLoginModal - 检查账号:",
+                                    account,
+                                  );
                                   if (!account || account.trim() === "") {
-                                    console.log("SharedLoginModal - 账号为空，隐藏提示");
+                                    console.log(
+                                      "SharedLoginModal - 账号为空，隐藏提示",
+                                    );
                                     setShowPasswordResetTip(false);
                                     setTempPassword(null);
                                     return;
                                   }
-                                  
+
                                   try {
-                                    console.log("SharedLoginModal - 调用API检查密码重置状态");
-                                    const response = await fetch("/api/auth/check-password-reset", {
-                                      method: "POST",
-                                      headers: { "Content-Type": "application/json" },
-                                      body: JSON.stringify({ account }),
-                                    });
+                                    console.log(
+                                      "SharedLoginModal - 调用API检查密码重置状态",
+                                    );
+                                    const response = await fetch(
+                                      "/api/auth/check-password-reset",
+                                      {
+                                        method: "POST",
+                                        headers: {
+                                          "Content-Type": "application/json",
+                                        },
+                                        body: JSON.stringify({ account }),
+                                      },
+                                    );
                                     const data = await response.json();
-                                    console.log("SharedLoginModal - API返回:", data);
-                                    const shouldShow = data.success && data.passwordReset;
-                                    console.log("SharedLoginModal - 是否显示提示:", shouldShow);
+                                    console.log(
+                                      "SharedLoginModal - API返回:",
+                                      data,
+                                    );
+                                    const shouldShow =
+                                      data.success && data.passwordReset;
+                                    console.log(
+                                      "SharedLoginModal - 是否显示提示:",
+                                      shouldShow,
+                                    );
                                     setShowPasswordResetTip(shouldShow);
-                                    setTempPassword(shouldShow ? data.tempPassword : null);
+                                    setTempPassword(
+                                      shouldShow ? data.tempPassword : null,
+                                    );
                                   } catch (error) {
-                                    console.error("检查密码重置状态失败:", error);
+                                    console.error(
+                                      "检查密码重置状态失败:",
+                                      error,
+                                    );
                                     setShowPasswordResetTip(false);
                                     setTempPassword(null);
                                   }
@@ -1007,31 +1041,36 @@ export function SharedLoginModal() {
 
                           {/* 密码重置提示 - 只在登录页面显示 */}
                           {authType === "login" && showPasswordResetTip && (
-                            <div className="mt-3 flex items-start gap-2 rounded-xl bg-gradient-to-r from-amber-50 to-orange-50 p-4 border-2 border-amber-200 shadow-sm">
-                              <AlertCircle size={20} className="text-amber-600 shrink-0 mt-0.5" />
+                            <div className="mt-3 flex items-start gap-2 rounded-xl border-2 border-amber-200 bg-gradient-to-r from-amber-50 to-orange-50 p-4 shadow-sm">
+                              <AlertCircle
+                                size={20}
+                                className="mt-0.5 shrink-0 text-amber-600"
+                              />
                               <div className="flex-1 text-left">
-                                <p className="text-sm font-bold text-amber-800 mb-1">
+                                <p className="mb-1 text-sm font-bold text-amber-800">
                                   ⚠️ 您的密码已被管理员重置
                                 </p>
-                                <p className="text-xs text-amber-700 mb-2">
+                                <p className="mb-2 text-xs text-amber-700">
                                   请使用以下临时密码登录：
                                 </p>
-                                <div className="flex items-center gap-2 bg-white rounded-lg px-3 py-2 border border-amber-300">
-                                  <span className="text-sm font-mono font-bold text-amber-900 flex-1">
+                                <div className="flex items-center gap-2 rounded-lg border border-amber-300 bg-white px-3 py-2">
+                                  <span className="flex-1 font-mono text-sm font-bold text-amber-900">
                                     {tempPassword || "zhige123456"}
                                   </span>
                                   <button
                                     type="button"
                                     onClick={() => {
-                                      navigator.clipboard.writeText(tempPassword || "zhige123456");
+                                      navigator.clipboard.writeText(
+                                        tempPassword || "zhige123456",
+                                      );
                                       toast.success("密码已复制到剪贴板");
                                     }}
-                                    className="text-xs text-amber-600 hover:text-amber-800 font-medium"
+                                    className="text-xs font-medium text-amber-600 hover:text-amber-800"
                                   >
                                     复制
                                   </button>
                                 </div>
-                                <p className="text-[11px] text-amber-600 mt-2">
+                                <p className="mt-2 text-[11px] text-amber-600">
                                   登录成功后请立即修改密码
                                 </p>
                               </div>

@@ -1,0 +1,1 @@
+SELECT u.id, u.username, ur.role_id FROM user u JOIN user_role ur ON u.id = ur.user_id WHERE u.username = 'test-02'

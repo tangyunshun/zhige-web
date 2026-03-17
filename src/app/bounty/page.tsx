@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Navbar from "@/components/Navbar";
+import PermissionGuard from "@/components/PermissionGuard";
 import { getCurrentUser } from "@/actions/user";
 import {
   getBountiesAction,
@@ -602,13 +603,16 @@ export default function BountyHallPage() {
               </div>
 
               {/* 发布按钮 */}
-              <button
-                onClick={() => setShowCreateModal(true)}
-                className="flex items-center gap-2 rounded-xl bg-white px-5 py-4 text-sm font-bold text-amber-600 shadow-lg transition-all hover:scale-105 hover:shadow-xl"
+              <PermissionGuard
+                permissionId="bounty.publish"
+                permissionName="发布悬赏"
+                onPermissionGranted={() => setShowCreateModal(true)}
               >
-                <Plus className="h-5 w-5" />
-                发布悬赏
-              </button>
+                <div className="flex items-center gap-2 rounded-xl bg-white px-5 py-4 text-sm font-bold text-amber-600 shadow-lg transition-all hover:scale-105 hover:shadow-xl">
+                  <Plus className="h-5 w-5" />
+                  发布悬赏
+                </div>
+              </PermissionGuard>
             </div>
           </div>
         </div>
@@ -677,13 +681,16 @@ export default function BountyHallPage() {
             <p className="mb-4 text-sm text-slate-400">
               成为第一个发布悬赏的人吧
             </p>
-            <button
-              onClick={() => setShowCreateModal(true)}
-              className="flex items-center gap-1.5 rounded-lg bg-amber-500 px-4 py-2 text-sm font-bold text-white"
+            <PermissionGuard
+              permissionId="bounty.publish"
+              permissionName="发布悬赏"
+              onPermissionGranted={() => setShowCreateModal(true)}
             >
-              <Plus size={16} />
-              发布悬赏
-            </button>
+              <div className="flex cursor-pointer items-center gap-1.5 rounded-lg bg-amber-500 px-4 py-2 text-sm font-bold text-white">
+                <Plus size={16} />
+                发布悬赏
+              </div>
+            </PermissionGuard>
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">

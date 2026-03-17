@@ -46,6 +46,7 @@ import {
 } from "lucide-react";
 import { useAdmin } from "../components/AdminContext";
 import { getUserAvatar } from "@/lib/avatar-utils";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 
 interface User {
   id: string;
@@ -98,10 +99,12 @@ export default function UsersPage() {
   console.log("UsersPage组件渲染...");
   const { checkPermission, hasRole, user: adminUser } = useAdmin();
   const [users, setUsers] = useState<User[]>([]);
+  const [originalUsers, setOriginalUsers] = useState<User[]>([]);
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [filterRole, setFilterRole] = useState("all");
   const [filterStatus, setFilterStatus] = useState("all");
+  const [filterOnline, setFilterOnline] = useState("all");
   const [filterLevel, setFilterLevel] = useState({ min: 1, max: 5 });
   const [filterPoints, setFilterPoints] = useState({ min: 0, max: 10000 });
   const [filterRiskLevel, setFilterRiskLevel] = useState("all");
@@ -121,14 +124,23 @@ export default function UsersPage() {
   const [toast, setToast] = useState({ show: false, msg: "", type: "success" });
   const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
   const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(6);
+  const [pageSize, setPageSize] = useState(10);
   const [showEditModal, setShowEditModal] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [showResetPasswordModal, setShowResetPasswordModal] = useState(false);
   const [showBanModal, setShowBanModal] = useState(false);
+  const [showKickModal, setShowKickModal] = useState(false);
+  const [kickingUser, setKickingUser] = useState<User | null>(null);
   const [showLevelModal, setShowLevelModal] = useState(false);
   const [showPointsModal, setShowPointsModal] = useState(false);
   const [showRoleModal, setShowRoleModal] = useState(false);
+  const [confirmDialog, setConfirmDialog] = useState<{
+    isOpen: boolean;
+    title: string;
+    message: string;
+    onConfirm: () => void;
+    type?: "danger" | "warning" | "info";
+  } | null>(null);
   const [openDropdownId, setOpenDropdownId] = useState<string | null>(null);
   const [dropdownPosition, setDropdownPosition] = useState<"up" | "down">(
     "down",
@@ -164,6 +176,11 @@ export default function UsersPage() {
     type: "add" as "add" | "subtract",
   });
   const [roleForm, setRoleForm] = useState({ role: "" });
+  const [roles, setRoles] = useState<any[]>([]);
+  const [isLoadingRoles, setIsLoadingRoles] = useState(false);
+  const [statusConfigs, setStatusConfigs] = useState<
+    { key: string; label: string; color: string; description?: string }[]
+  >([]);
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [totalUsers, setTotalUsers] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
@@ -172,10 +189,12 @@ export default function UsersPage() {
     active: 0,
     warning: 0,
     banned: 0,
+    inactive: 0,
     super_admin: 0,
     admin: 0,
     creator: 0,
     user: 0,
+    vip: 0,
     riskLevels: {
       low: 0,
       medium: 0,
@@ -210,13 +229,14 @@ export default function UsersPage() {
     }
   }, [adminUser]);
 
-  // 当组件加载时，获取当前用户信息和用户列表
+  // 当组件加载时，获取当前用户信息、用户列表和角色列表
   useEffect(() => {
-    console.log("组件加载，获取当前用户信息和用户列表...");
+    console.log("组件加载，获取当前用户信息、用户列表和角色列表...");
     const fetchData = async () => {
       try {
         await fetchCurrentUser();
         await fetchUsers();
+        await fetchRoles();
         console.log("获取数据成功");
       } catch (error) {
         console.error("获取数据失败:", error);
@@ -293,6 +313,7 @@ export default function UsersPage() {
     pageSize,
     filterRole,
     filterStatus,
+    filterOnline,
     filterRiskLevel,
     sortBy,
     filterJoinedDate,
@@ -319,6 +340,38 @@ export default function UsersPage() {
       }
     } catch (error) {
       console.error("获取当前用户信息失败:", error);
+    }
+  };
+
+  const fetchRoles = async () => {
+    try {
+      setIsLoadingRoles(true);
+      // 并行获取角色和状态配置
+      const [rolesRes, statusesRes] = await Promise.all([
+        fetch("/api/admin/roles", { credentials: "include" }),
+        fetch("/api/admin/user-statuses", { credentials: "include" }),
+      ]);
+
+      // 处理角色配置
+      const rolesData = await rolesRes.json();
+      if (rolesData.success) {
+        // 只显示启用的角色
+        setRoles(rolesData.data.filter((role: any) => role.isActive));
+      } else {
+        console.error("获取角色列表失败:", rolesData.message);
+      }
+
+      // 处理状态配置
+      const statusesData = await statusesRes.json();
+      if (statusesData.success && Array.isArray(statusesData.data)) {
+        setStatusConfigs(statusesData.data);
+      } else {
+        console.error("获取状态配置失败:", statusesData.message);
+      }
+    } catch (error) {
+      console.error("获取配置失败:", error);
+    } finally {
+      setIsLoadingRoles(false);
     }
   };
 
@@ -386,9 +439,21 @@ export default function UsersPage() {
             user.role === "admin" || user.role === "super_admin",
         );
         console.log("管理员账号:", adminUsers);
-        setUsers(data.data.users);
-        setTotalUsers(data.data.total);
-        setTotalPages(data.data.totalPages);
+
+        // 在线状态筛选
+        let filteredUsers = data.data.users;
+        if (filterOnline !== "all") {
+          filteredUsers = filteredUsers.filter((user: User) => {
+            const isOnline = isUserOnline(user);
+            return filterOnline === "online" ? isOnline : !isOnline;
+          });
+        }
+
+        // 存储原始用户数据（未经过在线状态筛选）
+        setOriginalUsers(data.data.users);
+        setUsers(filteredUsers);
+        setTotalUsers(filteredUsers.length);
+        setTotalPages(Math.ceil(filteredUsers.length / pageSize));
         if (data.data.stats) {
           console.log("设置stats:", data.data.stats);
           setStats(data.data.stats);
@@ -447,7 +512,11 @@ export default function UsersPage() {
     } else if (diffInSeconds < 31536000) {
       return `${Math.floor(diffInSeconds / 2592000)}个月前`;
     } else {
-      return `${Math.floor(diffInSeconds / 31536000)}年前`;
+      // 格式化成年月日
+      const year = date.getFullYear();
+      const month = String(date.getMonth() + 1).padStart(2, "0");
+      const day = String(date.getDate()).padStart(2, "0");
+      return `${year}-${month}-${day}`;
     }
   };
 
@@ -485,10 +554,10 @@ export default function UsersPage() {
     // 如果currentUser为null，返回一个默认的超级管理员用户
     if (!currentUser) {
       return {
-        id: '1',
-        username: 'admin',
-        role: 'super_admin',
-        roles: [{ roleId: 'super_admin' }]
+        id: "1",
+        username: "admin",
+        role: "super_admin",
+        roles: [{ roleId: "super_admin" }],
       };
     }
     return currentUser;
@@ -502,7 +571,13 @@ export default function UsersPage() {
     if (user.id === currentUser.id) {
       return true;
     }
-    const roleHierarchy = { super_admin: 4, admin: 3, creator: 2, user: 1 };
+    const roleHierarchy = {
+      super_admin: 5,
+      admin: 4,
+      creator: 3,
+      vip: 2,
+      user: 1,
+    };
     return (
       (roleHierarchy[currentUser.role as keyof typeof roleHierarchy] || 0) >
       (roleHierarchy[user.role as keyof typeof roleHierarchy] || 0)
@@ -515,11 +590,76 @@ export default function UsersPage() {
     // 超级管理员不能删除其他超级管理员
     if (user.role === "super_admin") return false;
     if (user.id === currentUser.id) return false;
-    const roleHierarchy = { super_admin: 4, admin: 3, creator: 2, user: 1 };
+    const roleHierarchy = {
+      super_admin: 5,
+      admin: 4,
+      creator: 3,
+      vip: 2,
+      user: 1,
+    };
     return (
       (roleHierarchy[currentUser.role as keyof typeof roleHierarchy] || 0) >
       (roleHierarchy[user.role as keyof typeof roleHierarchy] || 0)
     );
+  };
+
+  const isUserOnline = (user: User): boolean => {
+    if (!user || !user.lastActive) {
+      console.log(`用户 ${user?.username} 没有lastActive字段`);
+      return false;
+    }
+    const lastActiveTime = new Date(user.lastActive).getTime();
+    const now = Date.now();
+    const fifteenMinutes = 15 * 60 * 1000;
+    const isOnline = now - lastActiveTime < fifteenMinutes;
+    // 格式化时间为年月日时分秒
+    const formatDate = (date: Date): string => {
+      const year = date.getFullYear();
+      const month = String(date.getMonth() + 1).padStart(2, "0");
+      const day = String(date.getDate()).padStart(2, "0");
+      const hours = String(date.getHours()).padStart(2, "0");
+      const minutes = String(date.getMinutes()).padStart(2, "0");
+      const seconds = String(date.getSeconds()).padStart(2, "0");
+      return `${year}-${month}-${day} ${hours}:${minutes}:${seconds}`;
+    };
+    console.log(
+      `用户 ${user.username} 在线状态: ${isOnline}, 最后活跃时间: ${formatDate(new Date(user.lastActive))}, 当前时间: ${formatDate(new Date())}, 时间差: ${(now - lastActiveTime) / 1000} 秒`,
+    );
+    return isOnline;
+  };
+
+  const canKickUser = (user: User): boolean => {
+    const currentUser = getCurrentUser();
+    if (!currentUser) {
+      console.log("canKickUser: 没有当前用户");
+      return false;
+    }
+    // 超级管理员不能踢其他超级管理员
+    if (user.role === "super_admin") {
+      console.log(`canKickUser: 用户 ${user.username} 是超级管理员，不能踢出`);
+      return false;
+    }
+    if (user.id === currentUser.id) {
+      console.log(`canKickUser: 不能踢自己`);
+      return false;
+    }
+    const roleHierarchy = {
+      super_admin: 5,
+      admin: 4,
+      creator: 3,
+      vip: 2,
+      user: 1,
+    };
+    const currentUserRoleLevel =
+      roleHierarchy[currentUser.role as keyof typeof roleHierarchy] || 0;
+    const targetUserRoleLevel =
+      roleHierarchy[user.role as keyof typeof roleHierarchy] || 0;
+    const hasPermission = currentUserRoleLevel > targetUserRoleLevel;
+    const isOnline = isUserOnline(user);
+    console.log(
+      `canKickUser: 当前用户 ${currentUser.username} (角色等级: ${currentUserRoleLevel}), 目标用户 ${user.username} (角色等级: ${targetUserRoleLevel}), 有权限: ${hasPermission}, 在线: ${isOnline}, 最终结果: ${hasPermission && isOnline}`,
+    );
+    return hasPermission && isOnline;
   };
 
   const canBanUser = (user: User): boolean => {
@@ -528,7 +668,13 @@ export default function UsersPage() {
     // 超级管理员不能封禁其他超级管理员
     if (user.role === "super_admin") return false;
     if (user.id === currentUser.id) return false;
-    const roleHierarchy = { super_admin: 4, admin: 3, creator: 2, user: 1 };
+    const roleHierarchy = {
+      super_admin: 5,
+      admin: 4,
+      creator: 3,
+      vip: 2,
+      user: 1,
+    };
     return (
       (roleHierarchy[currentUser.role as keyof typeof roleHierarchy] || 0) >
       (roleHierarchy[user.role as keyof typeof roleHierarchy] || 0)
@@ -541,7 +687,13 @@ export default function UsersPage() {
     // 超级管理员不能重置其他超级管理员密码
     if (user.role === "super_admin" && user.id !== currentUser.id) return false;
     if (user.id === currentUser.id) return false;
-    const roleHierarchy = { super_admin: 4, admin: 3, creator: 2, user: 1 };
+    const roleHierarchy = {
+      super_admin: 5,
+      admin: 4,
+      creator: 3,
+      vip: 2,
+      user: 1,
+    };
     return (
       (roleHierarchy[currentUser.role as keyof typeof roleHierarchy] || 0) >
       (roleHierarchy[user.role as keyof typeof roleHierarchy] || 0)
@@ -561,7 +713,13 @@ export default function UsersPage() {
     const currentUser = getCurrentUser();
     if (!currentUser) return false;
     if (user.id === currentUser.id) return false;
-    const roleHierarchy = { super_admin: 4, admin: 3, creator: 2, user: 1 };
+    const roleHierarchy = {
+      super_admin: 5,
+      admin: 4,
+      creator: 3,
+      vip: 2,
+      user: 1,
+    };
     return (
       (roleHierarchy[currentUser.role as keyof typeof roleHierarchy] || 0) >
       (roleHierarchy[user.role as keyof typeof roleHierarchy] || 0)
@@ -571,7 +729,13 @@ export default function UsersPage() {
   const canModifyUserPoints = (user: User): boolean => {
     const currentUser = getCurrentUser();
     if (!currentUser) return false;
-    const roleHierarchy = { super_admin: 4, admin: 3, creator: 2, user: 1 };
+    const roleHierarchy = {
+      super_admin: 5,
+      admin: 4,
+      creator: 3,
+      vip: 2,
+      user: 1,
+    };
     return (
       (roleHierarchy[currentUser.role as keyof typeof roleHierarchy] || 0) >
       (roleHierarchy[user.role as keyof typeof roleHierarchy] || 0)
@@ -583,15 +747,43 @@ export default function UsersPage() {
     const canEdit = canEditUser(user);
     const canDelete = canDeleteUser(user);
     const canBan = canBanUser(user);
+    const canKick = canKickUser(user);
     const canResetPwd = canResetPassword(user);
     const canModifyRole = canModifyUserRole(user);
     const canModifyLevel = canModifyUserLevel(user);
     const canModifyPoints = canModifyUserPoints(user);
+    // 检查是否有踢出权限（不考虑在线状态）
+    const currentUser = getCurrentUser();
+    let hasKickPermission = false;
+    if (currentUser) {
+      if (user.role === "super_admin") {
+        hasKickPermission = false;
+      } else if (user.id === currentUser.id) {
+        hasKickPermission = false;
+      } else {
+        const roleHierarchy = {
+          super_admin: 5,
+          admin: 4,
+          creator: 3,
+          vip: 2,
+          user: 1,
+        };
+        const currentUserRoleLevel =
+          roleHierarchy[currentUser.role as keyof typeof roleHierarchy] || 0;
+        const targetUserRoleLevel =
+          roleHierarchy[user.role as keyof typeof roleHierarchy] || 0;
+        hasKickPermission = currentUserRoleLevel > targetUserRoleLevel;
+      }
+    }
+    // 踢出登录按钮是否禁用（有权限但用户离线）
+    const canKickDisabled = hasKickPermission && !isUserOnline(user);
 
     return {
       isSelf,
       canEdit,
       canDelete,
+      canKick,
+      canKickDisabled,
       canBan,
       canResetPwd,
       canModifyRole,
@@ -610,6 +802,7 @@ export default function UsersPage() {
   };
 
   const handleEditUser = (user: User) => {
+    if (!user) return;
     setEditingUser(user);
     setEditForm({
       nickname: user.nickname,
@@ -628,19 +821,46 @@ export default function UsersPage() {
   };
 
   const handleDeleteUser = (user: User) => {
-    setDeletingUser(user);
-    setShowDeleteModal(true);
+    if (!user) return;
+    setConfirmDialog({
+      isOpen: true,
+      title: "确认删除",
+      message: `确定要删除用户 "${user.nickname}" 吗？此操作不可恢复，该用户的所有数据将被永久删除。`,
+      onConfirm: async () => {
+        try {
+          const response = await fetch(`/api/admin/users/${user.id}`, {
+            method: "DELETE",
+            credentials: "include",
+          });
+
+          const data = await response.json();
+          if (data.success) {
+            showToast("用户删除成功");
+            // 立即更新本地状态
+            setUsers((prevUsers) => prevUsers.filter((u) => u.id !== user.id));
+            // 然后从服务器获取最新数据
+            fetchUsers();
+          } else {
+            showToast(data.message || "删除失败", "error");
+          }
+        } catch (error) {
+          console.error("删除用户失败:", error);
+          showToast("删除失败", "error");
+        }
+        setConfirmDialog(null);
+      },
+      type: "danger",
+    });
   };
 
   const handleResetPassword = (user: User) => {
+    if (!user) return;
     setResettingUser(user);
     setGeneratedTempPassword("");
     setShowResetPasswordModal(true);
   };
 
   const handleSaveEdit = async () => {
-    if (!editingUser) return;
-
     // 表单验证
     const errors: Record<string, string> = {
       nickname: "",
@@ -672,21 +892,25 @@ export default function UsersPage() {
     }
 
     try {
-      const response = await fetch(`/api/admin/users/${editingUser.id}`, {
+      console.log("开始更新用户信息，用户ID:", editingUser!.id);
+      console.log("更新数据:", editForm);
+      const response = await fetch(`/api/admin/users/${editingUser!.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
         body: JSON.stringify(editForm),
       });
 
+      console.log("API响应状态:", response.status);
       const data = await response.json();
+      console.log("API响应数据:", data);
       if (data.success) {
         showToast("用户信息更新成功");
         setShowEditModal(false);
         // 立即更新本地状态
         setUsers((prevUsers) =>
           prevUsers.map((user) =>
-            user.id === editingUser.id
+            user.id === editingUser!.id
               ? {
                   ...user,
                   nickname: editForm.nickname,
@@ -712,7 +936,7 @@ export default function UsersPage() {
         );
         // 同时更新 selectedUser 状态，确保用户详情页显示最新数据
         setSelectedUser((prev) =>
-          prev && prev.id === editingUser.id
+          prev && prev.id === editingUser!.id
             ? {
                 ...prev,
                 nickname: editForm.nickname,
@@ -762,9 +986,9 @@ export default function UsersPage() {
       e.preventDefault();
       const target = e.target as HTMLInputElement;
       if (target.value.trim()) {
-        setEditForm({ 
-          ...editForm, 
-          tags: [...editForm.tags, target.value.trim()] 
+        setEditForm({
+          ...editForm,
+          tags: [...editForm.tags, target.value.trim()],
         });
         target.value = "";
       }
@@ -772,16 +996,26 @@ export default function UsersPage() {
   };
 
   const removeTag = (tag: string) => {
-    setEditForm({ 
-      ...editForm, 
-      tags: editForm.tags.filter(t => t !== tag) 
+    setEditForm({
+      ...editForm,
+      tags: editForm.tags.filter((t) => t !== tag),
     });
   };
 
   const generateRandomAvatar = () => {
     // 生成随机头像URL - 使用dicebear头像生成器
     const randomSeed = Math.random().toString(36).substring(7);
-    const styles = ['adventurer', 'avataaars', 'bottts', 'fun-emoji', 'lorelei', 'micah', 'miniavs', 'personas', 'thumbs'];
+    const styles = [
+      "adventurer",
+      "avataaars",
+      "bottts",
+      "fun-emoji",
+      "lorelei",
+      "micah",
+      "miniavs",
+      "personas",
+      "thumbs",
+    ];
     const randomStyle = styles[Math.floor(Math.random() * styles.length)];
     const avatarUrl = `https://api.dicebear.com/7.x/${randomStyle}/svg?seed=${randomSeed}`;
     setAvatarPreview(avatarUrl);
@@ -793,56 +1027,29 @@ export default function UsersPage() {
     const lowercase = "abcdefghijklmnopqrstuvwxyz";
     const numbers = "0123456789";
     const specials = "!@#$%^&*";
-    
+
     let password = "";
     password += uppercase.charAt(Math.floor(Math.random() * uppercase.length));
     password += lowercase.charAt(Math.floor(Math.random() * lowercase.length));
     password += numbers.charAt(Math.floor(Math.random() * numbers.length));
     password += specials.charAt(Math.floor(Math.random() * specials.length));
-    
+
     const allChars = uppercase + lowercase + numbers + specials;
     for (let i = 0; i < 8; i++) {
       password += allChars.charAt(Math.floor(Math.random() * allChars.length));
     }
-    
-    return password.split("").sort(() => 0.5 - Math.random()).join("");
-  };
 
-  const handleConfirmDelete = async () => {
-    if (!deletingUser) return;
-
-    try {
-      const response = await fetch(`/api/admin/users/${deletingUser.id}`, {
-        method: "DELETE",
-        credentials: "include",
-      });
-
-      const data = await response.json();
-      if (data.success) {
-        showToast("用户删除成功");
-        setShowDeleteModal(false);
-        // 立即更新本地状态
-        setUsers((prevUsers) =>
-          prevUsers.filter((user) => user.id !== deletingUser.id),
-        );
-        // 然后从服务器获取最新数据
-        fetchUsers();
-      } else {
-        showToast(data.message || "删除失败", "error");
-      }
-    } catch (error) {
-      console.error("删除用户失败:", error);
-      showToast("删除失败", "error");
-    }
+    return password
+      .split("")
+      .sort(() => 0.5 - Math.random())
+      .join("");
   };
 
   const handleConfirmResetPassword = async () => {
-    if (!resettingUser) return;
-
     try {
       const tempPassword = "zhige123456";
       const response = await fetch(
-        `/api/admin/users/${resettingUser.id}/reset-password`,
+        `/api/admin/users/${resettingUser!.id}/reset-password`,
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -865,60 +1072,79 @@ export default function UsersPage() {
   };
 
   const handleBanUser = (user: User) => {
-    setBanningUser(user);
-    setShowBanModal(true);
+    if (!user) return;
+    const isBanning = user.status === "active";
+    setConfirmDialog({
+      isOpen: true,
+      title: isBanning ? "封禁用户" : "解封用户",
+      message: `${isBanning ? `确定要封禁用户 "${user.nickname}" 吗？封禁后该用户将无法登录系统。` : `确定要解封用户 "${user.nickname}" 吗？解封后该用户将恢复正常使用权限。`}`,
+      onConfirm: async () => {
+        try {
+          const newStatus = user.status === "active" ? "banned" : "active";
+          const response = await fetch(`/api/admin/users/${user.id}`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            credentials: "include",
+            body: JSON.stringify({ status: newStatus }),
+          });
+
+          const data = await response.json();
+          if (data.success) {
+            showToast(isBanning ? "用户已封禁" : "用户已解封");
+            fetchUsers();
+          } else {
+            showToast(data.message || "操作失败", "error");
+          }
+        } catch (error) {
+          console.error("封禁/解封用户失败:", error);
+          showToast("操作失败", "error");
+        }
+        setConfirmDialog(null);
+      },
+      type: isBanning ? "danger" : "info",
+    });
   };
 
-  const handleConfirmBan = async () => {
-    if (!banningUser) return;
+  const handleKickUser = (user: User) => {
+    if (!user) return;
+    setConfirmDialog({
+      isOpen: true,
+      title: "踢出登录",
+      message: `确定要将用户 "${user.nickname}" 踢出登录吗？该用户将被强制下线，需要重新登录才能继续使用。`,
+      onConfirm: async () => {
+        try {
+          const response = await fetch(`/api/admin/users/${user.id}/kick`, {
+            method: "POST",
+            credentials: "include",
+          });
 
-    try {
-      const newStatus = banningUser.status === "active" ? "banned" : "active";
-      const response = await fetch(`/api/admin/users/${banningUser.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({ status: newStatus }),
-      });
-
-      const data = await response.json();
-      if (data.success) {
-        showToast(newStatus === "banned" ? "用户已封禁" : "用户已解封");
-        setShowBanModal(false);
-        // 立即更新本地状态
-        setUsers((prevUsers) =>
-          prevUsers.map((user) =>
-            user.id === banningUser.id
-              ? { ...user, status: newStatus }
-              : user,
-          ),
-        );
-        // 同时更新 selectedUser 状态，确保用户详情页显示最新数据
-        setSelectedUser((prev) =>
-          prev && prev.id === banningUser.id
-            ? { ...prev, status: newStatus }
-            : prev,
-        );
-        fetchUsers();
-      } else {
-        showToast(data.message || "操作失败", "error");
-      }
-    } catch (error) {
-      showToast("操作失败", "error");
-    }
+          const data = await response.json();
+          if (data.success) {
+            showToast("用户已被踢出登录");
+            fetchUsers();
+          } else {
+            showToast(data.message || "操作失败", "error");
+          }
+        } catch (error) {
+          console.error("踢出用户失败:", error);
+          showToast("操作失败", "error");
+        }
+        setConfirmDialog(null);
+      },
+      type: "warning",
+    });
   };
 
   const handleLevelUser = (user: User) => {
+    if (!user) return;
     setLevelUser(user);
     setLevelForm({ level: user.level });
     setShowLevelModal(true);
   };
 
   const handleConfirmLevel = async () => {
-    if (!levelUser) return;
-
     try {
-      const response = await fetch(`/api/admin/users/${levelUser.id}`, {
+      const response = await fetch(`/api/admin/users/${levelUser!.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
@@ -932,14 +1158,14 @@ export default function UsersPage() {
         // 立即更新本地状态
         setUsers((prevUsers) =>
           prevUsers.map((user) =>
-            user.id === levelUser.id
+            user.id === levelUser!.id
               ? { ...user, level: levelForm.level }
               : user,
           ),
         );
         // 同时更新 selectedUser 状态，确保用户详情页显示最新数据
         setSelectedUser((prev) =>
-          prev && prev.id === levelUser.id
+          prev && prev.id === levelUser!.id
             ? { ...prev, level: levelForm.level }
             : prev,
         );
@@ -954,16 +1180,15 @@ export default function UsersPage() {
   };
 
   const handlePointsUser = (user: User) => {
+    if (!user) return;
     setPointsUser(user);
     setPointsForm({ points: 0, reason: "", type: "add" });
     setShowPointsModal(true);
   };
 
   const handleConfirmPoints = async () => {
-    if (!pointsUser) return;
-
     try {
-      const response = await fetch(`/api/admin/users/${pointsUser.id}/points`, {
+      const response = await fetch(`/api/admin/users/${pointsUser!.id}/points`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
@@ -981,29 +1206,36 @@ export default function UsersPage() {
         setShowPointsModal(false);
         // 立即更新本地状态
         setUsers((prevUsers) => {
-          console.log("更新users前:", prevUsers.find(u => u.id === pointsUser.id));
+          console.log(
+            "更新users前:",
+            prevUsers.find((u) => u.id === pointsUser!.id),
+          );
           const newUsers = prevUsers.map((user) =>
-            user.id === pointsUser.id
-              ? { 
-                  ...user, 
-                  points: data.data.newPoints, 
-                  level: data.data.newLevel 
+            user.id === pointsUser!.id
+              ? {
+                  ...user,
+                  points: data.data.newPoints,
+                  level: data.data.newLevel,
                 }
               : user,
           );
-          console.log("更新users后:", newUsers.find(u => u.id === pointsUser.id));
+          console.log(
+            "更新users后:",
+            newUsers.find((u) => u.id === pointsUser!.id),
+          );
           return newUsers;
         });
         // 同时更新 selectedUser 状态，确保用户详情页显示最新数据
         setSelectedUser((prev) => {
           console.log("更新selectedUser前:", prev);
-          const newSelectedUser = prev && prev.id === pointsUser.id
-            ? { 
-                ...prev, 
-                points: data.data.newPoints, 
-                level: data.data.newLevel 
-              }
-            : prev;
+          const newSelectedUser =
+            prev && prev.id === pointsUser!.id
+              ? {
+                  ...prev,
+                  points: data.data.newPoints,
+                  level: data.data.newLevel,
+                }
+              : prev;
           console.log("更新selectedUser后:", newSelectedUser);
           return newSelectedUser;
         });
@@ -1020,17 +1252,18 @@ export default function UsersPage() {
     }
   };
 
-  const handleRoleUser = (user: User) => {
+  const handleRoleUser = async (user: User) => {
+    if (!user) return;
     setRoleUser(user);
     setRoleForm({ role: user.role });
+    // 获取最新的角色列表
+    await fetchRoles();
     setShowRoleModal(true);
   };
 
   const handleConfirmRole = async () => {
-    if (!roleUser) return;
-
     try {
-      const response = await fetch(`/api/admin/users/${roleUser.id}`, {
+      const response = await fetch(`/api/admin/users/${roleUser!.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
@@ -1044,9 +1277,9 @@ export default function UsersPage() {
         // 立即更新本地状态
         setUsers((prevUsers) =>
           prevUsers.map((user) =>
-            user.id === roleUser.id
-              ? { 
-                  ...user, 
+            user.id === roleUser!.id
+              ? {
+                  ...user,
                   role: roleForm.role,
                   roleName:
                     roleForm.role === "super_admin"
@@ -1055,16 +1288,18 @@ export default function UsersPage() {
                         ? "管理员"
                         : roleForm.role === "creator"
                           ? "创作者"
-                          : "普通用户",
+                          : roleForm.role === "vip"
+                            ? "VIP会员"
+                            : "普通用户",
                 }
               : user,
           ),
         );
         // 同时更新 selectedUser 状态，确保用户详情页显示最新数据
         setSelectedUser((prev) =>
-          prev && prev.id === roleUser.id
-            ? { 
-                ...prev, 
+          prev && prev.id === roleUser!.id
+            ? {
+                ...prev,
                 role: roleForm.role,
                 roleName:
                   roleForm.role === "super_admin"
@@ -1073,7 +1308,9 @@ export default function UsersPage() {
                       ? "管理员"
                       : roleForm.role === "creator"
                         ? "创作者"
-                        : "普通用户",
+                        : roleForm.role === "vip"
+                          ? "VIP会员"
+                          : "普通用户",
               }
             : prev,
         );
@@ -1293,7 +1530,13 @@ export default function UsersPage() {
               </div>
               <div className="text-[10px] text-slate-500">创作者</div>
             </div>
-            <div className="rounded-lg bg-red-50 p-3">
+            <div className="rounded-lg bg-pink-50 p-3">
+              <div className="text-lg font-bold text-pink-600">
+                {stats.vip || 0}
+              </div>
+              <div className="text-[10px] text-slate-500">VIP会员</div>
+            </div>
+            <div className="col-span-2 rounded-lg bg-red-50 p-3">
               <div className="text-lg font-bold text-red-600">
                 {stats.warning + stats.banned}
               </div>
@@ -1345,6 +1588,11 @@ export default function UsersPage() {
                   count: stats.creator,
                 },
                 {
+                  key: "vip",
+                  label: "VIP会员",
+                  count: stats.vip,
+                },
+                {
                   key: "user",
                   label: "普通用户",
                   count: stats.user,
@@ -1372,14 +1620,52 @@ export default function UsersPage() {
             <div className="space-y-1">
               {[
                 { key: "all", label: "全部状态", count: stats.total },
-                { key: "active", label: "正常", count: stats.active },
-                { key: "warning", label: "风险预警", count: stats.warning },
-                { key: "banned", label: "已封禁", count: stats.banned },
+                ...statusConfigs.map((status) => ({
+                  key: status.key,
+                  label: status.label,
+                  count:
+                    typeof stats[status.key as keyof typeof stats] === "number"
+                      ? (stats[status.key as keyof typeof stats] as number)
+                      : 0,
+                })),
               ].map((status) => (
                 <button
                   key={status.key}
                   onClick={() => setFilterStatus(status.key)}
                   className={`flex w-full items-center justify-between rounded-md px-2 py-1.5 text-xs transition-colors ${filterStatus === status.key ? "bg-indigo-50 text-indigo-600" : "text-slate-600 hover:bg-slate-50"}`}
+                >
+                  <span>{status.label}</span>
+                  <span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-500">
+                    {status.count}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* 在线状态筛选 */}
+          <div>
+            <h3 className="mb-2 flex items-center gap-1.5 text-xs font-bold text-slate-700">
+              <Zap size={12} /> 在线状态
+            </h3>
+            <div className="space-y-1">
+              {[
+                { key: "all", label: "全部状态", count: stats.total },
+                {
+                  key: "online",
+                  label: "在线",
+                  count: originalUsers.filter((u) => isUserOnline(u)).length,
+                },
+                {
+                  key: "offline",
+                  label: "离线",
+                  count: originalUsers.filter((u) => !isUserOnline(u)).length,
+                },
+              ].map((status) => (
+                <button
+                  key={status.key}
+                  onClick={() => setFilterOnline(status.key)}
+                  className={`flex w-full items-center justify-between rounded-md px-2 py-1.5 text-xs transition-colors ${filterOnline === status.key ? "bg-indigo-50 text-indigo-600" : "text-slate-600 hover:bg-slate-50"}`}
                 >
                   <span>{status.label}</span>
                   <span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-500">
@@ -1401,22 +1687,26 @@ export default function UsersPage() {
                 {
                   key: "low",
                   label: "低风险",
-                  count: users.filter((u) => u.riskLevel === "low").length,
+                  count: originalUsers.filter((u) => u.riskLevel === "low")
+                    .length,
                 },
                 {
                   key: "medium",
                   label: "中风险",
-                  count: users.filter((u) => u.riskLevel === "medium").length,
+                  count: originalUsers.filter((u) => u.riskLevel === "medium")
+                    .length,
                 },
                 {
                   key: "high",
                   label: "高风险",
-                  count: users.filter((u) => u.riskLevel === "high").length,
+                  count: originalUsers.filter((u) => u.riskLevel === "high")
+                    .length,
                 },
                 {
                   key: "critical",
                   label: "极高风险",
-                  count: users.filter((u) => u.riskLevel === "critical").length,
+                  count: originalUsers.filter((u) => u.riskLevel === "critical")
+                    .length,
                 },
               ].map((risk) => (
                 <button
@@ -1440,6 +1730,7 @@ export default function UsersPage() {
                 setSearchQuery("");
                 setFilterRole("all");
                 setFilterStatus("all");
+                setFilterOnline("all");
                 setFilterLevel({ min: 1, max: 5 });
                 setFilterPoints({ min: 0, max: 10000 });
                 setFilterRiskLevel("all");
@@ -1713,8 +2004,7 @@ export default function UsersPage() {
                           }
                           className="w-12 rounded-md border border-slate-200 bg-white px-2 py-1.5 text-center text-sm outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
                         />
-                        {(filterLevel.min !== 1 ||
-                          filterLevel.max !== 5) && (
+                        {(filterLevel.min !== 1 || filterLevel.max !== 5) && (
                           <button
                             onClick={() => {
                               setFilterLevel({ min: 1, max: 5 });
@@ -1830,11 +2120,11 @@ export default function UsersPage() {
                     <div
                       key={user.id}
                       onClick={() => handleUserClick(user)}
-                      className={`group relative cursor-pointer overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm transition-all duration-300 hover:shadow-md ${user.status === "warning" ? "border-amber-200" : user.status === "banned" ? "border-red-200" : "border-slate-200"}`}
+                      className={`group relative cursor-pointer overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm transition-all duration-300 hover:shadow-md ${user.status === "warning" ? "border-amber-200" : user.status === "banned" ? "border-red-200" : user.status === "inactive" ? "border-slate-300" : "border-slate-200"}`}
                     >
                       {/* 顶部背景 */}
                       <div
-                        className={`relative h-12 ${user.role === "super_admin" ? "bg-gradient-to-r from-purple-500 to-indigo-600" : user.role === "admin" ? "bg-gradient-to-r from-blue-500 to-cyan-400" : user.role === "creator" ? "bg-gradient-to-r from-amber-500 to-orange-400" : "bg-gradient-to-r from-indigo-400 to-violet-500"}`}
+                        className={`relative h-12 ${user.role === "super_admin" ? "bg-gradient-to-r from-purple-500 to-indigo-600" : user.role === "admin" ? "bg-gradient-to-r from-blue-500 to-cyan-400" : user.role === "creator" ? "bg-gradient-to-r from-amber-500 to-orange-400" : user.role === "vip" ? "bg-gradient-to-r from-pink-500 to-red-400" : "bg-gradient-to-r from-indigo-400 to-violet-500"}`}
                       >
                         {/* 复选框 */}
                         {ops.canSelect && (
@@ -1880,36 +2170,40 @@ export default function UsersPage() {
                         <div className="mb-4 flex items-center gap-4">
                           <div className="relative -mt-8">
                             <div className="flex h-16 w-16 items-center justify-center rounded-full border-4 border-white shadow-md">
-                              {user.avatar ? (
-                                <img
-                                  src={user.avatar}
-                                  alt={user.nickname}
-                                  className="h-full w-full rounded-full object-cover"
-                                />
-                              ) : (
-                                <div
-                                  className={`flex h-full w-full items-center justify-center rounded-full text-xl font-semibold text-white ${user.role === "super_admin" ? "bg-gradient-to-br from-purple-500 to-indigo-600" : user.role === "admin" ? "bg-gradient-to-br from-blue-500 to-cyan-400" : user.role === "creator" ? "bg-gradient-to-br from-amber-500 to-orange-400" : "bg-gradient-to-br from-indigo-400 to-violet-500"}`}
-                                >
-                                  {user.username.charAt(0).toUpperCase()}
-                                </div>
-                              )}
+                              <img
+                                src={getUserAvatar(
+                                  user.avatar,
+                                  user.id,
+                                  user.username,
+                                )}
+                                alt={user.nickname}
+                                className="h-full w-full rounded-full object-cover"
+                              />
                             </div>
-                            {/* 状态指示器 */}
-                            <div className="absolute bottom-0 right-0 h-4 w-4 rounded-full border-2 border-white bg-emerald-500"></div>
+                            {/* 在线状态指示器 */}
+                            <div
+                              className={`absolute bottom-0 right-0 h-4 w-4 rounded-full border-2 border-white ${isUserOnline(user) ? "bg-emerald-500" : "bg-slate-300"}`}
+                              title={isUserOnline(user) ? "在线" : "离线"}
+                            ></div>
                           </div>
 
                           <div className="min-w-0 flex-1">
                             <div className="flex items-center justify-between">
-                              <h3 className="truncate text-base font-semibold text-slate-800">
-                                {user.nickname}
-                              </h3>
+                              <div className="min-w-0 flex-1">
+                                <h3 className="truncate text-base font-semibold text-slate-800">
+                                  {user.nickname}
+                                </h3>
+                                <p className="truncate text-xs text-slate-400">
+                                  @{user.username}
+                                </p>
+                              </div>
                               <span className="whitespace-nowrap text-xs font-semibold text-indigo-600">
                                 LV.{user.level}
                               </span>
                             </div>
                             <div className="mt-1 flex items-center gap-1.5">
                               <span
-                                className={`rounded-full px-2 py-0.5 text-xs font-medium ${user.role === "super_admin" ? "bg-purple-100 text-purple-700" : user.role === "admin" ? "bg-blue-100 text-blue-700" : user.role === "creator" ? "bg-amber-100 text-amber-700" : "bg-slate-100 text-slate-700"}`}
+                                className={`rounded-full px-2 py-0.5 text-xs font-medium ${user.role === "super_admin" ? "bg-purple-100 text-purple-700" : user.role === "admin" ? "bg-blue-100 text-blue-700" : user.role === "creator" ? "bg-amber-100 text-amber-700" : user.role === "vip" ? "bg-pink-100 text-pink-700" : "bg-slate-100 text-slate-700"}`}
                               >
                                 {user.roleName}
                               </span>
@@ -1955,6 +2249,8 @@ export default function UsersPage() {
                         {/* 操作按钮 - 只有当有操作权限时才显示整个区域 */}
                         {(ops.canEdit ||
                           ops.canBan ||
+                          ops.canKick ||
+                          ops.canKickDisabled ||
                           ops.canModifyLevel ||
                           ops.canModifyPoints ||
                           ops.canModifyRole ||
@@ -2008,7 +2304,9 @@ export default function UsersPage() {
                               ops.canModifyPoints ||
                               ops.canModifyRole ||
                               ops.canResetPwd ||
-                              ops.canDelete) && (
+                              ops.canDelete ||
+                              ops.canKick ||
+                              ops.canKickDisabled) && (
                               <div className="relative">
                                 <button
                                   onClick={(e) => {
@@ -2111,6 +2409,28 @@ export default function UsersPage() {
                                             className="text-amber-500"
                                           />
                                           重置密码
+                                        </button>
+                                      )}
+                                      {ops.canKick && (
+                                        <button
+                                          onClick={(e) => {
+                                            if (!ops.canKickDisabled) {
+                                              e.stopPropagation();
+                                              setOpenDropdownId(null);
+                                              handleKickUser(user);
+                                            }
+                                          }}
+                                          className={`flex w-full items-center gap-2 px-3 py-2 text-left text-xs transition-colors ${ops.canKick ? "text-slate-700 hover:bg-orange-50 hover:text-orange-700" : "cursor-not-allowed text-slate-400"}`}
+                                        >
+                                          <Zap
+                                            size={14}
+                                            className={
+                                              ops.canKick
+                                                ? "text-orange-500"
+                                                : "text-slate-400"
+                                            }
+                                          />
+                                          踢出登录
                                         </button>
                                       )}
                                       {ops.canDelete && (
@@ -2244,19 +2564,31 @@ export default function UsersPage() {
                               <div className="relative shrink-0 cursor-pointer">
                                 <div className="flex h-7 w-7 items-center justify-center rounded-full border-2 border-white shadow-md">
                                   <img
-                                    src={getUserAvatar(user.avatar, user.id, user.username)}
+                                    src={getUserAvatar(
+                                      user.avatar,
+                                      user.id,
+                                      user.username,
+                                    )}
                                     alt={user.nickname}
                                     className="h-full w-full rounded-full object-cover"
                                   />
                                 </div>
+                                {/* 在线状态标识 */}
+                                <div
+                                  className={`absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-white ${isUserOnline(user) ? "bg-emerald-500" : "bg-slate-300"}`}
+                                  title={isUserOnline(user) ? "在线" : "离线"}
+                                />
                               </div>
                               <div className="flex min-w-0 flex-col overflow-hidden">
                                 <span className="truncate text-sm font-semibold text-slate-800">
                                   {user.nickname}
                                 </span>
+                                <span className="truncate text-xs text-slate-400">
+                                  @{user.username}
+                                </span>
                                 <div className="flex items-center gap-1 overflow-hidden">
                                   <span
-                                    className={`truncate text-xs ${user.role === "super_admin" ? "text-purple-600" : user.role === "admin" ? "text-blue-600" : user.role === "creator" ? "text-amber-600" : "text-slate-500"}`}
+                                    className={`truncate text-xs ${user.role === "super_admin" ? "text-purple-600" : user.role === "admin" ? "text-blue-600" : user.role === "creator" ? "text-amber-600" : user.role === "vip" ? "text-pink-600" : "text-slate-500"}`}
                                   >
                                     {user.roleName}
                                   </span>
@@ -2345,12 +2677,21 @@ export default function UsersPage() {
                                 </button>
                               )}
                               {/* 更多操作下拉菜单 */}
-                              {(ops.canModifyLevel || ops.canModifyPoints || ops.canModifyRole || ops.canResetPwd || ops.canDelete) && (
+                              {(ops.canModifyLevel ||
+                                ops.canModifyPoints ||
+                                ops.canModifyRole ||
+                                ops.canResetPwd ||
+                                ops.canKick ||
+                                ops.canDelete) && (
                                 <div className="relative">
                                   <button
                                     onClick={(e) => {
                                       e.stopPropagation();
-                                      setOpenDropdownId(openDropdownId === user.id ? null : user.id);
+                                      setOpenDropdownId(
+                                        openDropdownId === user.id
+                                          ? null
+                                          : user.id,
+                                      );
                                     }}
                                     className="flex items-center gap-1 rounded-md bg-slate-100 px-2 py-1 text-xs font-medium text-slate-600 transition-all hover:bg-slate-200 hover:text-slate-800"
                                   >
@@ -2443,6 +2784,22 @@ export default function UsersPage() {
                                               className="text-amber-500"
                                             />
                                             重置密码
+                                          </button>
+                                        )}
+                                        {ops.canKick && (
+                                          <button
+                                            onClick={(e) => {
+                                              e.stopPropagation();
+                                              setOpenDropdownId(null);
+                                              handleKickUser(user);
+                                            }}
+                                            className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-slate-700 transition-colors hover:bg-orange-50 hover:text-orange-700"
+                                          >
+                                            <Zap
+                                              size={14}
+                                              className="text-orange-500"
+                                            />
+                                            踢出登录
                                           </button>
                                         )}
                                         {ops.canDelete && (
@@ -2546,7 +2903,7 @@ export default function UsersPage() {
 
       {/* 右侧用户详情面板 */}
       {showDetailPanel && selectedUser && (
-        <div className="flex-1 flex flex-col border-l border-slate-200 bg-white">
+        <div className="flex flex-1 flex-col border-l border-slate-200 bg-white">
           {/* 面板头部 */}
           <div className="flex shrink-0 items-center justify-between border-b border-slate-100 p-4">
             <div className="flex items-center gap-3">
@@ -2562,12 +2919,17 @@ export default function UsersPage() {
             <div className="flex items-center gap-2">
               <button
                 onClick={() => {
-                  const currentIndex = users.findIndex((u) => u.id === selectedUser.id);
+                  const currentIndex = users.findIndex(
+                    (u) => u.id === selectedUser.id,
+                  );
                   if (currentIndex > 0) {
                     setSelectedUser(users[currentIndex - 1]);
                   }
                 }}
-                disabled={!users.length || users.findIndex((u) => u.id === selectedUser.id) === 0}
+                disabled={
+                  !users.length ||
+                  users.findIndex((u) => u.id === selectedUser.id) === 0
+                }
                 className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-30"
                 title="上一个用户"
               >
@@ -2575,12 +2937,18 @@ export default function UsersPage() {
               </button>
               <button
                 onClick={() => {
-                  const currentIndex = users.findIndex((u) => u.id === selectedUser.id);
+                  const currentIndex = users.findIndex(
+                    (u) => u.id === selectedUser.id,
+                  );
                   if (currentIndex < users.length - 1) {
                     setSelectedUser(users[currentIndex + 1]);
                   }
                 }}
-                disabled={!users.length || users.findIndex((u) => u.id === selectedUser.id) === users.length - 1}
+                disabled={
+                  !users.length ||
+                  users.findIndex((u) => u.id === selectedUser.id) ===
+                    users.length - 1
+                }
                 className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-30"
                 title="下一个用户"
               >
@@ -2590,10 +2958,10 @@ export default function UsersPage() {
           </div>
 
           {/* 内容区 - 响应式网格布局 */}
-          <div className="flex-1 p-4 overflow-y-auto custom-scrollbar">
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="custom-scrollbar flex-1 overflow-y-auto p-4">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
               {/* 用户概览卡片 */}
-              <div className="md:col-span-1 rounded-xl border border-slate-100 bg-gradient-to-br from-slate-50 to-white p-5 shadow-sm">
+              <div className="rounded-xl border border-slate-100 bg-gradient-to-br from-slate-50 to-white p-5 shadow-sm md:col-span-1">
                 <h4 className="mb-4 text-base font-semibold text-slate-800">
                   用户概览
                 </h4>
@@ -2609,18 +2977,23 @@ export default function UsersPage() {
                       />
                     ) : (
                       <div
-                        className={`flex h-full w-full items-center justify-center rounded-full text-xl font-semibold text-white ${selectedUser.role === "super_admin" ? "bg-gradient-to-br from-purple-500 to-indigo-600" : selectedUser.role === "admin" ? "bg-gradient-to-br from-blue-500 to-cyan-400" : selectedUser.role === "creator" ? "bg-gradient-to-br from-amber-500 to-orange-400" : "bg-gradient-to-br from-indigo-400 to-violet-500"}`}
+                        className={`flex h-full w-full items-center justify-center rounded-full text-xl font-semibold text-white ${selectedUser.role === "super_admin" ? "bg-gradient-to-br from-purple-500 to-indigo-600" : selectedUser.role === "admin" ? "bg-gradient-to-br from-blue-500 to-cyan-400" : selectedUser.role === "creator" ? "bg-gradient-to-br from-amber-500 to-orange-400" : selectedUser.role === "vip" ? "bg-gradient-to-br from-pink-500 to-red-400" : "bg-gradient-to-br from-indigo-400 to-violet-500"}`}
                       >
                         {selectedUser.username.charAt(0).toUpperCase()}
                       </div>
                     )}
+                    {/* 在线状态标识 */}
+                    <div
+                      className={`absolute bottom-0 right-0 h-5 w-5 rounded-full border-2 border-white ${isUserOnline(selectedUser) ? "bg-emerald-500" : "bg-slate-300"}`}
+                      title={isUserOnline(selectedUser) ? "在线" : "离线"}
+                    />
                   </div>
                   <h5 className="mb-2 text-lg font-semibold text-slate-800">
                     {selectedUser.nickname}
                   </h5>
                   <div className="mb-3 flex items-center justify-center gap-2">
                     <span
-                      className={`rounded-full px-3 py-1 text-sm font-medium ${selectedUser.role === "super_admin" ? "bg-purple-100 text-purple-700" : selectedUser.role === "admin" ? "bg-blue-100 text-blue-700" : selectedUser.role === "creator" ? "bg-amber-100 text-amber-700" : "bg-slate-100 text-slate-700"}`}
+                      className={`rounded-full px-3 py-1 text-sm font-medium ${selectedUser.role === "super_admin" ? "bg-purple-100 text-purple-700" : selectedUser.role === "admin" ? "bg-blue-100 text-blue-700" : selectedUser.role === "creator" ? "bg-amber-100 text-amber-700" : selectedUser.role === "vip" ? "bg-pink-100 text-pink-700" : "bg-slate-100 text-slate-700"}`}
                     >
                       {selectedUser.roleName}
                     </span>
@@ -2665,40 +3038,50 @@ export default function UsersPage() {
               </div>
 
               {/* 基本信息卡片 */}
-              <div className="md:col-span-1 lg:col-span-2 rounded-xl border border-slate-100 bg-white p-5 shadow-sm">
+              <div className="rounded-xl border border-slate-100 bg-white p-5 shadow-sm md:col-span-1 lg:col-span-2">
                 <h4 className="mb-4 text-base font-semibold text-slate-800">
                   基本信息
                 </h4>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <div className="space-y-3">
                     <div className="flex flex-col">
-                      <span className="text-xs font-medium text-slate-500 mb-1">用户名</span>
+                      <span className="mb-1 text-xs font-medium text-slate-500">
+                        用户名
+                      </span>
                       <span className="text-sm font-medium text-slate-800">
                         {selectedUser.username}
                       </span>
                     </div>
                     <div className="flex flex-col">
-                      <span className="text-xs font-medium text-slate-500 mb-1">账号状态</span>
+                      <span className="mb-1 text-xs font-medium text-slate-500">
+                        账号状态
+                      </span>
                       <span
-                        className={`text-sm font-medium ${selectedUser.status === "active" ? "text-emerald-600" : selectedUser.status === "warning" ? "text-amber-600" : "text-red-600"}`}
+                        className={`text-sm font-medium ${selectedUser.status === "active" ? "text-emerald-600" : selectedUser.status === "warning" ? "text-amber-600" : selectedUser.status === "inactive" ? "text-slate-600" : "text-red-600"}`}
                       >
                         {selectedUser.status === "active"
                           ? "正常"
                           : selectedUser.status === "warning"
                             ? "风险预警"
-                            : "已封禁"}
+                            : selectedUser.status === "inactive"
+                              ? "未激活"
+                              : "已封禁"}
                       </span>
                     </div>
                     <div className="flex flex-col">
-                      <span className="text-xs font-medium text-slate-500 mb-1">最后活跃</span>
+                      <span className="mb-1 text-xs font-medium text-slate-500">
+                        最后活跃
+                      </span>
                       <span className="text-sm font-medium text-slate-800">
                         {formatLocalTime(selectedUser.lastActive)}
                       </span>
                     </div>
                     {selectedUser.email && (
                       <div className="flex flex-col">
-                        <span className="text-xs font-medium text-slate-500 mb-1">邮箱</span>
+                        <span className="mb-1 text-xs font-medium text-slate-500">
+                          邮箱
+                        </span>
                         <span className="text-sm font-medium text-slate-800">
                           {selectedUser.email}
                         </span>
@@ -2707,21 +3090,27 @@ export default function UsersPage() {
                   </div>
                   <div className="space-y-3">
                     <div className="flex flex-col">
-                      <span className="text-xs font-medium text-slate-500 mb-1">注册时间</span>
+                      <span className="mb-1 text-xs font-medium text-slate-500">
+                        注册时间
+                      </span>
                       <span className="text-sm font-medium text-slate-800">
                         {formatLocalTime(selectedUser.joined)}
                       </span>
                     </div>
                     {selectedUser.phone && (
                       <div className="flex flex-col">
-                        <span className="text-xs font-medium text-slate-500 mb-1">手机号</span>
+                        <span className="mb-1 text-xs font-medium text-slate-500">
+                          手机号
+                        </span>
                         <span className="text-sm font-medium text-slate-800">
                           {selectedUser.phone}
                         </span>
                       </div>
                     )}
                     <div className="flex flex-col">
-                      <span className="text-xs font-medium text-slate-500 mb-1">风险等级</span>
+                      <span className="mb-1 text-xs font-medium text-slate-500">
+                        风险等级
+                      </span>
                       <span
                         className={`text-sm font-medium ${selectedUser.riskLevel === "low" ? "text-blue-600" : selectedUser.riskLevel === "medium" ? "text-amber-600" : selectedUser.riskLevel === "high" ? "text-orange-600" : "text-red-600"}`}
                       >
@@ -2735,7 +3124,9 @@ export default function UsersPage() {
                       </span>
                     </div>
                     <div className="flex flex-col">
-                      <span className="text-xs font-medium text-slate-500 mb-1">风险评分</span>
+                      <span className="mb-1 text-xs font-medium text-slate-500">
+                        风险评分
+                      </span>
                       <span className="text-sm font-medium text-slate-800">
                         {selectedUser.riskScore}
                       </span>
@@ -2766,8 +3157,21 @@ export default function UsersPage() {
                       onClick={() => handleBanUser(selectedUser)}
                       className={`flex items-center gap-1 rounded-lg px-3 py-2 text-sm font-medium transition-all ${selectedUser.status === "active" ? "bg-red-50 text-red-600 hover:bg-red-100 hover:text-red-700" : "bg-emerald-50 text-emerald-600 hover:bg-emerald-100 hover:text-emerald-700"}`}
                     >
-                      {selectedUser.status === "active" ? <Ban size={14} /> : <Unlock size={14} />}
+                      {selectedUser.status === "active" ? (
+                        <Ban size={14} />
+                      ) : (
+                        <Unlock size={14} />
+                      )}
                       {selectedUser.status === "active" ? "封禁" : "解封"}
+                    </button>
+                  )}
+                  {ops.canKick && (
+                    <button
+                      onClick={() => handleKickUser(selectedUser)}
+                      className="flex items-center gap-1 rounded-lg bg-orange-50 px-3 py-2 text-sm font-medium text-orange-600 transition-all hover:bg-orange-100 hover:text-orange-700"
+                    >
+                      <Zap size={14} />
+                      踢出登录
                     </button>
                   )}
                   {ops.canModifyLevel && (
@@ -2863,13 +3267,15 @@ export default function UsersPage() {
                           className="h-full w-full rounded-full object-cover"
                           onError={(e) => {
                             const target = e.target as HTMLImageElement;
-                            target.style.display = 'none';
-                            target.nextElementSibling?.classList.remove('hidden');
+                            target.style.display = "none";
+                            target.nextElementSibling?.classList.remove(
+                              "hidden",
+                            );
                           }}
                         />
                       ) : null}
                       <div
-                        className={`${avatarPreview ? 'hidden' : ''} flex h-full w-full items-center justify-center rounded-full text-2xl font-bold text-white ${
+                        className={`${avatarPreview ? "hidden" : ""} flex h-full w-full items-center justify-center rounded-full text-2xl font-bold text-white ${
                           editingUser.role === "super_admin"
                             ? "bg-gradient-to-br from-purple-500 to-indigo-600"
                             : editingUser.role === "admin"
@@ -2882,21 +3288,46 @@ export default function UsersPage() {
                         {editingUser.username?.charAt(0).toUpperCase() || "?"}
                       </div>
                     </div>
-                    <div className="absolute inset-0 flex items-center justify-center rounded-full bg-black/40 opacity-0 hover:opacity-100 transition-opacity">
+                    <div className="absolute inset-0 flex items-center justify-center rounded-full bg-black/40 opacity-0 transition-opacity hover:opacity-100">
                       <div className="flex flex-col gap-2">
-                        <label className="flex items-center gap-2 rounded-lg bg-white/20 px-3 py-1.5 text-white cursor-pointer hover:bg-white/30 transition-colors text-xs">
-                          <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                        <label className="flex cursor-pointer items-center gap-2 rounded-lg bg-white/20 px-3 py-1.5 text-xs text-white transition-colors hover:bg-white/30">
+                          <svg
+                            className="h-4 w-4"
+                            fill="none"
+                            stroke="currentColor"
+                            viewBox="0 0 24 24"
+                          >
+                            <path
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              strokeWidth={2}
+                              d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"
+                            />
                           </svg>
                           上传
-                          <input type="file" accept="image/*" onChange={handleAvatarChange} className="hidden" />
+                          <input
+                            type="file"
+                            accept="image/*"
+                            onChange={handleAvatarChange}
+                            className="hidden"
+                          />
                         </label>
-                        <button 
+                        <button
                           onClick={generateRandomAvatar}
-                          className="flex items-center gap-2 rounded-lg bg-white/20 px-3 py-1.5 text-white hover:bg-white/30 transition-colors text-xs"
+                          className="flex items-center gap-2 rounded-lg bg-white/20 px-3 py-1.5 text-xs text-white transition-colors hover:bg-white/30"
                         >
-                          <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                          <svg
+                            className="h-4 w-4"
+                            fill="none"
+                            stroke="currentColor"
+                            viewBox="0 0 24 24"
+                          >
+                            <path
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              strokeWidth={2}
+                              d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
+                            />
                           </svg>
                           随机
                         </button>
@@ -2940,6 +3371,22 @@ export default function UsersPage() {
                   <div className="grid gap-4 sm:grid-cols-2">
                     <div>
                       <label className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-slate-600">
+                        <span className="h-1.5 w-1.5 rounded-full bg-slate-400"></span>
+                        用户名
+                      </label>
+                      <input
+                        type="text"
+                        value={editingUser?.username || ""}
+                        disabled
+                        className="w-full cursor-not-allowed rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-500 outline-none"
+                        placeholder="用户名不可修改"
+                      />
+                      <p className="mt-1 text-xs text-slate-400">
+                        用户名注册后不可修改
+                      </p>
+                    </div>
+                    <div>
+                      <label className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-slate-600">
                         <span className="h-1.5 w-1.5 rounded-full bg-indigo-400"></span>
                         <span className="text-red-500">*</span>
                         昵称
@@ -2950,11 +3397,13 @@ export default function UsersPage() {
                         onChange={(e) =>
                           setEditForm({ ...editForm, nickname: e.target.value })
                         }
-                        className={`w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 outline-none transition-all ${formErrors.nickname ? 'border-red-500 focus:border-red-500 focus:ring-1 focus:ring-red-500' : 'focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500'}`}
+                        className={`w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 outline-none transition-all ${formErrors.nickname ? "border-red-500 focus:border-red-500 focus:ring-1 focus:ring-red-500" : "focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"}`}
                         placeholder="请输入昵称"
                       />
                       {formErrors.nickname && (
-                        <p className="mt-1 text-xs text-red-500">{formErrors.nickname}</p>
+                        <p className="mt-1 text-xs text-red-500">
+                          {formErrors.nickname}
+                        </p>
                       )}
                     </div>
                     <div>
@@ -2968,11 +3417,13 @@ export default function UsersPage() {
                         onChange={(e) =>
                           setEditForm({ ...editForm, email: e.target.value })
                         }
-                        className={`w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 outline-none transition-all ${formErrors.email ? 'border-red-500 focus:border-red-500 focus:ring-1 focus:ring-red-500' : 'focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500'}`}
+                        className={`w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 outline-none transition-all ${formErrors.email ? "border-red-500 focus:border-red-500 focus:ring-1 focus:ring-red-500" : "focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"}`}
                         placeholder="请输入邮箱"
                       />
                       {formErrors.email && (
-                        <p className="mt-1 text-xs text-red-500">{formErrors.email}</p>
+                        <p className="mt-1 text-xs text-red-500">
+                          {formErrors.email}
+                        </p>
                       )}
                     </div>
                     <div className="sm:col-span-2">
@@ -2987,11 +3438,13 @@ export default function UsersPage() {
                         onChange={(e) =>
                           setEditForm({ ...editForm, phone: e.target.value })
                         }
-                        className={`w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 outline-none transition-all ${formErrors.phone ? 'border-red-500 focus:border-red-500 focus:ring-1 focus:ring-red-500' : 'focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500'}`}
+                        className={`w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 outline-none transition-all ${formErrors.phone ? "border-red-500 focus:border-red-500 focus:ring-1 focus:ring-red-500" : "focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"}`}
                         placeholder="请输入手机号"
                       />
                       {formErrors.phone && (
-                        <p className="mt-1 text-xs text-red-500">{formErrors.phone}</p>
+                        <p className="mt-1 text-xs text-red-500">
+                          {formErrors.phone}
+                        </p>
                       )}
                     </div>
                     <div>
@@ -3000,36 +3453,51 @@ export default function UsersPage() {
                         性别
                       </label>
                       <div className="flex gap-3">
-                        <label className="flex items-center gap-1 text-xs text-slate-700 cursor-pointer">
+                        <label className="flex cursor-pointer items-center gap-1 text-xs text-slate-700">
                           <input
                             type="radio"
                             name="gender"
                             value="male"
                             checked={editForm.gender === "male"}
-                            onChange={(e) => setEditForm({ ...editForm, gender: e.target.value as "male" })}
-                            className="h-4 w-4 text-indigo-600 focus:ring-indigo-500 border-slate-300"
+                            onChange={(e) =>
+                              setEditForm({
+                                ...editForm,
+                                gender: e.target.value as "male",
+                              })
+                            }
+                            className="h-4 w-4 border-slate-300 text-indigo-600 focus:ring-indigo-500"
                           />
                           男
                         </label>
-                        <label className="flex items-center gap-1 text-xs text-slate-700 cursor-pointer">
+                        <label className="flex cursor-pointer items-center gap-1 text-xs text-slate-700">
                           <input
                             type="radio"
                             name="gender"
                             value="female"
                             checked={editForm.gender === "female"}
-                            onChange={(e) => setEditForm({ ...editForm, gender: e.target.value as "female" })}
-                            className="h-4 w-4 text-indigo-600 focus:ring-indigo-500 border-slate-300"
+                            onChange={(e) =>
+                              setEditForm({
+                                ...editForm,
+                                gender: e.target.value as "female",
+                              })
+                            }
+                            className="h-4 w-4 border-slate-300 text-indigo-600 focus:ring-indigo-500"
                           />
                           女
                         </label>
-                        <label className="flex items-center gap-1 text-xs text-slate-700 cursor-pointer">
+                        <label className="flex cursor-pointer items-center gap-1 text-xs text-slate-700">
                           <input
                             type="radio"
                             name="gender"
                             value="other"
                             checked={editForm.gender === "other"}
-                            onChange={(e) => setEditForm({ ...editForm, gender: e.target.value as "other" })}
-                            className="h-4 w-4 text-indigo-600 focus:ring-indigo-500 border-slate-300"
+                            onChange={(e) =>
+                              setEditForm({
+                                ...editForm,
+                                gender: e.target.value as "other",
+                              })
+                            }
+                            className="h-4 w-4 border-slate-300 text-indigo-600 focus:ring-indigo-500"
                           />
                           其他
                         </label>
@@ -3042,7 +3510,9 @@ export default function UsersPage() {
                       </label>
                       <textarea
                         value={editForm.bio}
-                        onChange={(e) => setEditForm({ ...editForm, bio: e.target.value })}
+                        onChange={(e) =>
+                          setEditForm({ ...editForm, bio: e.target.value })
+                        }
                         className="w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 outline-none transition-all focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
                         placeholder="请输入个人简介"
                         rows={3}
@@ -3053,13 +3523,16 @@ export default function UsersPage() {
                         <span className="h-1.5 w-1.5 rounded-full bg-amber-400"></span>
                         标签
                       </label>
-                      <div className="flex flex-wrap gap-2 mb-2">
+                      <div className="mb-2 flex flex-wrap gap-2">
                         {editForm.tags.map((tag, index) => (
-                          <div key={index} className="flex items-center gap-1 rounded-full bg-amber-100 px-2 py-1 text-xs text-amber-700">
+                          <div
+                            key={index}
+                            className="flex items-center gap-1 rounded-full bg-amber-100 px-2 py-1 text-xs text-amber-700"
+                          >
                             <span>{tag}</span>
                             <button
                               onClick={() => removeTag(tag)}
-                              className="h-4 w-4 flex items-center justify-center rounded-full bg-amber-200 text-amber-800 hover:bg-amber-300"
+                              className="flex h-4 w-4 items-center justify-center rounded-full bg-amber-200 text-amber-800 hover:bg-amber-300"
                             >
                               <X size={10} />
                             </button>
@@ -3098,10 +3571,11 @@ export default function UsersPage() {
                           }
                           className="w-full appearance-none rounded-lg border border-slate-200 bg-slate-50/50 px-3 py-2 pr-8 text-sm text-slate-700 outline-none transition-all focus:border-purple-400 focus:bg-white focus:ring-2 focus:ring-purple-100"
                         >
-                          <option value="super_admin">超级管理员</option>
-                          <option value="admin">管理员</option>
-                          <option value="creator">创作者</option>
-                          <option value="user">普通用户</option>
+                          {roles.map((role) => (
+                            <option key={role.roleId} value={role.roleId}>
+                              {role.name}
+                            </option>
+                          ))}
                         </select>
                         <div className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-slate-400">
                           <svg
@@ -3123,7 +3597,21 @@ export default function UsersPage() {
                     <div>
                       <label className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-slate-600">
                         <span
-                          className={`h-2 w-2 rounded-full ${editForm.status === "active" ? "bg-emerald-400" : editForm.status === "warning" ? "bg-amber-400" : "bg-red-400"}`}
+                          className={`h-2 w-2 rounded-full ${
+                            statusConfigs.find((s) => s.key === editForm.status)
+                              ?.color
+                              ? statusConfigs
+                                  .find((s) => s.key === editForm.status)!
+                                  .color.replace("#", "bg-[#")
+                                  .replace("", "]")
+                              : "bg-slate-400"
+                          }`}
+                          style={{
+                            backgroundColor:
+                              statusConfigs.find(
+                                (s) => s.key === editForm.status,
+                              )?.color || "#9CA3AF",
+                          }}
                         ></span>
                         状态
                       </label>
@@ -3142,9 +3630,11 @@ export default function UsersPage() {
                           }
                           className="w-full appearance-none rounded-md border border-slate-200 bg-white px-3 py-2 pr-8 text-sm text-slate-700 outline-none transition-all focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
                         >
-                          <option value="active">正常</option>
-                          <option value="warning">风险预警</option>
-                          <option value="banned">已封禁</option>
+                          {statusConfigs.map((status) => (
+                            <option key={status.key} value={status.key}>
+                              {status.label}
+                            </option>
+                          ))}
                         </select>
                         <div className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-slate-400">
                           <svg
@@ -3194,54 +3684,6 @@ export default function UsersPage() {
                   />
                 </svg>
                 保存修改
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* 删除确认弹窗 */}
-      {showDeleteModal && deletingUser && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
-          <div className="flex max-h-[85vh] w-full max-w-md flex-col overflow-hidden rounded-xl bg-white shadow-xl">
-            <div className="flex shrink-0 items-center justify-between border-b border-slate-200 p-4">
-              <h3 className="text-base font-semibold text-slate-800">
-                确认删除
-              </h3>
-              <button
-                onClick={() => setShowDeleteModal(false)}
-                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100"
-              >
-                <X size={16} />
-              </button>
-            </div>
-            <div className="flex-1 overflow-y-auto p-4">
-              <div className="flex items-center gap-3">
-                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-red-100">
-                  <Trash2 size={24} className="text-red-600" />
-                </div>
-                <div>
-                  <p className="text-sm font-medium text-slate-800">
-                    确定要删除用户 "{deletingUser.nickname}" 吗？
-                  </p>
-                  <p className="mt-1 text-xs text-slate-500">
-                    此操作不可恢复，该用户的所有数据将被永久删除。
-                  </p>
-                </div>
-              </div>
-            </div>
-            <div className="flex shrink-0 justify-end gap-2 border-t border-slate-200 p-4">
-              <button
-                onClick={() => setShowDeleteModal(false)}
-                className="rounded-lg border border-slate-200 px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50"
-              >
-                取消
-              </button>
-              <button
-                onClick={handleConfirmDelete}
-                className="rounded-lg bg-red-600 px-4 py-2 text-xs font-medium text-white hover:bg-red-700"
-              >
-                删除
               </button>
             </div>
           </div>
@@ -3298,7 +3740,7 @@ export default function UsersPage() {
                   </div>
                   <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-4">
                     <div className="flex items-center justify-between">
-                      <code className="text-lg font-mono font-bold text-emerald-700">
+                      <code className="font-mono text-lg font-bold text-emerald-700">
                         {generatedTempPassword}
                       </code>
                       <button
@@ -3308,8 +3750,18 @@ export default function UsersPage() {
                         }}
                         className="flex items-center gap-1 rounded-md bg-emerald-100 px-3 py-1.5 text-xs font-medium text-emerald-700 hover:bg-emerald-200"
                       >
-                        <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                        <svg
+                          className="h-4 w-4"
+                          fill="none"
+                          stroke="currentColor"
+                          viewBox="0 0 24 24"
+                        >
+                          <path
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            strokeWidth={2}
+                            d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"
+                          />
                         </svg>
                         复制
                       </button>
@@ -3345,64 +3797,6 @@ export default function UsersPage() {
                   完成
                 </button>
               )}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* 封禁/解封弹窗 */}
-      {showBanModal && banningUser && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
-          <div className="flex max-h-[85vh] w-full max-w-md flex-col overflow-hidden rounded-xl bg-white shadow-xl">
-            <div className="flex shrink-0 items-center justify-between border-b border-slate-200 p-4">
-              <h3 className="text-base font-semibold text-slate-800">
-                {banningUser.status === "active" ? "封禁用户" : "解封用户"}
-              </h3>
-              <button
-                onClick={() => setShowBanModal(false)}
-                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100"
-              >
-                <X size={16} />
-              </button>
-            </div>
-            <div className="flex-1 overflow-y-auto p-4">
-              <div className="flex items-center gap-3">
-                <div
-                  className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-full ${banningUser.status === "active" ? "bg-red-100" : "bg-emerald-100"}`}
-                >
-                  {banningUser.status === "active" ? (
-                    <Ban size={24} className="text-red-600" />
-                  ) : (
-                    <Unlock size={24} className="text-emerald-600" />
-                  )}
-                </div>
-                <div>
-                  <p className="text-sm font-medium text-slate-800">
-                    {banningUser.status === "active"
-                      ? `确定要封禁用户 "${banningUser.nickname}" 吗？`
-                      : `确定要解封用户 "${banningUser.nickname}" 吗？`}
-                  </p>
-                  <p className="mt-1 text-xs text-slate-500">
-                    {banningUser.status === "active"
-                      ? "封禁后该用户将无法登录系统。"
-                      : "解封后该用户将恢复正常使用权限。"}
-                  </p>
-                </div>
-              </div>
-            </div>
-            <div className="flex shrink-0 justify-end gap-2 border-t border-slate-200 p-4">
-              <button
-                onClick={() => setShowBanModal(false)}
-                className="rounded-lg border border-slate-200 px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50"
-              >
-                取消
-              </button>
-              <button
-                onClick={handleConfirmBan}
-                className={`rounded-lg px-4 py-2 text-xs font-medium text-white ${banningUser.status === "active" ? "bg-red-600 hover:bg-red-700" : "bg-emerald-600 hover:bg-emerald-700"}`}
-              >
-                {banningUser.status === "active" ? "封禁" : "解封"}
-              </button>
             </div>
           </div>
         </div>
@@ -4206,76 +4600,79 @@ export default function UsersPage() {
                     选择新角色
                   </h4>
                   <div className="space-y-2">
-                    {[
-                      {
-                        value: "super_admin",
-                        label: "超级管理员",
-                        color: "purple",
-                        desc: "拥有系统的最高权限",
-                      },
-                      {
-                        value: "admin",
-                        label: "管理员",
-                        color: "blue",
-                        desc: "负责内容审核和管理",
-                      },
-                      {
-                        value: "creator",
-                        label: "创作者",
-                        color: "amber",
-                        desc: "可以发布优质内容",
-                      },
-                      {
-                        value: "user",
-                        label: "普通用户",
-                        color: "slate",
-                        desc: "基础功能使用权限",
-                      },
-                    ].map((role) => (
-                      <label
-                        key={role.value}
-                        className={`flex cursor-pointer items-center gap-3 rounded-lg border p-3 transition-all ${
-                          roleForm.role === role.value
-                            ? `border-${role.color}-400 bg-${role.color}-50`
-                            : "border-slate-200 hover:border-slate-300 hover:bg-slate-50"
-                        }`}
-                      >
-                        <input
-                          type="radio"
-                          name="role"
-                          value={role.value}
-                          checked={roleForm.role === role.value}
-                          onChange={(e) =>
-                            setRoleForm({ role: e.target.value })
+                    {isLoadingRoles ? (
+                      <div className="flex items-center justify-center py-4">
+                        <div className="h-8 w-8 animate-spin rounded-full border-b-2 border-cyan-500"></div>
+                      </div>
+                    ) : roles.length > 0 ? (
+                      roles.map((role) => {
+                        // 根据角色ID设置颜色
+                        const getRoleColor = (roleId: string) => {
+                          switch (roleId) {
+                            case "super_admin":
+                              return "purple";
+                            case "admin":
+                              return "blue";
+                            case "creator":
+                              return "amber";
+                            default:
+                              return "slate";
                           }
-                          className="h-4 w-4 text-cyan-600 focus:ring-cyan-500"
-                        />
-                        <div className="flex-1">
-                          <div className="flex items-center gap-2">
-                            <span
-                              className={`rounded-full px-2 py-0.5 text-xs font-medium ${
-                                role.value === "super_admin"
-                                  ? "bg-purple-100 text-purple-700"
-                                  : role.value === "admin"
-                                    ? "bg-blue-100 text-blue-700"
-                                    : role.value === "creator"
-                                      ? "bg-amber-100 text-amber-700"
-                                      : "bg-slate-100 text-slate-700"
-                              }`}
-                            >
-                              {role.label}
-                            </span>
-                          </div>
-                          <p className="mt-1 text-xs text-slate-500">
-                            {role.desc}
-                          </p>
-                        </div>
-                      </label>
-                    ))}
+                        };
+
+                        const color = getRoleColor(role.roleId);
+
+                        return (
+                          <label
+                            key={role.roleId}
+                            className={`flex cursor-pointer items-center gap-3 rounded-lg border p-3 transition-all ${
+                              roleForm.role === role.roleId
+                                ? `border-${color}-400 bg-${color}-50`
+                                : "border-slate-200 hover:border-slate-300 hover:bg-slate-50"
+                            }`}
+                          >
+                            <input
+                              type="radio"
+                              name="role"
+                              value={role.roleId}
+                              checked={roleForm.role === role.roleId}
+                              onChange={(e) =>
+                                setRoleForm({ role: e.target.value })
+                              }
+                              className="h-4 w-4 text-cyan-600 focus:ring-cyan-500"
+                            />
+                            <div className="flex-1">
+                              <div className="flex items-center gap-2">
+                                <span
+                                  className={`rounded-full px-2 py-0.5 text-xs font-medium ${
+                                    role.roleId === "super_admin"
+                                      ? "bg-purple-100 text-purple-700"
+                                      : role.roleId === "admin"
+                                        ? "bg-blue-100 text-blue-700"
+                                        : role.roleId === "creator"
+                                          ? "bg-amber-100 text-amber-700"
+                                          : "bg-slate-100 text-slate-700"
+                                  }`}
+                                >
+                                  {role.name}
+                                </span>
+                              </div>
+                              <p className="mt-1 text-xs text-slate-500">
+                                {role.description || "无描述"}
+                              </p>
+                            </div>
+                          </label>
+                        );
+                      })
+                    ) : (
+                      <div className="py-4 text-center text-sm text-slate-500">
+                        暂无可用角色
+                      </div>
+                    )}
                   </div>
                 </div>
 
-                {/* 角色权限对比 */}
+                {/* 角色权限说明 */}
                 <div className="rounded-xl border border-slate-100 bg-white p-4 shadow-sm">
                   <h4 className="mb-4 flex items-center gap-2 text-sm font-semibold text-slate-700">
                     <div className="flex h-5 w-5 items-center justify-center rounded bg-indigo-100">
@@ -4283,176 +4680,128 @@ export default function UsersPage() {
                     </div>
                     角色权限说明
                   </h4>
-                  <div className="space-y-3">
-                    <div className="flex items-center justify-between rounded-lg bg-slate-50 p-3">
-                      <div className="flex items-center gap-2">
-                        <div className="flex h-6 w-6 items-center justify-center rounded bg-emerald-100">
-                          <svg
-                            className="h-3 w-3 text-emerald-600"
-                            fill="none"
-                            stroke="currentColor"
-                            viewBox="0 0 24 24"
-                          >
-                            <path
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                              strokeWidth={2}
-                              d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
-                            />
-                          </svg>
+                  {(() => {
+                    const roleInfo = {
+                      super_admin: {
+                        name: "超级管理员",
+                        color: "purple",
+                        permissions: [
+                          {
+                            name: "系统管理",
+                            desc: "完整的系统配置和设置权限",
+                          },
+                          { name: "用户管理", desc: "管理所有用户账户和权限" },
+                          { name: "内容审核", desc: "审核和管理所有内容" },
+                          { name: "数据查看", desc: "查看所有统计数据和报表" },
+                          { name: "财务管理", desc: "管理收益和提现审核" },
+                        ],
+                      },
+                      admin: {
+                        name: "管理员",
+                        color: "blue",
+                        permissions: [
+                          { name: "内容审核", desc: "审核用户发布的内容" },
+                          { name: "用户管理", desc: "管理普通用户和创作者" },
+                          { name: "举报处理", desc: "处理用户举报和投诉" },
+                          { name: "数据查看", desc: "查看运营相关数据" },
+                        ],
+                      },
+                      creator: {
+                        name: "创作者",
+                        color: "amber",
+                        permissions: [
+                          { name: "发布内容", desc: "发布优质资源和文章" },
+                          { name: "收益管理", desc: "查看和管理个人收益" },
+                          { name: "粉丝互动", desc: "与粉丝进行互动交流" },
+                          { name: "数据分析", desc: "查看个人内容数据" },
+                        ],
+                      },
+                      vip: {
+                        name: "VIP会员",
+                        color: "pink",
+                        permissions: [
+                          {
+                            name: "普通用户权限",
+                            desc: "拥有所有普通用户的基础权限",
+                          },
+                          {
+                            name: "VIP专属资源",
+                            desc: "免费访问VIP专属资源内容",
+                          },
+                          { name: "下载特权", desc: "享受更高速的下载通道" },
+                          { name: "优先客服", desc: "获得优先的客户服务支持" },
+                          {
+                            name: "无广告体验",
+                            desc: "享受无广告的纯净浏览体验",
+                          },
+                        ],
+                      },
+                      user: {
+                        name: "普通用户",
+                        color: "slate",
+                        permissions: [
+                          { name: "浏览内容", desc: "浏览和搜索平台资源" },
+                          { name: "下载资源", desc: "下载已购买的资源" },
+                          { name: "收藏点赞", desc: "收藏和点赞喜欢的内容" },
+                          { name: "评论互动", desc: "参与评论和讨论" },
+                        ],
+                      },
+                    };
+                    const currentRole =
+                      roleInfo[roleForm.role as keyof typeof roleInfo];
+                    return currentRole ? (
+                      <div className="space-y-3">
+                        <div
+                          className={`rounded-lg bg-${currentRole.color}-50 border p-3 border-${currentRole.color}-100`}
+                        >
+                          <div className="mb-2 flex items-center gap-2">
+                            <span
+                              className={`rounded-full px-2 py-0.5 text-xs font-medium bg-${currentRole.color}-100 text-${currentRole.color}-700`}
+                            >
+                              {currentRole.name}
+                            </span>
+                          </div>
+                          <p className="text-xs text-slate-600">
+                            该角色拥有以下权限：
+                          </p>
                         </div>
-                        <span className="text-xs text-slate-600">发布内容</span>
-                      </div>
-                      <div className="flex gap-1">
-                        <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] text-emerald-700">
-                          ✓
-                        </span>
-                        <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] text-emerald-700">
-                          ✓
-                        </span>
-                        <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] text-emerald-700">
-                          ✓
-                        </span>
-                        <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] text-emerald-700">
-                          ✓
-                        </span>
-                      </div>
-                    </div>
-                    <div className="flex items-center justify-between rounded-lg bg-slate-50 p-3">
-                      <div className="flex items-center gap-2">
-                        <div className="flex h-6 w-6 items-center justify-center rounded bg-blue-100">
-                          <svg
-                            className="h-3 w-3 text-blue-600"
-                            fill="none"
-                            stroke="currentColor"
-                            viewBox="0 0 24 24"
-                          >
-                            <path
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                              strokeWidth={2}
-                              d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"
-                            />
-                          </svg>
+                        <div className="space-y-2">
+                          {currentRole.permissions.map((perm, idx) => (
+                            <div
+                              key={idx}
+                              className="flex items-start gap-2 rounded-lg bg-slate-50 p-2.5"
+                            >
+                              <div
+                                className={`flex h-5 w-5 shrink-0 items-center justify-center rounded bg-${currentRole.color}-100 mt-0.5`}
+                              >
+                                <svg
+                                  className={`h-3 w-3 text-${currentRole.color}-600`}
+                                  fill="none"
+                                  stroke="currentColor"
+                                  viewBox="0 0 24 24"
+                                >
+                                  <path
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    strokeWidth={2}
+                                    d="M5 13l4 4L19 7"
+                                  />
+                                </svg>
+                              </div>
+                              <div>
+                                <span className="text-xs font-medium text-slate-700">
+                                  {perm.name}
+                                </span>
+                                <p className="text-[10px] text-slate-500">
+                                  {perm.desc}
+                                </p>
+                              </div>
+                            </div>
+                          ))}
                         </div>
-                        <span className="text-xs text-slate-600">内容审核</span>
                       </div>
-                      <div className="flex gap-1">
-                        <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] text-emerald-700">
-                          ✓
-                        </span>
-                        <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] text-emerald-700">
-                          ✓
-                        </span>
-                        <span className="rounded bg-slate-200 px-1.5 py-0.5 text-[10px] text-slate-500">
-                          -
-                        </span>
-                        <span className="rounded bg-slate-200 px-1.5 py-0.5 text-[10px] text-slate-500">
-                          -
-                        </span>
-                      </div>
-                    </div>
-                    <div className="flex items-center justify-between rounded-lg bg-slate-50 p-3">
-                      <div className="flex items-center gap-2">
-                        <div className="flex h-6 w-6 items-center justify-center rounded bg-purple-100">
-                          <svg
-                            className="h-3 w-3 text-purple-600"
-                            fill="none"
-                            stroke="currentColor"
-                            viewBox="0 0 24 24"
-                          >
-                            <path
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                              strokeWidth={2}
-                              d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"
-                            />
-                          </svg>
-                        </div>
-                        <span className="text-xs text-slate-600">用户管理</span>
-                      </div>
-                      <div className="flex gap-1">
-                        <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] text-emerald-700">
-                          ✓
-                        </span>
-                        <span className="rounded bg-slate-200 px-1.5 py-0.5 text-[10px] text-slate-500">
-                          -
-                        </span>
-                        <span className="rounded bg-slate-200 px-1.5 py-0.5 text-[10px] text-slate-500">
-                          -
-                        </span>
-                        <span className="rounded bg-slate-200 px-1.5 py-0.5 text-[10px] text-slate-500">
-                          -
-                        </span>
-                      </div>
-                    </div>
-                    <div className="flex items-center justify-between rounded-lg bg-slate-50 p-3">
-                      <div className="flex items-center gap-2">
-                        <div className="flex h-6 w-6 items-center justify-center rounded bg-amber-100">
-                          <svg
-                            className="h-3 w-3 text-amber-600"
-                            fill="none"
-                            stroke="currentColor"
-                            viewBox="0 0 24 24"
-                          >
-                            <path
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                              strokeWidth={2}
-                              d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"
-                            />
-                            <path
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                              strokeWidth={2}
-                              d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
-                            />
-                          </svg>
-                        </div>
-                        <span className="text-xs text-slate-600">系统设置</span>
-                      </div>
-                      <div className="flex gap-1">
-                        <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] text-emerald-700">
-                          ✓
-                        </span>
-                        <span className="rounded bg-slate-200 px-1.5 py-0.5 text-[10px] text-slate-500">
-                          -
-                        </span>
-                        <span className="rounded bg-slate-200 px-1.5 py-0.5 text-[10px] text-slate-500">
-                          -
-                        </span>
-                        <span className="rounded bg-slate-200 px-1.5 py-0.5 text-[10px] text-slate-500">
-                          -
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                  <div className="mt-3 flex justify-end gap-2 text-[10px] text-slate-400">
-                    <span className="flex items-center gap-1">
-                      <span className="rounded bg-purple-100 px-1 text-purple-700">
-                        管
-                      </span>
-                      超管
-                    </span>
-                    <span className="flex items-center gap-1">
-                      <span className="rounded bg-blue-100 px-1 text-blue-700">
-                        管
-                      </span>
-                      管理员
-                    </span>
-                    <span className="flex items-center gap-1">
-                      <span className="rounded bg-amber-100 px-1 text-amber-700">
-                        创
-                      </span>
-                      创作者
-                    </span>
-                    <span className="flex items-center gap-1">
-                      <span className="rounded bg-slate-100 px-1 text-slate-700">
-                        用
-                      </span>
-                      用户
-                    </span>
-                  </div>
+                    ) : null;
+                  })()}
                 </div>
 
                 {/* 注意事项 */}
@@ -4510,7 +4859,17 @@ export default function UsersPage() {
           </div>
         </div>
       )}
+
+      {confirmDialog && (
+        <ConfirmDialog
+          isOpen={confirmDialog.isOpen}
+          title={confirmDialog.title}
+          message={confirmDialog.message}
+          onConfirm={confirmDialog.onConfirm}
+          onCancel={() => setConfirmDialog(null)}
+          type={confirmDialog.type}
+        />
+      )}
     </div>
   );
 }
-                                                                                                                                                                                                        

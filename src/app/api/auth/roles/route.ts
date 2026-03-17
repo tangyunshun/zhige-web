@@ -27,6 +27,11 @@ export async function GET(request: NextRequest) {
       include: {
         userRoles: {
           include: { role: true },
+          where: {
+            role: {
+              isActive: true,
+            },
+          },
         },
       },
     });

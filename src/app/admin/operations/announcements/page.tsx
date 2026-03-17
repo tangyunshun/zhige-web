@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { useAdmin } from "../../components/AdminContext";
 import AdminHeader from "../../components/AdminHeader";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 
 interface Announcement {
   id: string;
@@ -48,7 +49,15 @@ export default function AnnouncementsPage() {
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [showModal, setShowModal] = useState(false);
-  const [editingAnnouncement, setEditingAnnouncement] = useState<Announcement | null>(null);
+  const [editingAnnouncement, setEditingAnnouncement] =
+    useState<Announcement | null>(null);
+  const [confirmDialog, setConfirmDialog] = useState<{
+    isOpen: boolean;
+    title: string;
+    message: string;
+    onConfirm: () => void;
+    type?: "danger" | "warning" | "info";
+  } | null>(null);
 
   // 表单状态
   const [form, setForm] = useState({
@@ -72,7 +81,8 @@ export default function AnnouncementsPage() {
         {
           id: "1",
           title: "平台系统升级通知",
-          content: "为了提供更好的服务，我们将于今晚22:00-24:00进行系统升级维护...",
+          content:
+            "为了提供更好的服务，我们将于今晚22:00-24:00进行系统升级维护...",
           type: "maintenance",
           status: "published",
           priority: "high",
@@ -224,10 +234,17 @@ export default function AnnouncementsPage() {
     });
   };
 
-  const handleDelete = async (id: string) => {
-    if (confirm("确定要删除此公告吗？")) {
-      console.log("删除公告:", id);
-    }
+  const handleDelete = (id: string) => {
+    setConfirmDialog({
+      isOpen: true,
+      title: "删除公告",
+      message: "确定要删除此公告吗？",
+      onConfirm: async () => {
+        console.log("删除公告:", id);
+        setConfirmDialog(null);
+      },
+      type: "danger",
+    });
   };
 
   return (
@@ -286,13 +303,16 @@ export default function AnnouncementsPage() {
           </div>
           <div className="flex flex-wrap items-center gap-3">
             <div className="relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
+              <Search
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+                size={18}
+              />
               <input
                 type="text"
                 placeholder="搜索公告..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="rounded-lg border border-slate-200 pl-10 pr-4 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+                className="rounded-lg border border-slate-200 py-2 pl-10 pr-4 text-sm focus:border-indigo-500 focus:outline-none"
               />
             </div>
             <select
@@ -340,32 +360,61 @@ export default function AnnouncementsPage() {
           <table className="w-full">
             <thead>
               <tr className="border-b border-slate-100">
-                <th className="px-4 py-3 text-left text-sm font-medium text-slate-500">公告标题</th>
-                <th className="px-4 py-3 text-left text-sm font-medium text-slate-500">类型</th>
-                <th className="px-4 py-3 text-left text-sm font-medium text-slate-500">优先级</th>
-                <th className="px-4 py-3 text-left text-sm font-medium text-slate-500">状态</th>
-                <th className="px-4 py-3 text-left text-sm font-medium text-slate-500">发布时间</th>
-                <th className="px-4 py-3 text-left text-sm font-medium text-slate-500">阅读量</th>
-                <th className="px-4 py-3 text-left text-sm font-medium text-slate-500">操作</th>
+                <th className="px-4 py-3 text-left text-sm font-medium text-slate-500">
+                  公告标题
+                </th>
+                <th className="px-4 py-3 text-left text-sm font-medium text-slate-500">
+                  类型
+                </th>
+                <th className="px-4 py-3 text-left text-sm font-medium text-slate-500">
+                  优先级
+                </th>
+                <th className="px-4 py-3 text-left text-sm font-medium text-slate-500">
+                  状态
+                </th>
+                <th className="px-4 py-3 text-left text-sm font-medium text-slate-500">
+                  发布时间
+                </th>
+                <th className="px-4 py-3 text-left text-sm font-medium text-slate-500">
+                  阅读量
+                </th>
+                <th className="px-4 py-3 text-left text-sm font-medium text-slate-500">
+                  操作
+                </th>
               </tr>
             </thead>
             <tbody>
               {announcements.map((announcement) => (
-                <tr key={announcement.id} className="border-b border-slate-50 hover:bg-slate-50">
+                <tr
+                  key={announcement.id}
+                  className="border-b border-slate-50 hover:bg-slate-50"
+                >
                   <td className="px-4 py-4">
                     <div>
-                      <p className="font-medium text-slate-900">{announcement.title}</p>
-                      <p className="text-xs text-slate-500">by {announcement.author}</p>
+                      <p className="font-medium text-slate-900">
+                        {announcement.title}
+                      </p>
+                      <p className="text-xs text-slate-500">
+                        by {announcement.author}
+                      </p>
                     </div>
                   </td>
-                  <td className="px-4 py-4">{getTypeBadge(announcement.type)}</td>
-                  <td className="px-4 py-4">{getPriorityBadge(announcement.priority)}</td>
-                  <td className="px-4 py-4">{getStatusBadge(announcement.status)}</td>
+                  <td className="px-4 py-4">
+                    {getTypeBadge(announcement.type)}
+                  </td>
+                  <td className="px-4 py-4">
+                    {getPriorityBadge(announcement.priority)}
+                  </td>
+                  <td className="px-4 py-4">
+                    {getStatusBadge(announcement.status)}
+                  </td>
                   <td className="px-4 py-4 text-sm text-slate-600">
                     {announcement.publishedAt || "-"}
                   </td>
                   <td className="px-4 py-4">
-                    <span className="font-medium text-slate-900">{announcement.views.toLocaleString()}</span>
+                    <span className="font-medium text-slate-900">
+                      {announcement.views.toLocaleString()}
+                    </span>
                   </td>
                   <td className="px-4 py-4">
                     <div className="flex items-center gap-2">
@@ -454,7 +503,9 @@ export default function AnnouncementsPage() {
             </div>
             <div className="space-y-4">
               <div>
-                <label className="mb-1 block text-sm font-medium text-slate-700">公告标题</label>
+                <label className="mb-1 block text-sm font-medium text-slate-700">
+                  公告标题
+                </label>
                 <input
                   type="text"
                   value={form.title}
@@ -465,10 +516,14 @@ export default function AnnouncementsPage() {
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="mb-1 block text-sm font-medium text-slate-700">公告类型</label>
+                  <label className="mb-1 block text-sm font-medium text-slate-700">
+                    公告类型
+                  </label>
                   <select
                     value={form.type}
-                    onChange={(e) => setForm({ ...form, type: e.target.value as any })}
+                    onChange={(e) =>
+                      setForm({ ...form, type: e.target.value as any })
+                    }
                     className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
                   >
                     <option value="system">系统通知</option>
@@ -477,10 +532,14 @@ export default function AnnouncementsPage() {
                   </select>
                 </div>
                 <div>
-                  <label className="mb-1 block text-sm font-medium text-slate-700">优先级</label>
+                  <label className="mb-1 block text-sm font-medium text-slate-700">
+                    优先级
+                  </label>
                   <select
                     value={form.priority}
-                    onChange={(e) => setForm({ ...form, priority: e.target.value as any })}
+                    onChange={(e) =>
+                      setForm({ ...form, priority: e.target.value as any })
+                    }
                     className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
                   >
                     <option value="low">低</option>
@@ -490,10 +549,14 @@ export default function AnnouncementsPage() {
                 </div>
               </div>
               <div>
-                <label className="mb-1 block text-sm font-medium text-slate-700">公告内容</label>
+                <label className="mb-1 block text-sm font-medium text-slate-700">
+                  公告内容
+                </label>
                 <textarea
                   value={form.content}
-                  onChange={(e) => setForm({ ...form, content: e.target.value })}
+                  onChange={(e) =>
+                    setForm({ ...form, content: e.target.value })
+                  }
                   className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
                   rows={6}
                   placeholder="请输入公告内容"
@@ -501,20 +564,28 @@ export default function AnnouncementsPage() {
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="mb-1 block text-sm font-medium text-slate-700">开始时间</label>
+                  <label className="mb-1 block text-sm font-medium text-slate-700">
+                    开始时间
+                  </label>
                   <input
                     type="datetime-local"
                     value={form.startTime}
-                    onChange={(e) => setForm({ ...form, startTime: e.target.value })}
+                    onChange={(e) =>
+                      setForm({ ...form, startTime: e.target.value })
+                    }
                     className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-sm font-medium text-slate-700">结束时间（可选）</label>
+                  <label className="mb-1 block text-sm font-medium text-slate-700">
+                    结束时间（可选）
+                  </label>
                   <input
                     type="datetime-local"
                     value={form.endTime}
-                    onChange={(e) => setForm({ ...form, endTime: e.target.value })}
+                    onChange={(e) =>
+                      setForm({ ...form, endTime: e.target.value })
+                    }
                     className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
                   />
                 </div>
@@ -542,6 +613,17 @@ export default function AnnouncementsPage() {
             </div>
           </div>
         </div>
+      )}
+
+      {confirmDialog && (
+        <ConfirmDialog
+          isOpen={confirmDialog.isOpen}
+          title={confirmDialog.title}
+          message={confirmDialog.message}
+          onConfirm={confirmDialog.onConfirm}
+          onCancel={() => setConfirmDialog(null)}
+          type={confirmDialog.type}
+        />
       )}
     </div>
   );

@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import { useAdmin } from "../../components/AdminContext";
 import AdminHeader from "../../components/AdminHeader";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 
 interface Banner {
   id: string;
@@ -53,6 +54,13 @@ export default function BannersPage() {
   const [totalPages, setTotalPages] = useState(1);
   const [showModal, setShowModal] = useState(false);
   const [editingBanner, setEditingBanner] = useState<Banner | null>(null);
+  const [confirmDialog, setConfirmDialog] = useState<{
+    isOpen: boolean;
+    title: string;
+    message: string;
+    onConfirm: () => void;
+    type?: "danger" | "warning" | "info";
+  } | null>(null);
 
   // 表单状态
   const [form, setForm] = useState({
@@ -76,7 +84,8 @@ export default function BannersPage() {
         {
           id: "1",
           title: "会员限时优惠",
-          imageUrl: "https://images.unsplash.com/photo-1556742049-0cfed4f6a45d?w=800&h=400&fit=crop",
+          imageUrl:
+            "https://images.unsplash.com/photo-1556742049-0cfed4f6a45d?w=800&h=400&fit=crop",
           linkUrl: "/vip",
           position: "home",
           status: "active",
@@ -91,7 +100,8 @@ export default function BannersPage() {
         {
           id: "2",
           title: "创作者激励计划",
-          imageUrl: "https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=800&h=400&fit=crop",
+          imageUrl:
+            "https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=800&h=400&fit=crop",
           linkUrl: "/creator",
           position: "home",
           status: "active",
@@ -105,7 +115,8 @@ export default function BannersPage() {
         {
           id: "3",
           title: "新功能上线",
-          imageUrl: "https://images.unsplash.com/photo-1460925895917-afdab827c52f?w=800&h=400&fit=crop",
+          imageUrl:
+            "https://images.unsplash.com/photo-1460925895917-afdab827c52f?w=800&h=400&fit=crop",
           linkUrl: "/announcement/new-features",
           position: "home",
           status: "inactive",
@@ -118,7 +129,8 @@ export default function BannersPage() {
         {
           id: "4",
           title: "VIP专属活动",
-          imageUrl: "https://images.unsplash.com/photo-1553729459-efe14ef6055d?w=800&h=400&fit=crop",
+          imageUrl:
+            "https://images.unsplash.com/photo-1553729459-efe14ef6055d?w=800&h=400&fit=crop",
           linkUrl: "/vip/events",
           position: "vip",
           status: "active",
@@ -200,10 +212,17 @@ export default function BannersPage() {
     });
   };
 
-  const handleDelete = async (id: string) => {
-    if (confirm("确定要删除此轮播图吗？")) {
-      console.log("删除轮播图:", id);
-    }
+  const handleDelete = (id: string) => {
+    setConfirmDialog({
+      isOpen: true,
+      title: "删除轮播图",
+      message: "确定要删除此轮播图吗？",
+      onConfirm: async () => {
+        console.log("删除轮播图:", id);
+        setConfirmDialog(null);
+      },
+      type: "danger",
+    });
   };
 
   const handleToggleStatus = async (id: string, currentStatus: string) => {
@@ -282,13 +301,16 @@ export default function BannersPage() {
           </div>
           <div className="flex flex-wrap items-center gap-3">
             <div className="relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
+              <Search
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+                size={18}
+              />
               <input
                 type="text"
                 placeholder="搜索轮播图..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="rounded-lg border border-slate-200 pl-10 pr-4 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+                className="rounded-lg border border-slate-200 py-2 pl-10 pr-4 text-sm focus:border-indigo-500 focus:outline-none"
               />
             </div>
             <select
@@ -335,18 +357,35 @@ export default function BannersPage() {
           <table className="w-full">
             <thead>
               <tr className="border-b border-slate-100">
-                <th className="px-4 py-3 text-left text-sm font-medium text-slate-500">排序</th>
-                <th className="px-4 py-3 text-left text-sm font-medium text-slate-500">轮播图</th>
-                <th className="px-4 py-3 text-left text-sm font-medium text-slate-500">标题</th>
-                <th className="px-4 py-3 text-left text-sm font-medium text-slate-500">位置</th>
-                <th className="px-4 py-3 text-left text-sm font-medium text-slate-500">状态</th>
-                <th className="px-4 py-3 text-left text-sm font-medium text-slate-500">数据</th>
-                <th className="px-4 py-3 text-left text-sm font-medium text-slate-500">操作</th>
+                <th className="px-4 py-3 text-left text-sm font-medium text-slate-500">
+                  排序
+                </th>
+                <th className="px-4 py-3 text-left text-sm font-medium text-slate-500">
+                  轮播图
+                </th>
+                <th className="px-4 py-3 text-left text-sm font-medium text-slate-500">
+                  标题
+                </th>
+                <th className="px-4 py-3 text-left text-sm font-medium text-slate-500">
+                  位置
+                </th>
+                <th className="px-4 py-3 text-left text-sm font-medium text-slate-500">
+                  状态
+                </th>
+                <th className="px-4 py-3 text-left text-sm font-medium text-slate-500">
+                  数据
+                </th>
+                <th className="px-4 py-3 text-left text-sm font-medium text-slate-500">
+                  操作
+                </th>
               </tr>
             </thead>
             <tbody>
               {banners.map((banner) => (
-                <tr key={banner.id} className="border-b border-slate-50 hover:bg-slate-50">
+                <tr
+                  key={banner.id}
+                  className="border-b border-slate-50 hover:bg-slate-50"
+                >
                   <td className="px-4 py-4">
                     <div className="flex flex-col gap-1">
                       <button
@@ -355,7 +394,9 @@ export default function BannersPage() {
                       >
                         <ArrowUp size={14} />
                       </button>
-                      <span className="text-center text-sm font-medium text-slate-700">{banner.sortOrder}</span>
+                      <span className="text-center text-sm font-medium text-slate-700">
+                        {banner.sortOrder}
+                      </span>
                       <button
                         onClick={() => handleMoveOrder(banner.id, "down")}
                         className="rounded p-1 text-slate-400 hover:bg-slate-200"
@@ -375,8 +416,12 @@ export default function BannersPage() {
                   </td>
                   <td className="px-4 py-4">
                     <div>
-                      <p className="font-medium text-slate-900">{banner.title}</p>
-                      <p className="text-xs text-slate-500">by {banner.author}</p>
+                      <p className="font-medium text-slate-900">
+                        {banner.title}
+                      </p>
+                      <p className="text-xs text-slate-500">
+                        by {banner.author}
+                      </p>
                       {banner.linkUrl && (
                         <a
                           href={banner.linkUrl}
@@ -390,21 +435,29 @@ export default function BannersPage() {
                       )}
                     </div>
                   </td>
-                  <td className="px-4 py-4">{getPositionBadge(banner.position)}</td>
+                  <td className="px-4 py-4">
+                    {getPositionBadge(banner.position)}
+                  </td>
                   <td className="px-4 py-4">{getStatusBadge(banner.status)}</td>
                   <td className="px-4 py-4">
                     <div className="text-sm text-slate-600">
                       <p>曝光: {banner.views.toLocaleString()}</p>
                       <p>点击: {banner.clicks.toLocaleString()}</p>
                       <p className="text-xs text-slate-500">
-                        点击率: {banner.views > 0 ? ((banner.clicks / banner.views) * 100).toFixed(1) : 0}%
+                        点击率:{" "}
+                        {banner.views > 0
+                          ? ((banner.clicks / banner.views) * 100).toFixed(1)
+                          : 0}
+                        %
                       </p>
                     </div>
                   </td>
                   <td className="px-4 py-4">
                     <div className="flex items-center gap-2">
                       <button
-                        onClick={() => handleToggleStatus(banner.id, banner.status)}
+                        onClick={() =>
+                          handleToggleStatus(banner.id, banner.status)
+                        }
                         className={`rounded-lg p-2 ${
                           banner.status === "active"
                             ? "text-emerald-600 hover:bg-emerald-50"
@@ -412,7 +465,11 @@ export default function BannersPage() {
                         }`}
                         title={banner.status === "active" ? "隐藏" : "显示"}
                       >
-                        {banner.status === "active" ? <Eye size={16} /> : <EyeOff size={16} />}
+                        {banner.status === "active" ? (
+                          <Eye size={16} />
+                        ) : (
+                          <EyeOff size={16} />
+                        )}
                       </button>
                       <button
                         onClick={() => {
@@ -490,7 +547,9 @@ export default function BannersPage() {
             </div>
             <div className="space-y-4">
               <div>
-                <label className="mb-1 block text-sm font-medium text-slate-700">轮播图标题</label>
+                <label className="mb-1 block text-sm font-medium text-slate-700">
+                  轮播图标题
+                </label>
                 <input
                   type="text"
                   value={form.title}
@@ -500,7 +559,9 @@ export default function BannersPage() {
                 />
               </div>
               <div>
-                <label className="mb-1 block text-sm font-medium text-slate-700">轮播图片</label>
+                <label className="mb-1 block text-sm font-medium text-slate-700">
+                  轮播图片
+                </label>
                 <div className="flex gap-4">
                   {form.imageUrl && (
                     <div className="h-24 w-48 overflow-hidden rounded-lg bg-slate-100">
@@ -515,14 +576,20 @@ export default function BannersPage() {
                     <div className="flex h-24 items-center justify-center rounded-lg border-2 border-dashed border-slate-300 bg-slate-50">
                       <div className="text-center">
                         <Upload className="mx-auto h-8 w-8 text-slate-400" />
-                        <p className="mt-1 text-xs text-slate-500">点击上传图片</p>
-                        <p className="text-xs text-slate-400">推荐尺寸: 1200 x 400</p>
+                        <p className="mt-1 text-xs text-slate-500">
+                          点击上传图片
+                        </p>
+                        <p className="text-xs text-slate-400">
+                          推荐尺寸: 1200 x 400
+                        </p>
                       </div>
                     </div>
                     <input
                       type="text"
                       value={form.imageUrl}
-                      onChange={(e) => setForm({ ...form, imageUrl: e.target.value })}
+                      onChange={(e) =>
+                        setForm({ ...form, imageUrl: e.target.value })
+                      }
                       className="mt-2 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
                       placeholder="或输入图片URL"
                     />
@@ -531,10 +598,14 @@ export default function BannersPage() {
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="mb-1 block text-sm font-medium text-slate-700">展示位置</label>
+                  <label className="mb-1 block text-sm font-medium text-slate-700">
+                    展示位置
+                  </label>
                   <select
                     value={form.position}
-                    onChange={(e) => setForm({ ...form, position: e.target.value as any })}
+                    onChange={(e) =>
+                      setForm({ ...form, position: e.target.value as any })
+                    }
                     className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
                   >
                     <option value="home">首页</option>
@@ -543,11 +614,15 @@ export default function BannersPage() {
                   </select>
                 </div>
                 <div>
-                  <label className="mb-1 block text-sm font-medium text-slate-700">跳转链接</label>
+                  <label className="mb-1 block text-sm font-medium text-slate-700">
+                    跳转链接
+                  </label>
                   <input
                     type="text"
                     value={form.linkUrl}
-                    onChange={(e) => setForm({ ...form, linkUrl: e.target.value })}
+                    onChange={(e) =>
+                      setForm({ ...form, linkUrl: e.target.value })
+                    }
                     className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
                     placeholder="https://..."
                   />
@@ -555,20 +630,28 @@ export default function BannersPage() {
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="mb-1 block text-sm font-medium text-slate-700">开始时间（可选）</label>
+                  <label className="mb-1 block text-sm font-medium text-slate-700">
+                    开始时间（可选）
+                  </label>
                   <input
                     type="date"
                     value={form.startTime}
-                    onChange={(e) => setForm({ ...form, startTime: e.target.value })}
+                    onChange={(e) =>
+                      setForm({ ...form, startTime: e.target.value })
+                    }
                     className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-sm font-medium text-slate-700">结束时间（可选）</label>
+                  <label className="mb-1 block text-sm font-medium text-slate-700">
+                    结束时间（可选）
+                  </label>
                   <input
                     type="date"
                     value={form.endTime}
-                    onChange={(e) => setForm({ ...form, endTime: e.target.value })}
+                    onChange={(e) =>
+                      setForm({ ...form, endTime: e.target.value })
+                    }
                     className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
                   />
                 </div>
@@ -590,6 +673,17 @@ export default function BannersPage() {
             </div>
           </div>
         </div>
+      )}
+
+      {confirmDialog && (
+        <ConfirmDialog
+          isOpen={confirmDialog.isOpen}
+          title={confirmDialog.title}
+          message={confirmDialog.message}
+          onConfirm={confirmDialog.onConfirm}
+          onCancel={() => setConfirmDialog(null)}
+          type={confirmDialog.type}
+        />
       )}
     </div>
   );

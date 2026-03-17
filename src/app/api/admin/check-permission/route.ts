@@ -36,8 +36,8 @@ export async function POST(request: NextRequest) {
         action: "check",
         userId: userId,
         permissionId: permissionId,
-        ipAddress: request.ip,
-        userAgent: request.headers.get("user-agent"),
+        ipAddress: request.headers.get("x-forwarded-for") || "",
+        userAgent: request.headers.get("user-agent") || "",
         description: `检查用户 ${userId} 是否拥有权限 ${permissionId}: ${cachedResult ? "是" : "否"} (缓存)`,
       });
 
@@ -61,8 +61,8 @@ export async function POST(request: NextRequest) {
         action: "check",
         userId: userId,
         permissionId: permissionId,
-        ipAddress: request.ip,
-        userAgent: request.headers.get("user-agent"),
+        ipAddress: request.headers.get("x-forwarded-for") || "",
+        userAgent: request.headers.get("user-agent") || "",
         description: `检查用户 ${userId} 是否拥有权限 ${permissionId}: 是 (管理员角色)`,
       });
 
@@ -92,8 +92,8 @@ export async function POST(request: NextRequest) {
       action: "check",
       userId: userId,
       permissionId: permissionId,
-      ipAddress: request.ip,
-      userAgent: request.headers.get("user-agent"),
+      ipAddress: request.headers.get("x-forwarded-for") || "",
+      userAgent: request.headers.get("user-agent") || "",
       description: `检查用户 ${userId} 是否拥有权限 ${permissionId}: ${hasPermission ? "是" : "否"}`,
     });
 

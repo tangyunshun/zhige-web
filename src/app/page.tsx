@@ -438,7 +438,15 @@ function HomeContent() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   // --- 弹窗状态管理 ---
-  const [isLoginOpen, setIsLoginOpen] = useState(false);
+  // 检查 URL 参数是否包含 login=true，如果是则自动打开登录模态框
+  const [isLoginOpen, setIsLoginOpen] = useState(searchParams.get('login') === 'true');
+  
+  // 监听 searchParams 变化，当 login 参数变化时更新登录模态框状态
+  useEffect(() => {
+    if (searchParams.get('login') === 'true') {
+      setIsLoginOpen(true);
+    }
+  }, [searchParams]);
   const [isUploadOpen, setIsUploadOpen] = useState(false);
   const [isRequestOpen, setIsRequestOpen] = useState(false);
 

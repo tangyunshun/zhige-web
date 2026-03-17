@@ -1,42 +1,19 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { cookies } from "next/headers";
-import { parseUserIdFromCookie } from "@/lib/auth-utils";
+import { getAuthUser } from "@/lib/auth-utils";
 
-// 获取角色列表
 export async function GET(request: NextRequest) {
   try {
-    const cookieStore = cookies();
-    const userId = await parseUserIdFromCookie(
-      cookieStore.get("zhige_token")?.value,
-    );
+    const user = await getAuthUser();
 
-    if (!userId) {
+    if (!user) {
       return NextResponse.json({ error: "未登录" }, { status: 401 });
     }
 
-    // 检查用户是否拥有role:list权限
-    const user = await db.user.findUnique({
-      where: { id: userId },
-      include: {
-        userRoles: {
-          include: {
-            role: true,
-          },
-        },
-      },
-    });
-
-    if (!user) {
-      return NextResponse.json({ error: "用户不存在" }, { status: 404 });
-    }
-
-    // 获取用户的所有角色
-    const userRoles = user.userRoles.map((ur) => ur.role.roleId);
-
-    // 检查用户是否拥有超级管理员或管理员角色，或者拥有role:list权限
-    if (!userRoles.includes("super_admin") && !userRoles.includes("admin")) {
-      // 检查用户是否拥有role:list权限
+    // 检查用户是否有超级管理员或管理员角色
+    if (user.role !== "super_admin" && user.role !== "admin") {
+      // 如果不是超级管理员或管理员，检查是否有role:list权限
+      const userRoles = user.userRoles?.map((ur) => ur.role.roleId) || [];
       const rolePermissions = await db.rolePermission.findMany({
         where: {
           permissionId: "role:list",
@@ -52,51 +29,27 @@ export async function GET(request: NextRequest) {
     }
 
     const roles = await db.roleConfig.findMany({
-      where: { isActive: true },
       orderBy: { createdAt: "asc" },
     });
 
-    return NextResponse.json(roles);
+    return NextResponse.json({ success: true, data: roles });
   } catch (error) {
     console.error("获取角色列表失败:", error);
     return NextResponse.json({ error: "获取角色列表失败" }, { status: 500 });
   }
 }
 
-// 创建角色
 export async function POST(request: NextRequest) {
   try {
-    const cookieStore = cookies();
-    const userId = await parseUserIdFromCookie(
-      cookieStore.get("zhige_token")?.value,
-    );
+    const user = await getAuthUser();
 
-    if (!userId) {
+    if (!user) {
       return NextResponse.json({ error: "未登录" }, { status: 401 });
     }
 
-    // 检查用户是否拥有role:create权限
-    const user = await db.user.findUnique({
-      where: { id: userId },
-      include: {
-        userRoles: {
-          include: {
-            role: true,
-          },
-        },
-      },
-    });
+    const userRoles = user.userRoles?.map((ur) => ur.role.roleId) || [];
 
-    if (!user) {
-      return NextResponse.json({ error: "用户不存在" }, { status: 404 });
-    }
-
-    // 获取用户的所有角色
-    const userRoles = user.userRoles.map((ur) => ur.role.roleId);
-
-    // 检查用户是否拥有超级管理员或管理员角色，或者拥有role:create权限
     if (!userRoles.includes("super_admin") && !userRoles.includes("admin")) {
-      // 检查用户是否拥有role:create权限
       const rolePermissions = await db.rolePermission.findMany({
         where: {
           permissionId: "role:create",

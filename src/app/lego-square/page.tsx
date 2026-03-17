@@ -99,7 +99,7 @@ export default function LegoSquarePage() {
     }
 
     setForkingId(clipId);
-    const res = await forkLegoClipAction(clipId, user.id);
+    const res = await forkLegoClipAction({ clipId, userId: user.id });
     if (res.success) {
       toast.success(res.message);
     } else {

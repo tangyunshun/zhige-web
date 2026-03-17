@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from "react";
 import {
   Shield,
+  ShieldCheck,
   Users,
   Crown,
   Settings,
@@ -15,13 +16,15 @@ import {
   Zap,
   LayoutGrid,
   RefreshCw,
+  Star,
+  PenTool,
 } from "lucide-react";
 
 const DEFAULT_MODULE_ICON = Settings;
 
 const MODULE_ICON_MAP: Record<string, any> = {
   dashboard: LayoutDashboard,
-  creator: FileText,
+  creator: PenTool,
   earnings: Wallet,
   bounty: FileText,
   tasks: Zap,
@@ -29,66 +32,131 @@ const MODULE_ICON_MAP: Record<string, any> = {
   content: FileText,
   finance: Wallet,
   operation: LayoutGrid,
-  report: Shield,
+  report: ShieldCheck,
   system: Settings,
+  vip: Crown,
 };
 
 // 模块名称映射（英文 -> 中文）
 const MODULE_NAME_MAP: Record<string, string> = {
-  dashboard: "仪表盘",
-  creator: "创作者",
-  earnings: "收益",
-  bounty: "悬赏",
-  tasks: "任务",
-  user: "用户",
-  content: "内容",
-  finance: "财务",
-  operation: "运营",
-  report: "举报",
-  system: "系统",
+  dashboard: "个人中心",
+  creator: "创作中心",
+  earnings: "收益中心",
+  bounty: "悬赏中心",
+  tasks: "任务中心",
+  user: "用户管理",
+  content: "内容审核",
+  finance: "财务管理",
+  operation: "运营管理",
+  report: "举报风控",
+  system: "系统设置",
+  vip: "VIP管理",
 };
 
 // 权限名称映射（英文 -> 中文）
 const PERMISSION_NAME_MAP: Record<string, string> = {
   // 仪表盘模块
+  "dashboard.overview": "数据概览",
+  "dashboard.profile": "基本资料",
+  "dashboard.account": "账号安全",
+  "dashboard.settings": "偏好设置",
+  "dashboard.favorites": "我的收藏",
+  "dashboard.history": "浏览历史",
   "dashboard:view": "查看仪表盘",
   "dashboard:export": "导出数据",
 
-  // 用户模块
-  "user:list": "查看用户列表",
-  "user:create": "创建用户",
-  "user:edit": "编辑用户",
-  "user:delete": "删除用户",
-  "user:roles": "管理角色",
-  "user:permissions": "管理权限",
+  // 创作者模块
+  "creator.apply": "申请创作者",
+  "creator.upload": "上传内容",
+  "creator.manage": "内容管理",
+  "creator.draft": "草稿箱",
+  "creator.analytics": "数据统计",
+  "creator.comments": "评论管理",
+  "creator:view": "查看创作者",
+  "creator:approve": "审批创作者",
 
-  // 内容模块
-  "content:view": "查看内容",
-  "content:edit": "编辑内容",
-  "content:delete": "删除内容",
-  "content:audit": "审核内容",
+  // 收益模块
+  "earnings.wallet": "我的钱包",
+  "earnings.income": "收益明细",
+  "earnings.withdraw": "提现管理",
+  "earnings.cards": "提现卡管理",
+  "earnings.tax": "税务管理",
 
-  // 财务模块
-  "finance:view": "查看财务",
-  "finance:edit": "编辑财务",
-  "finance:withdraw": "处理提现",
-
-  // 系统模块
-  "system:settings": "系统设置",
-  "system:file-types": "文件类型管理",
-  "system:security": "安全设置",
-
-  // 其他模块
+  // 悬赏模块
+  "bounty.my": "我的悬赏",
+  "bounty.publish": "发布悬赏",
+  "bounty.accept": "接受任务",
+  "bounty.submit": "提交成果",
+  "bounty.review": "审核验收",
   "bounty:view": "查看悬赏",
   "bounty:create": "创建悬赏",
   "bounty:edit": "编辑悬赏",
   "bounty:delete": "删除悬赏",
 
-  "creator:view": "查看创作者",
-  "creator:approve": "审批创作者",
+  // 任务模块
+  "tasks.daily": "每日任务",
+  "tasks.newbie": "新手任务",
+  "tasks.rewards": "任务奖励",
+  "tasks.invite": "邀请好友",
 
+  // 用户模块
+  "user.list": "用户列表",
+  "user.detail": "用户详情",
+  "user.edit": "编辑用户",
+  "user.ban": "禁用用户",
+  "user.roles": "角色分配",
+  "user.verification": "实名认证",
+  "user:list": "查看用户列表",
+  "user:create": "创建用户",
+  "user:delete": "删除用户",
+  "user:permissions": "管理权限",
+
+  // 内容模块
+  "content.list": "内容列表",
+  "content.review": "内容审核",
+  "content.delete": "删除内容",
+  "content.category": "分类管理",
+  "content.featured": "内容推荐",
+  "content:view": "查看内容",
+  "content:edit": "编辑内容",
+  "content:audit": "审核内容",
+
+  // 财务模块
+  "finance.overview": "财务概览",
+  "finance.orders": "订单管理",
+  "finance.payments": "支付管理",
+  "finance.withdraw": "提现审核",
+  "finance.reconciliation": "财务对账",
+  "finance.invoice": "发票管理",
+  "finance:view": "查看财务",
+  "finance:edit": "编辑财务",
+
+  // 运营模块
+  "operation.banner": "Banner管理",
+  "operation.notice": "公告管理",
+  "operation.activity": "活动管理",
+  "operation.coupon": "优惠券管理",
+
+  // 举报模块
+  "report.list": "举报列表",
+  "report.handle": "处理举报",
+  "report.blacklist": "黑名单管理",
+  "report.sensitive": "敏感词管理",
   "report:view": "查看举报",
   "report:process": "处理举报",
+
+  // 系统模块
+  "system.config": "基础配置",
+  "system.roles": "角色管理",
+  "system.permissions": "权限配置",
+  "system.logs": "操作日志",
+  "system.backup": "数据备份",
+  "system.monitor": "系统监控",
+  "system.status": "状态配置",
+  "system.risk": "风险等级配置",
+  "system:settings": "系统设置",
+  "system:file-types": "文件类型管理",
+  "system:security": "安全设置",
 };
 
 interface Role {
@@ -109,6 +177,8 @@ interface Permission {
   roles: string[];
   isActive: boolean;
   isSystem: boolean;
+  isBasic?: boolean;
+  isCreator?: boolean;
 }
 
 export default function PermissionsPage() {
@@ -336,6 +406,35 @@ export default function PermissionsPage() {
         </div>
       </div>
 
+      <div className="rounded-xl border border-indigo-200 bg-indigo-50/50 p-4">
+        <div className="flex items-start gap-3">
+          <AlertCircle size={20} className="mt-0.5 shrink-0 text-indigo-500" />
+          <div className="text-sm text-slate-700">
+            <p className="font-medium text-indigo-700">权限类型说明</p>
+            <ul className="mt-2 space-y-1 text-slate-600">
+              <li className="flex items-center gap-2">
+                <Star size={14} className="text-emerald-500" />
+                <span>
+                  <strong>基础权限</strong>：注册用户自动拥有，无需配置
+                </span>
+              </li>
+              <li className="flex items-center gap-2">
+                <PenTool size={14} className="text-blue-500" />
+                <span>
+                  <strong>创作者权限</strong>：创作者角色自动拥有，无需配置
+                </span>
+              </li>
+              <li className="flex items-center gap-2">
+                <Shield size={14} className="text-indigo-500" />
+                <span>
+                  <strong>特殊权限</strong>：需要手动配置或用户申请
+                </span>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
       <div className="space-y-4">
         {Object.entries(permissions).map(([moduleId, modulePermissions]) => {
           const Icon = MODULE_ICON_MAP[moduleId] || DEFAULT_MODULE_ICON;
@@ -390,10 +489,24 @@ export default function PermissionsPage() {
                         className="flex items-center justify-between px-4 py-3 transition-colors hover:bg-slate-50"
                       >
                         <div>
-                          <p className="font-medium text-slate-700">
-                            {PERMISSION_NAME_MAP[permission.permissionId] ||
-                              permission.name}
-                          </p>
+                          <div className="flex items-center gap-2">
+                            <p className="font-medium text-slate-700">
+                              {PERMISSION_NAME_MAP[permission.permissionId] ||
+                                permission.name}
+                            </p>
+                            {permission.isBasic && (
+                              <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-100 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700">
+                                <Star size={10} />
+                                基础
+                              </span>
+                            )}
+                            {permission.isCreator && !permission.isBasic && (
+                              <span className="inline-flex items-center gap-0.5 rounded-full bg-blue-100 px-1.5 py-0.5 text-[10px] font-medium text-blue-700">
+                                <PenTool size={10} />
+                                创作者
+                              </span>
+                            )}
+                          </div>
                           <p className="text-xs text-slate-500">
                             {permission.description || permission.permissionId}
                           </p>
@@ -428,7 +541,7 @@ export default function PermissionsPage() {
 
       {saveStatus !== "idle" && (
         <div
-          className={`fixed bottom-6 right-6 z-501 flex items-center gap-2 rounded-lg px-4 py-3 shadow-lg transition-all ${
+          className={`z-501 fixed bottom-6 right-6 flex items-center gap-2 rounded-lg px-4 py-3 shadow-lg transition-all ${
             saveStatus === "saved"
               ? "bg-emerald-500 text-white"
               : saveStatus === "error"

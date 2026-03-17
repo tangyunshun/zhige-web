@@ -159,6 +159,9 @@ export async function GET(request: NextRequest) {
           userRoles: {
             some: {
               roleId: "creator",
+              role: {
+                isActive: true,
+              },
             },
           },
         },
@@ -176,6 +179,9 @@ export async function GET(request: NextRequest) {
           userRoles: {
             some: {
               roleId: "creator",
+              role: {
+                isActive: true,
+              },
             },
           },
           createdAt: { gte: startOfMonth, lt: endOfMonth },
@@ -186,6 +192,9 @@ export async function GET(request: NextRequest) {
           userRoles: {
             some: {
               roleId: "creator",
+              role: {
+                isActive: true,
+              },
             },
           },
           OR: [
@@ -279,7 +288,40 @@ export async function GET(request: NextRequest) {
       },
     });
 
+    // 获取在日期范围内有活动的用户
     const recentActivities = await db.user.findMany({
+      where: {
+        OR: [
+          {
+            resources: {
+              some: { createdAt: { gte: startOfMonth, lt: endOfMonth } },
+            },
+          },
+          {
+            resourceLikes: {
+              some: { createdAt: { gte: startOfMonth, lt: endOfMonth } },
+            },
+          },
+          {
+            downloadRecords: {
+              some: { createdAt: { gte: startOfMonth, lt: endOfMonth } },
+            },
+          },
+          {
+            comments: {
+              some: { createdAt: { gte: startOfMonth, lt: endOfMonth } },
+            },
+          },
+          {
+            posts: {
+              some: { createdAt: { gte: startOfMonth, lt: endOfMonth } },
+            },
+          },
+          {
+            createdAt: { gte: startOfMonth, lt: endOfMonth },
+          },
+        ],
+      },
       take: 10,
       include: {
         userProfile: {
@@ -458,6 +500,9 @@ export async function GET(request: NextRequest) {
           userRoles: {
             some: {
               roleId: "creator",
+              role: {
+                isActive: true,
+              },
             },
           },
           createdAt: { gte: lastMonthStart, lt: lastMonthEnd },
@@ -478,6 +523,9 @@ export async function GET(request: NextRequest) {
           userRoles: {
             some: {
               roleId: "creator",
+              role: {
+                isActive: true,
+              },
             },
           },
           OR: [
@@ -613,98 +661,148 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    const [normalUsers, adminUsers, superAdminUsers] = await Promise.all([
-      db.user.count({
-        where: {
-          userRoles: {
-            some: {
-              role: {
-                roleId: "user",
-              },
-            },
-          },
-          createdAt: { gte: startOfMonth, lt: endOfMonth },
-        },
-      }),
-      db.user.count({
-        where: {
-          userRoles: {
-            some: {
-              role: {
-                roleId: "admin",
-              },
-            },
-          },
-          createdAt: { gte: startOfMonth, lt: endOfMonth },
-        },
-      }),
-      db.user.count({
-        where: {
-          userRoles: {
-            some: {
-              role: {
-                roleId: "super_admin",
-              },
-            },
-          },
-          createdAt: { gte: startOfMonth, lt: endOfMonth },
-        },
-      }),
-    ]);
+    console.log("开始统计用户分布数据");
 
+    // 统计有角色的用户
+    const [normalUsers, adminUsers, superAdminUsers, creatorUsers, vipUsers] =
+      await Promise.all([
+        db.user.count({
+          where: {
+            userRoles: {
+              some: {
+                roleId: "user",
+                role: {
+                  isActive: true,
+                },
+              },
+            },
+            createdAt: { gte: startOfMonth, lt: endOfMonth },
+          },
+        }),
+        db.user.count({
+          where: {
+            userRoles: {
+              some: {
+                roleId: "admin",
+                role: {
+                  isActive: true,
+                },
+              },
+            },
+            createdAt: { gte: startOfMonth, lt: endOfMonth },
+          },
+        }),
+        db.user.count({
+          where: {
+            userRoles: {
+              some: {
+                roleId: "super_admin",
+                role: {
+                  isActive: true,
+                },
+              },
+            },
+            createdAt: { gte: startOfMonth, lt: endOfMonth },
+          },
+        }),
+        db.user.count({
+          where: {
+            userRoles: {
+              some: {
+                roleId: "creator",
+              },
+            },
+            createdAt: { gte: startOfMonth, lt: endOfMonth },
+          },
+        }),
+        db.user.count({
+          where: {
+            userRoles: {
+              some: {
+                roleId: "vip",
+              },
+            },
+            createdAt: { gte: startOfMonth, lt: endOfMonth },
+          },
+        }),
+      ]);
+
+    console.log(
+      `本月用户分布: 普通用户 ${normalUsers}, 管理员 ${adminUsers}, 超级管理员 ${superAdminUsers}, 创作者 ${creatorUsers}, VIP ${vipUsers}`,
+    );
+
+    // 总用户分布
     const [
       totalNormalUsers,
       totalCreatorsCount,
       totalAdminUsers,
       totalSuperAdminUsers,
+      totalVipUsers,
     ] = await Promise.all([
       db.user.count({
         where: {
           userRoles: {
             some: {
+              roleId: "user",
               role: {
-                roleId: "user",
+                isActive: true,
               },
             },
           },
-        },
+        }
       }),
       db.user.count({
         where: {
           userRoles: {
             some: {
               roleId: "creator",
+              role: {
+                isActive: true,
+              },
             },
           },
-        },
+        }
       }),
       db.user.count({
         where: {
           userRoles: {
             some: {
+              roleId: "admin",
               role: {
-                roleId: "admin",
+                isActive: true,
               },
             },
           },
-        },
+        }
       }),
       db.user.count({
         where: {
           userRoles: {
             some: {
-              role: {
-                roleId: "super_admin",
-              },
+              roleId: "super_admin",
             },
           },
-        },
+        }
+      }),
+      db.user.count({
+        where: {
+          userRoles: {
+            some: {
+              roleId: "vip",
+            },
+          },
+        }
       }),
     ]);
 
+    console.log(
+      `总用户分布: 普通用户 ${totalNormalUsers}, 管理员 ${totalAdminUsers}, 超级管理员 ${totalSuperAdminUsers}, 创作者 ${totalCreatorsCount}, VIP ${totalVipUsers}`,
+    );
+
     const userDistribution = [
       { name: "普通用户", value: normalUsers, color: "#6366f1" },
-      { name: "创作者", value: monthNewCreators, color: "#8b5cf6" },
+      { name: "创作者", value: creatorUsers, color: "#8b5cf6" },
+      { name: "VIP", value: vipUsers, color: "#ec4899" },
       { name: "管理员", value: adminUsers, color: "#f59e0b" },
       { name: "超级管理员", value: superAdminUsers, color: "#ef4444" },
     ];
@@ -712,13 +810,52 @@ export async function GET(request: NextRequest) {
     const totalUserDistribution = [
       { name: "普通用户", value: totalNormalUsers, color: "#6366f1" },
       { name: "创作者", value: totalCreatorsCount, color: "#8b5cf6" },
+      { name: "VIP", value: totalVipUsers, color: "#ec4899" },
       { name: "管理员", value: totalAdminUsers, color: "#f59e0b" },
       { name: "超级管理员", value: totalSuperAdminUsers, color: "#ef4444" },
     ];
 
+    // 判断各个模块是否有数据
+    const hasRevenueData = Number(monthRevenue._sum.cost || 0) > 0;
+    const hasCreatorsData = monthNewCreators > 0;
+    const hasBountiesData = Number(monthBounties._sum.bountyAmount || 0) > 0;
+    const hasDownloadsData = monthDownloads > 0;
+    const hasPostsData = monthPosts + monthResources > 0;
+    const hasCommentsData = totalComments > 0;
+
+    // 判断本月整体是否有数据
+    const hasMonthData =
+      hasRevenueData ||
+      hasCreatorsData ||
+      hasBountiesData ||
+      hasDownloadsData ||
+      hasPostsData ||
+      hasCommentsData;
+
+    // 判断业务概览各模块是否有数据
+    const hasBusinessRevenueData = Number(monthRevenue._sum.cost || 0) > 0;
+    const hasBusinessCreatorsData = monthActiveCreators > 0;
+    const hasBusinessDownloadsData = monthDownloads > 0;
+    const hasBusinessResourcesData = monthResources > 0;
+
+    // 获取选择的月份名称
+    const selectedMonthName = `${selectedYear}年${selectedMonthNum}月`;
+
     return NextResponse.json({
       success: true,
       data: {
+        hasMonthData,
+        hasRevenueData,
+        hasCreatorsData,
+        hasBountiesData,
+        hasDownloadsData,
+        hasPostsData,
+        hasCommentsData,
+        hasBusinessRevenueData,
+        hasBusinessCreatorsData,
+        hasBusinessDownloadsData,
+        hasBusinessResourcesData,
+        selectedMonth: selectedMonthName,
         kpi: [
           {
             id: "revenue",
@@ -733,9 +870,11 @@ export async function GET(request: NextRequest) {
           },
           {
             id: "creators",
-            title: "活跃创作者",
-            value: monthActiveCreators.toString(),
+            title: "新增创作者",
+            value: monthNewCreators.toString(),
             unit: "人",
+            subValue: totalCreators.toString(),
+            subLabel: "累计",
             trend: creatorsTrendValue,
             isUp: creatorsTrendValue.includes("+"),
             icon: "Users",
@@ -756,7 +895,7 @@ export async function GET(request: NextRequest) {
           {
             id: "downloads",
             title: "干货总下载",
-            value: totalDownloadsAll.toString(),
+            value: monthDownloads.toString(),
             unit: "次",
             trend: downloadsTrendValue,
             isUp: downloadsTrendValue.includes("+"),
@@ -839,15 +978,17 @@ export async function GET(request: NextRequest) {
         ].filter(Boolean),
         feed,
         businessOverview: {
-          revenue: monthRevenue._sum.cost || 0,
-          creators: monthActiveCreators,
-          downloads: monthDownloads,
-          resources: monthResources,
+          // 累计数据
+          revenue: totalRevenueAll._sum.cost || 0,
+          creators: totalCreators,
+          downloads: totalDownloadsAll,
+          resources: totalResources,
+          posts: totalPostsAll,
           trends: {
-            revenue: revenueTrendValue,
-            creators: creatorsTrendValue,
-            downloads: downloadsTrendValue,
-            resources: resourcesTrendValue,
+            revenue: "0.0%",
+            creators: "0.0%",
+            downloads: "0.0%",
+            resources: "0.0%",
           },
         },
         stats: {
@@ -868,7 +1009,7 @@ export async function GET(request: NextRequest) {
           totalAdminUsers +
           totalSuperAdminUsers,
         monthUsersCount:
-          normalUsers + totalCreators + adminUsers + superAdminUsers,
+          normalUsers + creatorUsers + adminUsers + superAdminUsers,
       },
     });
   } catch (error) {

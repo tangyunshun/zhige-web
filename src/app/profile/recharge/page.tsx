@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { getCurrentUser } from "@/actions/user";
 import { rechargePointsAction } from "@/actions/wallet";
 import { toast } from "sonner";
@@ -96,6 +96,8 @@ const PAYMENT_METHODS = [
 
 export default function RechargePage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const from = searchParams.get("from");
   const [user, setUser] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [selectedPackage, setSelectedPackage] = useState(RECHARGE_PACKAGES[2]);
@@ -143,7 +145,12 @@ export default function RechargePage() {
       );
       if (result.success) {
         toast.success("充值成功！", { description: result.message });
-        router.push("/dashboard/wallet");
+        // 如果是从会员页面过来的，返回会员页面
+        if (from === "vip") {
+          router.push("/vip");
+        } else {
+          router.push("/dashboard/wallet");
+        }
       } else {
         toast.error(result.message || "充值失败");
       }
@@ -177,35 +184,41 @@ export default function RechargePage() {
   return (
     <div className="flex h-full flex-col bg-gradient-to-br from-amber-50/50 via-white to-orange-50/30">
       {/* 顶部标题栏 - 放大 */}
-      <div className="flex items-center gap-4 border-b border-amber-100/60 bg-white/80 px-6 py-4 backdrop-blur-sm">
-        <Link
-          href="/dashboard/wallet"
-          className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-100 text-amber-600 transition-all hover:scale-105 hover:bg-amber-200"
+      <div className="flex items-center gap-3 border-b border-amber-100/60 bg-white/80 px-4 py-3 backdrop-blur-sm">
+        <button
+          onClick={() => {
+            if (from === "vip") {
+              router.push("/vip");
+            } else {
+              router.push("/profile/assets");
+            }
+          }}
+          className="flex h-9 w-9 items-center justify-center rounded-lg bg-amber-100 text-amber-600 transition-all hover:bg-amber-200"
         >
           <ChevronLeft className="h-5 w-5" />
-        </Link>
+        </button>
         <div>
-          <h1 className="text-xl font-black text-slate-800">积分充值</h1>
-          <p className="text-sm text-slate-500">1元 = 10积分，多充多送</p>
+          <h1 className="text-lg font-bold text-slate-800">积分充值</h1>
+          <p className="text-xs text-slate-500">1元 = 10积分</p>
         </div>
       </div>
 
-      {/* 主体内容 - 放大尺寸 */}
-      <div className="flex-1 overflow-y-auto p-6">
-        <div className="mx-auto max-w-2xl">
-          {/* 当前余额卡片 - 放大 */}
-          <div className="mb-6 overflow-hidden rounded-3xl bg-gradient-to-r from-amber-400 via-orange-400 to-amber-500 p-6 shadow-xl shadow-amber-200">
-            <div className="flex items-center gap-4">
-              <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-white/20 backdrop-blur-sm">
-                <Wallet className="h-7 w-7 text-white" />
+      {/* 主体内容 */}
+      <div className="flex-1 overflow-y-auto p-4">
+        <div className="mx-auto max-w-md">
+          {/* 当前余额卡片 */}
+          <div className="mb-4 overflow-hidden rounded-2xl bg-gradient-to-r from-amber-400 via-orange-400 to-amber-500 p-4 shadow-lg shadow-amber-200">
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/20 backdrop-blur-sm">
+                <Wallet className="h-5 w-5 text-white" />
               </div>
               <div>
-                <p className="text-sm font-medium text-white/80">
+                <p className="text-xs font-medium text-white/80">
                   当前积分余额
                 </p>
-                <p className="text-4xl font-black text-white">
+                <p className="text-2xl font-black text-white">
                   {user?.userProfile?.points || 0}
-                  <span className="ml-2 text-lg font-medium text-white/80">
+                  <span className="ml-1 text-sm font-medium text-white/80">
                     积分
                   </span>
                 </p>
@@ -213,61 +226,27 @@ export default function RechargePage() {
             </div>
           </div>
 
-          {/* 兑换规则说明 - 放大 */}
-          <div className="mb-6 rounded-2xl border border-amber-200 bg-amber-50/80 p-5">
-            <button
-              onClick={() => setShowRules(!showRules)}
-              className="flex w-full items-center justify-between"
-            >
-              <div className="flex items-center gap-2">
-                <ArrowRightLeft className="h-5 w-5 text-amber-600" />
-                <span className="text-base font-bold text-amber-800">
-                  现金兑换积分规则
-                </span>
-              </div>
-              <span className="text-sm text-amber-600">
-                {showRules ? "收起" : "展开"}
+          {/* 兑换规则说明 */}
+          <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50/80 p-3">
+            <div className="flex items-center gap-2">
+              <ArrowRightLeft className="h-4 w-4 text-amber-600" />
+              <span className="text-sm font-bold text-amber-800">
+                兑换规则
               </span>
-            </button>
-
-            {showRules && (
-              <div className="mt-3 space-y-2 border-t border-amber-200/60 pt-3">
-                <div className="flex items-center justify-between text-sm">
-                  <span className="text-slate-600">基础比例</span>
-                  <span className="font-bold text-amber-700">1元 = 10积分</span>
-                </div>
-                {RECHARGE_PACKAGES.filter((p) => p.bonus > 0).map((pkg) => (
-                  <div
-                    key={pkg.amount}
-                    className="flex items-center justify-between text-sm"
-                  >
-                    <span className="text-slate-600">充{pkg.price}元</span>
-                    <span className="font-bold text-amber-700">
-                      得{pkg.amount + pkg.bonus}积分
-                      <span className="ml-1 text-xs text-amber-500">
-                        (送{pkg.bonus})
-                      </span>
-                    </span>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {!showRules && (
-              <p className="mt-2 text-sm text-amber-600/80">
-                1元=10积分，充值越多赠送越多，点击查看详情
-              </p>
-            )}
+              <span className="ml-auto text-xs text-amber-600">
+                1元 = 10积分
+              </span>
+            </div>
           </div>
 
-          {/* 充值套餐选择 - 放大 */}
-          <div className="mb-6 rounded-2xl border border-amber-100 bg-white p-6 shadow-sm">
-            <h2 className="mb-4 flex items-center gap-2 text-lg font-bold text-slate-800">
-              <Zap className="h-5 w-5 text-amber-500" />
+          {/* 充值套餐选择 */}
+          <div className="mb-4 rounded-xl border border-amber-100 bg-white p-4 shadow-sm">
+            <h2 className="mb-3 flex items-center gap-2 text-sm font-bold text-slate-800">
+              <Zap className="h-4 w-4 text-amber-500" />
               选择充值套餐
             </h2>
 
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-3 gap-2">
               {RECHARGE_PACKAGES.map((pkg) => (
                 <button
                   key={pkg.amount}
@@ -275,32 +254,30 @@ export default function RechargePage() {
                     setSelectedPackage(pkg);
                     setCustomAmount("");
                   }}
-                  className={`relative rounded-xl border-2 p-4 transition-all ${
+                  className={`relative rounded-lg border-2 p-2 transition-all ${
                     selectedPackage.amount === pkg.amount && !customAmount
-                      ? "border-amber-400 bg-amber-50 shadow-md"
+                      ? "border-amber-400 bg-amber-50 shadow-sm"
                       : "border-slate-100 hover:border-amber-200 hover:bg-amber-50/30"
                   }`}
                 >
                   {pkg.label && (
                     <span
-                      className={`absolute -top-2 left-1/2 -translate-x-1/2 rounded-full bg-gradient-to-r ${pkg.color} px-2 py-0.5 text-xs font-bold text-white shadow-sm`}
+                      className={`absolute -top-1.5 left-1/2 -translate-x-1/2 rounded-full bg-gradient-to-r ${pkg.color} px-1.5 py-0 text-[10px] font-bold text-white shadow-sm`}
                     >
                       {pkg.label}
                     </span>
                   )}
                   <div className="text-center">
-                    <div className="mb-1 text-sm text-slate-400">
-                      {pkg.price}元
-                    </div>
+                    <div className="text-xs text-slate-400">{pkg.price}元</div>
                     <div
-                      className={`text-2xl font-black ${selectedPackage.amount === pkg.amount && !customAmount ? "text-amber-600" : "text-slate-700"}`}
+                      className={`text-lg font-black ${selectedPackage.amount === pkg.amount && !customAmount ? "text-amber-600" : "text-slate-700"}`}
                     >
                       {pkg.amount}
                     </div>
-                    <div className="text-sm text-slate-400">积分</div>
+                    <div className="text-xs text-slate-400">积分</div>
                     {pkg.bonus > 0 && (
-                      <div className="mt-1 text-sm font-bold text-amber-500">
-                        +{pkg.bonus}赠送
+                      <div className="text-[10px] font-bold text-amber-500">
+                        +{pkg.bonus}
                       </div>
                     )}
                   </div>
@@ -308,9 +285,9 @@ export default function RechargePage() {
               ))}
             </div>
 
-            {/* 自定义金额 - 放大 */}
-            <div className="mt-4 border-t border-slate-100 pt-4">
-              <label className="mb-2 block text-base font-bold text-slate-700">
+            {/* 自定义金额 */}
+            <div className="mt-3 border-t border-slate-100 pt-3">
+              <label className="mb-1.5 block text-xs font-bold text-slate-700">
                 自定义金额
               </label>
               <div className="relative">
@@ -323,33 +300,33 @@ export default function RechargePage() {
                       setSelectedPackage(RECHARGE_PACKAGES[0]);
                   }}
                   placeholder="输入积分数量"
-                  className="h-12 w-full rounded-xl border border-slate-200 bg-slate-50 px-4 pr-20 text-base font-bold text-slate-800 outline-none transition-all focus:border-amber-400 focus:bg-white focus:ring-2 focus:ring-amber-100"
+                  className="h-10 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 pr-16 text-sm font-bold text-slate-800 outline-none transition-all focus:border-amber-400 focus:bg-white focus:ring-2 focus:ring-amber-100"
                 />
-                <span className="absolute right-4 top-1/2 -translate-y-1/2 text-base text-slate-400">
+                <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-400">
                   积分
                 </span>
               </div>
               {customAmount && (
-                <p className="mt-2 text-base text-amber-600">
+                <p className="mt-1 text-xs text-amber-600">
                   约 {Math.ceil(parseInt(customAmount) / 10)} 元
                 </p>
               )}
             </div>
           </div>
 
-          {/* 支付方式 - 放大 */}
-          <div className="mb-6 rounded-2xl border border-amber-100 bg-white p-6 shadow-sm">
-            <h2 className="mb-4 flex items-center gap-2 text-lg font-bold text-slate-800">
-              <Shield className="h-5 w-5 text-slate-600" />
+          {/* 支付方式 */}
+          <div className="mb-4 rounded-xl border border-amber-100 bg-white p-4 shadow-sm">
+            <h2 className="mb-3 flex items-center gap-2 text-sm font-bold text-slate-800">
+              <Shield className="h-4 w-4 text-slate-600" />
               支付方式
             </h2>
 
-            <div className="space-y-3">
+            <div className="space-y-2">
               {PAYMENT_METHODS.map((method) => (
                 <button
                   key={method.id}
                   onClick={() => setSelectedMethod(method.id)}
-                  className={`flex w-full items-center gap-4 rounded-xl border-2 p-4 transition-all ${
+                  className={`flex w-full items-center gap-3 rounded-lg border-2 p-2.5 transition-all ${
                     selectedMethod === method.id
                       ? method.activeColor + " bg-opacity-5"
                       : "border-slate-100 hover:border-amber-200"
@@ -363,7 +340,7 @@ export default function RechargePage() {
                         : undefined,
                   }}
                 >
-                  <div className="relative h-10 w-10 overflow-hidden rounded-lg bg-white shadow-sm">
+                  <div className="relative h-8 w-8 overflow-hidden rounded-md bg-white shadow-sm">
                     <img
                       src={method.icon}
                       alt={method.name}
@@ -371,16 +348,16 @@ export default function RechargePage() {
                     />
                   </div>
                   <div className="flex-1 text-left">
-                    <div className="text-base font-bold text-slate-800">
+                    <div className="text-sm font-bold text-slate-800">
                       {method.name}
                     </div>
-                    <div className="text-sm text-slate-500">{method.desc}</div>
+                    <div className="text-xs text-slate-500">{method.desc}</div>
                   </div>
                   {selectedMethod === method.id && (
                     <div
-                      className={`flex h-6 w-6 items-center justify-center rounded-full text-white ${method.id === "wechat" ? "bg-green-500" : "bg-blue-500"}`}
+                      className={`flex h-5 w-5 items-center justify-center rounded-full text-white ${method.id === "wechat" ? "bg-green-500" : "bg-blue-500"}`}
                     >
-                      <Check className="h-4 w-4" />
+                      <Check className="h-3 w-3" />
                     </div>
                   )}
                 </button>
@@ -388,10 +365,10 @@ export default function RechargePage() {
             </div>
           </div>
 
-          {/* 订单汇总 - 放大 */}
-          <div className="mb-6 rounded-2xl border border-amber-100 bg-white p-6 shadow-sm">
-            <h2 className="mb-3 text-lg font-bold text-slate-800">订单汇总</h2>
-            <div className="space-y-2 text-base">
+          {/* 订单汇总 */}
+          <div className="mb-4 rounded-xl border border-amber-100 bg-white p-4 shadow-sm">
+            <h2 className="mb-2 text-sm font-bold text-slate-800">订单汇总</h2>
+            <div className="space-y-1.5 text-sm">
               <div className="flex justify-between text-slate-600">
                 <span>充值积分</span>
                 <span className="font-bold">{finalAmount} 积分</span>
@@ -399,21 +376,21 @@ export default function RechargePage() {
               {bonusAmount > 0 && (
                 <div className="flex justify-between text-amber-600">
                   <span className="flex items-center gap-1">
-                    <Sparkles className="h-4 w-4" />
+                    <Sparkles className="h-3 w-3" />
                     赠送积分
                   </span>
                   <span className="font-bold">+{bonusAmount} 积分</span>
                 </div>
               )}
-              <div className="border-t border-slate-100 pt-2">
+              <div className="border-t border-slate-100 pt-1.5">
                 <div className="flex justify-between">
                   <span className="font-bold text-slate-800">实付金额</span>
-                  <span className="text-xl font-black text-amber-600">
+                  <span className="text-lg font-black text-amber-600">
                     {finalPrice} 元
                   </span>
                 </div>
               </div>
-              <div className="flex justify-between text-sm text-slate-500">
+              <div className="flex justify-between text-xs text-slate-500">
                 <span>总计获得</span>
                 <span className="font-bold text-slate-700">
                   {totalAmount} 积分
@@ -422,43 +399,36 @@ export default function RechargePage() {
             </div>
           </div>
 
-          {/* 安全提示 - 放大 */}
-          <div className="mb-6 flex items-center justify-center gap-2 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-700">
-            <Shield className="h-4 w-4" />
-            <span>支付过程全程加密，保障资金安全</span>
-          </div>
-
-          {/* 充值按钮 - 放大 */}
+          {/* 充值按钮 */}
           <button
             onClick={handleRecharge}
             disabled={isProcessing || (!customAmount && !selectedPackage)}
-            className="flex h-14 w-full items-center justify-center rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 text-lg font-black text-white shadow-xl shadow-orange-200 transition-all hover:scale-[1.02] hover:shadow-orange-300 disabled:scale-100 disabled:opacity-50"
+            className="flex h-12 w-full items-center justify-center rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-base font-bold text-white shadow-lg shadow-orange-200 transition-all hover:shadow-orange-300 disabled:opacity-50"
           >
             {isProcessing ? (
               <span className="flex items-center gap-2">
-                <Loader2 className="h-5 w-5 animate-spin" />
+                <Loader2 className="h-4 w-4 animate-spin" />
                 处理中...
               </span>
             ) : (
               <span className="flex items-center gap-2">
-                <Crown className="h-5 w-5" />
+                <Crown className="h-4 w-4" />
                 立即支付 {finalPrice} 元
               </span>
             )}
           </button>
 
-          {/* 提示 - 放大 */}
-          <div className="mt-4 text-center text-sm text-slate-400">
+          {/* 提示 */}
+          <div className="mt-3 text-center text-xs text-slate-400">
             <p>
               充值即表示同意
               <button
                 onClick={() => setShowAgreementModal(true)}
                 className="mx-1 text-amber-600 hover:text-amber-700 hover:underline"
               >
-                《知阁积分服务协议》
+                《积分服务协议》
               </button>
             </p>
-            <p className="mt-1">积分充值后不支持退款</p>
           </div>
         </div>
       </div>

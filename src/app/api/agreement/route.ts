@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 
-// 默认协议内容
 const DEFAULT_AGREEMENTS: Record<string, { title: string; content: string }> = {
   terms: {
     title: "用户服务协议",
@@ -95,7 +94,6 @@ export async function GET(request: NextRequest) {
     });
 
     if (!agreement) {
-      // 如果数据库中没有，返回默认内容
       const defaultAgreement =
         DEFAULT_AGREEMENTS[type] || DEFAULT_AGREEMENTS.terms;
       return NextResponse.json({
@@ -113,7 +111,6 @@ export async function GET(request: NextRequest) {
     });
   } catch (error) {
     console.error("获取协议内容失败:", error);
-    // 出错时也返回默认内容
     const defaultAgreement = DEFAULT_AGREEMENTS.terms;
     return NextResponse.json({
       content: defaultAgreement.content,
@@ -140,25 +137,35 @@ export async function PUT(request: NextRequest) {
       return NextResponse.json({ error: "用户ID不能为空" }, { status: 400 });
     }
 
-    // 检查用户是否为管理员
     const user = await prisma.user.findUnique({
       where: { id: userId },
+      include: {
+        userRoles: {
+          include: {
+            role: true,
+          },
+        },
+      },
     });
 
-    if (
-      !user ||
-      (user.role !== "ADMIN" &&
-        user.role !== "SUPER_ADMIN" &&
-        user.role !== "admin" &&
-        user.role !== "super_admin")
-    ) {
+    if (!user) {
       return NextResponse.json(
         { error: "只有管理员可以编辑协议内容" },
         { status: 403 },
       );
     }
 
-    // 使用 upsert 来创建或更新
+    const userRoleIds = user.userRoles?.map((ur) => ur.role.roleId) || [];
+    const isAdmin =
+      userRoleIds.includes("admin") || userRoleIds.includes("super_admin");
+
+    if (!isAdmin) {
+      return NextResponse.json(
+        { error: "只有管理员可以编辑协议内容" },
+        { status: 403 },
+      );
+    }
+
     const updatedAgreement = await prisma.agreement.upsert({
       where: { type },
       update: {

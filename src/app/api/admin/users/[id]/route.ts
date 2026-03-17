@@ -9,6 +9,8 @@ function getRoleName(role: string): string {
       return "管理员";
     case "creator":
       return "创作者";
+    case "vip":
+      return "VIP会员";
     case "user":
       return "普通用户";
     default:
@@ -16,25 +18,37 @@ function getRoleName(role: string): string {
   }
 }
 
-function formatDate(date: Date): string {
-  return date.toLocaleDateString("zh-CN", {
+function formatDate(date: Date | string): string {
+  const d = typeof date === "string" ? new Date(date) : date;
+  return d.toLocaleDateString("zh-CN", {
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
   });
 }
 
+function formatDateTime(date: Date | string): string {
+  const d = typeof date === "string" ? new Date(date) : date;
+  return d.toLocaleString("zh-CN", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
 export async function GET(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    const { id } = params;
-    
+    const { id } = await params;
+
     if (!id) {
       return NextResponse.json(
         { success: false, message: "用户ID不能为空" },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
@@ -61,12 +75,26 @@ export async function GET(
           select: {
             roleId: true,
           },
+          where: {
+            role: {
+              isActive: true,
+            },
+          },
         },
         riskScore: {
           select: {
             score: true,
             level: true,
           },
+        },
+        loginLogs: {
+          select: {
+            createdAt: true,
+          },
+          orderBy: {
+            createdAt: "desc",
+          },
+          take: 1,
         },
         _count: {
           select: {
@@ -83,7 +111,7 @@ export async function GET(
     if (!user) {
       return NextResponse.json(
         { success: false, message: "用户不存在" },
-        { status: 404 }
+        { status: 404 },
       );
     }
 
@@ -97,6 +125,8 @@ export async function GET(
         userRole = "admin";
       } else if (roleIds.includes("creator")) {
         userRole = "creator";
+      } else if (roleIds.includes("vip")) {
+        userRole = "vip";
       }
     }
 
@@ -113,9 +143,18 @@ export async function GET(
       email: user.userProfile?.email,
       phone: user.userProfile?.phone,
       bio: user.userProfile?.bio,
-      gender: user.userProfile?.gender === 1 ? "male" : user.userProfile?.gender === 2 ? "female" : user.userProfile?.gender === 3 ? "other" : undefined,
+      gender:
+        user.userProfile?.gender === 1
+          ? "male"
+          : user.userProfile?.gender === 2
+            ? "female"
+            : user.userProfile?.gender === 3
+              ? "other"
+              : undefined,
       tags: user.userProfile?.tags ? user.userProfile.tags.split(",") : [],
-      lastActive: user.userProfile?.updatedAt || user.updatedAt || user.createdAt,
+      lastActive: user.loginLogs?.[0]?.createdAt
+        ? formatDateTime(user.loginLogs[0].createdAt)
+        : formatDateTime(user.createdAt),
       joined: formatDate(user.createdAt),
       status: user.status || "active",
       riskScore: user.riskScore?.score || 0,
@@ -142,7 +181,215 @@ export async function GET(
     console.error("获取用户详情失败:", error);
     return NextResponse.json(
       { success: false, message: "获取用户详情失败" },
-      { status: 500 }
+      { status: 500 },
+    );
+  }
+}
+
+export async function PATCH(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  try {
+    const { id } = await params;
+    const body = await request.json();
+
+    if (!id) {
+      return NextResponse.json(
+        { success: false, message: "用户ID不能为空" },
+        { status: 400 },
+      );
+    }
+
+    // 检查用户是否存在
+    const user = await db.user.findUnique({
+      where: { id },
+      include: { userProfile: true },
+    });
+    if (!user) {
+      return NextResponse.json(
+        { success: false, message: "用户不存在" },
+        { status: 404 },
+      );
+    }
+
+    // 开始事务
+    await db.$transaction(async (prisma) => {
+      // 更新用户基本信息
+      if (body.status) {
+        await prisma.user.update({
+          where: { id },
+          data: { status: body.status },
+        });
+      }
+
+      // 更新用户角色
+      if (body.role) {
+        // 验证角色是否有效
+        const validRoles = ["super_admin", "admin", "creator", "vip", "user"];
+        if (!validRoles.includes(body.role)) {
+          throw new Error("无效的角色");
+        }
+
+        console.log(`更新用户 ${id} 的角色为 ${body.role}`);
+
+        // 检查角色是否存在且启用
+        const roleExists = await prisma.roleConfig.findUnique({
+          where: { roleId: body.role },
+        });
+
+        if (!roleExists) {
+          console.error(`角色 ${body.role} 不存在`);
+          throw new Error("角色不存在");
+        }
+
+        if (!roleExists.isActive) {
+          console.error(`角色 ${body.role} 已禁用`);
+          throw new Error("角色已禁用，无法选择");
+        }
+
+        console.log(`角色 ${body.role} 存在，开始更新用户角色`);
+
+        // 删除用户现有的所有角色
+        const deletedRoles = await prisma.userRole.deleteMany({
+          where: { userId: id },
+        });
+        console.log(`删除了 ${deletedRoles.count} 个现有角色`);
+
+        // 添加新角色
+        const newRole = await prisma.userRole.create({
+          data: {
+            userId: id,
+            roleId: body.role,
+          },
+        });
+        console.log(`添加了新角色: ${newRole.roleId}`);
+      }
+
+      // 更新用户等级
+      if (body.level !== undefined) {
+        if (user.userProfile) {
+          await prisma.userProfile.update({
+            where: { userId: id },
+            data: { level: body.level },
+          });
+        } else {
+          await prisma.userProfile.create({
+            data: {
+              userId: id,
+              level: body.level,
+              points: 0,
+              experience: 0,
+            },
+          });
+        }
+      }
+
+      // 更新用户详细信息
+      const profileUpdates: any = {};
+      if (body.nickname !== undefined) profileUpdates.nickname = body.nickname;
+      if (body.email !== undefined) {
+        if (body.email.trim() !== "") {
+          // 检查邮箱是否已被其他用户使用
+          const existingUserWithEmail = await prisma.userProfile.findUnique({
+            where: { email: body.email },
+            include: { user: true },
+          });
+
+          if (existingUserWithEmail && existingUserWithEmail.userId !== id) {
+            throw new Error("邮箱已被其他用户使用");
+          }
+          profileUpdates.email = body.email;
+        } else {
+          // 空邮箱设置为null，避免唯一约束冲突
+          profileUpdates.email = null;
+        }
+      }
+      if (body.phone !== undefined) profileUpdates.phone = body.phone;
+      if (body.avatar !== undefined) profileUpdates.avatar = body.avatar;
+      if (body.gender !== undefined) {
+        profileUpdates.gender =
+          body.gender === "male"
+            ? 1
+            : body.gender === "female"
+              ? 2
+              : body.gender === "other"
+                ? 3
+                : null;
+      }
+      if (body.bio !== undefined) profileUpdates.bio = body.bio;
+      if (body.tags !== undefined) profileUpdates.tags = body.tags.join(",");
+
+      if (Object.keys(profileUpdates).length > 0) {
+        if (user.userProfile) {
+          await prisma.userProfile.update({
+            where: { userId: id },
+            data: profileUpdates,
+          });
+        } else {
+          await prisma.userProfile.create({
+            data: {
+              userId: id,
+              ...profileUpdates,
+              level: 1,
+              points: 0,
+              experience: 0,
+            },
+          });
+        }
+      }
+    });
+
+    return NextResponse.json({
+      success: true,
+      message: "用户信息更新成功",
+    });
+  } catch (error) {
+    console.error("更新用户信息失败:", error);
+    const errorMessage =
+      error instanceof Error ? error.message : "更新用户信息失败";
+    return NextResponse.json(
+      { success: false, message: errorMessage },
+      { status: 500 },
+    );
+  }
+}
+
+export async function DELETE(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  try {
+    const { id } = await params;
+
+    if (!id) {
+      return NextResponse.json(
+        { success: false, message: "用户ID不能为空" },
+        { status: 400 },
+      );
+    }
+
+    // 检查用户是否存在
+    const user = await db.user.findUnique({ where: { id } });
+    if (!user) {
+      return NextResponse.json(
+        { success: false, message: "用户不存在" },
+        { status: 404 },
+      );
+    }
+
+    // 删除用户
+    await db.user.delete({ where: { id } });
+
+    return NextResponse.json({
+      success: true,
+      message: "用户删除成功",
+    });
+  } catch (error) {
+    console.error("删除用户失败:", error);
+    return NextResponse.json(
+      { success: false, message: "删除用户失败" },
+      { status: 500 },
     );
   }
 }

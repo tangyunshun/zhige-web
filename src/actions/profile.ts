@@ -690,7 +690,6 @@ export async function updateProfile(formData: FormData) {
 interface OnboardingData {
   job: string;
   bio: string;
-  skills: string;
 }
 
 export async function completeOnboarding(data: OnboardingData) {
@@ -792,7 +791,6 @@ export async function completeOnboarding(data: OnboardingData) {
         job,
         position,
         bio: data.bio,
-        tags: data.skills,
         experience: newExp,
         level: newLevel,
       },
@@ -802,7 +800,6 @@ export async function completeOnboarding(data: OnboardingData) {
         job,
         position,
         bio: data.bio,
-        tags: data.skills,
         experience: newExp,
         level: newLevel,
       },

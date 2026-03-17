@@ -1,44 +1,32 @@
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
-import { cookies } from "next/headers";
-import { parseUserIdFromCookie } from "@/lib/auth-utils";
+import { db } from "@/lib/db";
+import { getAuthUser } from "@/lib/auth-utils";
 
 export async function GET(request: NextRequest) {
   try {
-    // 验证管理员权限
-    const cookieStore = await cookies();
-    const adminId = await parseUserIdFromCookie(
-      cookieStore.get("zhige_token")?.value,
-    );
+    const user = await getAuthUser();
 
-    if (!adminId) {
+    if (!user) {
       return NextResponse.json(
         { success: false, message: "未登录" },
         { status: 401 },
       );
     }
 
-    const admin = await prisma.user.findUnique({
-      where: { id: adminId },
-      select: { role: true },
-    });
-
-    if (!admin || (admin.role !== "admin" && admin.role !== "super_admin")) {
+    if (user.role !== "admin" && user.role !== "super_admin") {
       return NextResponse.json(
         { success: false, message: "权限不足" },
         { status: 403 },
       );
     }
 
-    // 获取查询参数
     const { searchParams } = new URL(request.url);
     const page = parseInt(searchParams.get("page") || "1");
     const limit = parseInt(searchParams.get("limit") || "20");
     const search = searchParams.get("search") || "";
     const status = searchParams.get("status") || "";
-    const category = searchParams.get("category") || "";
+    const type = searchParams.get("type") || "";
 
-    // 构建查询条件
     const where: any = {};
 
     if (search) {
@@ -52,13 +40,12 @@ export async function GET(request: NextRequest) {
       where.status = status;
     }
 
-    if (category) {
-      where.category = category;
+    if (type) {
+      where.type = type;
     }
 
-    // 获取内容列表
     const [posts, total] = await Promise.all([
-      prisma.post.findMany({
+      db.post.findMany({
         where,
         include: {
           user: {
@@ -79,28 +66,33 @@ export async function GET(request: NextRequest) {
         skip: (page - 1) * limit,
         take: limit,
       }),
-      prisma.post.count({ where }),
+      db.post.count({ where }),
     ]);
 
-    // 格式化数据
     const formattedPosts = posts.map((post) => ({
       id: post.id,
       title: post.title,
       content: post.content,
-      category: post.category,
+      type: post.type,
       status: post.status,
-      isPinned: post.isPinned,
-      views: post.viewCount || 0,
-      likes: post.likeCount || 0,
-      comments: post.commentCount || 0,
+      views: post.views || 0,
+      likes: post.likes || 0,
+      bookmarks: post.bookmarks || 0,
       createdAt: formatTimeAgo(post.createdAt),
       updatedAt: formatTimeAgo(post.updatedAt),
-      author: {
+      deadline: post.deadline,
+      author: post.user ? {
         id: post.user.id,
         username: post.user.username,
         nickname: post.user.userProfile?.nickname || post.user.username,
         avatar: post.user.userProfile?.avatar,
         level: post.user.userProfile?.level || 1,
+      } : {
+        id: "",
+        username: post.authorName,
+        nickname: post.authorName,
+        avatar: null,
+        level: 1,
       },
     }));
 

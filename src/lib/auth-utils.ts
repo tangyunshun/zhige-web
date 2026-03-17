@@ -1,9 +1,9 @@
 import { cookies } from "next/headers";
 import { db } from "@/lib/db";
 
-export async function parseUserIdFromCookie(
+export function parseUserIdFromCookie(
   cookieValue: string | undefined,
-): Promise<string | null> {
+): string | null {
   if (!cookieValue) return null;
   if (cookieValue.includes(":")) {
     return cookieValue.split(":")[0];
@@ -25,7 +25,8 @@ export async function getAuthUser() {
     return null;
   }
 
-  const userId = await parseUserIdFromCookie(token);
+  // 解析 token，格式为 "userId:role"
+  const [userId, cookieRole] = token.split(":");
   if (!userId) {
     return null;
   }
@@ -44,9 +45,11 @@ export async function getAuthUser() {
 
   if (!user) return null;
 
-  // 从 UserRole 表中获取用户角色，优先使用 super_admin，其次是 admin，最后是 user
-  let userRole = "user";
-  if (user.userRoles && user.userRoles.length > 0) {
+  // 优先使用 cookie 中的角色信息，其次从数据库获取
+  let userRole = cookieRole || "user";
+
+  // 如果 cookie 中没有角色信息，从 UserRole 表中获取
+  if (!cookieRole && user.userRoles && user.userRoles.length > 0) {
     const roleIds = user.userRoles.map((ur) => ur.role.roleId);
     if (roleIds.includes("super_admin")) {
       userRole = "super_admin";

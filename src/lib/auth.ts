@@ -4,13 +4,13 @@ export interface User {
   id: string;
   username: string;
   nickname?: string;
-  email?: string;
-  avatar?: string;
+  email?: string | null;
+  avatar?: string | null;
   bio?: string;
   role?: string;
   level?: number;
   points?: number;
-  phone?: string;
+  phone?: string | null;
   status?: string;
 }
 
@@ -20,51 +20,39 @@ export interface AuthState {
   error: string | null;
 }
 
+// 被踢出事件名称
+export const KICKED_OUT_EVENT = "zhige_kicked_out";
+
 export async function getUserFromCookie(): Promise<User | null> {
   try {
     // 检查是否在客户端环境
     if (typeof window === "undefined") {
       return null;
     }
-    
-    // 优先从 localStorage 中获取用户信息
-    const storedUser = localStorage.getItem("zhige_user");
-    if (storedUser) {
-      try {
-        const user = JSON.parse(storedUser);
-        console.log("getUserFromCookie - 从 localStorage 获取用户:", user);
-        return user;
-      } catch (err) {
-        console.error("解析 localStorage 用户信息错误:", err);
-        localStorage.removeItem("zhige_user");
-      }
-    }
-    
-    // 如果 localStorage 中没有用户信息，则从 cookie 中获取
+
+    // 首先检查 cookie 是否存在
     const cookieValue = document.cookie
       .split("; ")
       .find((row) => row.startsWith("zhige_token="))
       ?.split("=")[1];
 
     if (!cookieValue) {
-      console.log("getUserFromCookie - cookie 不存在，返回 null");
+      console.log(
+        "getUserFromCookie - cookie 不存在，尝试从 localStorage 获取缓存",
+      );
+      // 尝试从 localStorage 获取缓存（仅作为降级方案）
+      const storedUser = localStorage.getItem("zhige_user");
+      if (storedUser) {
+        try {
+          return JSON.parse(storedUser);
+        } catch {
+          localStorage.removeItem("zhige_user");
+        }
+      }
       return null;
     }
 
-    // 解析 cookie 值（格式：userId:role）
-    let userId = cookieValue;
-    if (cookieValue.includes(":")) {
-      userId = cookieValue.split(":")[0];
-    }
-
-    if (!userId) {
-      console.log("getUserFromCookie - userId 为空，返回 null");
-      return null;
-    }
-
-    console.log("getUserFromCookie - userId:", userId);
-
-    // 通过 API 调用获取用户信息，确保用户存在
+    // 始终优先从服务器获取用户信息，确保数据一致性
     const response = await fetch("/api/auth/me", {
       credentials: "include",
     });
@@ -72,22 +60,78 @@ export async function getUserFromCookie(): Promise<User | null> {
     console.log("getUserFromCookie - API 响应状态:", response.status);
 
     if (!response.ok) {
-      console.log("getUserFromCookie - API 响应不成功，返回 null");
+      console.log(
+        "getUserFromCookie - API 响应不成功，尝试从 localStorage 获取缓存",
+      );
+      // 发生错误时，尝试从 localStorage 获取缓存（仅作为降级方案）
+      const storedUser = localStorage.getItem("zhige_user");
+      if (storedUser) {
+        try {
+          return JSON.parse(storedUser);
+        } catch {
+          localStorage.removeItem("zhige_user");
+        }
+      }
+      if (response.status === 401) {
+        // 清除 cookie
+        document.cookie =
+          "zhige_token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 UTC;";
+        localStorage.removeItem("zhige_user");
+        localStorage.removeItem("zhige_token");
+        return null;
+      }
       return null;
     }
 
     const data = await response.json();
     console.log("getUserFromCookie - API 响应数据:", data);
-    
-    if (!data.success || !data.data) {
-      console.log("getUserFromCookie - API 响应数据无效，返回 null");
+
+    // 检查是否被踢出（账号在其他设备登录）
+    if (data.kicked) {
+      console.log("getUserFromCookie - 账号在其他设备登录，被踢出");
+      localStorage.removeItem("zhige_user");
+      localStorage.removeItem("zhige_token");
+      // 触发被踢出事件，通知前端显示提示
+      if (typeof window !== "undefined") {
+        const event = new CustomEvent(KICKED_OUT_EVENT, {
+          detail: { message: data.message },
+        });
+        window.dispatchEvent(event);
+      }
       return null;
     }
 
+    if (!data.success || !data.data) {
+      console.log(
+        "getUserFromCookie - API 响应数据无效，尝试从 localStorage 获取缓存",
+      );
+      // 发生错误时，尝试从 localStorage 获取缓存（仅作为降级方案）
+      const storedUser = localStorage.getItem("zhige_user");
+      if (storedUser) {
+        try {
+          return JSON.parse(storedUser);
+        } catch {
+          localStorage.removeItem("zhige_user");
+        }
+      }
+      return null;
+    }
+
+    // 更新 localStorage 中的用户信息，确保与服务器一致
+    localStorage.setItem("zhige_user", JSON.stringify(data.data));
     console.log("getUserFromCookie - 返回用户信息:", data.data);
     return data.data;
   } catch (error) {
     console.error("获取用户信息错误:", error);
+    // 发生错误时，尝试从 localStorage 获取缓存（仅作为降级方案）
+    const storedUser = localStorage.getItem("zhige_user");
+    if (storedUser) {
+      try {
+        return JSON.parse(storedUser);
+      } catch {
+        localStorage.removeItem("zhige_user");
+      }
+    }
     return null;
   }
 }

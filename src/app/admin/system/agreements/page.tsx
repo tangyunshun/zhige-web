@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
   FileText,
   HelpCircle,
@@ -26,6 +26,7 @@ import {
   ThumbsUp,
   ArrowRight,
 } from "lucide-react";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 
 interface Agreement {
   id: string;
@@ -40,16 +41,14 @@ interface Agreement {
 }
 
 interface HelpArticle {
-  id: string;
-  title: string;
+  id: number;
+  question: string;
+  answer: string;
   category: string;
-  categoryIcon: string;
-  content: string;
-  views: number;
-  likes: number;
-  isTop: boolean;
-  updateTime: string;
-  status: "published" | "draft";
+  order: number;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
 }
 
 interface HelpCategory {
@@ -131,99 +130,7 @@ const initialCategories: HelpCategory[] = [
   { id: "HC006", name: "常见问题", icon: "❓", articleCount: 20, order: 6 },
 ];
 
-const initialHelpArticles: HelpArticle[] = [
-  {
-    id: "HA001",
-    title: "如何注册知阁账号？",
-    category: "新手入门",
-    categoryIcon: "🚀",
-    content:
-      '注册知阁账号非常简单，只需要以下几步：\n1. 打开知阁官网或APP\n2. 点击右上角"注册"按钮\n3. 输入手机号并获取验证码\n4. 设置密码并完成注册',
-    views: 15680,
-    likes: 324,
-    isTop: true,
-    updateTime: "2024-01-15",
-    status: "published",
-  },
-  {
-    id: "HA002",
-    title: "如何上传文件？",
-    category: "上传下载",
-    categoryIcon: "📤",
-    content:
-      '上传文件步骤：\n1. 登录账号后点击"上传"按钮\n2. 选择要上传的文件\n3. 填写文件标题和描述\n4. 选择分类和标签\n5. 点击"发布"完成上传',
-    views: 12350,
-    likes: 256,
-    isTop: true,
-    updateTime: "2024-01-14",
-    status: "published",
-  },
-  {
-    id: "HA003",
-    title: "积分获取方式有哪些？",
-    category: "积分规则",
-    categoryIcon: "💰",
-    content:
-      "积分获取方式：\n1. 每日签到获得5积分\n2. 上传文件获得10积分/个\n3. 内容被下载获得3积分/次\n4. 邀请好友获得100积分/人\n5. 参与活动获得额外奖励",
-    views: 9870,
-    likes: 189,
-    isTop: false,
-    updateTime: "2024-01-13",
-    status: "published",
-  },
-  {
-    id: "HA004",
-    title: "VIP会员有什么特权？",
-    category: "VIP会员",
-    categoryIcon: "👑",
-    content:
-      "VIP会员特权：\n1. 无限下载次数\n2. 专属高速下载通道\n3. 免广告体验\n4. 专属客服服务\n5. 更多存储空间",
-    views: 8540,
-    likes: 167,
-    isTop: false,
-    updateTime: "2024-01-12",
-    status: "published",
-  },
-  {
-    id: "HA005",
-    title: "如何修改密码？",
-    category: "账号相关",
-    categoryIcon: "👤",
-    content:
-      '修改密码步骤：\n1. 进入"账号设置"\n2. 点击"安全设置"\n3. 选择"修改密码"\n4. 输入旧密码和新密码\n5. 点击"确认修改"',
-    views: 6230,
-    likes: 98,
-    isTop: false,
-    updateTime: "2024-01-11",
-    status: "published",
-  },
-  {
-    id: "HA006",
-    title: "忘记密码怎么办？",
-    category: "账号相关",
-    categoryIcon: "👤",
-    content:
-      '找回密码步骤：\n1. 点击登录页"忘记密码"\n2. 输入注册手机号\n3. 获取并输入验证码\n4. 设置新密码\n5. 完成密码重置',
-    views: 5890,
-    likes: 87,
-    isTop: false,
-    updateTime: "2024-01-10",
-    status: "published",
-  },
-  {
-    id: "HA007",
-    title: "如何申请成为创作者？",
-    category: "新手入门",
-    categoryIcon: "🚀",
-    content:
-      '创作者申请流程：\n1. 完成实名认证\n2. 进入"创作者中心"\n3. 填写创作者信息\n4. 提交审核\n5. 等待审核结果',
-    views: 4560,
-    likes: 76,
-    isTop: false,
-    updateTime: "2024-01-09",
-    status: "draft",
-  },
-];
+const initialHelpArticles: HelpArticle[] = [];
 
 export default function AgreementsPage() {
   const [activeTab, setActiveTab] = useState<"agreements" | "help">(
@@ -247,6 +154,165 @@ export default function AgreementsPage() {
     msg: "",
     type: "success" as "success" | "error",
   });
+  const [confirmDialog, setConfirmDialog] = useState<{
+    isOpen: boolean;
+    title: string;
+    message: string;
+    onConfirm: () => void;
+    type?: "danger" | "warning" | "info";
+  } | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
+
+  // 获取FAQ数据
+  const fetchFaqs = async () => {
+    try {
+      setIsLoading(true);
+      const response = await fetch("/api/admin/faq");
+      const data = await response.json();
+      if (data.success) {
+        // 转换数据结构，确保字段名与前端接口一致
+        const formattedFaqs = data.faqs.map((faq: any) => ({
+          id: faq.id,
+          question: faq.question,
+          answer: faq.answer,
+          category: faq.category,
+          order: faq.order,
+          isActive: faq.isActive,
+          createdAt: faq.createdAt,
+          updatedAt: faq.updatedAt,
+        }));
+        setHelpArticles(formattedFaqs);
+      } else {
+        showToast("获取FAQ失败", "error");
+      }
+    } catch (error) {
+      console.error("获取FAQ失败:", error);
+      showToast("获取FAQ失败", "error");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  // 新增FAQ
+  const handleAddFaq = async (
+    faqData: Omit<HelpArticle, "id" | "createdAt" | "updatedAt">,
+  ) => {
+    try {
+      setIsLoading(true);
+      const response = await fetch("/api/admin/faq", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(faqData),
+      });
+      const data = await response.json();
+      if (data.success) {
+        showToast("FAQ创建成功");
+        fetchFaqs();
+      } else {
+        showToast("FAQ创建失败", "error");
+      }
+    } catch (error) {
+      console.error("创建FAQ失败:", error);
+      showToast("FAQ创建失败", "error");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  // 更新FAQ
+  const handleUpdateFaq = async (
+    id: number,
+    faqData: Omit<HelpArticle, "id" | "createdAt" | "updatedAt">,
+  ) => {
+    try {
+      setIsLoading(true);
+      const response = await fetch(`/api/admin/faq/${id}`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(faqData),
+      });
+      const data = await response.json();
+      if (data.success) {
+        showToast("FAQ更新成功");
+        fetchFaqs();
+      } else {
+        showToast("FAQ更新失败", "error");
+      }
+    } catch (error) {
+      console.error("更新FAQ失败:", error);
+      showToast("FAQ更新失败", "error");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  // 删除FAQ
+  const handleDeleteFaq = (id: number) => {
+    setConfirmDialog({
+      isOpen: true,
+      title: "删除FAQ",
+      message: "确定要删除这个FAQ吗？",
+      onConfirm: async () => {
+        try {
+          setIsLoading(true);
+          const response = await fetch(`/api/admin/faq/${id}`, {
+            method: "DELETE",
+          });
+          const data = await response.json();
+          if (data.success) {
+            showToast("FAQ删除成功");
+            fetchFaqs();
+          } else {
+            showToast("FAQ删除失败", "error");
+          }
+        } catch (error) {
+          console.error("删除FAQ失败:", error);
+          showToast("删除FAQ失败", "error");
+        } finally {
+          setIsLoading(false);
+        }
+        setConfirmDialog(null);
+      },
+      type: "danger",
+    });
+  };
+
+  // 切换FAQ状态
+  const toggleFaqStatus = async (id: number, currentStatus: boolean) => {
+    try {
+      setIsLoading(true);
+      const response = await fetch(`/api/admin/faq/${id}`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ isActive: !currentStatus }),
+      });
+      const data = await response.json();
+      if (data.success) {
+        showToast("FAQ状态更新成功");
+        fetchFaqs();
+      } else {
+        showToast("FAQ状态更新失败", "error");
+      }
+    } catch (error) {
+      console.error("更新FAQ状态失败:", error);
+      showToast("FAQ状态更新失败", "error");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  // 初始化时获取FAQ数据
+  useEffect(() => {
+    if (activeTab === "help") {
+      fetchFaqs();
+    }
+  }, [activeTab]);
 
   const showToast = (msg: string, type: "success" | "error" = "success") => {
     setToast({ show: true, msg, type });
@@ -282,7 +348,7 @@ export default function AgreementsPage() {
     showToast("协议状态已更新");
   };
 
-  const toggleArticleTop = (id: string) => {
+  const toggleArticleTop = (id: number) => {
     setHelpArticles(
       helpArticles.map((a) => (a.id === id ? { ...a, isTop: !a.isTop } : a)),
     );
@@ -298,7 +364,7 @@ export default function AgreementsPage() {
   });
 
   const filteredArticles = helpArticles.filter((a) => {
-    const matchSearch = a.title
+    const matchSearch = a.question
       .toLowerCase()
       .includes(searchQuery.toLowerCase());
     const matchCategory =
@@ -585,76 +651,93 @@ export default function AgreementsPage() {
             </div>
           ) : (
             <div className="space-y-3">
-              {filteredArticles.map((article) => (
-                <div
-                  key={article.id}
-                  className="rounded-xl border border-slate-200 bg-white p-4 transition-colors hover:border-indigo-200"
-                >
-                  <div className="flex items-start justify-between">
-                    <div className="flex-1">
-                      <div className="mb-1 flex items-center gap-2">
-                        {article.isTop && (
-                          <Star
-                            size={14}
-                            className="fill-amber-500 text-amber-500"
-                          />
-                        )}
-                        <h3 className="font-bold text-slate-800">
-                          {article.title}
-                        </h3>
-                        <span className="rounded bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">
-                          {article.categoryIcon} {article.category}
-                        </span>
-                        {article.status === "draft" && (
-                          <span className="rounded bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-600">
-                            草稿
-                          </span>
-                        )}
-                      </div>
-                      <p className="mb-2 line-clamp-2 text-xs text-slate-500">
-                        {article.content.substring(0, 100)}...
-                      </p>
-                      <div className="flex items-center gap-4 text-xs text-slate-400">
-                        <span className="flex items-center gap-1">
-                          <Eye size={12} />
-                          {article.views.toLocaleString()} 浏览
-                        </span>
-                        <span className="flex items-center gap-1">
-                          <ThumbsUp size={12} />
-                          {article.likes} 点赞
-                        </span>
-                        <span className="flex items-center gap-1">
-                          <Clock size={12} />
-                          {article.updateTime}
-                        </span>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <button
-                        onClick={() => toggleArticleTop(article.id)}
-                        className={`flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
-                          article.isTop
-                            ? "bg-amber-100 text-amber-600 hover:bg-amber-50"
-                            : "border border-slate-200 text-slate-600 hover:bg-slate-50"
-                        }`}
-                      >
-                        <Star
-                          size={12}
-                          className={article.isTop ? "fill-amber-500" : ""}
-                        />
-                        {article.isTop ? "已置顶" : "置顶"}
-                      </button>
-                      <button
-                        onClick={() => setEditingArticle(article)}
-                        className="flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50"
-                      >
-                        <Edit3 size={12} />
-                        编辑
-                      </button>
-                    </div>
-                  </div>
+              {isLoading ? (
+                <div className="flex h-32 items-center justify-center">
+                  <div className="h-10 w-10 animate-spin rounded-full border-b-2 border-t-2 border-indigo-500"></div>
                 </div>
-              ))}
+              ) : filteredArticles.length === 0 ? (
+                <div className="flex h-32 flex-col items-center justify-center rounded-lg border-2 border-dashed border-slate-200">
+                  <HelpCircle size={48} className="mb-2 text-slate-300" />
+                  <p className="text-slate-500">暂无FAQ数据</p>
+                </div>
+              ) : (
+                filteredArticles.map((article) => {
+                  const category = categories.find(
+                    (cat) => cat.name === article.category,
+                  );
+                  return (
+                    <div
+                      key={article.id}
+                      className="rounded-xl border border-slate-200 bg-white p-4 transition-colors hover:border-indigo-200"
+                    >
+                      <div className="flex items-start justify-between">
+                        <div className="flex-1">
+                          <div className="mb-1 flex items-center gap-2">
+                            <h3 className="font-bold text-slate-800">
+                              {article.question}
+                            </h3>
+                            <span className="rounded bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">
+                              {category?.icon || "📄"} {article.category}
+                            </span>
+                            {!article.isActive && (
+                              <span className="rounded bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-500">
+                                已禁用
+                              </span>
+                            )}
+                          </div>
+                          <p className="mb-2 line-clamp-2 text-xs text-slate-500">
+                            {article.answer.substring(0, 100)}...
+                          </p>
+                          <div className="flex items-center gap-4 text-xs text-slate-400">
+                            <span className="flex items-center gap-1">
+                              <Clock size={12} />
+                              {new Date(article.updatedAt).toLocaleString()}
+                            </span>
+                            <span className="flex items-center gap-1">
+                              <FileText size={12} />
+                              排序: {article.order}
+                            </span>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <button
+                            onClick={() => setEditingArticle(article)}
+                            className="flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50"
+                          >
+                            <Edit3 size={12} />
+                            编辑
+                          </button>
+                          <button
+                            onClick={() => handleDeleteFaq(article.id)}
+                            className="flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50"
+                          >
+                            <Trash2 size={12} />
+                            删除
+                          </button>
+                          <button
+                            onClick={() =>
+                              toggleFaqStatus(article.id, article.isActive)
+                            }
+                            className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
+                              article.isActive
+                                ? "bg-indigo-600"
+                                : "bg-slate-200"
+                            }`}
+                          >
+                            <span
+                              className={`inline-block h-5 w-5 transform rounded-full bg-white transition-transform ${
+                                article.isActive
+                                  ? "translate-x-5"
+                                  : "translate-x-0.5"
+                              }`}
+                            />
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
             </div>
           )}
         </div>
@@ -813,7 +896,7 @@ export default function AgreementsPage() {
           <div className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-xl bg-white shadow-xl">
             <div className="flex shrink-0 items-center justify-between border-b border-slate-100 px-4 py-3">
               <h3 className="font-bold text-slate-800">
-                {editingArticle.id ? "编辑文章" : "新建文章"}
+                {editingArticle.id ? "编辑FAQ" : "新建FAQ"}
               </h3>
               <button
                 onClick={() => setEditingArticle(null)}
@@ -825,15 +908,15 @@ export default function AgreementsPage() {
             <div className="flex-1 space-y-4 overflow-y-auto p-4">
               <div>
                 <label className="mb-1 block text-sm font-medium text-slate-700">
-                  文章标题
+                  问题
                 </label>
                 <input
                   type="text"
-                  value={editingArticle.title || ""}
+                  value={editingArticle.question || ""}
                   onChange={(e) =>
                     setEditingArticle({
                       ...editingArticle,
-                      title: e.target.value,
+                      question: e.target.value,
                     })
                   }
                   className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
@@ -847,13 +930,9 @@ export default function AgreementsPage() {
                   <select
                     value={editingArticle.category || ""}
                     onChange={(e) => {
-                      const cat = categories.find(
-                        (c) => c.name === e.target.value,
-                      );
                       setEditingArticle({
                         ...editingArticle,
                         category: e.target.value,
-                        categoryIcon: cat?.icon || "📄",
                       });
                     }}
                     className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
@@ -867,38 +946,50 @@ export default function AgreementsPage() {
                 </div>
                 <div>
                   <label className="mb-1 block text-sm font-medium text-slate-700">
-                    发布状态
+                    排序
                   </label>
-                  <select
-                    value={editingArticle.status || "draft"}
+                  <input
+                    type="number"
+                    value={editingArticle.order || 0}
                     onChange={(e) =>
                       setEditingArticle({
                         ...editingArticle,
-                        status: e.target.value as any,
+                        order: parseInt(e.target.value) || 0,
                       })
                     }
                     className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
-                  >
-                    <option value="draft">草稿</option>
-                    <option value="published">已发布</option>
-                  </select>
+                  />
                 </div>
               </div>
               <div>
                 <label className="mb-1 block text-sm font-medium text-slate-700">
-                  文章内容
+                  答案
                 </label>
                 <textarea
-                  value={editingArticle.content || ""}
+                  value={editingArticle.answer || ""}
                   onChange={(e) =>
                     setEditingArticle({
                       ...editingArticle,
-                      content: e.target.value,
+                      answer: e.target.value,
                     })
                   }
                   rows={12}
                   className="w-full resize-none rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
                 />
+              </div>
+              <div className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={editingArticle.isActive !== false}
+                  onChange={(e) =>
+                    setEditingArticle({
+                      ...editingArticle,
+                      isActive: e.target.checked,
+                    })
+                  }
+                  className="rounded border-slate-300 text-indigo-600"
+                />
+                <span className="text-sm text-slate-600">启用</span>
               </div>
             </div>
             <div className="flex shrink-0 justify-end gap-2 border-t border-slate-100 px-4 py-3">
@@ -911,26 +1002,23 @@ export default function AgreementsPage() {
               <button
                 onClick={() => {
                   if (editingArticle.id) {
-                    setHelpArticles(
-                      helpArticles.map((a) =>
-                        a.id === editingArticle.id ? editingArticle : a,
-                      ),
-                    );
+                    handleUpdateFaq(editingArticle.id, {
+                      question: editingArticle.question || "",
+                      answer: editingArticle.answer || "",
+                      category: editingArticle.category || "",
+                      order: editingArticle.order || 0,
+                      isActive: editingArticle.isActive !== false,
+                    });
                   } else {
-                    setHelpArticles([
-                      ...helpArticles,
-                      {
-                        ...editingArticle,
-                        id: `HA${Date.now()}`,
-                        views: 0,
-                        likes: 0,
-                        isTop: false,
-                        updateTime: new Date().toLocaleDateString(),
-                      },
-                    ]);
+                    handleAddFaq({
+                      question: editingArticle.question || "",
+                      answer: editingArticle.answer || "",
+                      category: editingArticle.category || "",
+                      order: editingArticle.order || 0,
+                      isActive: editingArticle.isActive !== false,
+                    });
                   }
                   setEditingArticle(null);
-                  showToast("文章已保存");
                 }}
                 className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700"
               >
@@ -942,6 +1030,17 @@ export default function AgreementsPage() {
             </div>
           </div>
         </div>
+      )}
+
+      {confirmDialog && (
+        <ConfirmDialog
+          isOpen={confirmDialog.isOpen}
+          title={confirmDialog.title}
+          message={confirmDialog.message}
+          onConfirm={confirmDialog.onConfirm}
+          onCancel={() => setConfirmDialog(null)}
+          type={confirmDialog.type}
+        />
       )}
     </div>
   );

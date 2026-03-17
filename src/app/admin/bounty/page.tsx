@@ -20,6 +20,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 
 interface Bounty {
   id: number;
@@ -71,6 +72,13 @@ export default function BountiesPage() {
   const [total, setTotal] = useState(0);
   const [selectedBounty, setSelectedBounty] = useState<Bounty | null>(null);
   const [showDetailModal, setShowDetailModal] = useState(false);
+  const [confirmDialog, setConfirmDialog] = useState<{
+    isOpen: boolean;
+    title: string;
+    message: string;
+    onConfirm: () => void;
+    type?: "danger" | "warning" | "info";
+  } | null>(null);
 
   const fetchBounties = useCallback(async () => {
     setIsLoading(true);
@@ -121,21 +129,28 @@ export default function BountiesPage() {
     }
   };
 
-  const handleDelete = async (id: number) => {
-    if (!confirm("确定要删除这个悬赏吗？此操作不可恢复。")) return;
+  const handleDelete = (id: number) => {
+    setConfirmDialog({
+      isOpen: true,
+      title: "删除悬赏",
+      message: "确定要删除这个悬赏吗？此操作不可恢复。",
+      onConfirm: async () => {
+        try {
+          const response = await fetch(`/api/admin/bounties?id=${id}`, {
+            method: "DELETE",
+            credentials: "include",
+          });
 
-    try {
-      const response = await fetch(`/api/admin/bounties?id=${id}`, {
-        method: "DELETE",
-        credentials: "include",
-      });
-
-      if (response.ok) {
-        fetchBounties();
-      }
-    } catch (error) {
-      console.error("删除失败:", error);
-    }
+          if (response.ok) {
+            fetchBounties();
+          }
+        } catch (error) {
+          console.error("删除失败:", error);
+        }
+        setConfirmDialog(null);
+      },
+      type: "danger",
+    });
   };
 
   const totalPages = Math.ceil(total / limit);
@@ -202,7 +217,10 @@ export default function BountiesPage() {
             <div>
               <p className="text-sm text-slate-500">总投稿数</p>
               <p className="text-lg font-bold text-slate-800">
-                {bounties.reduce((sum, b) => sum + b._count.bountySubmissions, 0)}
+                {bounties.reduce(
+                  (sum, b) => sum + b._count.bountySubmissions,
+                  0,
+                )}
               </p>
             </div>
           </div>
@@ -212,14 +230,14 @@ export default function BountiesPage() {
       {/* Filters */}
       <Card className="p-4">
         <div className="flex flex-wrap items-center gap-4">
-          <div className="relative flex-1 min-w-[200px]">
+          <div className="relative min-w-[200px] flex-1">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
               type="text"
               placeholder="搜索悬赏标题或作者..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full rounded-lg border border-slate-200 pl-10 pr-4 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+              className="w-full rounded-lg border border-slate-200 py-2 pl-10 pr-4 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
             />
           </div>
           <select
@@ -246,25 +264,46 @@ export default function BountiesPage() {
           <table className="w-full">
             <thead className="bg-slate-50">
               <tr>
-                <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600">悬赏信息</th>
-                <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600">悬赏金额</th>
-                <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600">参与情况</th>
-                <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600">状态</th>
-                <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600">发布时间</th>
-                <th className="px-4 py-3 text-center text-xs font-semibold text-slate-600">操作</th>
+                <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600">
+                  悬赏信息
+                </th>
+                <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600">
+                  悬赏金额
+                </th>
+                <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600">
+                  参与情况
+                </th>
+                <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600">
+                  状态
+                </th>
+                <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600">
+                  发布时间
+                </th>
+                <th className="px-4 py-3 text-center text-xs font-semibold text-slate-600">
+                  操作
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {isLoading ? (
                 <tr>
-                  <td colSpan={6} className="px-4 py-8 text-center text-slate-500">
-                    <RefreshCw size={24} className="mx-auto mb-2 animate-spin" />
+                  <td
+                    colSpan={6}
+                    className="px-4 py-8 text-center text-slate-500"
+                  >
+                    <RefreshCw
+                      size={24}
+                      className="mx-auto mb-2 animate-spin"
+                    />
                     加载中...
                   </td>
                 </tr>
               ) : bounties.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-4 py-8 text-center text-slate-500">
+                  <td
+                    colSpan={6}
+                    className="px-4 py-8 text-center text-slate-500"
+                  >
                     <AlertCircle size={24} className="mx-auto mb-2" />
                     暂无悬赏数据
                   </td>
@@ -274,12 +313,16 @@ export default function BountiesPage() {
                   <tr key={bounty.id} className="hover:bg-slate-50">
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-3">
-                        <div className="h-10 w-10 rounded-full bg-amber-100 flex items-center justify-center text-amber-600 font-bold">
+                        <div className="flex h-10 w-10 items-center justify-center rounded-full bg-amber-100 font-bold text-amber-600">
                           {bounty.authorName.charAt(0).toUpperCase()}
                         </div>
                         <div>
-                          <p className="font-medium text-slate-800 line-clamp-1">{bounty.title}</p>
-                          <p className="text-xs text-slate-500">{bounty.authorName}</p>
+                          <p className="line-clamp-1 font-medium text-slate-800">
+                            {bounty.title}
+                          </p>
+                          <p className="text-xs text-slate-500">
+                            {bounty.authorName}
+                          </p>
                         </div>
                       </div>
                     </td>
@@ -287,7 +330,9 @@ export default function BountiesPage() {
                       <div className="flex items-center gap-1 text-amber-600">
                         <Coins size={16} />
                         <span className="font-medium">
-                          {bounty.bountyAmount} {CURRENCY_MAP[bounty.bountyCurrency] || bounty.bountyCurrency}
+                          {bounty.bountyAmount}{" "}
+                          {CURRENCY_MAP[bounty.bountyCurrency] ||
+                            bounty.bountyCurrency}
                         </span>
                       </div>
                     </td>
@@ -304,7 +349,11 @@ export default function BountiesPage() {
                       </div>
                     </td>
                     <td className="px-4 py-3">
-                      <Badge className={STATUS_MAP[bounty.status]?.color || "bg-slate-100"}>
+                      <Badge
+                        className={
+                          STATUS_MAP[bounty.status]?.color || "bg-slate-100"
+                        }
+                      >
                         {STATUS_MAP[bounty.status]?.label || bounty.status}
                       </Badge>
                     </td>
@@ -327,7 +376,9 @@ export default function BountiesPage() {
                           <Button
                             variant="ghost"
                             size="icon"
-                            onClick={() => handleStatusChange(bounty.id, "closed")}
+                            onClick={() =>
+                              handleStatusChange(bounty.id, "closed")
+                            }
                           >
                             <XCircle size={16} className="text-rose-500" />
                           </Button>
@@ -379,47 +430,73 @@ export default function BountiesPage() {
       {/* Detail Modal */}
       {showDetailModal && selectedBounty && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <Card className="w-full max-w-2xl max-h-[90vh] overflow-y-auto">
-            <div className="sticky top-0 bg-white border-b border-slate-100 p-4 flex items-center justify-between">
+          <Card className="max-h-[90vh] w-full max-w-2xl overflow-y-auto">
+            <div className="sticky top-0 flex items-center justify-between border-b border-slate-100 bg-white p-4">
               <h2 className="text-lg font-bold text-slate-800">悬赏详情</h2>
-              <Button variant="ghost" size="icon" onClick={() => setShowDetailModal(false)}>
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={() => setShowDetailModal(false)}
+              >
                 <XCircle size={20} />
               </Button>
             </div>
-            <div className="p-4 space-y-4">
+            <div className="space-y-4 p-4">
               <div>
-                <h3 className="font-medium text-slate-800">{selectedBounty.title}</h3>
-                <p className="text-sm text-slate-500 mt-1">发布者: {selectedBounty.authorName}</p>
+                <h3 className="font-medium text-slate-800">
+                  {selectedBounty.title}
+                </h3>
+                <p className="mt-1 text-sm text-slate-500">
+                  发布者: {selectedBounty.authorName}
+                </p>
               </div>
               <div className="flex items-center gap-4 text-sm">
                 <span className="flex items-center gap-1 text-amber-600">
                   <Coins size={16} />
-                  {selectedBounty.bountyAmount} {CURRENCY_MAP[selectedBounty.bountyCurrency]}
+                  {selectedBounty.bountyAmount}{" "}
+                  {CURRENCY_MAP[selectedBounty.bountyCurrency]}
                 </span>
                 <Badge className={STATUS_MAP[selectedBounty.status]?.color}>
                   {STATUS_MAP[selectedBounty.status]?.label}
                 </Badge>
               </div>
-              <div className="text-sm text-slate-600 bg-slate-50 p-3 rounded-lg">
+              <div className="rounded-lg bg-slate-50 p-3 text-sm text-slate-600">
                 {selectedBounty.content || "暂无描述"}
               </div>
               <div className="grid grid-cols-3 gap-4 text-center">
-                <div className="bg-slate-50 p-3 rounded-lg">
-                  <p className="text-2xl font-bold text-slate-800">{selectedBounty.views}</p>
+                <div className="rounded-lg bg-slate-50 p-3">
+                  <p className="text-2xl font-bold text-slate-800">
+                    {selectedBounty.views}
+                  </p>
                   <p className="text-xs text-slate-500">浏览</p>
                 </div>
-                <div className="bg-slate-50 p-3 rounded-lg">
-                  <p className="text-2xl font-bold text-slate-800">{selectedBounty._count.bountySubmissions}</p>
+                <div className="rounded-lg bg-slate-50 p-3">
+                  <p className="text-2xl font-bold text-slate-800">
+                    {selectedBounty._count.bountySubmissions}
+                  </p>
                   <p className="text-xs text-slate-500">投稿</p>
                 </div>
-                <div className="bg-slate-50 p-3 rounded-lg">
-                  <p className="text-2xl font-bold text-slate-800">{selectedBounty._count.comments}</p>
+                <div className="rounded-lg bg-slate-50 p-3">
+                  <p className="text-2xl font-bold text-slate-800">
+                    {selectedBounty._count.comments}
+                  </p>
                   <p className="text-xs text-slate-500">评论</p>
                 </div>
               </div>
             </div>
           </Card>
         </div>
+      )}
+
+      {confirmDialog && (
+        <ConfirmDialog
+          isOpen={confirmDialog.isOpen}
+          title={confirmDialog.title}
+          message={confirmDialog.message}
+          onConfirm={confirmDialog.onConfirm}
+          onCancel={() => setConfirmDialog(null)}
+          type={confirmDialog.type}
+        />
       )}
     </div>
   );

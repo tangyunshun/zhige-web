@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 
-// 检测登录异常
 export async function POST(request: NextRequest) {
   try {
     const { userId, ip, device, browser, os, location } = await request.json();
@@ -9,30 +8,27 @@ export async function POST(request: NextRequest) {
     if (!userId || !ip) {
       return NextResponse.json(
         { success: false, message: "参数不完整" },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
     const anomalies: string[] = [];
     let riskLevel = "low";
 
-    // 1. 检测异地登录（与上次登录地点比较）
     const lastLogin = await prisma.loginLog.findFirst({
       where: { userId, status: "success" },
       orderBy: { createdAt: "desc" },
-      skip: 1, // 跳过当前这次登录
+      skip: 1,
     });
 
     if (lastLogin && lastLogin.location && location) {
       const lastLocation = lastLogin.location;
-      // 简单判断：如果城市不同则认为是异地
       if (lastLocation !== location) {
         anomalies.push("location_change");
         riskLevel = "medium";
       }
     }
 
-    // 2. 检测频繁登录失败
     const fiveMinutesAgo = new Date(Date.now() - 5 * 60 * 1000);
     const recentFailures = await prisma.loginLog.count({
       where: {
@@ -47,7 +43,6 @@ export async function POST(request: NextRequest) {
       riskLevel = recentFailures >= 5 ? "high" : "medium";
     }
 
-    // 3. 检测新设备
     const existingDevice = await prisma.loginDevice.findUnique({
       where: {
         userId_deviceId: {
@@ -64,38 +59,30 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // 4. 检测异常时间（凌晨2-5点）
     const hour = new Date().getHours();
     if (hour >= 2 && hour <= 5) {
       anomalies.push("unusual_time");
     }
 
-    // 如果有异常，记录到数据库
     if (anomalies.length > 0) {
       for (const anomalyType of anomalies) {
         await prisma.loginAnomaly.create({
           data: {
             userId,
             type: anomalyType,
-            ip,
+            ipAddress: ip,
             location,
             device,
-            details: JSON.stringify({
-              browser,
-              os,
-              previousLocation: lastLogin?.location,
-              failureCount: recentFailures,
-            }),
+            browser,
+            os,
             riskLevel,
-            isResolved: false,
+            status: "unresolved",
           },
         });
       }
 
-      // 更新用户风险评分
       await updateUserRiskScore(userId);
 
-      // 发送安全提醒通知
       await prisma.notification.create({
         data: {
           userId,
@@ -117,18 +104,16 @@ export async function POST(request: NextRequest) {
     console.error("检测登录异常失败:", error);
     return NextResponse.json(
       { success: false, message: "检测失败" },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }
 
-// 更新用户风险评分
 async function updateUserRiskScore(userId: string) {
-  // 计算风险评分
   const recentAnomalies = await prisma.loginAnomaly.count({
     where: {
       userId,
-      isResolved: false,
+      status: "unresolved",
       createdAt: { gte: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000) },
     },
   });
@@ -147,44 +132,36 @@ async function updateUserRiskScore(userId: string) {
     },
   });
 
-  // 计算总分 (0-100)
   let score = 0;
-  score += Math.min(recentAnomalies * 10, 30); // 登录异常最多30分
-  score += Math.min(violations * 20, 40); // 违规记录最多40分
-  score += Math.min(reports * 10, 30); // 被举报最多30分
+  score += Math.min(recentAnomalies * 10, 30);
+  score += Math.min(violations * 20, 40);
+  score += Math.min(reports * 10, 30);
 
-  // 确定风险等级
   let level = "low";
   if (score >= 80) level = "critical";
   else if (score >= 60) level = "high";
   else if (score >= 30) level = "medium";
 
-  // 更新或创建风险评分记录
   await prisma.userRiskScore.upsert({
     where: { userId },
     update: {
       score,
       level,
-      factors: JSON.stringify({
-        loginAnomalies: recentAnomalies,
-        violations,
-        reports,
-      }),
-      lastCalculated: new Date(),
+      anomalyCount: recentAnomalies,
+      violationCount: violations,
+      reportCount: reports,
+      lastScoreUpdate: new Date(),
     },
     create: {
       userId,
       score,
       level,
-      factors: JSON.stringify({
-        loginAnomalies: recentAnomalies,
-        violations,
-        reports,
-      }),
+      anomalyCount: recentAnomalies,
+      violationCount: violations,
+      reportCount: reports,
     },
   });
 
-  // 如果风险等级高，更新用户状态为warning
   if (level === "high" || level === "critical") {
     await prisma.user.update({
       where: { id: userId },
@@ -203,7 +180,6 @@ function getAnomalyDescription(anomalies: string[]): string {
   return anomalies.map((a) => descriptions[a] || a).join("、");
 }
 
-// 获取用户的登录异常记录
 export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
@@ -212,7 +188,7 @@ export async function GET(request: NextRequest) {
     if (!userId) {
       return NextResponse.json(
         { success: false, message: "用户ID不能为空" },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
@@ -230,7 +206,7 @@ export async function GET(request: NextRequest) {
     console.error("获取登录异常记录失败:", error);
     return NextResponse.json(
       { success: false, message: "获取失败" },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }

@@ -39,6 +39,18 @@ export async function PUT(
     const { id } = await params;
     const { name, description, isActive } = await request.json();
 
+    // 检查是否要禁用角色
+    if (!isActive) {
+      // 检查是否有用户使用该角色
+      const userRoles = await db.userRole.findMany({
+        where: { roleId: id },
+      });
+
+      if (userRoles.length > 0) {
+        return NextResponse.json({ error: "该角色下有用户，无法禁用" }, { status: 400 });
+      }
+    }
+
     const role = await db.roleConfig.update({
       where: { roleId: id },
       data: {
@@ -62,12 +74,19 @@ export async function DELETE(
 ) {
   try {
     const { id } = await params;
-    // 软删除角色
-    const role = await db.roleConfig.update({
+
+    // 检查是否有用户使用该角色
+    const userRoles = await db.userRole.findMany({
       where: { roleId: id },
-      data: {
-        isActive: false,
-      },
+    });
+
+    if (userRoles.length > 0) {
+      return NextResponse.json({ error: "该角色下有用户，无法删除" }, { status: 400 });
+    }
+
+    // 真正删除角色
+    const role = await db.roleConfig.delete({
+      where: { roleId: id },
     });
 
     return NextResponse.json(role);

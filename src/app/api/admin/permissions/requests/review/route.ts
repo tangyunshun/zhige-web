@@ -1,31 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { notificationService } from "@/lib/notification-service";
+import { getAuthUser } from "@/lib/auth-utils";
 
 // 审核权限申请
 export async function POST(request: NextRequest) {
   try {
-    // 从请求中获取用户信息（管理员）
-    const token = request.cookies.get("zhige_token")?.value;
-    if (!token) {
+    // 验证管理员权限
+    const reviewer = await getAuthUser();
+
+    if (!reviewer) {
       return NextResponse.json({ error: "未登录" }, { status: 401 });
     }
 
-    // 解析token获取用户ID
-    const decoded = decodeURIComponent(token);
-    const parts = decoded.split(":");
-    const reviewerId = parts[0];
-
-    // 检查用户是否为管理员
-    const reviewer = await db.user.findUnique({
-      where: { id: reviewerId },
-      select: { role: true },
-    });
-
-    if (
-      !reviewer ||
-      (reviewer.role !== "admin" && reviewer.role !== "super_admin")
-    ) {
+    if (reviewer.role !== "admin" && reviewer.role !== "super_admin") {
       return NextResponse.json({ error: "权限不足" }, { status: 403 });
     }
 
@@ -56,13 +43,13 @@ export async function POST(request: NextRequest) {
     }
 
     // 开始事务
-    await db.$transaction(async (prisma) => {
+    await db.$transaction(async (tx) => {
       // 更新权限申请状态
-      await prisma.permissionRequest.update({
+      await tx.permissionRequest.update({
         where: { id: requestId },
         data: {
           status,
-          reviewerId,
+          reviewedBy: reviewer.id,
           reviewNote,
           reviewedAt: new Date(),
         },
@@ -86,12 +73,22 @@ export async function POST(request: NextRequest) {
 
       const permissionName = permission?.name || permissionRequest.permissionId;
 
-      await notificationService.sendPermissionRequestStatusNotification(
-        permissionRequest.userId,
-        permissionName,
-        status as "approved" | "rejected",
-        reviewNote,
-      );
+      // 发送简单通知
+      await db.notification.create({
+        data: {
+          userId: permissionRequest.userId,
+          type:
+            status === "approved"
+              ? "permission_approved"
+              : "permission_rejected",
+          title: status === "approved" ? "权限申请已通过" : "权限申请被驳回",
+          content:
+            status === "approved"
+              ? `您申请的权限「${permissionName}」已通过审核`
+              : `您申请的权限「${permissionName}」未通过审核${reviewNote ? `，原因：${reviewNote}` : ""}`,
+          isRead: false,
+        },
+      });
     }
 
     return NextResponse.json({

@@ -1,29 +1,24 @@
-const { PrismaClient } = require('@prisma/client');
-const prisma = new PrismaClient();
+const { PrismaClient } = require("@prisma/client");
+const db = new PrismaClient();
 
-async function main() {
+async function checkRoles() {
   try {
-    // 检查当前角色
-    console.log('Current roles in database:');
-    const roles = await prisma.roleConfig.findMany();
-    console.log(roles);
-
-    // 检查userone的角色
-    console.log('\nuserone\'s current roles:');
-    const userone = await prisma.user.findUnique({
-      where: { username: 'userone' },
-      include: { userRoles: { include: { role: true } } }
+    const roles = await db.roleConfig.findMany({
+      orderBy: { createdAt: "asc" },
     });
-    
-    if (userone) {
-      console.log('User:', userone.username);
-      console.log('Roles:', userone.userRoles.map(ur => ur.roleId));
-    }
+    console.log("角色列表:");
+    console.table(
+      roles.map((r) => ({
+        roleId: r.roleId,
+        name: r.name,
+        isActive: r.isActive,
+      })),
+    );
   } catch (error) {
-    console.error('Error:', error);
+    console.error("查询失败:", error);
   } finally {
-    await prisma.$disconnect();
+    await db.$disconnect();
   }
 }
 
-main();
+checkRoles();

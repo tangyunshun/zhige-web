@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 
-// 默认帮助文章
 const DEFAULT_HELP_ARTICLES = [
   {
     id: 1,
@@ -100,15 +99,25 @@ const DEFAULT_HELP_ARTICLES = [
   },
 ];
 
-// 检查用户是否为管理员
-const isAdmin = (role: string | null | undefined) => {
-  return (
-    role === "ADMIN" ||
-    role === "SUPER_ADMIN" ||
-    role === "admin" ||
-    role === "super_admin"
-  );
-};
+async function checkIsAdmin(userId: string): Promise<boolean> {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: {
+      userRoles: {
+        include: {
+          role: true,
+        },
+      },
+    },
+  });
+
+  if (!user || !user.userRoles || user.userRoles.length === 0) {
+    return false;
+  }
+
+  const roleIds = user.userRoles.map((ur) => ur.role.roleId);
+  return roleIds.includes("admin") || roleIds.includes("super_admin");
+}
 
 export async function GET(request: NextRequest) {
   try {
@@ -117,13 +126,11 @@ export async function GET(request: NextRequest) {
     const id = searchParams.get("id");
 
     if (id) {
-      // 获取单个文章
       const article = await prisma.helpArticle.findUnique({
         where: { id: parseInt(id) },
       });
 
       if (!article) {
-        // 返回默认文章
         const defaultArticle = DEFAULT_HELP_ARTICLES.find(
           (a) => a.id === parseInt(id),
         );
@@ -133,7 +140,6 @@ export async function GET(request: NextRequest) {
         return NextResponse.json({ error: "文章不存在" }, { status: 404 });
       }
 
-      // 增加浏览量
       await prisma.helpArticle.update({
         where: { id: parseInt(id) },
         data: { views: article.views + 1 },
@@ -141,14 +147,12 @@ export async function GET(request: NextRequest) {
 
       return NextResponse.json(article);
     } else {
-      // 获取文章列表
       const where = category ? { category } : {};
       const articles = await prisma.helpArticle.findMany({
         where,
         orderBy: { createdAt: "desc" },
       });
 
-      // 如果数据库中没有文章，返回默认文章
       if (articles.length === 0) {
         return NextResponse.json(DEFAULT_HELP_ARTICLES);
       }
@@ -157,7 +161,6 @@ export async function GET(request: NextRequest) {
     }
   } catch (error) {
     console.error("获取帮助文章失败:", error);
-    // 出错时返回默认文章
     return NextResponse.json(DEFAULT_HELP_ARTICLES);
   }
 }
@@ -178,12 +181,9 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "用户ID不能为空" }, { status: 400 });
     }
 
-    // 检查用户是否为管理员
-    const user = await prisma.user.findUnique({
-      where: { id: userId },
-    });
+    const isAdmin = await checkIsAdmin(userId);
 
-    if (!user || !isAdmin(user.role)) {
+    if (!isAdmin) {
       return NextResponse.json(
         { error: "只有管理员可以创建帮助文章" },
         { status: 403 },
@@ -222,12 +222,9 @@ export async function PUT(request: NextRequest) {
       return NextResponse.json({ error: "用户ID不能为空" }, { status: 400 });
     }
 
-    // 检查用户是否为管理员
-    const user = await prisma.user.findUnique({
-      where: { id: userId },
-    });
+    const isAdmin = await checkIsAdmin(userId);
 
-    if (!user || !isAdmin(user.role)) {
+    if (!isAdmin) {
       return NextResponse.json(
         { error: "只有管理员可以编辑帮助文章" },
         { status: 403 },
@@ -265,12 +262,9 @@ export async function DELETE(request: NextRequest) {
       );
     }
 
-    // 检查用户是否为管理员
-    const user = await prisma.user.findUnique({
-      where: { id: userId },
-    });
+    const isAdmin = await checkIsAdmin(userId);
 
-    if (!user || !isAdmin(user.role)) {
+    if (!isAdmin) {
       return NextResponse.json(
         { error: "只有管理员可以删除帮助文章" },
         { status: 403 },

@@ -1,0 +1,556 @@
+"use client";
+
+import React, { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
+import {
+  CreditCard,
+  Search,
+  ChevronLeft,
+  ChevronRight,
+  Calendar,
+  CheckCircle,
+  XCircle,
+  Clock,
+  RefreshCw,
+  TrendingUp,
+  DollarSign,
+  FileText,
+  Download,
+} from "lucide-react";
+import { useAdmin } from "../../components/AdminContext";
+import AdminHeader from "../../components/AdminHeader";
+import { getLocalDateParts } from "@/lib/utils";
+import { toast } from "sonner";
+
+interface VipOrder {
+  id: string;
+  userId: string;
+  username: string;
+  nickname: string;
+  avatar?: string;
+  levelId: number;
+  levelName: string;
+  level: number;
+  amount: number;
+  status: string;
+  paymentType: string;
+  transactionId?: string;
+  paidAt?: string;
+  createdAt: string;
+}
+
+interface OrderStats {
+  totalAmount: number;
+  totalOrders: number;
+  todayAmount: number;
+  todayOrders: number;
+}
+
+export default function VipOrdersPage() {
+  const router = useRouter();
+  const { user, hasRole } = useAdmin();
+  const [orders, setOrders] = useState<VipOrder[]>([]);
+  const [stats, setStats] = useState<OrderStats>({
+    totalAmount: 0,
+    totalOrders: 0,
+    todayAmount: 0,
+    todayOrders: 0,
+  });
+  const [isLoading, setIsLoading] = useState(true);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [filterStatus, setFilterStatus] = useState<string>("all");
+  const [filterLevel, setFilterLevel] = useState<string>("all");
+  const [currentPage, setCurrentPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+
+  const { year: localYear, month: localMonth } = getLocalDateParts();
+  const [selectedYear, setSelectedYear] = useState(localYear);
+  const [selectedMonth, setSelectedMonth] = useState(localMonth);
+  const [refreshTrigger, setRefreshTrigger] = useState(0);
+
+  useEffect(() => {
+    if (user !== null) {
+      checkPermission();
+    }
+  }, [user]);
+
+  useEffect(() => {
+    fetchOrders();
+  }, [currentPage, filterStatus, filterLevel, searchQuery, refreshTrigger]);
+
+  const checkPermission = async () => {
+    if (user === null) return;
+    if (!user) {
+      router.push("/");
+      return;
+    }
+
+    const isSuperAdmin = hasRole("super_admin");
+    const isAdmin = hasRole("admin");
+
+    if (!isSuperAdmin && !isAdmin) {
+      router.push("/admin");
+    }
+  };
+
+  const fetchOrders = async () => {
+    try {
+      setIsLoading(true);
+      const params = new URLSearchParams({
+        page: currentPage.toString(),
+        pageSize: "10",
+        ...(filterStatus !== "all" && { status: filterStatus }),
+        ...(filterLevel !== "all" && { levelId: filterLevel }),
+        ...(searchQuery && { search: searchQuery }),
+      });
+
+      const response = await fetch(`/api/admin/vip/orders?${params}`);
+      if (!response.ok) throw new Error("获取数据失败");
+
+      const data = await response.json();
+      setOrders(data.orders || []);
+      setTotalPages(data.totalPages || 1);
+      setStats(data.stats || stats);
+    } catch (error) {
+      console.error("获取订单列表失败:", error);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const getStatusBadge = (status: string) => {
+    const configs: Record<
+      string,
+      { color: string; bg: string; icon: React.ReactNode; label: string }
+    > = {
+      pending: {
+        color: "text-amber-600",
+        bg: "bg-amber-50",
+        icon: <Clock size={12} />,
+        label: "待支付",
+      },
+      paid: {
+        color: "text-emerald-600",
+        bg: "bg-emerald-50",
+        icon: <CheckCircle size={12} />,
+        label: "已支付",
+      },
+      cancelled: {
+        color: "text-slate-600",
+        bg: "bg-slate-50",
+        icon: <XCircle size={12} />,
+        label: "已取消",
+      },
+      refunded: {
+        color: "text-rose-600",
+        bg: "bg-rose-50",
+        icon: <RefreshCw size={12} />,
+        label: "已退款",
+      },
+    };
+
+    const config = configs[status];
+    if (config) {
+      return (
+        <span
+          className={`flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium ${config.bg} ${config.color}`}
+        >
+          {config.icon}
+          {config.label}
+        </span>
+      );
+    }
+    return (
+      <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700">
+        {status}
+      </span>
+    );
+  };
+
+  const getLevelBadge = (level: number) => {
+    const colors = [
+      "bg-slate-100 text-slate-700",
+      "bg-teal-100 text-teal-700",
+      "bg-amber-100 text-amber-700",
+      "bg-purple-100 text-purple-700",
+    ];
+    return (
+      <span
+        className={`rounded-full px-2.5 py-1 text-xs font-medium ${colors[level] || colors[0]}`}
+      >
+        LV.{level}
+      </span>
+    );
+  };
+
+  const handleExportData = async () => {
+    try {
+      const params = new URLSearchParams({
+        ...(filterStatus !== "all" && { status: filterStatus }),
+        ...(filterLevel !== "all" && { levelId: filterLevel }),
+        ...(searchQuery && { search: searchQuery }),
+      });
+
+      const response = await fetch(
+        `/api/admin/vip/orders?${params}&pageSize=1000`,
+      );
+      if (!response.ok) throw new Error("获取数据失败");
+
+      const data = await response.json();
+      const orders = data.orders || [];
+
+      if (orders.length === 0) {
+        toast.info("暂无数据可导出");
+        return;
+      }
+
+      const csvContent = [
+        [
+          "订单ID",
+          "用户名",
+          "会员等级",
+          "金额",
+          "状态",
+          "支付方式",
+          "交易号",
+          "支付时间",
+          "创建时间",
+        ].join(","),
+        ...orders.map((order: VipOrder) =>
+          [
+            order.id,
+            order.username,
+            order.levelName,
+            order.amount,
+            order.status,
+            order.paymentType,
+            order.transactionId || "",
+            order.paidAt || "",
+            order.createdAt,
+          ].join(","),
+        ),
+      ].join("\n");
+
+      const blob = new Blob(["\ufeff" + csvContent], {
+        type: "text/csv;charset=utf-8;",
+      });
+      const link = document.createElement("a");
+      const url = URL.createObjectURL(blob);
+      link.setAttribute("href", url);
+      link.setAttribute(
+        "download",
+        `vip_orders_${new Date().toISOString().split("T")[0]}.csv`,
+      );
+      link.style.visibility = "hidden";
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    } catch (error) {
+      console.error("导出数据失败:", error);
+      toast.error("导出数据失败");
+    }
+  };
+
+  const triggerRefresh = () => {
+    setRefreshTrigger((prev) => prev + 1);
+  };
+
+  return (
+    <div className="w-full space-y-6">
+      <AdminHeader
+        title="VIP订单管理"
+        subtitle="管理所有VIP购买订单"
+        isLoading={isLoading}
+        selectedYear={selectedYear}
+        selectedMonth={selectedMonth}
+        setSelectedYear={setSelectedYear}
+        setSelectedMonth={setSelectedMonth}
+        triggerRefresh={triggerRefresh}
+        triggerExport={handleExportData}
+      />
+
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm transition-all hover:shadow-md">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-xs text-slate-500">总收入</p>
+              <p className="mt-1 text-lg font-bold text-slate-900">
+                ¥{stats.totalAmount.toLocaleString()}
+              </p>
+            </div>
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-100">
+              <DollarSign className="text-emerald-600" size={16} />
+            </div>
+          </div>
+          <div className="mt-2 text-xs text-slate-400">累计订单收入</div>
+        </div>
+
+        <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm transition-all hover:shadow-md">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-xs text-slate-500">总订单数</p>
+              <p className="mt-1 text-lg font-bold text-slate-900">
+                {stats.totalOrders}
+              </p>
+            </div>
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-100">
+              <FileText className="text-indigo-600" size={16} />
+            </div>
+          </div>
+          <div className="mt-2 text-xs text-slate-400">已支付订单</div>
+        </div>
+
+        <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm transition-all hover:shadow-md">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-xs text-slate-500">今日收入</p>
+              <p className="mt-1 text-lg font-bold text-slate-900">
+                ¥{stats.todayAmount.toLocaleString()}
+              </p>
+            </div>
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-100">
+              <TrendingUp className="text-amber-600" size={16} />
+            </div>
+          </div>
+          <div className="mt-2 text-xs text-slate-400">今日订单收入</div>
+        </div>
+
+        <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm transition-all hover:shadow-md">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-xs text-slate-500">今日订单</p>
+              <p className="mt-1 text-lg font-bold text-slate-900">
+                {stats.todayOrders}
+              </p>
+            </div>
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-purple-100">
+              <CreditCard className="text-purple-600" size={16} />
+            </div>
+          </div>
+          <div className="mt-2 text-xs text-slate-400">今日支付订单</div>
+        </div>
+      </div>
+
+      <div className="rounded-xl border border-slate-100 bg-white p-6 shadow-sm">
+        <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-1 gap-3">
+            <div className="relative max-w-xs flex-1">
+              <Search
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+                size={16}
+              />
+              <input
+                type="text"
+                placeholder="搜索用户名..."
+                value={searchQuery}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value);
+                  setCurrentPage(1);
+                }}
+                className="w-full rounded-lg border border-slate-200 py-2 pl-9 pr-4 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+              />
+            </div>
+            <select
+              value={filterStatus}
+              onChange={(e) => {
+                setFilterStatus(e.target.value);
+                setCurrentPage(1);
+              }}
+              className="rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+            >
+              <option value="all">全部状态</option>
+              <option value="pending">待支付</option>
+              <option value="paid">已支付</option>
+              <option value="cancelled">已取消</option>
+              <option value="refunded">已退款</option>
+            </select>
+            <select
+              value={filterLevel}
+              onChange={(e) => {
+                setFilterLevel(e.target.value);
+                setCurrentPage(1);
+              }}
+              className="rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+            >
+              <option value="all">全部等级</option>
+              <option value="1">青铜会员</option>
+              <option value="2">白银会员</option>
+              <option value="3">黄金会员</option>
+            </select>
+          </div>
+          <button
+            onClick={handleExportData}
+            className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+          >
+            <Download size={16} />
+            导出数据
+          </button>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full">
+            <thead>
+              <tr className="border-b border-slate-100">
+                <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-slate-500">
+                  订单信息
+                </th>
+                <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-slate-500">
+                  用户
+                </th>
+                <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-slate-500">
+                  会员等级
+                </th>
+                <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-slate-500">
+                  金额
+                </th>
+                <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-slate-500">
+                  状态
+                </th>
+                <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-slate-500">
+                  支付方式
+                </th>
+                <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-slate-500">
+                  创建时间
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {isLoading ? (
+                <tr>
+                  <td
+                    colSpan={7}
+                    className="px-4 py-8 text-center text-slate-500"
+                  >
+                    加载中...
+                  </td>
+                </tr>
+              ) : orders.length === 0 ? (
+                <tr>
+                  <td
+                    colSpan={7}
+                    className="px-4 py-8 text-center text-slate-500"
+                  >
+                    暂无订单数据
+                  </td>
+                </tr>
+              ) : (
+                orders.map((order) => (
+                  <tr key={order.id} className="hover:bg-slate-50">
+                    <td className="px-4 py-3">
+                      <div>
+                        <p className="text-sm font-medium text-slate-900">
+                          {order.id.substring(0, 8)}...
+                        </p>
+                        {order.transactionId && (
+                          <p className="text-xs text-slate-500">
+                            交易号: {order.transactionId.substring(0, 12)}...
+                          </p>
+                        )}
+                      </div>
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="flex items-center gap-2">
+                        <div className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-full bg-slate-200">
+                          {order.avatar ? (
+                            <img
+                              src={order.avatar}
+                              alt={order.username}
+                              className="h-full w-full object-cover"
+                            />
+                          ) : (
+                            <span className="text-xs font-medium text-slate-600">
+                              {order.username.charAt(0).toUpperCase()}
+                            </span>
+                          )}
+                        </div>
+                        <div>
+                          <p className="text-sm font-medium text-slate-900">
+                            {order.nickname}
+                          </p>
+                          <p className="text-xs text-slate-500">
+                            @{order.username}
+                          </p>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-4 py-3">
+                      <div>
+                        <p className="text-sm font-medium text-slate-900">
+                          {order.levelName}
+                        </p>
+                        {getLevelBadge(order.level)}
+                      </div>
+                    </td>
+                    <td className="px-4 py-3">
+                      <span className="text-sm font-bold text-slate-900">
+                        ¥{order.amount.toFixed(2)}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3">
+                      {getStatusBadge(order.status)}
+                    </td>
+                    <td className="px-4 py-3">
+                      <span className="text-sm text-slate-600">
+                        {order.paymentType === "balance"
+                          ? "账户余额"
+                          : order.paymentType === "wechat"
+                            ? "微信支付"
+                            : order.paymentType === "alipay"
+                              ? "支付宝"
+                              : order.paymentType === "unionpay"
+                                ? "银联支付"
+                                : order.paymentType}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3">
+                      <div>
+                        <p className="text-sm text-slate-900">
+                          {new Date(order.createdAt).toLocaleDateString(
+                            "zh-CN",
+                          )}
+                        </p>
+                        <p className="text-xs text-slate-500">
+                          {new Date(order.createdAt).toLocaleTimeString(
+                            "zh-CN",
+                          )}
+                        </p>
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        {totalPages > 1 && (
+          <div className="mt-4 flex items-center justify-between">
+            <p className="text-sm text-slate-500">
+              第 {currentPage} 页，共 {totalPages} 页
+            </p>
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => setCurrentPage(Math.max(1, currentPage - 1))}
+                disabled={currentPage === 1}
+                className="flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-1.5 text-sm text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <ChevronLeft size={16} />
+                上一页
+              </button>
+              <button
+                onClick={() =>
+                  setCurrentPage(Math.min(totalPages, currentPage + 1))
+                }
+                disabled={currentPage === totalPages}
+                className="flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-1.5 text-sm text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                下一页
+                <ChevronRight size={16} />
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import { useAdmin } from "../../components/AdminContext";
 import AdminHeader from "../../components/AdminHeader";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 
 interface Notification {
   id: string;
@@ -52,7 +53,15 @@ export default function NotificationsPage() {
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [showModal, setShowModal] = useState(false);
-  const [editingNotification, setEditingNotification] = useState<Notification | null>(null);
+  const [editingNotification, setEditingNotification] =
+    useState<Notification | null>(null);
+  const [confirmDialog, setConfirmDialog] = useState<{
+    isOpen: boolean;
+    title: string;
+    message: string;
+    onConfirm: () => void;
+    type?: "danger" | "warning" | "info";
+  } | null>(null);
 
   // 表单状态
   const [form, setForm] = useState({
@@ -241,10 +250,17 @@ export default function NotificationsPage() {
     });
   };
 
-  const handleDelete = async (id: string) => {
-    if (confirm("确定要删除此消息吗？")) {
-      console.log("删除消息:", id);
-    }
+  const handleDelete = (id: string) => {
+    setConfirmDialog({
+      isOpen: true,
+      title: "删除消息",
+      message: "确定要删除此消息吗？",
+      onConfirm: async () => {
+        console.log("删除消息:", id);
+        setConfirmDialog(null);
+      },
+      type: "danger",
+    });
   };
 
   return (
@@ -315,13 +331,16 @@ export default function NotificationsPage() {
           </div>
           <div className="flex flex-wrap items-center gap-3">
             <div className="relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
+              <Search
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+                size={18}
+              />
               <input
                 type="text"
                 placeholder="搜索消息..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="rounded-lg border border-slate-200 pl-10 pr-4 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+                className="rounded-lg border border-slate-200 py-2 pl-10 pr-4 text-sm focus:border-indigo-500 focus:outline-none"
               />
             </div>
             <select
@@ -368,34 +387,63 @@ export default function NotificationsPage() {
           <table className="w-full">
             <thead>
               <tr className="border-b border-slate-100">
-                <th className="px-4 py-3 text-left text-sm font-medium text-slate-500">消息标题</th>
-                <th className="px-4 py-3 text-left text-sm font-medium text-slate-500">类型</th>
-                <th className="px-4 py-3 text-left text-sm font-medium text-slate-500">目标用户</th>
-                <th className="px-4 py-3 text-left text-sm font-medium text-slate-500">状态</th>
-                <th className="px-4 py-3 text-left text-sm font-medium text-slate-500">发送时间</th>
-                <th className="px-4 py-3 text-left text-sm font-medium text-slate-500">数据</th>
-                <th className="px-4 py-3 text-left text-sm font-medium text-slate-500">操作</th>
+                <th className="px-4 py-3 text-left text-sm font-medium text-slate-500">
+                  消息标题
+                </th>
+                <th className="px-4 py-3 text-left text-sm font-medium text-slate-500">
+                  类型
+                </th>
+                <th className="px-4 py-3 text-left text-sm font-medium text-slate-500">
+                  目标用户
+                </th>
+                <th className="px-4 py-3 text-left text-sm font-medium text-slate-500">
+                  状态
+                </th>
+                <th className="px-4 py-3 text-left text-sm font-medium text-slate-500">
+                  发送时间
+                </th>
+                <th className="px-4 py-3 text-left text-sm font-medium text-slate-500">
+                  数据
+                </th>
+                <th className="px-4 py-3 text-left text-sm font-medium text-slate-500">
+                  操作
+                </th>
               </tr>
             </thead>
             <tbody>
               {notifications.map((notification) => (
-                <tr key={notification.id} className="border-b border-slate-50 hover:bg-slate-50">
+                <tr
+                  key={notification.id}
+                  className="border-b border-slate-50 hover:bg-slate-50"
+                >
                   <td className="px-4 py-4">
                     <div>
-                      <p className="font-medium text-slate-900">{notification.title}</p>
-                      <p className="text-xs text-slate-500">by {notification.author}</p>
+                      <p className="font-medium text-slate-900">
+                        {notification.title}
+                      </p>
+                      <p className="text-xs text-slate-500">
+                        by {notification.author}
+                      </p>
                     </div>
                   </td>
-                  <td className="px-4 py-4">{getTypeBadge(notification.type)}</td>
-                  <td className="px-4 py-4">{getTargetBadge(notification.targetType)}</td>
-                  <td className="px-4 py-4">{getStatusBadge(notification.status)}</td>
+                  <td className="px-4 py-4">
+                    {getTypeBadge(notification.type)}
+                  </td>
+                  <td className="px-4 py-4">
+                    {getTargetBadge(notification.targetType)}
+                  </td>
+                  <td className="px-4 py-4">
+                    {getStatusBadge(notification.status)}
+                  </td>
                   <td className="px-4 py-4 text-sm text-slate-600">
                     {notification.sentTime || notification.scheduledTime || "-"}
                   </td>
                   <td className="px-4 py-4">
                     {notification.status === "sent" ? (
                       <div className="text-sm text-slate-600">
-                        <p>送达: {notification.recipientCount.toLocaleString()}</p>
+                        <p>
+                          送达: {notification.recipientCount.toLocaleString()}
+                        </p>
                         <p>打开: {notification.readCount.toLocaleString()}</p>
                         <p>点击: {notification.clickCount.toLocaleString()}</p>
                       </div>
@@ -489,7 +537,9 @@ export default function NotificationsPage() {
             </div>
             <div className="space-y-4">
               <div>
-                <label className="mb-1 block text-sm font-medium text-slate-700">消息标题</label>
+                <label className="mb-1 block text-sm font-medium text-slate-700">
+                  消息标题
+                </label>
                 <input
                   type="text"
                   value={form.title}
@@ -500,10 +550,14 @@ export default function NotificationsPage() {
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="mb-1 block text-sm font-medium text-slate-700">消息类型</label>
+                  <label className="mb-1 block text-sm font-medium text-slate-700">
+                    消息类型
+                  </label>
                   <select
                     value={form.type}
-                    onChange={(e) => setForm({ ...form, type: e.target.value as any })}
+                    onChange={(e) =>
+                      setForm({ ...form, type: e.target.value as any })
+                    }
                     className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
                   >
                     <option value="system">系统消息</option>
@@ -512,10 +566,14 @@ export default function NotificationsPage() {
                   </select>
                 </div>
                 <div>
-                  <label className="mb-1 block text-sm font-medium text-slate-700">目标用户</label>
+                  <label className="mb-1 block text-sm font-medium text-slate-700">
+                    目标用户
+                  </label>
                   <select
                     value={form.targetType}
-                    onChange={(e) => setForm({ ...form, targetType: e.target.value as any })}
+                    onChange={(e) =>
+                      setForm({ ...form, targetType: e.target.value as any })
+                    }
                     className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
                   >
                     <option value="all">全部用户</option>
@@ -526,21 +584,29 @@ export default function NotificationsPage() {
                 </div>
               </div>
               <div>
-                <label className="mb-1 block text-sm font-medium text-slate-700">消息内容</label>
+                <label className="mb-1 block text-sm font-medium text-slate-700">
+                  消息内容
+                </label>
                 <textarea
                   value={form.content}
-                  onChange={(e) => setForm({ ...form, content: e.target.value })}
+                  onChange={(e) =>
+                    setForm({ ...form, content: e.target.value })
+                  }
                   className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
                   rows={4}
                   placeholder="请输入消息内容"
                 />
               </div>
               <div>
-                <label className="mb-1 block text-sm font-medium text-slate-700">定时发送（可选）</label>
+                <label className="mb-1 block text-sm font-medium text-slate-700">
+                  定时发送（可选）
+                </label>
                 <input
                   type="datetime-local"
                   value={form.scheduledTime}
-                  onChange={(e) => setForm({ ...form, scheduledTime: e.target.value })}
+                  onChange={(e) =>
+                    setForm({ ...form, scheduledTime: e.target.value })
+                  }
                   className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
                 />
               </div>
@@ -567,6 +633,17 @@ export default function NotificationsPage() {
             </div>
           </div>
         </div>
+      )}
+
+      {confirmDialog && (
+        <ConfirmDialog
+          isOpen={confirmDialog.isOpen}
+          title={confirmDialog.title}
+          message={confirmDialog.message}
+          onConfirm={confirmDialog.onConfirm}
+          onCancel={() => setConfirmDialog(null)}
+          type={confirmDialog.type}
+        />
       )}
     </div>
   );

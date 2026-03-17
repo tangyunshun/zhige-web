@@ -169,7 +169,9 @@ export default function ResourceDetailPage({
         // 获取点赞状态
         const currentUser = await getCurrentUser();
         if (currentUser.success && currentUser.user) {
-          const likeResponse = await fetch(`/api/resource/like?resourceId=${resourceId}&userId=${currentUser.user.id}`);
+          const likeResponse = await fetch(
+            `/api/resource/like?resourceId=${resourceId}&userId=${currentUser.user.id}`,
+          );
           if (likeResponse.ok) {
             const likeData = await likeResponse.json();
             setIsLiked(likeData.isLiked);
@@ -347,6 +349,7 @@ export default function ResourceDetailPage({
         user.id,
         Number(resourceId),
         legoSelection.text,
+        "market",
       );
       if (res.success) {
         toast.success("剪藏成功！已存入【知识乐高库】", {
@@ -1413,18 +1416,25 @@ export default function ResourceDetailPage({
                         onClick={handleLike}
                         disabled={likeLoading}
                         className={`flex flex-1 flex-col items-center rounded-xl bg-gradient-to-b from-rose-50 to-white py-3 transition-all hover:shadow-md ${
-                          likeLoading ? "opacity-50 cursor-not-allowed" : ""
+                          likeLoading ? "cursor-not-allowed opacity-50" : ""
                         }`}
                       >
-                        <div className={`mb-1.5 flex h-9 w-9 items-center justify-center rounded-full shadow-md shadow-rose-200 transition-transform hover:scale-110 ${
-                          isLiked ? "bg-rose-600" : "bg-rose-500"
-                        }`}>
-                          <Heart size={16} className={isLiked ? "fill-white" : ""} />
+                        <div
+                          className={`mb-1.5 flex h-9 w-9 items-center justify-center rounded-full shadow-md shadow-rose-200 transition-transform hover:scale-110 ${
+                            isLiked ? "bg-rose-600" : "bg-rose-500"
+                          }`}
+                        >
+                          <Heart
+                            size={16}
+                            className={isLiked ? "fill-white" : ""}
+                          />
                         </div>
                         <span className="text-base font-bold text-slate-700">
                           {likesCount}
                         </span>
-                        <span className="text-[10px] text-slate-400">{isLiked ? "已点赞" : "点赞"}</span>
+                        <span className="text-[10px] text-slate-400">
+                          {isLiked ? "已点赞" : "点赞"}
+                        </span>
                       </button>
                       <button className="flex flex-1 flex-col items-center rounded-xl bg-gradient-to-b from-amber-50 to-white py-3 transition-all hover:shadow-md">
                         <div className="mb-1.5 flex h-9 w-9 items-center justify-center rounded-full bg-amber-500 text-white shadow-md shadow-amber-200 transition-transform hover:scale-110">

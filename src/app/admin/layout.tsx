@@ -38,6 +38,7 @@ import {
   AlertCircle,
   FileWarning,
   Palette,
+  PenTool,
 } from "lucide-react";
 
 import { AdminProvider, useAdmin } from "./components/AdminContext";
@@ -77,9 +78,14 @@ function AdminLayoutContent({ children }: AdminLayoutProps) {
           icon: VipIcon,
         },
         {
+          label: "VIP订单",
+          href: "/admin/vip/orders",
+          icon: CreditCard,
+        },
+        {
           label: "创作者管理",
           href: "/admin/users/creators",
-          icon: Crown,
+          icon: PenTool,
         },
         {
           label: "角色管理",
@@ -235,6 +241,11 @@ function AdminLayoutContent({ children }: AdminLayoutProps) {
           label: "基础配置",
           href: "/admin/system/config",
           icon: Settings,
+        },
+        {
+          label: "状态配置",
+          href: "/admin/system/status-config",
+          icon: ShieldCheck,
         },
         {
           label: "积分规则",

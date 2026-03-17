@@ -115,6 +115,7 @@ export async function recordLogin(params: {
   message?: string;
 }) {
   try {
+    console.log("recordLogin - 开始执行:", params);
     const {
       userId,
       ip,
@@ -127,6 +128,7 @@ export async function recordLogin(params: {
     } = params;
 
     // 记录登录日志
+    console.log("recordLogin - 记录登录日志:", { userId, ip, device, browser, os, location, status, message });
     await prisma.loginLog.create({
       data: {
         userId,
@@ -145,6 +147,7 @@ export async function recordLogin(params: {
       const deviceId = `${browser}-${os}-${ip}`
         .replace(/\s+/g, "-")
         .toLowerCase();
+      console.log("recordLogin - 更新或创建设备记录:", { userId, deviceId, device, browser, os, ip, location });
 
       await prisma.loginDevice.upsert({
         where: {
@@ -172,6 +175,7 @@ export async function recordLogin(params: {
       });
     }
 
+    console.log("recordLogin - 执行成功");
     return { success: true };
   } catch (error) {
     console.error("记录登录失败:", error);

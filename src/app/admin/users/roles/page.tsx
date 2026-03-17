@@ -42,6 +42,7 @@ import {
   ShieldCheck,
   Wallet,
   LayoutDashboard,
+  Info,
 } from "lucide-react";
 
 import { AdminAuthGuard } from "@/components/AdminAuthGuard";
@@ -367,6 +368,10 @@ export default function RolesManagementPage() {
     onCancel: () => {},
   });
   const [formErrors, setFormErrors] = useState({ name: "", description: "" });
+  const [roleChangeNotification, setRoleChangeNotification] = useState<{
+    show: boolean;
+    message: string;
+  }>({ show: false, message: "" });
 
   // 图标映射
   const iconMap = {
@@ -399,6 +404,15 @@ export default function RolesManagementPage() {
   const showToast = (msg: string, type: "success" | "error" = "success") => {
     setToast({ show: true, msg, type });
     setTimeout(() => setToast({ show: false, msg: "", type: "success" }), 3000);
+  };
+
+  const showRoleChangeNotification = (roleName: string, description?: string) => {
+    let message = `已切换到角色：${roleName}`;
+    if (description) {
+      message += ` - ${description}`;
+    }
+    setRoleChangeNotification({ show: true, message });
+    setTimeout(() => setRoleChangeNotification({ show: false, message: "" }), 3000);
   };
 
   const toggleModule = (moduleId: string) => {
@@ -982,6 +996,7 @@ export default function RolesManagementPage() {
                   onClick={() => {
                     setSelectedRole(role);
                     setUnsavedChanges(false);
+                    showRoleChangeNotification(role.name, role.description);
                   }}
                   className={`group relative mb-2 cursor-pointer rounded-xl border p-3 transition-all ${
                     selectedRole && selectedRole.roleId === role.roleId
@@ -1151,6 +1166,31 @@ export default function RolesManagementPage() {
 
         {/* 右侧内容区域 - 在小屏幕上占据全部宽度 */}
         <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+          {/* 角色切换通知 */}
+          {roleChangeNotification.show && (
+            <motion.div
+              initial={{ opacity: 0, y: -20 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -20 }}
+              className="relative z-50 mx-4 mt-4 flex items-center gap-3 rounded-xl border border-indigo-200 bg-gradient-to-r from-indigo-50 to-violet-50 px-4 py-3 shadow-lg sm:mx-6"
+            >
+              <div className="flex h-8 w-8 items-center justify-center rounded-full bg-indigo-600">
+                <Info size={16} className="text-white" />
+              </div>
+              <div className="flex-1">
+                <p className="text-sm font-semibold text-indigo-900">
+                  {roleChangeNotification.message}
+                </p>
+              </div>
+              <button
+                onClick={() => setRoleChangeNotification({ show: false, message: "" })}
+                className="flex h-6 w-6 items-center justify-center rounded-full bg-indigo-200 text-indigo-700 hover:bg-indigo-300"
+              >
+                <X size={12} />
+              </button>
+            </motion.div>
+          )}
+
           {/* 中间权限矩阵 */}
           <div className="flex flex-1 flex-col overflow-hidden bg-[#F8FAFC]">
             {/* 头部 */}
@@ -1554,6 +1594,17 @@ export default function RolesManagementPage() {
                         {selectedRole.isActive ? "启用" : "禁用"}
                       </span>
                     </div>
+                    {selectedRole.description && (
+                      <div className="mt-3 rounded-lg bg-slate-50 p-2.5">
+                        <div className="mb-1 flex items-center gap-1.5 text-xs font-medium text-slate-700">
+                          <Info size={12} className="text-indigo-600" />
+                          角色权限说明
+                        </div>
+                        <p className="text-xs text-slate-600 leading-relaxed">
+                          {selectedRole.description}
+                        </p>
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
@@ -1652,6 +1703,17 @@ export default function RolesManagementPage() {
                       {selectedRole.isActive ? "启用" : "禁用"}
                     </span>
                   </div>
+                  {selectedRole.description && (
+                    <div className="mt-3 rounded-lg bg-slate-50 p-2.5">
+                      <div className="mb-1 flex items-center gap-1.5 text-xs font-medium text-slate-700">
+                        <Info size={12} className="text-indigo-600" />
+                        角色权限说明
+                      </div>
+                      <p className="text-xs text-slate-600 leading-relaxed">
+                        {selectedRole.description}
+                      </p>
+                    </div>
+                  )}
                 </motion.div>
               )}
             </div>

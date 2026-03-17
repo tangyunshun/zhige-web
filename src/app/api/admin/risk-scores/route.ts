@@ -1,46 +1,27 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { cookies } from "next/headers";
-import { parseUserIdFromCookie } from "@/lib/auth-utils";
+import { getAuthUser } from "@/lib/auth-utils";
 
-// 获取风险用户列表
 export async function GET(request: NextRequest) {
   try {
-    const cookieStore = cookies();
-    const token = cookieStore.get("zhige_token")?.value;
-    
-    const adminId = await parseUserIdFromCookie(token);
+    const user = await getAuthUser();
 
-    if (!adminId) {
+    if (!user) {
       return NextResponse.json(
         { success: false, message: "未登录" },
         { status: 401 },
       );
     }
 
-    // 检查是否为管理员
-    const admin = await db.user.findUnique({
-      where: { id: adminId },
-      select: { role: true, username: true },
-    });
-
-    if (!admin) {
+    if (user.role !== "admin" && user.role !== "super_admin") {
       return NextResponse.json(
-        { success: false, message: "用户不存在" },
-        { status: 403 },
-      );
-    }
-
-    if (admin.role !== "admin" && admin.role !== "super_admin") {
-      return NextResponse.json(
-        { success: false, message: "权限不足，当前角色: " + admin.role },
+        { success: false, message: "权限不足" },
         { status: 403 },
       );
     }
 
     const { searchParams } = new URL(request.url);
     const level = searchParams.get("level");
-    const status = searchParams.get("status");
     const minScore = searchParams.get("minScore");
     const maxScore = searchParams.get("maxScore");
     const startDate = searchParams.get("startDate");
@@ -50,8 +31,16 @@ export async function GET(request: NextRequest) {
     if (level) where.level = level;
     if (minScore) where.score = { ...where.score, gte: parseInt(minScore) };
     if (maxScore) where.score = { ...where.score, lte: parseInt(maxScore) };
-    if (startDate) where.lastCalculated = { ...where.lastCalculated, gte: new Date(startDate) };
-    if (endDate) where.lastCalculated = { ...where.lastCalculated, lte: new Date(endDate) };
+    if (startDate)
+      where.lastScoreUpdate = {
+        ...where.lastScoreUpdate,
+        gte: new Date(startDate),
+      };
+    if (endDate)
+      where.lastScoreUpdate = {
+        ...where.lastScoreUpdate,
+        lte: new Date(endDate),
+      };
 
     const riskScores = await db.userRiskScore.findMany({
       where,
@@ -76,43 +65,17 @@ export async function GET(request: NextRequest) {
       orderBy: { score: "desc" },
     });
 
-    // 获取额外的风险信息
-    const enrichedData = await Promise.all(
-      riskScores.map(async (risk) => {
-        const [anomalyCount, violationCount, reportCount] = await Promise.all([
-          db.loginAnomaly.count({
-            where: {
-              userId: risk.userId,
-              isResolved: false,
-            },
-          }),
-          db.violationRecord.count({
-            where: {
-              userId: risk.userId,
-              status: "active",
-            },
-          }),
-          db.userReport.count({
-            where: {
-              reportedUserId: risk.userId,
-              status: { in: ["pending", "processing"] },
-            },
-          }),
-        ]);
-
-        return {
-          ...risk,
-          user: {
-            ...risk.user,
-            riskStats: {
-              anomalies: anomalyCount,
-              violations: violationCount,
-              reports: reportCount,
-            },
-          },
-        };
-      }),
-    );
+    const enrichedData = riskScores.map((risk) => ({
+      ...risk,
+      user: {
+        ...risk.user,
+        riskStats: {
+          anomalies: risk.anomalyCount,
+          violations: risk.violationCount,
+          reports: risk.reportCount,
+        },
+      },
+    }));
 
     return NextResponse.json({
       success: true,
@@ -127,28 +90,18 @@ export async function GET(request: NextRequest) {
   }
 }
 
-// 手动重新计算用户风险评分
 export async function POST(request: NextRequest) {
   try {
-    const cookieStore = cookies();
-    const adminId = await parseUserIdFromCookie(
-      cookieStore.get("zhige_token")?.value,
-    );
+    const admin = await getAuthUser();
 
-    if (!adminId) {
+    if (!admin) {
       return NextResponse.json(
         { success: false, message: "未登录" },
         { status: 401 },
       );
     }
 
-    // 检查是否为管理员
-    const admin = await db.user.findUnique({
-      where: { id: adminId },
-      select: { role: true },
-    });
-
-    if (!admin || (admin.role !== "admin" && admin.role !== "super_admin")) {
+    if (admin.role !== "admin" && admin.role !== "super_admin") {
       return NextResponse.json(
         { success: false, message: "权限不足" },
         { status: 403 },
@@ -164,11 +117,10 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // 重新计算风险评分
     const recentAnomalies = await db.loginAnomaly.count({
       where: {
         userId,
-        isResolved: false,
+        status: "unresolved",
         createdAt: { gte: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000) },
       },
     });
@@ -197,38 +149,34 @@ export async function POST(request: NextRequest) {
     else if (score >= 60) level = "high";
     else if (score >= 30) level = "medium";
 
+    const now = new Date();
+
     const riskScore = await db.userRiskScore.upsert({
       where: { userId },
       update: {
         score,
         level,
-        factors: JSON.stringify({
-          loginAnomalies: recentAnomalies,
-          violations,
-          reports,
-        }),
-        lastCalculated: new Date(),
+        anomalyCount: recentAnomalies,
+        violationCount: violations,
+        reportCount: reports,
+        lastScoreUpdate: now,
       },
       create: {
         userId,
         score,
         level,
-        factors: JSON.stringify({
-          loginAnomalies: recentAnomalies,
-          violations,
-          reports,
-        }),
+        anomalyCount: recentAnomalies,
+        violationCount: violations,
+        reportCount: reports,
       },
     });
 
-    // 更新用户状态
     if (level === "high" || level === "critical") {
       await db.user.update({
         where: { id: userId },
         data: { status: "warning" },
       });
     } else if (level === "low") {
-      // 如果风险降低，恢复用户状态
       const user = await db.user.findUnique({
         where: { id: userId },
         select: { status: true },

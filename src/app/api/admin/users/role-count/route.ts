@@ -3,7 +3,7 @@ import { db } from "@/lib/db";
 
 export async function GET() {
   try {
-    const systemRoles = ["super_admin", "admin", "creator", "user"];
+    const systemRoles = ["super_admin", "admin", "creator", "vip", "user"];
     const roleCounts = await Promise.all(
       systemRoles.map(async (roleId) => {
         let count = 0;

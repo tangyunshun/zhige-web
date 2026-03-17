@@ -22,10 +22,13 @@ import {
   HelpCircle,
   Info,
   Check,
+  Blocks,
+  ScrollText,
 } from "lucide-react";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { useTheme } from "@/components/providers/ThemeProvider";
 import { useLanguage } from "@/components/providers/LanguageProvider";
+import PermissionGuard from "@/components/PermissionGuard";
 import {
   UserRole,
   USER_DROPDOWN_MENU,
@@ -58,6 +61,21 @@ export default function Navbar({ variant = "white" }: NavbarProps) {
   const [scrolled, setScrolled] = useState(false);
   const [showLangDropdown, setShowLangDropdown] = useState(false);
   const [showUserDropdown, setShowUserDropdown] = useState(false);
+  const [isVip, setIsVip] = useState(false);
+
+  // 检查用户VIP状态
+  useEffect(() => {
+    if (user) {
+      fetch("/api/vip/purchase")
+        .then((res) => res.json())
+        .then((data) => {
+          setIsVip(data.isVip || false);
+        })
+        .catch(() => setIsVip(false));
+    } else {
+      setIsVip(false);
+    }
+  }, [user]);
 
   useEffect(() => {
     if (variant === "transparent") {
@@ -105,16 +123,16 @@ export default function Navbar({ variant = "white" }: NavbarProps) {
 
   const navItems = [
     { name: "首页", path: "/" },
-    { name: "数据仪表", path: "/data-board" },
     { name: "灵感文库", path: "/market" },
-    { name: "互动社区", path: "/community" },
     { name: "悬赏大厅", path: "/bounty" },
+    { name: "数据仪表", path: "/data-board" },
+    { name: "互动社区", path: "/community" },
   ];
 
   const isTransparent = variant === "transparent" && !scrolled;
 
   const filteredDropdownMenus = user
-    ? filterByRole(USER_DROPDOWN_MENU, user.role)
+    ? filterByRole(USER_DROPDOWN_MENU, user.role || "user")
     : [];
 
   // 调试信息
@@ -128,6 +146,8 @@ export default function Navbar({ variant = "white" }: NavbarProps) {
       知阁工作台: LayoutDashboard,
       个人主页: User,
       我的收藏: Heart,
+      我的乐高: Blocks,
+      我的悬赏: ScrollText,
       申请创作者: Crown,
       创作中心: FileText,
       账号设置: Settings,
@@ -213,27 +233,41 @@ export default function Navbar({ variant = "white" }: NavbarProps) {
         </div>
 
         <div className="flex items-center gap-2">
-          <button
-            onClick={handleBountyClick}
-            className={`hidden h-9 items-center gap-2 rounded-full px-3 text-xs font-bold shadow-md transition-all hover:scale-105 active:scale-95 sm:flex ${
-              isTransparent
-                ? "bg-gradient-to-r from-amber-400 to-yellow-300 text-amber-900 shadow-lg shadow-amber-500/30"
-                : "bg-gradient-to-r from-amber-400 to-yellow-300 text-amber-900 shadow-md shadow-amber-500/20 hover:shadow-lg hover:shadow-amber-500/30"
-            }`}
+          {/* 发布悬赏按钮 - 使用 PermissionGuard 检查权限 */}
+          <PermissionGuard
+            permissionId="bounty.publish"
+            permissionName="发布悬赏"
+            onPermissionGranted={() => router.push("/bounty/create")}
           >
-            <Sparkles size={14} className="fill-current" /> 发布悬赏
-          </button>
+            <button
+              onClick={() => requireAuth(() => {}, "请先登录后发布悬赏")}
+              className={`hidden h-9 items-center gap-2 rounded-full px-3 text-xs font-bold shadow-md transition-all hover:scale-105 active:scale-95 sm:flex ${
+                isTransparent
+                  ? "bg-gradient-to-r from-amber-400 to-yellow-300 text-amber-900 shadow-lg shadow-amber-500/30"
+                  : "bg-gradient-to-r from-amber-400 to-yellow-300 text-amber-900 shadow-md shadow-amber-500/20 hover:shadow-lg hover:shadow-amber-500/30"
+              }`}
+            >
+              <Sparkles size={14} className="fill-current" /> 发布悬赏
+            </button>
+          </PermissionGuard>
 
-          <button
-            onClick={handleUploadClick}
-            className={`hidden h-9 items-center gap-2 rounded-full px-3 text-xs font-bold shadow-md transition-all hover:scale-105 active:scale-95 sm:flex ${
-              isTransparent
-                ? "bg-gradient-to-r from-indigo-500 to-purple-500 text-white shadow-lg shadow-indigo-500/30"
-                : "bg-gradient-to-r from-indigo-500 to-purple-500 text-white shadow-md shadow-indigo-500/20 hover:shadow-lg hover:shadow-indigo-500/30"
-            }`}
+          {/* 共享知识按钮 - 使用 PermissionGuard 检查权限 */}
+          <PermissionGuard
+            permissionId="creator.upload"
+            permissionName="上传内容"
+            onPermissionGranted={() => router.push("/upload")}
           >
-            <UploadCloud size={14} /> 共享知识
-          </button>
+            <button
+              onClick={() => requireAuth(() => {}, "请先登录后上传资源")}
+              className={`hidden h-9 items-center gap-2 rounded-full px-3 text-xs font-bold shadow-md transition-all hover:scale-105 active:scale-95 sm:flex ${
+                isTransparent
+                  ? "bg-gradient-to-r from-indigo-500 to-purple-500 text-white shadow-lg shadow-indigo-500/30"
+                  : "bg-gradient-to-r from-indigo-500 to-purple-500 text-white shadow-md shadow-indigo-500/20 hover:shadow-lg hover:shadow-indigo-500/30"
+              }`}
+            >
+              <UploadCloud size={14} /> 共享知识
+            </button>
+          </PermissionGuard>
 
           {/* 主题切换按钮 */}
           <button
@@ -293,8 +327,8 @@ export default function Navbar({ variant = "white" }: NavbarProps) {
           </div>
 
           {/* 管理员后台页面不显示用户信息 */}
-          {!pathname.startsWith("/admin") && (
-            user ? (
+          {!pathname.startsWith("/admin") &&
+            (user ? (
               <div className="relative flex items-center gap-2">
                 <div className="relative">
                   <div
@@ -312,10 +346,7 @@ export default function Navbar({ variant = "white" }: NavbarProps) {
                       ) : (
                         /* 占位符 */
                         <div
-                          className={`flex h-full w-full items-center justify-center rounded-full border-2 border-white text-xs font-bold text-white shadow-sm transition-transform hover:scale-105 ${
-                            user.avatarColor ||
-                            "bg-gradient-to-br from-indigo-500 to-purple-600"
-                          }`}
+                          className={`flex h-full w-full items-center justify-center rounded-full border-2 border-white text-xs font-bold text-white shadow-sm transition-transform hover:scale-105 ${"bg-gradient-to-br from-indigo-500 to-purple-600"}`}
                         >
                           {(user.nickname || user.username || "U").charAt(0)}
                         </div>
@@ -331,7 +362,20 @@ export default function Navbar({ variant = "white" }: NavbarProps) {
                             {user.nickname || user.username}
                           </span>
                           <span className="text-[10px] text-white/80">
-                            {getRoleIcon(user.role)} {getRoleLabel(user.role)}
+                            {isVip ? (
+                              <>
+                                <Crown
+                                  size={10}
+                                  className="inline fill-amber-300 text-amber-300"
+                                />{" "}
+                                VIP会员
+                              </>
+                            ) : (
+                              <>
+                                {getRoleIcon(user.role || "user")}{" "}
+                                {getRoleLabel(user.role || "user")}
+                              </>
+                            )}
                           </span>
                         </div>
 
@@ -425,8 +469,7 @@ export default function Navbar({ variant = "white" }: NavbarProps) {
               >
                 登录 / 注册
               </button>
-            )
-          )}
+            ))}
 
           <button
             className="rounded-md p-2 transition-colors hover:bg-white/10 md:hidden"
@@ -472,27 +515,41 @@ export default function Navbar({ variant = "white" }: NavbarProps) {
             ))}
 
             <div className="flex flex-col gap-3 px-6 pt-4">
-              <button
-                onClick={() => {
-                  handleBountyClick();
+              {/* 移动端发布悬赏按钮 */}
+              <PermissionGuard
+                permissionId="bounty.publish"
+                permissionName="发布悬赏"
+                onPermissionGranted={() => {
+                  router.push("/bounty/create");
                   setIsMenuOpen(false);
                 }}
-                className="flex h-9 w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-amber-400 to-yellow-300 px-5 text-xs font-bold text-amber-900 shadow-md"
               >
-                <Sparkles size={14} className="fill-current" />
-                发布悬赏
-              </button>
+                <button
+                  onClick={() => requireAuth(() => {}, "请先登录后发布悬赏")}
+                  className="flex h-9 w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-amber-400 to-yellow-300 px-5 text-xs font-bold text-amber-900 shadow-md"
+                >
+                  <Sparkles size={14} className="fill-current" />
+                  发布悬赏
+                </button>
+              </PermissionGuard>
 
-              <button
-                onClick={() => {
-                  handleUploadClick();
+              {/* 移动端共享知识按钮 */}
+              <PermissionGuard
+                permissionId="creator.upload"
+                permissionName="上传内容"
+                onPermissionGranted={() => {
+                  router.push("/upload");
                   setIsMenuOpen(false);
                 }}
-                className="flex h-9 w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-indigo-500 to-purple-500 px-5 text-xs font-bold text-white shadow-md"
               >
-                <UploadCloud size={14} />
-                共享知识
-              </button>
+                <button
+                  onClick={() => requireAuth(() => {}, "请先登录后上传资源")}
+                  className="flex h-9 w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-indigo-500 to-purple-500 px-5 text-xs font-bold text-white shadow-md"
+                >
+                  <UploadCloud size={14} />
+                  共享知识
+                </button>
+              </PermissionGuard>
 
               {!user && (
                 <button

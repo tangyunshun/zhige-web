@@ -3,7 +3,6 @@ import { prisma } from "@/lib/prisma";
 import { cookies } from "next/headers";
 import { parseUserIdFromCookie } from "@/lib/auth-utils";
 
-// 获取未显示的弹窗通知
 export async function GET(request: NextRequest) {
   try {
     const cookieStore = await cookies();
@@ -18,19 +17,16 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    // 获取未显示且未关闭的弹窗通知
     const popupNotifications = await prisma.popupNotification.findMany({
       where: {
         userId: userId,
-        isShown: false,
-        isDismissed: false,
+        isRead: false,
       },
       orderBy: {
         createdAt: "desc",
       },
     });
 
-    // 标记为已显示
     if (popupNotifications.length > 0) {
       await prisma.popupNotification.updateMany({
         where: {
@@ -39,8 +35,8 @@ export async function GET(request: NextRequest) {
           },
         },
         data: {
-          isShown: true,
-          shownAt: new Date(),
+          isRead: true,
+          readAt: new Date(),
         },
       });
     }
@@ -58,7 +54,6 @@ export async function GET(request: NextRequest) {
   }
 }
 
-// 关闭弹窗通知
 export async function POST(request: NextRequest) {
   try {
     const cookieStore = await cookies();
@@ -82,15 +77,14 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // 关闭通知
     await prisma.popupNotification.updateMany({
       where: {
         id: notificationId,
         userId: userId,
       },
       data: {
-        isDismissed: true,
-        dismissedAt: new Date(),
+        isRead: true,
+        readAt: new Date(),
       },
     });
 

@@ -44,19 +44,53 @@ export function Sidebar({
 
   const toggleMenu = (menuLabel: string) => {
     setExpandedMenus((prev) => {
-      const newSet = new Set();
-      if (!prev.has(menuLabel)) {
+      const newSet = new Set<string>();
+      if (prev.has(menuLabel)) {
+        // 如果点击的是已展开的菜单，则收起
+        return newSet;
+      } else {
         // 只展开当前点击的菜单，其他菜单自动收起
         newSet.add(menuLabel);
+        return newSet;
       }
-      // 如果点击的是已展开的菜单，则收起
-      return newSet;
     });
   };
 
+  // 初始化时根据当前路径自动展开对应菜单
+  useEffect(() => {
+    const expandMenuForPath = (items: MenuItem[]): string | null => {
+      for (const item of items) {
+        if (item.children) {
+          for (const child of item.children) {
+            if (child.href && pathname.startsWith(child.href)) {
+              return item.label;
+            }
+          }
+          const nestedMenu = expandMenuForPath(item.children);
+          if (nestedMenu) return nestedMenu;
+        }
+      }
+      return null;
+    };
+
+    const menuToExpand = expandMenuForPath(menuItems);
+    if (menuToExpand) {
+      setExpandedMenus(new Set([menuToExpand]));
+    }
+  }, [pathname, menuItems]);
+
   // 检查用户是否有权限访问菜单项
   const hasPermission = (item: MenuItem): boolean => {
-    console.log("Sidebar - hasPermission - item:", item.label, "roles:", item.roles, "userRole:", userRole, "userRoles:", userRoles);
+    console.log(
+      "Sidebar - hasPermission - item:",
+      item.label,
+      "roles:",
+      item.roles,
+      "userRole:",
+      userRole,
+      "userRoles:",
+      userRoles,
+    );
     // 如果菜单项没有指定 roles，则默认允许访问
     if (!item.roles || item.roles.length === 0) {
       console.log("Sidebar - hasPermission - 菜单项没有指定 roles，允许访问");
@@ -73,7 +107,12 @@ export function Sidebar({
         ? userRoles
         : ([userRole].filter(Boolean) as string[]);
     const hasAccess = allUserRoles.some((role) => item.roles?.includes(role));
-    console.log("Sidebar - hasPermission - allUserRoles:", allUserRoles, "hasAccess:", hasAccess);
+    console.log(
+      "Sidebar - hasPermission - allUserRoles:",
+      allUserRoles,
+      "hasAccess:",
+      hasAccess,
+    );
     return hasAccess;
   };
 
@@ -151,7 +190,7 @@ export function Sidebar({
     const hasChildren = item.children && item.children.length > 0;
 
     // 过滤子菜单，只保留用户有权限的子菜单项
-    const filteredChildren = hasChildren
+    const filteredChildren = item.children
       ? item.children.filter((child) => hasPermission(child))
       : [];
     const hasFilteredChildren = filteredChildren.length > 0;
@@ -191,7 +230,9 @@ export function Sidebar({
               </span>
             )}
             {isActive && level === 0 && <ChevronRight size={16} />}
-            {!isActive && level === 0 && item.badge && <span className="w-4"></span>}
+            {!isActive && level === 0 && item.badge && (
+              <span className="w-4"></span>
+            )}
           </Link>
         )}
         {hasFilteredChildren && isExpanded && (

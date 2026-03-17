@@ -1,64 +1,25 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { cookies } from "next/headers";
-import { parseUserIdFromCookie } from "@/lib/auth-utils";
+import { getAuthUser } from "@/lib/auth-utils";
 
-// 验证管理员权限
-async function verifyAdmin(request: NextRequest) {
-  const cookieStore = await cookies();
-  const adminId = await parseUserIdFromCookie(
-    cookieStore.get("zhige_token")?.value,
-  );
-
-  if (!adminId) {
-    return { success: false, message: "未登录", status: 401 };
-  }
-
-  const admin = await db.user.findUnique({
-    where: { id: adminId },
-    include: {
-      userRoles: {
-        include: {
-          role: true,
-        },
-      },
-    },
-  });
-
-  if (!admin) {
-    return { success: false, message: "用户不存在", status: 404 };
-  }
-
-  // 从UserRole表中获取用户角色
-  let adminRole = "user";
-  if (admin.userRoles && admin.userRoles.length > 0) {
-    const roleIds = admin.userRoles.map((ur) => ur.role.roleId);
-    if (roleIds.includes("super_admin")) {
-      adminRole = "super_admin";
-    } else if (roleIds.includes("admin")) {
-      adminRole = "admin";
-    }
-  }
-
-  if (adminRole !== "admin" && adminRole !== "super_admin") {
-    return { success: false, message: "权限不足", status: 403 };
-  }
-
-  return { success: true, adminId, adminRole };
-}
-
-// 导出用户数据为CSV
 export async function GET(request: NextRequest) {
   try {
-    const auth = await verifyAdmin(request);
-    if (!auth.success) {
+    const admin = await getAuthUser();
+
+    if (!admin) {
       return NextResponse.json(
-        { success: false, message: auth.message },
-        { status: auth.status },
+        { success: false, message: "未登录" },
+        { status: 401 },
       );
     }
 
-    // 获取查询参数
+    if (admin.role !== "admin" && admin.role !== "super_admin") {
+      return NextResponse.json(
+        { success: false, message: "权限不足" },
+        { status: 403 },
+      );
+    }
+
     const { searchParams } = new URL(request.url);
     const search = searchParams.get("search") || "";
     const role = searchParams.get("role") || "";
@@ -66,7 +27,6 @@ export async function GET(request: NextRequest) {
     const startJoinedDate = searchParams.get("startJoinedDate") || "";
     const endJoinedDate = searchParams.get("endJoinedDate") || "";
 
-    // 构建查询条件
     const where: any = {};
 
     if (search) {
@@ -80,7 +40,9 @@ export async function GET(request: NextRequest) {
     }
 
     if (role) {
-      where.role = role;
+      where.userRoles = {
+        some: { roleId: role },
+      };
     }
 
     if (status) {
@@ -93,7 +55,6 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    // 注册日期范围筛选
     if (startJoinedDate) {
       where.createdAt = {
         ...where.createdAt,
@@ -107,10 +68,13 @@ export async function GET(request: NextRequest) {
       };
     }
 
-    // 获取用户数据
     const users = await db.user.findMany({
       where,
-      include: {
+      select: {
+        id: true,
+        username: true,
+        status: true,
+        createdAt: true,
         userProfile: {
           select: {
             nickname: true,
@@ -120,6 +84,16 @@ export async function GET(request: NextRequest) {
             updatedAt: true,
             email: true,
             phone: true,
+          },
+        },
+        userRoles: {
+          include: {
+            role: true,
+          },
+          where: {
+            role: {
+              isActive: true,
+            },
           },
         },
         _count: {
@@ -135,7 +109,6 @@ export async function GET(request: NextRequest) {
       orderBy: { createdAt: "desc" },
     });
 
-    // 生成CSV内容
     const csvHeaders = [
       "用户名",
       "昵称",
@@ -154,31 +127,45 @@ export async function GET(request: NextRequest) {
       "关注数",
     ];
 
-    const csvRows = users.map((user) => [
-      user.username,
-      user.userProfile?.nickname || "",
-      getRoleName(user.role),
-      user.userProfile?.level || 0,
-      user.userProfile?.points || 0,
-      user.userProfile?.email || "",
-      user.userProfile?.phone || "",
-      getUserStatus(user.status),
-      formatDate(user.createdAt),
-      formatDate(user.userProfile?.updatedAt || user.updatedAt),
-      user._count.posts || 0,
-      user._count.resources || 0,
-      user._count.downloadRecords || 0,
-      user._count.followers || 0,
-      user._count.following || 0,
-    ]);
+    const csvRows = users.map((user) => {
+      let userRole = "user";
+      if (user.userRoles && user.userRoles.length > 0) {
+        const roleIds = user.userRoles.map((ur) => ur.role.roleId);
+        if (roleIds.includes("super_admin")) {
+          userRole = "super_admin";
+        } else if (roleIds.includes("admin")) {
+          userRole = "admin";
+        } else if (roleIds.includes("creator")) {
+          userRole = "creator";
+        } else if (roleIds.includes("vip")) {
+          userRole = "vip";
+        }
+      }
 
-    // 组合CSV内容
+      return [
+        user.username,
+        user.userProfile?.nickname || "",
+        getRoleName(userRole),
+        user.userProfile?.level || 0,
+        user.userProfile?.points || 0,
+        user.userProfile?.email || "",
+        user.userProfile?.phone || "",
+        getUserStatus(user.status),
+        formatDate(user.createdAt),
+        formatDate(user.userProfile?.updatedAt || user.createdAt),
+        user._count.posts || 0,
+        user._count.resources || 0,
+        user._count.downloadRecords || 0,
+        user._count.followers || 0,
+        user._count.following || 0,
+      ];
+    });
+
     const csvContent = [
       csvHeaders.join(","),
       ...csvRows.map((row) => row.map((cell) => `"${cell}"`).join(",")),
     ].join("\n");
 
-    // 创建响应
     return new NextResponse(csvContent, {
       headers: {
         "Content-Type": "text/csv; charset=utf-8",
@@ -197,6 +184,7 @@ export async function GET(request: NextRequest) {
 function getRoleName(role: string): string {
   const roleMap: Record<string, string> = {
     user: "普通用户",
+    vip: "VIP会员",
     creator: "创作者",
     admin: "管理员",
     super_admin: "超级管理员",

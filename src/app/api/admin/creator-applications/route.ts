@@ -1,31 +1,21 @@
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
-import { cookies } from "next/headers";
-import { parseUserIdFromCookie } from "@/lib/auth-utils";
+import { db } from "@/lib/db";
+import { getAuthUser } from "@/lib/auth-utils";
 
 // 获取创作者申请列表
 export async function GET(request: NextRequest) {
   try {
     // 验证管理员权限
-    const cookieStore = cookies();
-    const userId = await parseUserIdFromCookie(
-      cookieStore.get("zhige_token")?.value,
-    );
+    const user = await getAuthUser();
 
-    if (!userId) {
+    if (!user) {
       return NextResponse.json(
         { success: false, message: "未登录" },
         { status: 401 },
       );
     }
 
-    // 检查是否为管理员
-    const admin = await prisma.user.findUnique({
-      where: { id: userId },
-      select: { role: true },
-    });
-
-    if (!admin || (admin.role !== "admin" && admin.role !== "super_admin")) {
+    if (user.role !== "admin" && user.role !== "super_admin") {
       return NextResponse.json(
         { success: false, message: "权限不足" },
         { status: 403 },
@@ -44,7 +34,7 @@ export async function GET(request: NextRequest) {
     }
 
     // 获取申请列表
-    const applications = await prisma.creatorApplication.findMany({
+    const applications = await db.creatorApplication.findMany({
       where,
       include: {
         user: {
@@ -64,6 +54,37 @@ export async function GET(request: NextRequest) {
       },
     });
 
+    // 获取所有审核人ID
+    const reviewerIds = applications
+      .filter((app) => app.reviewedBy)
+      .map((app) => app.reviewedBy as string);
+
+    // 查询审核人信息
+    const reviewers = await db.user.findMany({
+      where: {
+        id: {
+          in: reviewerIds,
+        },
+      },
+      select: {
+        id: true,
+        username: true,
+        userProfile: {
+          select: {
+            nickname: true,
+          },
+        },
+      },
+    });
+
+    // 创建审核人ID到用户名的映射
+    const reviewerMap = new Map(
+      reviewers.map((r) => [
+        r.id,
+        r.userProfile?.nickname || r.username,
+      ]),
+    );
+
     // 格式化数据
     const formattedApplications = applications.map((app) => ({
       id: app.id,
@@ -72,14 +93,14 @@ export async function GET(request: NextRequest) {
       nickname: app.user.userProfile?.nickname || app.user.username,
       avatar: app.user.userProfile?.avatar,
       realName: app.realName,
-      idNumber: app.idNumber,
-      industry: app.industry,
-      expertise: app.expertise,
-      experience: app.experience,
-      sampleWork: app.sampleWork,
-      motivation: app.motivation,
+      idCard: app.idCard,
+      phone: app.phone,
+      email: app.email,
+      introduction: app.introduction,
+      portfolio: app.portfolio,
       status: app.status,
-      reviewerId: app.reviewerId,
+      reviewedBy: app.reviewedBy,
+      reviewerName: app.reviewedBy ? reviewerMap.get(app.reviewedBy) || app.reviewedBy : null,
       reviewNote: app.reviewNote,
       reviewedAt: app.reviewedAt,
       createdAt: app.createdAt,
@@ -102,25 +123,16 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     // 验证管理员权限
-    const cookieStore = cookies();
-    const adminId = await parseUserIdFromCookie(
-      cookieStore.get("zhige_token")?.value,
-    );
+    const admin = await getAuthUser();
 
-    if (!adminId) {
+    if (!admin) {
       return NextResponse.json(
         { success: false, message: "未登录" },
         { status: 401 },
       );
     }
 
-    // 检查是否为管理员
-    const admin = await prisma.user.findUnique({
-      where: { id: adminId },
-      select: { role: true },
-    });
-
-    if (!admin || (admin.role !== "admin" && admin.role !== "super_admin")) {
+    if (admin.role !== "admin" && admin.role !== "super_admin") {
       return NextResponse.json(
         { success: false, message: "权限不足" },
         { status: 403 },
@@ -145,7 +157,7 @@ export async function POST(request: NextRequest) {
     }
 
     // 查找申请
-    const application = await prisma.creatorApplication.findUnique({
+    const application = await db.creatorApplication.findUnique({
       where: { id: applicationId },
       include: {
         user: {
@@ -178,11 +190,11 @@ export async function POST(request: NextRequest) {
     const newStatus = action === "approve" ? "approved" : "rejected";
 
     // 更新申请状态
-    await prisma.creatorApplication.update({
+    await db.creatorApplication.update({
       where: { id: applicationId },
       data: {
         status: newStatus,
-        reviewerId: adminId,
+        reviewedBy: admin.id,
         reviewNote: reviewNote || null,
         reviewedAt: new Date(),
       },
@@ -191,31 +203,64 @@ export async function POST(request: NextRequest) {
     // 如果审核通过，更新用户角色
     if (action === "approve") {
       // 获取用户当前角色
-      const user = await prisma.user.findUnique({
+      const userWithRoles = await db.user.findUnique({
         where: { id: application.userId },
-        select: { role: true },
+        include: {
+          userRoles: {
+            include: {
+              role: true,
+            },
+          },
+        },
       });
 
-      if (user) {
+      if (userWithRoles) {
+        // 确定用户当前角色
+        let currentRole = "user";
+        if (userWithRoles.userRoles && userWithRoles.userRoles.length > 0) {
+          const roleIds = userWithRoles.userRoles.map((ur) => ur.role.roleId);
+          if (roleIds.includes("super_admin")) {
+            currentRole = "super_admin";
+          } else if (roleIds.includes("admin")) {
+            currentRole = "admin";
+          } else if (roleIds.includes("creator")) {
+            currentRole = "creator";
+          }
+        }
+
         // 记录角色变更历史
-        await prisma.userRoleHistory.create({
+        await db.userRoleHistory.create({
           data: {
             userId: application.userId,
-            oldRole: user.role,
+            oldRole: currentRole,
             newRole: "creator",
             reason: "创作者申请审核通过",
-            operatorId: adminId,
+            operatorId: admin.id,
           },
         });
 
-        // 更新用户角色
-        await prisma.user.update({
-          where: { id: application.userId },
-          data: { role: "creator" },
+        // 更新用户角色 - 需要确保 creator 角色存在
+        const creatorRole = await db.roleConfig.findUnique({
+          where: { roleId: "creator" },
         });
 
+        if (creatorRole) {
+          // 移除其他角色，只保留 creator
+          await db.userRole.deleteMany({
+            where: { userId: application.userId },
+          });
+
+          // 分配 creator 角色
+          await db.userRole.create({
+            data: {
+              userId: application.userId,
+              roleId: "creator",
+            },
+          });
+        }
+
         // 发送普通通知给用户
-        await prisma.notification.create({
+        await db.notification.create({
           data: {
             userId: application.userId,
             type: "system",
@@ -226,22 +271,21 @@ export async function POST(request: NextRequest) {
         });
 
         // 创建弹窗通知（用户登录时显示）
-        await prisma.popupNotification.create({
+        await db.popupNotification.create({
           data: {
             userId: application.userId,
             type: "creator_approved",
             title: "🎉 恭喜您成为创作者！",
             content: `您的创作者申请已通过审核，现在您可以：\n• 发布资源文件\n• 参与悬赏任务\n• 获得收益分成\n\n期待您的优质内容！`,
-            link: "/creator/upload",
-            linkText: "立即发布资源",
-            isShown: false,
-            isDismissed: false,
+            actionUrl: "/creator/upload",
+            actionText: "立即发布资源",
+            isRead: false,
           },
         });
       }
     } else {
       // 发送拒绝通知
-      await prisma.notification.create({
+      await db.notification.create({
         data: {
           userId: application.userId,
           type: "system",

@@ -4,6 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
 import React, { useState, useEffect } from "react";
 import Navbar from "@/components/Navbar";
+import { getLocalDateParts } from "@/lib/utils";
 import {
   Wallet,
   Eye,
@@ -37,6 +38,11 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { getUserProfile } from "@/actions/profile";
+
+interface DateRange {
+  startDate: string;
+  endDate: string;
+}
 
 // ==========================================
 // 📊 动态状态数据类型定义
@@ -73,15 +79,36 @@ type FeedItem = {
 export default function DataDashboard() {
   const router = useRouter();
   const pathname = usePathname();
-  const [timeRange, setTimeRange] = useState("30days");
   const [user, setUser] = useState<any>(null);
   const [isLoading, setIsLoading] = useState(true);
+
+  // 独立的日期筛选状态
+  const { year: localYear, month: localMonth } = getLocalDateParts();
+  const [selectedYear, setSelectedYear] = useState(localYear);
+  const [selectedMonth, setSelectedMonth] = useState(localMonth);
+  const [isCustomDateRange, setIsCustomDateRange] = useState(false);
+  const [dateRange, setDateRange] = useState<DateRange>({
+    startDate: new Date(new Date().setDate(new Date().getDate() - 30))
+      .toISOString()
+      .split("T")[0],
+    endDate: new Date().toISOString().split("T")[0],
+  });
+  const [refreshTrigger, setRefreshTrigger] = useState(0);
+  const [exportTrigger, setExportTrigger] = useState(0);
 
   // 数据状态
   const [statsData, setStatsData] = useState<StatItem[]>([]);
   const [chartData, setChartData] = useState<ChartItem[]>([]);
   const [hotResources, setHotResources] = useState<ResourceItem[]>([]);
   const [feedData, setFeedData] = useState<FeedItem[]>([]);
+
+  const triggerRefresh = () => {
+    setRefreshTrigger((prev) => prev + 1);
+  };
+
+  const triggerExport = () => {
+    setExportTrigger((prev) => prev + 1);
+  };
 
   useEffect(() => {
     const fetchUserData = async () => {
@@ -104,20 +131,14 @@ export default function DataDashboard() {
       }
     };
     fetchUserData();
-  }, [timeRange]);
+  }, [selectedYear, selectedMonth, isCustomDateRange, dateRange, refreshTrigger]);
 
   const fetchDashboardData = async () => {
     setIsLoading(true);
     await new Promise((resolve) => setTimeout(resolve, 800)); // 模拟网络请求
 
-    const multiplier =
-      timeRange === "今日"
-        ? 0.1
-        : timeRange === "本周"
-          ? 1
-          : timeRange === "30days"
-            ? 4
-            : 10;
+    // 根据日期范围计算倍数
+    const multiplier = isCustomDateRange ? 4 : 1;
 
     // =========================================================
     // 🧠 架构师批注：底层数据查询逻辑 (交接给后端开发的依据)
@@ -354,22 +375,10 @@ export default function DataDashboard() {
         className="animate-fade-in-up relative z-10 mx-auto max-w-7xl space-y-6 px-4 sm:px-6 lg:px-8"
         style={{ animationDelay: "0.1s" }}
       >
-        {/* 筛选器 */}
-        <div className="flex items-center justify-between rounded-2xl border border-white/50 bg-white/80 p-3 shadow-sm backdrop-blur-xl">
-          <h3 className="ml-2 flex items-center gap-2 text-sm font-black text-slate-800">
-            <Activity size={18} className="text-indigo-500" /> 数据洞察盘
-          </h3>
-          <div className="flex items-center rounded-xl bg-slate-100/80 p-1">
-            {["今日", "本周", "30days", "全部"].map((t) => (
-              <button
-                key={t}
-                onClick={() => setTimeRange(t)}
-                className={`rounded-lg px-4 py-1.5 text-xs font-bold transition-all ${timeRange === t ? "bg-white text-indigo-600 shadow-sm" : "text-slate-500 hover:text-slate-800"}`}
-              >
-                {t === "30days" ? "近30天" : t}
-              </button>
-            ))}
-          </div>
+        {/* 页面标题 */}
+        <div className="mb-6">
+          <h1 className="text-2xl font-bold text-slate-900">数据洞察盘</h1>
+          <p className="mt-2 text-sm text-slate-600">查看您的创作数据、收益统计和内容表现</p>
         </div>
 
         {/* 4大核心指标 */}

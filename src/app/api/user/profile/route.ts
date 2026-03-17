@@ -22,6 +22,11 @@ export async function GET(): Promise<Response> {
       where: { id: userId },
       include: {
         userProfile: true,
+        userRoles: {
+          include: {
+            role: true,
+          },
+        },
       },
     });
 
@@ -32,9 +37,19 @@ export async function GET(): Promise<Response> {
       );
     }
 
-    const normalizedRole = (user.role || "user")
-      .toLowerCase()
-      .replace("-", "_");
+    let role = "user";
+    if (user.userRoles && user.userRoles.length > 0) {
+      const roleIds = user.userRoles.map((ur) => ur.role.roleId);
+      if (roleIds.includes("super_admin")) {
+        role = "super_admin";
+      } else if (roleIds.includes("admin")) {
+        role = "admin";
+      } else if (roleIds.includes("creator")) {
+        role = "creator";
+      }
+    }
+
+    const normalizedRole = role.toLowerCase().replace("-", "_");
 
     const userInfo = {
       id: user.id,

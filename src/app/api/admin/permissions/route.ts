@@ -1,50 +1,27 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { cookies } from "next/headers";
-import { parseUserIdFromCookie } from "@/lib/auth-utils";
-import { logPermissionAction } from "@/lib/permission-log";
+import { getAuthUser } from "@/lib/auth-utils";
 import { permissionCache } from "@/lib/permission-cache";
+import {
+  isBasicPermission,
+  isCreatorPermission,
+} from "@/config/permission-modules";
 
 // 获取权限列表，按模块分组
 export async function GET(request: NextRequest) {
   try {
-    const cookieStore = await cookies();
-    const userId = await parseUserIdFromCookie(
-      cookieStore.get("zhige_token")?.value,
-    );
+    const user = await getAuthUser();
 
-    if (!userId) {
+    if (!user) {
       return NextResponse.json(
         { success: false, error: "未登录" },
         { status: 401 },
       );
     }
 
-    // 检查用户是否拥有permission:list权限
-    const user = await db.user.findUnique({
-      where: { id: userId },
-      include: {
-        userRoles: {
-          include: {
-            role: true,
-          },
-        },
-      },
-    });
+    const userRoles = user.userRoles?.map((ur) => ur.role.roleId) || [];
 
-    if (!user) {
-      return NextResponse.json(
-        { success: false, error: "用户不存在" },
-        { status: 404 },
-      );
-    }
-
-    // 获取用户的所有角色
-    const userRoles = user.userRoles.map((ur) => ur.role.roleId);
-
-    // 检查用户是否拥有超级管理员或管理员角色，或者拥有permission:list权限
     if (!userRoles.includes("super_admin") && !userRoles.includes("admin")) {
-      // 检查用户是否拥有permission:list权限
       const rolePermissions = await db.rolePermission.findMany({
         where: {
           permissionId: "permission:list",
@@ -69,7 +46,6 @@ export async function GET(request: NextRequest) {
       },
     });
 
-    // 按模块分组
     const groupedPermissions: Record<string, any[]> = {};
     permissions.forEach((permission) => {
       if (!groupedPermissions[permission.module]) {
@@ -78,6 +54,8 @@ export async function GET(request: NextRequest) {
       groupedPermissions[permission.module].push({
         ...permission,
         roles: permission.rolePermissions.map((rp) => rp.roleId),
+        isBasic: isBasicPermission(permission.permissionId),
+        isCreator: isCreatorPermission(permission.permissionId),
       });
     });
 
@@ -94,43 +72,18 @@ export async function GET(request: NextRequest) {
 // 更新权限分配
 export async function POST(request: NextRequest) {
   try {
-    const cookieStore = await cookies();
-    const userId = await parseUserIdFromCookie(
-      cookieStore.get("zhige_token")?.value,
-    );
+    const user = await getAuthUser();
 
-    if (!userId) {
+    if (!user) {
       return NextResponse.json(
         { success: false, error: "未登录" },
         { status: 401 },
       );
     }
 
-    // 检查用户是否拥有permission:update权限
-    const user = await db.user.findUnique({
-      where: { id: userId },
-      include: {
-        userRoles: {
-          include: {
-            role: true,
-          },
-        },
-      },
-    });
+    const userRoles = user.userRoles?.map((ur) => ur.role.roleId) || [];
 
-    if (!user) {
-      return NextResponse.json(
-        { success: false, error: "用户不存在" },
-        { status: 404 },
-      );
-    }
-
-    // 获取用户的所有角色
-    const userRoles = user.userRoles.map((ur) => ur.role.roleId);
-
-    // 检查用户是否拥有超级管理员或管理员角色，或者拥有permission:update权限
     if (!userRoles.includes("super_admin") && !userRoles.includes("admin")) {
-      // 检查用户是否拥有permission:update权限
       const rolePermissions = await db.rolePermission.findMany({
         where: {
           permissionId: "permission:update",
@@ -157,14 +110,12 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // 获取当前权限的角色分配
     const currentRolePermissions = await db.rolePermission.findMany({
       where: { permissionId },
     });
 
     const currentRoleIds = currentRolePermissions.map((rp) => rp.roleId);
 
-    // 移除不再分配的角色
     const rolesToRemove = currentRoleIds.filter(
       (roleId) => !roles.includes(roleId),
     );
@@ -179,7 +130,9 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    // 添加新分配的角色
+    const ipAddress = request.headers.get("x-forwarded-for") || "";
+    const userAgent = request.headers.get("user-agent") || "";
+
     const rolesToAdd = roles.filter(
       (roleId) => !currentRoleIds.includes(roleId),
     );
@@ -191,29 +144,30 @@ export async function POST(request: NextRequest) {
         },
       });
 
-      // 记录权限分配日志
-      await logPermissionAction({
-        action: "assign",
-        userId: user.id,
-        roleId,
-        permissionId,
-        ipAddress: request.ip,
-        userAgent: request.headers.get("user-agent"),
-        description: `为角色 ${roleId} 分配权限 ${permissionId}`,
+      await db.permissionLog.create({
+        data: {
+          action: "assign",
+          userId: user.id,
+          roleId,
+          permissionId,
+          ipAddress,
+          userAgent,
+          description: `为角色 ${roleId} 分配权限 ${permissionId}`,
+        },
       });
     }
 
-    // 记录权限更新日志
-    await logPermissionAction({
-      action: "update",
-      userId: user.id,
-      permissionId,
-      ipAddress: request.ip,
-      userAgent: request.headers.get("user-agent"),
-      description: `更新权限 ${permissionId} 的角色分配`,
+    await db.permissionLog.create({
+      data: {
+        action: "update",
+        userId: user.id,
+        permissionId,
+        ipAddress,
+        userAgent,
+        description: `更新权限 ${permissionId} 的角色分配`,
+      },
     });
 
-    // 清除与该权限相关的所有缓存
     permissionCache.clearPermissionCache(permissionId);
 
     return NextResponse.json({ success: true });

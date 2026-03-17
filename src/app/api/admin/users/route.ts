@@ -1,6 +1,58 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 
+function getRoleName(role: string): string {
+  const roleMap: Record<string, string> = {
+    user: "普通用户",
+    vip: "VIP会员",
+    creator: "创作者",
+    admin: "管理员",
+    super_admin: "超级管理员",
+  };
+  return roleMap[role] || role;
+}
+
+function formatTimeAgo(date: Date | string): string {
+  const now = Date.now();
+  const time = new Date(date).getTime();
+  const diff = now - time;
+
+  const minute = 60 * 1000;
+  const hour = 60 * minute;
+  const day = 24 * hour;
+  const month = 30 * day;
+  const year = 365 * day;
+
+  if (diff < minute) return "刚刚";
+  if (diff < hour) return `${Math.floor(diff / minute)}分钟前`;
+  if (diff < day) return `${Math.floor(diff / hour)}小时前`;
+  if (diff < month) return `${Math.floor(diff / day)}天前`;
+  if (diff < year) return `${Math.floor(diff / month)}个月前`;
+  return `${Math.floor(diff / year)}年前`;
+}
+
+function getOrderBy(sortBy: string): any {
+  switch (sortBy) {
+    case "lastActive":
+      return { userProfile: { updatedAt: "desc" } };
+    case "points":
+      return { userProfile: { points: "desc" } };
+    case "level":
+      return { userProfile: { level: "desc" } };
+    case "joined":
+    default:
+      return { createdAt: "desc" };
+  }
+}
+
+function formatDate(date: Date | string): string {
+  const d = new Date(date);
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
 export async function GET(request: NextRequest) {
   try {
     // 暂时绕过身份验证，直接获取用户列表
@@ -24,6 +76,14 @@ export async function GET(request: NextRequest) {
     const endLastActiveDate = searchParams.get("endLastActiveDate") || "";
     const sortBy = searchParams.get("sortBy") || "joined";
 
+    // 首先获取所有启用的角色
+    const activeRoles = await db.roleConfig.findMany({
+      where: { isActive: true },
+      select: { roleId: true },
+    });
+    const activeRoleIds = activeRoles.map((r) => r.roleId);
+    console.log("API - 启用的角色:", activeRoleIds);
+
     // 构建查询条件
     const where: any = {};
 
@@ -43,28 +103,53 @@ export async function GET(request: NextRequest) {
 
     if (role) {
       if (role === "user") {
-        // 普通用户：没有角色记录或者只有user角色
+        // 普通用户：没有启用的角色记录，或者只有user角色是启用的
         conditions.push({
-          OR: [
-            { userRoles: { none: {} } }, // 没有角色记录
+          AND: [
+            {
+              OR: [
+                { userRoles: { none: {} } }, // 没有角色记录
+                {
+                  userRoles: {
+                    some: {
+                      roleId: "user",
+                    },
+                  },
+                },
+              ],
+            },
+            // 排除有其他启用角色的用户
             {
               userRoles: {
-                some: {
-                  roleId: "user",
+                none: {
+                  roleId: {
+                    in: activeRoleIds.filter((id) => id !== "user"),
+                  },
                 },
               },
             },
           ],
         });
       } else {
-        // 其他角色：必须有对应的角色记录
-        conditions.push({
-          userRoles: {
-            some: {
-              roleId: role,
+        // 其他角色：必须有对应的启用角色记录
+        if (activeRoleIds.includes(role)) {
+          conditions.push({
+            userRoles: {
+              some: {
+                roleId: role,
+              },
             },
-          },
-        });
+          });
+        } else {
+          // 如果筛选的角色不在启用列表中，返回空结果
+          conditions.push({
+            userRoles: {
+              some: {
+                roleId: "__nonexistent_role__",
+              },
+            },
+          });
+        }
       }
     }
 
@@ -195,12 +280,26 @@ export async function GET(request: NextRequest) {
           select: {
             roleId: true,
           },
+          where: {
+            role: {
+              isActive: true,
+            },
+          },
         },
         riskScore: {
           select: {
             score: true,
             level: true,
           },
+        },
+        loginDevices: {
+          select: {
+            lastActive: true,
+          },
+          orderBy: {
+            lastActive: "desc",
+          },
+          take: 1,
         },
         _count: {
           select: {
@@ -226,18 +325,25 @@ export async function GET(request: NextRequest) {
     console.log("API - 开始格式化数据...");
     const formattedUsers = users.map((user) => {
       console.log("API - user.id:", user.id, "user.username:", user.username);
-      // 从 userRoles 中获取用户角色，优先使用 super_admin，其次是 admin，然后是 creator，最后是 user
+      console.log("API - user.userRoles:", user.userRoles);
+      // 从 userRoles 中获取用户角色（已经只包含启用的角色）
+      // 优先使用 super_admin，其次是 admin，然后是 creator，然后是 vip，最后是 user
       let userRole = "user";
       if (user.userRoles && user.userRoles.length > 0) {
         const roleIds = user.userRoles.map((ur) => ur.roleId);
+        console.log("API - roleIds:", roleIds);
+
         if (roleIds.includes("super_admin")) {
           userRole = "super_admin";
         } else if (roleIds.includes("admin")) {
           userRole = "admin";
         } else if (roleIds.includes("creator")) {
           userRole = "creator";
+        } else if (roleIds.includes("vip")) {
+          userRole = "vip";
         }
       }
+      console.log("API - userRole:", userRole);
       return {
         id: user.id,
         username: user.username,
@@ -260,7 +366,9 @@ export async function GET(request: NextRequest) {
                 : undefined,
         tags: user.userProfile?.tags ? user.userProfile.tags.split(",") : [],
         lastActive:
-          user.userProfile?.updatedAt || user.updatedAt || user.createdAt,
+          user.loginDevices[0]?.lastActive ||
+          user.userProfile?.updatedAt ||
+          user.createdAt,
         joined: formatDate(user.createdAt),
         status: user.status || "active",
         riskScore: user.riskScore?.score || 0,
@@ -284,82 +392,67 @@ export async function GET(request: NextRequest) {
 
     // 计算统计数据（基于所有用户，不受筛选条件影响）
     console.log("开始计算统计数据...");
+
+    // 获取所有用户及其角色，用于统计（只包含启用的角色）
+    const allUsersForStats = await db.user.findMany({
+      select: {
+        id: true,
+        status: true,
+        userRoles: {
+          select: {
+            roleId: true,
+          },
+          where: {
+            role: {
+              isActive: true,
+            },
+          },
+        },
+        riskScore: {
+          select: {
+            level: true,
+          },
+        },
+      },
+    });
+
+    // 基于启用的角色计算统计数据
     const stats = {
-      total: await db.user.count(),
-      active: await db.user.count({ where: { status: "active" } }),
-      warning: await db.user.count({ where: { status: "warning" } }),
-      banned: await db.user.count({ where: { status: "banned" } }),
-      super_admin: await db.user.count({
-        where: {
-          userRoles: {
-            some: {
-              roleId: "super_admin",
-            },
-          },
-        },
-      }),
-      admin: await db.user.count({
-        where: {
-          userRoles: {
-            some: {
-              roleId: "admin",
-            },
-          },
-        },
-      }),
-      creator: await db.user.count({
-        where: {
-          userRoles: {
-            some: {
-              roleId: "creator",
-            },
-          },
-        },
-      }),
-      user: await db.user.count({
-        where: {
-          OR: [
-            { userRoles: { none: {} } }, // 没有角色记录
-            {
-              userRoles: {
-                some: {
-                  roleId: "user",
-                },
-              },
-            },
-          ],
-        },
-      }),
+      total: allUsersForStats.length,
+      active: allUsersForStats.filter((u) => u.status === "active").length,
+      warning: allUsersForStats.filter((u) => u.status === "warning").length,
+      banned: allUsersForStats.filter((u) => u.status === "banned").length,
+      super_admin: allUsersForStats.filter((u) =>
+        u.userRoles.some((ur) => ur.roleId === "super_admin"),
+      ).length,
+      admin: allUsersForStats.filter((u) =>
+        u.userRoles.some((ur) => ur.roleId === "admin"),
+      ).length,
+      creator: allUsersForStats.filter((u) =>
+        u.userRoles.some((ur) => ur.roleId === "creator"),
+      ).length,
+      vip: allUsersForStats.filter((u) =>
+        u.userRoles.some((ur) => ur.roleId === "vip"),
+      ).length,
+      user: allUsersForStats.filter((u) => {
+        // 没有启用的角色记录，或者只有user角色
+        const activeRoles = u.userRoles;
+        return (
+          activeRoles.length === 0 ||
+          (activeRoles.length === 1 && activeRoles[0].roleId === "user")
+        );
+      }).length,
       riskLevels: {
-        low: await db.user.count({
-          where: {
-            OR: [
-              { riskScore: { level: "low" } },
-              { riskScore: null }, // 没有riskScore记录的用户默认为低风险
-            ],
-          },
-        }),
-        medium: await db.user.count({
-          where: {
-            riskScore: {
-              level: "medium",
-            },
-          },
-        }),
-        high: await db.user.count({
-          where: {
-            riskScore: {
-              level: "high",
-            },
-          },
-        }),
-        critical: await db.user.count({
-          where: {
-            riskScore: {
-              level: "critical",
-            },
-          },
-        }),
+        low: allUsersForStats.filter(
+          (u) => !u.riskScore || u.riskScore.level === "low",
+        ).length,
+        medium: allUsersForStats.filter((u) => u.riskScore?.level === "medium")
+          .length,
+        high: allUsersForStats.filter((u) => u.riskScore?.level === "high")
+          .length,
+        critical: allUsersForStats.filter(
+          (u) => u.riskScore?.level === "critical",
+        ).length,
       },
     };
     console.log("统计数据:", stats);
@@ -385,55 +478,4 @@ export async function GET(request: NextRequest) {
       { status: 500 },
     );
   }
-}
-
-function getRoleName(role: string): string {
-  const roleMap: Record<string, string> = {
-    user: "普通用户",
-    creator: "创作者",
-    admin: "管理员",
-    super_admin: "超级管理员",
-  };
-  return roleMap[role] || role;
-}
-
-function formatTimeAgo(date: Date | string): string {
-  const now = Date.now();
-  const time = new Date(date).getTime();
-  const diff = now - time;
-
-  const minute = 60 * 1000;
-  const hour = 60 * minute;
-  const day = 24 * hour;
-  const month = 30 * day;
-  const year = 365 * day;
-
-  if (diff < minute) return "刚刚";
-  if (diff < hour) return `${Math.floor(diff / minute)}分钟前`;
-  if (diff < day) return `${Math.floor(diff / hour)}小时前`;
-  if (diff < month) return `${Math.floor(diff / day)}天前`;
-  if (diff < year) return `${Math.floor(diff / month)}个月前`;
-  return `${Math.floor(diff / year)}年前`;
-}
-
-function getOrderBy(sortBy: string): any {
-  switch (sortBy) {
-    case "lastActive":
-      return { userProfile: { updatedAt: "desc" } };
-    case "points":
-      return { userProfile: { points: "desc" } };
-    case "level":
-      return { userProfile: { level: "desc" } };
-    case "joined":
-    default:
-      return { createdAt: "desc" };
-  }
-}
-
-function formatDate(date: Date | string): string {
-  const d = new Date(date);
-  const year = d.getFullYear();
-  const month = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
 }

@@ -5,6 +5,7 @@ import bcrypt from "bcryptjs";
 import { cookies } from "next/headers";
 import { randomUUID } from "crypto";
 import { parseUserIdFromCookie } from "@/lib/auth-utils";
+import { recordLogin } from "./security";
 
 interface AuthResult {
   success: boolean;
@@ -52,11 +53,17 @@ export async function registerAction(formData: FormData): Promise<AuthResult> {
   try {
     const existingUser = await prisma.user.findUnique({ where: { username } });
     if (existingUser)
-      return { success: false, message: "用户名已被太多的才华抢注啦" };
+      return {
+        success: false,
+        message: "用户名已被抢注，请更换其他用户名注册",
+      };
 
     const passwordToHash =
       loginMode === "password" && password ? password : "defaultPassword123";
     const hashedPassword = await bcrypt.hash(passwordToHash, 10);
+
+    // 生成sessionToken用于单点登录控制
+    const sessionToken = randomUUID();
 
     // 采用嵌套写入 (Nested Writes)，保证 User 和 UserProfile 强一致性
     const newUser = await prisma.user.create({
@@ -64,6 +71,8 @@ export async function registerAction(formData: FormData): Promise<AuthResult> {
         id: randomUUID(),
         username,
         password: hashedPassword,
+        sessionToken,
+        sessionUpdatedAt: new Date(),
         userProfile: {
           create: {
             id: randomUUID(),
@@ -75,7 +84,8 @@ export async function registerAction(formData: FormData): Promise<AuthResult> {
               ],
             level: 1,
             experience: 0,
-            // nickname、job、position、tags、gender 等其他信息默认为空
+            nickname: "新用户",
+            // job、position、tags、gender 等其他信息默认为空
           },
         },
       },
@@ -85,7 +95,8 @@ export async function registerAction(formData: FormData): Promise<AuthResult> {
     // 注册成功后获取用户角色并设置 cookie
     const userRole = await getUserRole(newUser.id);
     const cookieStore = await cookies();
-    const tokenValue = `${newUser.id}:${userRole}`;
+    // token格式: userId:role:sessionToken
+    const tokenValue = `${newUser.id}:${userRole}:${sessionToken}`;
     cookieStore.set("zhige_token", tokenValue, {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
@@ -111,7 +122,10 @@ export async function registerAction(formData: FormData): Promise<AuthResult> {
         return { success: false, message: "该邮箱已被注册，请直接登录" };
       }
       if (target.includes("username")) {
-        return { success: false, message: "用户名已被太多的才华抢注啦" };
+        return {
+          success: false,
+          message: "用户名已被抢注，请更换其他用户名注册",
+        };
       }
     }
 
@@ -156,7 +170,20 @@ export async function loginAction(formData: FormData): Promise<AuthResult> {
     const cookieStore = await cookies();
     const maxAge = rememberMe ? 60 * 60 * 24 * 30 : 60 * 60 * 24; // 记住我=30天，否则1天
 
-    const tokenValue = `${user.id}:${userRole}`;
+    // 生成唯一的sessionToken，用于单点登录控制
+    const sessionToken = randomUUID();
+
+    // 更新用户的sessionToken，这会使其他设备的登录失效
+    await prisma.user.update({
+      where: { id: user.id },
+      data: {
+        sessionToken,
+        sessionUpdatedAt: new Date(),
+      },
+    });
+
+    // token格式: userId:role:sessionToken
+    const tokenValue = `${user.id}:${userRole}:${sessionToken}`;
 
     cookieStore.set("zhige_token", tokenValue, {
       httpOnly: true,
@@ -176,9 +203,23 @@ export async function loginAction(formData: FormData): Promise<AuthResult> {
       });
     }
 
+    // 记录用户登录信息
+    await recordLogin({
+      userId: user.id,
+      ip: "127.0.0.1", // 模拟IP地址
+      device: "PC", // 模拟设备信息
+      browser: "Chrome", // 模拟浏览器信息
+      os: "Windows", // 模拟操作系统信息
+      location: "本地", // 模拟位置信息
+      status: "success",
+      message: "登录成功",
+    });
+
     return {
       success: true,
-      message: isPasswordReset ? "您的账号密码已经被管理员重置，为了账号安全，建议立即修改密码！" : "登录成功",
+      message: isPasswordReset
+        ? "您的账号密码已经被管理员重置，为了账号安全，建议立即修改密码！"
+        : "登录成功",
       user: {
         id: user.id,
         username: user.username,

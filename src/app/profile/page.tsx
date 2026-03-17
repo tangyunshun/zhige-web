@@ -44,6 +44,7 @@ import { useRouter } from "next/navigation";
 // --- 静态配置 ---
 const roleMap = {
   user: "普通用户",
+  vip: "VIP会员",
   creator: "创作者",
   admin: "管理员",
   super_admin: "超级管理员",
@@ -382,30 +383,28 @@ export default function SettingsPage() {
         const storedUser = localStorage.getItem("zhige_user");
         if (storedUser) {
           const localUser = JSON.parse(storedUser);
-          // 确保使用规范化的角色
           const updatedUser = {
             ...localUser,
             ...userData,
-            role: userData.role || localUser.role || "user",
+            role: (userData as any).role || localUser.role || "user",
           };
           console.log("更新localStorage用户信息:", updatedUser);
           console.log(
             "角色信息 - localUser:",
             localUser.role,
             "userData:",
-            userData.role,
+            (userData as any).role,
             "最终:",
             updatedUser.role,
           );
           localStorage.setItem("zhige_user", JSON.stringify(updatedUser));
         } else {
-          // 如果localStorage中没有用户信息，创建一个
           const newUser = {
-            id: userData.id || "",
-            username: userData.username || "",
-            nickname: userData.nickname || "",
-            role: userData.role || "user",
-            avatar: userData.avatar || "",
+            id: (userData as any).id || "",
+            username: (userData as any).username || "",
+            nickname: (userData as any).nickname || "",
+            role: (userData as any).role || "user",
+            avatar: (userData as any).avatar || "",
           };
           console.log("创建新的localStorage用户信息:", newUser);
           localStorage.setItem("zhige_user", JSON.stringify(newUser));
@@ -766,7 +765,7 @@ export default function SettingsPage() {
 
     if (isSuccess) {
       // 直接更新本地状态，确保实时显示
-      setProfile((prev) => ({
+      setProfile((prev: any) => ({
         ...prev,
         nickname: submitData.nickname,
         gender: submitData.gender,
@@ -1345,6 +1344,9 @@ export default function SettingsPage() {
                 {profile.nickname || "未设置昵称"}
               </h3>
               <p className="mt-1 text-xs text-slate-400">
+                @{user?.username || ""}
+              </p>
+              <p className="text-xs text-slate-400">
                 {roleMap[user?.role?.toLowerCase() as keyof typeof roleMap] ||
                   "普通用户"}
               </p>

@@ -8,7 +8,6 @@ import {
   FileText,
   CheckCircle2,
   AlertCircle,
-  Upload,
   Clock,
   Award,
 } from "lucide-react";
@@ -17,12 +16,11 @@ export default function ApplyCreatorPage() {
   const router = useRouter();
   const [formData, setFormData] = useState({
     realName: "",
-    idNumber: "",
-    industry: "",
-    expertise: "",
-    experience: "",
-    sampleWork: null as File | null,
-    motivation: "",
+    idCard: "",
+    phone: "",
+    email: "",
+    introduction: "",
+    portfolio: "",
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -72,20 +70,6 @@ export default function ApplyCreatorPage() {
     }
   };
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files[0]) {
-      setFormData((prev) => ({ ...prev, sampleWork: e.target.files[0] }));
-      // 清除文件字段的错误
-      if (errors.sampleWork) {
-        setErrors((prev) => {
-          const newErrors = { ...prev };
-          delete newErrors.sampleWork;
-          return newErrors;
-        });
-      }
-    }
-  };
-
   const validateForm = () => {
     const newErrors: Record<string, string> = {};
 
@@ -93,34 +77,30 @@ export default function ApplyCreatorPage() {
       newErrors.realName = "请输入真实姓名";
     }
 
-    if (!formData.idNumber.trim()) {
-      newErrors.idNumber = "请输入身份证号";
+    if (!formData.idCard.trim()) {
+      newErrors.idCard = "请输入身份证号";
     } else if (
       !/^[1-9]\d{5}(18|19|20)\d{2}(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])\d{3}[0-9Xx]$/.test(
-        formData.idNumber,
+        formData.idCard,
       )
     ) {
-      newErrors.idNumber = "请输入有效的身份证号";
+      newErrors.idCard = "请输入有效的身份证号";
     }
 
-    if (!formData.industry.trim()) {
-      newErrors.industry = "请选择所属行业";
+    if (!formData.phone.trim()) {
+      newErrors.phone = "请输入手机号";
+    } else if (!/^1[3-9]\d{9}$/.test(formData.phone)) {
+      newErrors.phone = "请输入有效的手机号";
     }
 
-    if (!formData.expertise.trim()) {
-      newErrors.expertise = "请输入专业领域";
+    if (!formData.email.trim()) {
+      newErrors.email = "请输入邮箱";
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) {
+      newErrors.email = "请输入有效的邮箱";
     }
 
-    if (!formData.experience.trim()) {
-      newErrors.experience = "请描述相关经验";
-    }
-
-    if (!formData.sampleWork) {
-      newErrors.sampleWork = "请上传代表作品";
-    }
-
-    if (!formData.motivation.trim()) {
-      newErrors.motivation = "请说明申请动机";
+    if (!formData.introduction.trim()) {
+      newErrors.introduction = "请填写个人简介";
     }
 
     setErrors(newErrors);
@@ -138,19 +118,28 @@ export default function ApplyCreatorPage() {
     setIsSubmitting(true);
 
     try {
-      // 模拟API调用
-      await new Promise((resolve) => setTimeout(resolve, 2000));
-
-      // 模拟申请成功
-      toast.success("申请提交成功！", {
-        description: "我们将在1-3个工作日内审核您的申请，请耐心等待",
-        duration: 5000,
+      const response = await fetch("/api/creator-application", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(formData),
       });
 
-      // 跳转到个人工作台
-      setTimeout(() => {
-        router.push("/dashboard");
-      }, 2000);
+      const data = await response.json();
+
+      if (data.success) {
+        toast.success("申请提交成功！", {
+          description: "我们将在1-3个工作日内审核您的申请，请耐心等待",
+          duration: 5000,
+        });
+
+        setTimeout(() => {
+          router.push("/profile/settings/creator-status");
+        }, 2000);
+      } else {
+        toast.error(data.error || "申请提交失败，请稍后重试");
+      }
     } catch (error) {
       toast.error("申请提交失败，请稍后重试");
     } finally {
@@ -237,163 +226,101 @@ export default function ApplyCreatorPage() {
                     </label>
                     <input
                       type="text"
-                      value={formData.idNumber}
+                      value={formData.idCard}
                       onChange={(e) =>
-                        handleInputChange("idNumber", e.target.value)
+                        handleInputChange("idCard", e.target.value)
                       }
-                      className={`w-full rounded-lg border px-3 py-2 transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500 ${errors.idNumber ? "border-red-500" : "border-slate-300"}`}
+                      className={`w-full rounded-lg border px-3 py-2 transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500 ${errors.idCard ? "border-red-500" : "border-slate-300"}`}
                       placeholder="请输入身份证号"
                     />
-                    {errors.idNumber && (
+                    {errors.idCard && (
                       <p className="mt-1 text-xs text-red-500">
-                        {errors.idNumber}
+                        {errors.idCard}
+                      </p>
+                    )}
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block text-sm font-medium text-slate-700">
+                      手机号 <span className="text-red-500">*</span>
+                    </label>
+                    <input
+                      type="tel"
+                      value={formData.phone}
+                      onChange={(e) =>
+                        handleInputChange("phone", e.target.value)
+                      }
+                      className={`w-full rounded-lg border px-3 py-2 transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500 ${errors.phone ? "border-red-500" : "border-slate-300"}`}
+                      placeholder="请输入手机号"
+                    />
+                    {errors.phone && (
+                      <p className="mt-1 text-xs text-red-500">
+                        {errors.phone}
+                      </p>
+                    )}
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block text-sm font-medium text-slate-700">
+                      邮箱 <span className="text-red-500">*</span>
+                    </label>
+                    <input
+                      type="email"
+                      value={formData.email}
+                      onChange={(e) =>
+                        handleInputChange("email", e.target.value)
+                      }
+                      className={`w-full rounded-lg border px-3 py-2 transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500 ${errors.email ? "border-red-500" : "border-slate-300"}`}
+                      placeholder="请输入邮箱"
+                    />
+                    {errors.email && (
+                      <p className="mt-1 text-xs text-red-500">
+                        {errors.email}
                       </p>
                     )}
                   </div>
                 </div>
               </div>
 
-              {/* 专业信息 */}
+              {/* 个人简介 */}
               <div className="space-y-4">
                 <h2 className="text-lg font-semibold text-slate-800">
-                  专业信息
+                  个人简介
                 </h2>
 
                 <div>
                   <label className="mb-1 block text-sm font-medium text-slate-700">
-                    所属行业 <span className="text-red-500">*</span>
+                    个人简介 <span className="text-red-500">*</span>
                   </label>
-                  <select
-                    value={formData.industry}
+                  <textarea
+                    value={formData.introduction}
                     onChange={(e) =>
-                      handleInputChange("industry", e.target.value)
+                      handleInputChange("introduction", e.target.value)
                     }
-                    className={`w-full rounded-lg border px-3 py-2 transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500 ${errors.industry ? "border-red-500" : "border-slate-300"}`}
-                  >
-                    <option value="">请选择行业</option>
-                    <option value="IT/互联网">IT/互联网</option>
-                    <option value="教育/培训">教育/培训</option>
-                    <option value="金融/投资">金融/投资</option>
-                    <option value="医疗/健康">医疗/健康</option>
-                    <option value="法律/咨询">法律/咨询</option>
-                    <option value="其他">其他</option>
-                  </select>
-                  {errors.industry && (
+                    rows={4}
+                    className={`w-full rounded-lg border px-3 py-2 transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500 ${errors.introduction ? "border-red-500" : "border-slate-300"}`}
+                    placeholder="请简要介绍您自己、您的专业背景和擅长领域等"
+                  />
+                  {errors.introduction && (
                     <p className="mt-1 text-xs text-red-500">
-                      {errors.industry}
+                      {errors.introduction}
                     </p>
                   )}
                 </div>
 
                 <div>
                   <label className="mb-1 block text-sm font-medium text-slate-700">
-                    专业领域 <span className="text-red-500">*</span>
+                    作品集/代表作链接（可选）
                   </label>
                   <input
                     type="text"
-                    value={formData.expertise}
+                    value={formData.portfolio}
                     onChange={(e) =>
-                      handleInputChange("expertise", e.target.value)
+                      handleInputChange("portfolio", e.target.value)
                     }
-                    className={`w-full rounded-lg border px-3 py-2 transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500 ${errors.expertise ? "border-red-500" : "border-slate-300"}`}
-                    placeholder="例如：前端开发、数据分析、心理咨询等"
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500"
+                    placeholder="请输入您的作品集链接或代表作链接"
                   />
-                  {errors.expertise && (
-                    <p className="mt-1 text-xs text-red-500">
-                      {errors.expertise}
-                    </p>
-                  )}
-                </div>
-
-                <div>
-                  <label className="mb-1 block text-sm font-medium text-slate-700">
-                    相关经验 <span className="text-red-500">*</span>
-                  </label>
-                  <textarea
-                    value={formData.experience}
-                    onChange={(e) =>
-                      handleInputChange("experience", e.target.value)
-                    }
-                    rows={3}
-                    className={`w-full rounded-lg border px-3 py-2 transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500 ${errors.experience ? "border-red-500" : "border-slate-300"}`}
-                    placeholder="请描述您在相关领域的工作经验或项目经历"
-                  />
-                  {errors.experience && (
-                    <p className="mt-1 text-xs text-red-500">
-                      {errors.experience}
-                    </p>
-                  )}
-                </div>
-              </div>
-
-              {/* 代表作品 */}
-              <div className="space-y-4">
-                <h2 className="text-lg font-semibold text-slate-800">
-                  代表作品
-                </h2>
-
-                <div>
-                  <label className="mb-1 block text-sm font-medium text-slate-700">
-                    上传作品 <span className="text-red-500">*</span>
-                  </label>
-                  <div
-                    className={`rounded-lg border-2 border-dashed p-6 text-center ${errors.sampleWork ? "border-red-500" : "border-slate-300 hover:border-indigo-500"}`}
-                  >
-                    <input
-                      type="file"
-                      accept=".pdf,.doc,.docx,.ppt,.pptx,.jpg,.png"
-                      onChange={handleFileChange}
-                      className="hidden"
-                      id="sampleWork"
-                    />
-                    <label
-                      htmlFor="sampleWork"
-                      className="flex cursor-pointer flex-col items-center gap-2"
-                    >
-                      <Upload className="h-10 w-10 text-slate-400" />
-                      <p className="text-sm text-slate-600">
-                        {formData.sampleWork
-                          ? `已选择：${formData.sampleWork.name}`
-                          : "点击或拖拽文件到此处上传"}
-                      </p>
-                      <p className="text-xs text-slate-400">
-                        支持 PDF、Word、PPT、图片等格式，文件大小不超过10MB
-                      </p>
-                    </label>
-                  </div>
-                  {errors.sampleWork && (
-                    <p className="mt-1 text-xs text-red-500">
-                      {errors.sampleWork}
-                    </p>
-                  )}
-                </div>
-              </div>
-
-              {/* 申请动机 */}
-              <div className="space-y-4">
-                <h2 className="text-lg font-semibold text-slate-800">
-                  申请动机
-                </h2>
-
-                <div>
-                  <label className="mb-1 block text-sm font-medium text-slate-700">
-                    请说明您申请成为创作者的原因{" "}
-                    <span className="text-red-500">*</span>
-                  </label>
-                  <textarea
-                    value={formData.motivation}
-                    onChange={(e) =>
-                      handleInputChange("motivation", e.target.value)
-                    }
-                    rows={4}
-                    className={`w-full rounded-lg border px-3 py-2 transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500 ${errors.motivation ? "border-red-500" : "border-slate-300"}`}
-                    placeholder="请简要说明您希望成为创作者的原因、您能为平台带来什么价值等"
-                  />
-                  {errors.motivation && (
-                    <p className="mt-1 text-xs text-red-500">
-                      {errors.motivation}
-                    </p>
-                  )}
                 </div>
               </div>
 

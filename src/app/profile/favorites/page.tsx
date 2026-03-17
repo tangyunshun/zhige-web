@@ -42,23 +42,6 @@ const sortOptions = [
   { id: "price-asc", label: "价格从低", icon: SortAsc },
 ];
 
-// 根据实际数据计算文件夹
-const folders = [
-  { id: "all", name: "全部收藏", icon: Heart, count: favorites.length },
-  {
-    id: "resource",
-    name: "资源",
-    icon: Sparkles,
-    count: favorites.filter((f) => f.type === "resource").length,
-  },
-  {
-    id: "post",
-    name: "帖子",
-    icon: Zap,
-    count: favorites.filter((f) => f.type === "post").length,
-  },
-];
-
 export default function MyFavoritesPage() {
   const [activeTab, setActiveTab] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
@@ -71,6 +54,22 @@ export default function MyFavoritesPage() {
   const [favorites, setFavorites] = useState<any[]>([]);
   const [showMoveMenu, setShowMoveMenu] = useState(false);
   const [loading, setLoading] = useState(true);
+
+  const folders = [
+    { id: "all", name: "全部收藏", icon: Heart, count: favorites.length },
+    {
+      id: "resource",
+      name: "资源",
+      icon: Sparkles,
+      count: favorites.filter((f) => f.type === "resource").length,
+    },
+    {
+      id: "post",
+      name: "帖子",
+      icon: Zap,
+      count: favorites.filter((f) => f.type === "post").length,
+    },
+  ];
 
   // 获取收藏数据
   useEffect(() => {
@@ -601,7 +600,7 @@ export default function MyFavoritesPage() {
                       </p>
 
                       <div className="mb-4 flex flex-wrap gap-1.5">
-                        {item.tags.slice(0, 2).map((tag) => (
+                        {item.tags.slice(0, 2).map((tag: string) => (
                           <span
                             key={tag}
                             className="rounded-full bg-slate-50 px-2.5 py-1 text-[11px] font-medium text-slate-600"

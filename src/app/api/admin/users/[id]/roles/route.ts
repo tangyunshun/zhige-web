@@ -9,7 +9,12 @@ export async function GET(
   try {
     const { id } = await params;
     const userRoles = await db.userRole.findMany({
-      where: { userId: id },
+      where: {
+        userId: id,
+        role: {
+          isActive: true,
+        },
+      },
       include: {
         role: true,
       },
@@ -35,13 +40,17 @@ export async function POST(
       return NextResponse.json({ error: "角色ID不能为空" }, { status: 400 });
     }
 
-    // 检查角色是否存在
+    // 检查角色是否存在且启用
     const role = await db.roleConfig.findUnique({
       where: { roleId },
     });
 
     if (!role) {
       return NextResponse.json({ error: "角色不存在" }, { status: 404 });
+    }
+
+    if (!role.isActive) {
+      return NextResponse.json({ error: "角色已禁用，无法选择" }, { status: 400 });
     }
 
     // 检查用户是否已经有该角色

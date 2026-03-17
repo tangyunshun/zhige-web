@@ -4,6 +4,7 @@ import React, { useState, useEffect, useMemo } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
 import Navbar from "@/components/Navbar";
+import PermissionGuard from "@/components/PermissionGuard";
 import { useAuth } from "@/components/auth/AuthProvider";
 import {
   Search,
@@ -341,12 +342,18 @@ export default function MarketPage() {
                   </span>
                 </div>
               </div>
-              <button
-                onClick={handleUploadClick}
-                className="flex shrink-0 items-center gap-1.5 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-black text-white shadow-md transition-all hover:-translate-y-0.5 hover:bg-indigo-700 hover:shadow-lg"
+              <PermissionGuard
+                permissionId="creator.upload"
+                permissionName="上传内容"
+                onPermissionGranted={() => router.push("/upload")}
               >
-                <UploadCloud size={16} /> 上传发布
-              </button>
+                <button
+                  onClick={() => requireAuth(() => {}, "请先登录后上传资源")}
+                  className="flex shrink-0 items-center gap-1.5 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-black text-white shadow-md transition-all hover:-translate-y-0.5 hover:bg-indigo-700 hover:shadow-lg"
+                >
+                  <UploadCloud size={16} /> 上传发布
+                </button>
+              </PermissionGuard>
             </div>
           </div>
         </div>

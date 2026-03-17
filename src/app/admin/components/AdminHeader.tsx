@@ -13,6 +13,11 @@ import {
 import { useAdmin } from "./AdminContext";
 import { getLocalDateParts } from "@/lib/utils";
 
+interface DateRange {
+  startDate: string;
+  endDate: string;
+}
+
 interface AdminHeaderProps {
   title: string;
   subtitle: string;
@@ -20,6 +25,18 @@ interface AdminHeaderProps {
   backButtonText?: string;
   backButtonHref?: string;
   isLoading?: boolean;
+  showDatePicker?: boolean;
+  // 可选的日期筛选状态 - 如果传入则使用传入的状态，否则使用 context
+  selectedYear?: number;
+  selectedMonth?: number;
+  setSelectedYear?: (year: number) => void;
+  setSelectedMonth?: (month: number) => void;
+  dateRange?: DateRange;
+  setDateRange?: (range: DateRange) => void;
+  isCustomDateRange?: boolean;
+  setIsCustomDateRange?: (isCustom: boolean) => void;
+  triggerRefresh?: () => void;
+  triggerExport?: () => void;
 }
 
 export default function AdminHeader({
@@ -28,24 +45,37 @@ export default function AdminHeader({
   showBackButton = false,
   backButtonText = "返回",
   backButtonHref = "/admin",
-  isLoading = false,
+  isLoading: propIsLoading = false,
+  showDatePicker = true,
+  // 可选的日期筛选状态
+  selectedYear: propSelectedYear,
+  selectedMonth: propSelectedMonth,
+  setSelectedYear: propSetSelectedYear,
+  setSelectedMonth: propSetSelectedMonth,
+  dateRange: propDateRange,
+  setDateRange: propSetDateRange,
+  isCustomDateRange: propIsCustomDateRange,
+  setIsCustomDateRange: propSetIsCustomDateRange,
+  triggerRefresh: propTriggerRefresh,
+  triggerExport: propTriggerExport,
 }: AdminHeaderProps) {
   const router = useRouter();
   const pathname = usePathname();
-  const {
-    selectedYear,
-    selectedMonth,
-    setSelectedYear,
-    setSelectedMonth,
-    dateRange,
-    setDateRange,
-    isCustomDateRange,
-    setIsCustomDateRange,
-    timeRangeType,
-    setTimeRangeType,
-    triggerRefresh,
-    triggerExport,
-  } = useAdmin();
+  const adminContext = useAdmin();
+
+  // 使用传入的 props 或 context 中的状态
+  const isLoading = propIsLoading;
+  const selectedYear = propSelectedYear ?? adminContext.selectedYear;
+  const selectedMonth = propSelectedMonth ?? adminContext.selectedMonth;
+  const setSelectedYear = propSetSelectedYear ?? adminContext.setSelectedYear;
+  const setSelectedMonth = propSetSelectedMonth ?? adminContext.setSelectedMonth;
+  const dateRange = propDateRange ?? adminContext.dateRange;
+  const setDateRange = propSetDateRange ?? adminContext.setDateRange;
+  const isCustomDateRange = propIsCustomDateRange ?? adminContext.isCustomDateRange;
+  const setIsCustomDateRange = propSetIsCustomDateRange ?? adminContext.setIsCustomDateRange;
+  const { timeRangeType, setTimeRangeType } = adminContext;
+  const triggerRefresh = propTriggerRefresh ?? adminContext.triggerRefresh;
+  const triggerExport = propTriggerExport ?? adminContext.triggerExport;
 
   const [showDateRangePicker, setShowDateRangePicker] = useState(false);
 
@@ -102,92 +132,93 @@ export default function AdminHeader({
         </div>
         <div className="ml-auto flex flex-wrap items-center gap-3">
           {/* 日期选择器 - 支持月份选择和自定义区间 */}
-          <div className="relative">
-            <div className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 shadow-sm">
-              <Calendar size={16} className="text-slate-400" />
-              
-              {/* 切换模式按钮 */}
-              <button
-                onClick={() => setShowDateRangePicker(!showDateRangePicker)}
-                className="flex items-center gap-1 text-xs font-medium text-indigo-600 hover:text-indigo-700"
-              >
-                {isCustomDateRange ? "自定义区间" : "月份选择"}
-                <ChevronDown size={12} className={`transition-transform ${showDateRangePicker ? "rotate-180" : ""}`} />
-              </button>
-              
-              <div className="border-l border-slate-200 pl-2">
-                {!isCustomDateRange ? (
-                  // 月份选择模式
-                  <div className="flex items-center gap-2">
-                    <button
-                      onClick={handlePrevMonth}
-                      className="rounded-md p-1 text-slate-500 transition-colors hover:bg-slate-100"
-                    >
-                      <svg
-                        xmlns="http://www.w3.org/2000/svg"
-                        width="16"
-                        height="16"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
+          {showDatePicker && (
+            <div className="relative">
+              <div className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 shadow-sm">
+                <Calendar size={16} className="text-slate-400" />
+                
+                {/* 切换模式按钮 */}
+                <button
+                  onClick={() => setShowDateRangePicker(!showDateRangePicker)}
+                  className="flex items-center gap-1 text-xs font-medium text-indigo-600 hover:text-indigo-700"
+                >
+                  {isCustomDateRange ? "自定义区间" : "月份选择"}
+                  <ChevronDown size={12} className={`transition-transform ${showDateRangePicker ? "rotate-180" : ""}`} />
+                </button>
+                
+                <div className="border-l border-slate-200 pl-2">
+                  {!isCustomDateRange ? (
+                    // 月份选择模式
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={handlePrevMonth}
+                        className="rounded-md p-1 text-slate-500 transition-colors hover:bg-slate-100"
                       >
-                        <path d="m15 18-6-6 6-6" />
-                      </svg>
-                    </button>
-                    <span className="min-w-[100px] text-center text-sm font-medium text-slate-800">
-                      {selectedYear}年{String(selectedMonth).padStart(2, "0")}月
+                        <svg
+                          xmlns="http://www.w3.org/2000/svg"
+                          width="16"
+                          height="16"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        >
+                          <path d="m15 18-6-6 6-6" />
+                        </svg>
+                      </button>
+                      <span className="min-w-[100px] text-center text-sm font-medium text-slate-800">
+                        {selectedYear}年{String(selectedMonth).padStart(2, "0")}月
+                      </span>
+                      <button
+                        onClick={handleNextMonth}
+                        className="rounded-md p-1 text-slate-500 transition-colors hover:bg-slate-100"
+                      >
+                        <svg
+                          xmlns="http://www.w3.org/2000/svg"
+                          width="16"
+                          height="16"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        >
+                          <path d="m9 18 6-6-6-6" />
+                        </svg>
+                      </button>
+                    </div>
+                  ) : (
+                    // 自定义区间模式 - 显示当前选择的区间
+                    <span className="text-sm font-medium text-slate-800">
+                      {dateRange.startDate} 至 {dateRange.endDate}
                     </span>
+                  )}
+                </div>
+                
+                {!isCustomDateRange && (
+                  <div className="flex flex-col gap-1 border-l border-slate-200 pl-2">
                     <button
-                      onClick={handleNextMonth}
-                      className="rounded-md p-1 text-slate-500 transition-colors hover:bg-slate-100"
+                      onClick={handleCurrentMonth}
+                      className="text-xs text-indigo-600 hover:underline"
                     >
-                      <svg
-                        xmlns="http://www.w3.org/2000/svg"
-                        width="16"
-                        height="16"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      >
-                        <path d="m9 18 6-6-6-6" />
-                      </svg>
+                      当月
+                    </button>
+                    <button
+                      onClick={handleLastMonth}
+                      className="text-xs text-indigo-600 hover:underline"
+                    >
+                      上月
                     </button>
                   </div>
-                ) : (
-                  // 自定义区间模式 - 显示当前选择的区间
-                  <span className="text-sm font-medium text-slate-800">
-                    {dateRange.startDate} 至 {dateRange.endDate}
-                  </span>
                 )}
               </div>
               
-              {!isCustomDateRange && (
-                <div className="flex flex-col gap-1 border-l border-slate-200 pl-2">
-                  <button
-                    onClick={handleCurrentMonth}
-                    className="text-xs text-indigo-600 hover:underline"
-                  >
-                    当月
-                  </button>
-                  <button
-                    onClick={handleLastMonth}
-                    className="text-xs text-indigo-600 hover:underline"
-                  >
-                    上月
-                  </button>
-                </div>
-              )}
-            </div>
-            
-            {/* 日期选择器下拉面板 */}
-            {showDateRangePicker && (
-              <div className="absolute right-0 top-full z-50 mt-2 w-80 rounded-lg border border-slate-200 bg-white p-4 shadow-lg">
+              {/* 日期选择器下拉面板 */}
+              {showDateRangePicker && (
+                <div className="absolute right-0 top-full z-50 mt-2 w-80 rounded-lg border border-slate-200 bg-white p-4 shadow-lg">
                 <div className="mb-4 flex items-center justify-between">
                   <h3 className="text-sm font-medium text-slate-800">选择日期范围</h3>
                   <button
@@ -316,6 +347,7 @@ export default function AdminHeader({
               </div>
             )}
           </div>
+          )}
 
           {/* 时间范围类型切换（仅在数据分析页面显示） */}
           {pathname === "/admin/analytics" && (

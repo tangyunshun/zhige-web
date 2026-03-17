@@ -158,20 +158,34 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
               }
             }
             setUser({
-              ...result.data,
+              id: result.data.userId,
+              username: result.data.username,
+              role: result.data.role,
               roles,
             });
           } else {
-            // 未登录，重定向到登录页
-            router.push("/login");
+            // 未登录，清空本地存储和 cookie 并重定向到首页
+            localStorage.removeItem("zhige_user");
+            localStorage.removeItem("zhige_token");
+            document.cookie = "zhige_token=; max-age=0; path=/;";
+            // 重定向到首页并显示登录模态框
+            router.push("/?login=true");
           }
         } else {
-          // 获取用户信息失败，重定向到登录页
-          router.push("/login");
+          // 获取用户信息失败，清空本地存储和 cookie 并重定向到首页
+          localStorage.removeItem("zhige_user");
+          localStorage.removeItem("zhige_token");
+          document.cookie = "zhige_token=; max-age=0; path=/;";
+          // 重定向到首页并显示登录模态框
+          router.push("/?login=true");
         }
       } catch (error) {
         console.error("获取用户信息失败:", error);
-        router.push("/login");
+        localStorage.removeItem("zhige_user");
+        localStorage.removeItem("zhige_token");
+        document.cookie = "zhige_token=; max-age=0; path=/;";
+        // 重定向到首页并显示登录模态框
+        router.push("/?login=true");
       }
     };
 

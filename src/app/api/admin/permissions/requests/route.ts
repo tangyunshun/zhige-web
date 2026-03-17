@@ -1,74 +1,124 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { db } from '@/lib/db';
-import { permissionModules } from '@/config/permission-modules';
+import { NextRequest, NextResponse } from "next/server";
+import { db } from "@/lib/db";
+import { getAuthUser } from "@/lib/auth-utils";
+import { permissionModules } from "@/config/permission-modules";
 
-// 获取权限申请列表
 export async function GET(request: NextRequest) {
   try {
-    // 从请求中获取用户信息（管理员）
-    const token = request.cookies.get('zhige_token')?.value;
-    if (!token) {
+    const user = await getAuthUser();
+
+    if (!user) {
       return NextResponse.json(
-        { error: '未登录' },
-        { status: 401 }
+        { success: false, message: "未登录" },
+        { status: 401 },
       );
     }
 
-    // 解析token获取用户ID
-    const decoded = decodeURIComponent(token);
-    const parts = decoded.split(':');
-    const userId = parts[0];
-
-    // 检查用户是否为管理员
-    const user = await db.user.findUnique({
-      where: { id: userId },
-      select: { role: true },
-    });
-
-    if (!user || (user.role !== 'admin' && user.role !== 'super_admin')) {
+    if (user.role !== "admin" && user.role !== "super_admin") {
       return NextResponse.json(
-        { error: '权限不足' },
-        { status: 403 }
+        { success: false, message: "无权限访问" },
+        { status: 403 },
       );
     }
 
-    // 获取所有权限申请记录，包含用户信息
-    const requests = await db.permissionRequest.findMany({
-      include: {
-        user: {
-          select: { username: true, role: true },
+    const { searchParams } = new URL(request.url);
+    const status = searchParams.get("status");
+    const page = parseInt(searchParams.get("page") || "1");
+    const pageSize = parseInt(searchParams.get("pageSize") || "20");
+
+    const where: any = {};
+    if (status && status !== "all") {
+      where.status = status;
+    }
+
+    const [requests, total] = await Promise.all([
+      db.permissionRequest.findMany({
+        where,
+        include: {
+          requester: {
+            select: {
+              id: true,
+              username: true,
+              userProfile: {
+                select: {
+                  nickname: true,
+                  avatar: true,
+                },
+              },
+            },
+          },
+          reviewer: {
+            select: {
+              id: true,
+              username: true,
+              userProfile: {
+                select: {
+                  nickname: true,
+                },
+              },
+            },
+          },
         },
-      },
-      orderBy: { createdAt: 'desc' },
-    });
+        orderBy: {
+          createdAt: "desc",
+        },
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+      }),
+      db.permissionRequest.count({ where }),
+    ]);
 
-    // 为每个申请添加权限名称和用户信息
-    const requestsWithDetails = requests.map(request => {
-      const permissionName = getPermissionName(request.permissionId);
+    const allPermissions = permissionModules.flatMap((module) =>
+      module.permissions.map((p) => ({
+        id: p.id,
+        name: p.name,
+        moduleName: module.name,
+      })),
+    );
+
+    const formattedRequests = requests.map((req) => {
+      const permission = allPermissions.find((p) => p.id === req.permissionId);
       return {
-        id: request.id,
-        userId: request.userId,
-        userName: request.user?.username || '未知用户',
-        userRole: request.user?.role || '未知角色',
-        permissionId: request.permissionId,
-        permissionName,
-        reason: request.reason,
-        status: request.status,
-        createdAt: request.createdAt,
-        reviewedAt: request.reviewedAt,
-        reviewerId: request.reviewerId,
-        reviewNote: request.reviewNote,
+        id: req.id,
+        permissionId: req.permissionId,
+        permissionName: permission?.name || req.permissionId,
+        moduleName: permission?.moduleName || "其他",
+        reason: req.reason,
+        status: req.status,
+        createdAt: req.createdAt,
+        reviewedAt: req.reviewedAt,
+        reviewNote: req.reviewNote,
+        user: {
+          id: req.requester.id,
+          username: req.requester.username,
+          nickname: req.requester.userProfile?.nickname || req.requester.username,
+          avatar: req.requester.userProfile?.avatar,
+        },
+        reviewer: req.reviewer
+          ? {
+              id: req.reviewer.id,
+              username: req.reviewer.username,
+              nickname: req.reviewer.userProfile?.nickname || req.reviewer.username,
+            }
+          : null,
       };
     });
 
     return NextResponse.json({
-      requests: requestsWithDetails,
+      success: true,
+      requests: formattedRequests,
+      pagination: {
+        page,
+        pageSize,
+        total,
+        totalPages: Math.ceil(total / pageSize),
+      },
     });
   } catch (error) {
-    console.error('获取权限申请列表失败:', error);
+    console.error("获取权限申请列表失败:", error);
     return NextResponse.json(
-      { error: '获取权限申请列表失败' },
-      { status: 500 }
+      { success: false, message: "获取申请列表失败" },
+      { status: 500 },
     );
   }
 }

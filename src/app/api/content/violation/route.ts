@@ -3,21 +3,18 @@ import { prisma } from "@/lib/prisma";
 import { cookies } from "next/headers";
 import { parseUserIdFromCookie } from "@/lib/auth-utils";
 
-// 违规内容类型
 const VIOLATION_TYPES = {
-  SPAM: "spam",           // 垃圾信息
-  ABUSE: "abuse",         // 辱骂攻击
-  PORNOGRAPHY: "porn",    // 色情内容
-  POLITICAL: "political", // 政治敏感
-  COPYRIGHT: "copyright", // 版权侵权
-  FRAUD: "fraud",         // 欺诈信息
-  OTHER: "other",         // 其他违规
+  SPAM: "spam",
+  ABUSE: "abuse",
+  PORNOGRAPHY: "porn",
+  POLITICAL: "political",
+  COPYRIGHT: "copyright",
+  FRAUD: "fraud",
+  OTHER: "other",
 };
 
-// 创建违规记录
 export async function POST(request: NextRequest) {
   try {
-    // 验证管理员权限
     const cookieStore = await cookies();
     const adminId = await parseUserIdFromCookie(
       cookieStore.get("zhige_token")?.value,
@@ -30,13 +27,29 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // 检查是否为管理员
     const admin = await prisma.user.findUnique({
       where: { id: adminId },
-      select: { role: true },
+      include: {
+        userRoles: {
+          include: {
+            role: true,
+          },
+        },
+      },
     });
 
-    if (!admin || (admin.role !== "admin" && admin.role !== "super_admin")) {
+    if (!admin) {
+      return NextResponse.json(
+        { success: false, message: "用户不存在" },
+        { status: 403 },
+      );
+    }
+
+    const userRoleIds = admin.userRoles?.map((ur) => ur.role.roleId) || [];
+    const isAdmin =
+      userRoleIds.includes("admin") || userRoleIds.includes("super_admin");
+
+    if (!isAdmin) {
       return NextResponse.json(
         { success: false, message: "权限不足" },
         { status: 403 },
@@ -46,12 +59,9 @@ export async function POST(request: NextRequest) {
     const {
       userId,
       type,
-      subtype,
-      contentId,
-      contentType,
       reason,
-      evidence,
       severity = "medium",
+      relatedContent,
     } = await request.json();
 
     if (!userId || !type || !reason) {
@@ -61,38 +71,31 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // 创建违规记录
     const violation = await prisma.violationRecord.create({
       data: {
         userId,
         type,
-        subtype,
-        contentId,
-        contentType,
-        reason,
-        evidence,
+        description: reason,
         severity,
         status: "active",
+        relatedContent,
         handledBy: adminId,
         handledAt: new Date(),
       },
     });
 
-    // 更新用户风险评分
     await updateUserRiskScore(userId);
 
-    // 发送通知给用户
     await prisma.notification.create({
       data: {
         userId,
         type: "system",
         title: "违规警告",
-        content: `您的${contentType ? getContentTypeName(contentType) : "内容"}因"${reason}"被标记为违规，请遵守社区规范。`,
+        content: `您的内容因"${reason}"被标记为违规，请遵守社区规范。`,
         isRead: false,
       },
     });
 
-    // 如果严重违规，限制用户功能
     if (severity === "high") {
       await prisma.user.update({
         where: { id: userId },
@@ -114,7 +117,6 @@ export async function POST(request: NextRequest) {
   }
 }
 
-// 获取违规记录列表
 export async function GET(request: NextRequest) {
   try {
     const cookieStore = await cookies();
@@ -129,13 +131,29 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    // 检查是否为管理员
     const admin = await prisma.user.findUnique({
       where: { id: adminId },
-      select: { role: true },
+      include: {
+        userRoles: {
+          include: {
+            role: true,
+          },
+        },
+      },
     });
 
-    if (!admin || (admin.role !== "admin" && admin.role !== "super_admin")) {
+    if (!admin) {
+      return NextResponse.json(
+        { success: false, message: "用户不存在" },
+        { status: 403 },
+      );
+    }
+
+    const userRoleIds = admin.userRoles?.map((ur) => ur.role.roleId) || [];
+    const isAdmin =
+      userRoleIds.includes("admin") || userRoleIds.includes("super_admin");
+
+    if (!isAdmin) {
       return NextResponse.json(
         { success: false, message: "权限不足" },
         { status: 403 },
@@ -183,12 +201,11 @@ export async function GET(request: NextRequest) {
   }
 }
 
-// 更新用户风险评分
 async function updateUserRiskScore(userId: string) {
   const recentAnomalies = await prisma.loginAnomaly.count({
     where: {
       userId,
-      isResolved: false,
+      status: "unresolved",
       createdAt: { gte: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000) },
     },
   });
@@ -222,22 +239,18 @@ async function updateUserRiskScore(userId: string) {
     update: {
       score,
       level,
-      factors: JSON.stringify({
-        loginAnomalies: recentAnomalies,
-        violations,
-        reports,
-      }),
-      lastCalculated: new Date(),
+      anomalyCount: recentAnomalies,
+      violationCount: violations,
+      reportCount: reports,
+      lastScoreUpdate: new Date(),
     },
     create: {
       userId,
       score,
       level,
-      factors: JSON.stringify({
-        loginAnomalies: recentAnomalies,
-        violations,
-        reports,
-      }),
+      anomalyCount: recentAnomalies,
+      violationCount: violations,
+      reportCount: reports,
     },
   });
 
@@ -247,14 +260,4 @@ async function updateUserRiskScore(userId: string) {
       data: { status: "warning" },
     });
   }
-}
-
-function getContentTypeName(type: string): string {
-  const names: Record<string, string> = {
-    post: "帖子",
-    resource: "资源",
-    comment: "评论",
-    user: "用户信息",
-  };
-  return names[type] || type;
 }

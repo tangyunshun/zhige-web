@@ -36,23 +36,23 @@ export const NAV_ITEMS: NavItem[] = [
     roles: ["user", "creator", "admin", "super_admin"],
   },
   {
-    name: "数据仪表",
-    path: "/data-board",
-    roles: ["user", "creator", "admin", "super_admin"],
-  },
-  {
     name: "灵感文库",
     path: "/market",
     roles: ["user", "creator", "admin", "super_admin"],
   },
   {
-    name: "互动社区",
-    path: "/community",
+    name: "悬赏大厅",
+    path: "/bounty",
     roles: ["user", "creator", "admin", "super_admin"],
   },
   {
-    name: "悬赏大厅",
-    path: "/bounty",
+    name: "数据仪表",
+    path: "/data-board",
+    roles: ["user", "creator", "admin", "super_admin"],
+  },
+  {
+    name: "互动社区",
+    path: "/community",
     roles: ["user", "creator", "admin", "super_admin"],
   },
 ];
@@ -72,12 +72,6 @@ export const USER_DROPDOWN_MENU: MenuItem[] = [
     badge: "管理员",
   },
   {
-    label: "个人主页",
-    href: "/profile",
-    roles: ["user", "creator", "admin", "super_admin"],
-    description: "查看和编辑个人资料",
-  },
-  {
     label: "创作中心",
     href: "/profile/content",
     roles: ["creator", "admin", "super_admin"],
@@ -90,6 +84,12 @@ export const USER_DROPDOWN_MENU: MenuItem[] = [
     roles: ["user"],
     description: "升级为创作者，享受更多权益",
     badge: "推荐",
+  },
+  {
+    label: "个人主页",
+    href: "/profile",
+    roles: ["user", "creator", "admin", "super_admin"],
+    description: "查看和编辑个人资料",
   },
   {
     label: "账号设置",
@@ -107,16 +107,28 @@ export const DASHBOARD_SIDEBAR_MENU: MenuItem[] = [
     description: "查看数据概览",
   },
   {
-    label: "内容管理",
-    href: "/profile/content",
-    roles: ["creator", "admin", "super_admin"],
-    description: "管理文章和资源",
-  },
-  {
     label: "我的收藏",
     href: "/profile/favorites",
     roles: ["user", "creator", "admin", "super_admin"],
     description: "收藏的资源列表",
+  },
+  {
+    label: "我的乐高",
+    href: "/profile/lego",
+    roles: ["user", "creator", "admin", "super_admin"],
+    description: "剪藏的知识片段",
+  },
+  {
+    label: "我的悬赏",
+    href: "/profile/bounty",
+    roles: ["user", "creator", "admin", "super_admin"],
+    description: "悬赏记录",
+  },
+  {
+    label: "内容管理",
+    href: "/profile/content",
+    roles: ["creator", "admin", "super_admin"],
+    description: "管理文章和资源",
   },
   {
     label: "任务中心",
@@ -234,10 +246,10 @@ export function filterByRole<T extends { roles: UserRole[] }>(
   return filtered;
 }
 
-export function getRoleLabel(role: UserRole): string {
-  return ROLE_LABELS[role] || "用户";
+export function getRoleIcon(role: string): string {
+  return ROLE_ICONS[role as UserRole] || "👤";
 }
 
-export function getRoleIcon(role: UserRole): string {
-  return ROLE_ICONS[role] || "👤";
+export function getRoleLabel(role: string): string {
+  return ROLE_LABELS[role as UserRole] || "用户";
 }

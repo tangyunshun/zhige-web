@@ -11,6 +11,7 @@ import PopupNotification from "./components/PopupNotification";
 import { ConditionalFooter } from "@/components/ConditionalFooter";
 import { SmartChatWidget } from "@/components/SmartChatWidget";
 import { ConditionalLoginModal } from "@/components/ConditionalLoginModal";
+import InitChecker from "./InitChecker";
 export const metadata: Metadata = {
   title: {
     default: "知阁 ZhiGe",
@@ -40,6 +41,7 @@ export default function RootLayout({
       <body
         className={`${GeistSans.variable} ${GeistMono.variable} bg-slate-50 font-sans text-slate-900 antialiased`}
       >
+        <InitChecker />
         <AuthProvider>
           <ThemeProvider>
             <LanguageProvider>

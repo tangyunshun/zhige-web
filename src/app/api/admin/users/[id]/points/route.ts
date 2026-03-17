@@ -2,8 +2,15 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 
 // 根据积分计算等级和经验值
-function calculateLevelFromPoints(points: number): { level: number; experience: number } {
-  const levelPointsMap: Array<{ level: number; points: number; experience: number }> = [
+function calculateLevelFromPoints(points: number): {
+  level: number;
+  experience: number;
+} {
+  const levelPointsMap: Array<{
+    level: number;
+    points: number;
+    experience: number;
+  }> = [
     { level: 1, points: 0, experience: 0 },
     { level: 2, points: 100, experience: 500 },
     { level: 3, points: 500, experience: 2000 },
@@ -77,10 +84,10 @@ export async function POST(
     if (user.userProfile) {
       await db.userProfile.update({
         where: { userId: id },
-        data: { 
+        data: {
           points: newPoints,
           level: level,
-          experience: experience
+          experience: experience,
         },
       });
     } else {
@@ -89,7 +96,7 @@ export async function POST(
           userId: id,
           points: newPoints,
           level: level,
-          experience: experience
+          experience: experience,
         },
       });
     }

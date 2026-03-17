@@ -30,6 +30,7 @@ import {
   ChevronDown,
   ChevronUp,
 } from "lucide-react";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 
 const DEFAULT_MODULE_ICON = Settings;
 const DEFAULT_MODULE_COLOR = {
@@ -201,6 +202,13 @@ export default function PermissionBuilderPage() {
     description: "",
     module: "",
   });
+  const [confirmDialog, setConfirmDialog] = useState<{
+    isOpen: boolean;
+    title: string;
+    message: string;
+    onConfirm: () => void;
+    type?: "danger" | "warning" | "info";
+  } | null>(null);
 
   const showToast = (msg: string, type: "success" | "error" | "info") => {
     setToast({ show: true, msg, type });
@@ -399,29 +407,36 @@ export default function PermissionBuilderPage() {
     }
   };
 
-  const handleDeletePermission = async (permissionId: string) => {
-    if (window.confirm("确定要删除这个权限吗？")) {
-      try {
-        const response = await fetch(
-          `/api/admin/permissions?permissionId=${permissionId}`,
-          { method: "DELETE", credentials: "include" },
-        );
-        const result = await response.json();
-        if (result.success) {
-          showToast("权限已删除", "success");
-          await fetchAllPermissions();
-          setActivePerms((prev) => {
-            const newSet = new Set(prev);
-            newSet.delete(permissionId);
-            return newSet;
-          });
-        } else {
-          showToast(result.error || "删除失败", "error");
+  const handleDeletePermission = (permissionId: string) => {
+    setConfirmDialog({
+      isOpen: true,
+      title: "删除权限",
+      message: "确定要删除这个权限吗？",
+      onConfirm: async () => {
+        try {
+          const response = await fetch(
+            `/api/admin/permissions?permissionId=${permissionId}`,
+            { method: "DELETE", credentials: "include" },
+          );
+          const result = await response.json();
+          if (result.success) {
+            showToast("权限已删除", "success");
+            await fetchAllPermissions();
+            setActivePerms((prev) => {
+              const newSet = new Set(prev);
+              newSet.delete(permissionId);
+              return newSet;
+            });
+          } else {
+            showToast(result.error || "删除失败", "error");
+          }
+        } catch (error) {
+          showToast("删除失败", "error");
         }
-      } catch (error) {
-        showToast("删除失败", "error");
-      }
-    }
+        setConfirmDialog(null);
+      },
+      type: "danger",
+    });
   };
 
   const handleTogglePermission = (permissionId: string) => {
@@ -951,6 +966,17 @@ export default function PermissionBuilderPage() {
             )}
             <span className="font-medium text-white">{toast.msg}</span>
           </div>
+        )}
+
+        {confirmDialog && (
+          <ConfirmDialog
+            isOpen={confirmDialog.isOpen}
+            title={confirmDialog.title}
+            message={confirmDialog.message}
+            onConfirm={confirmDialog.onConfirm}
+            onCancel={() => setConfirmDialog(null)}
+            type={confirmDialog.type}
+          />
         )}
       </div>
     </div>

@@ -3,7 +3,26 @@ import { prisma } from "@/lib/prisma";
 import { cookies } from "next/headers";
 import { parseUserIdFromCookie } from "@/lib/auth-utils";
 
-// 提交举报
+async function checkIsAdmin(userId: string): Promise<boolean> {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: {
+      userRoles: {
+        include: {
+          role: true,
+        },
+      },
+    },
+  });
+
+  if (!user || !user.userRoles || user.userRoles.length === 0) {
+    return false;
+  }
+
+  const roleIds = user.userRoles.map((ur) => ur.role.roleId);
+  return roleIds.includes("admin") || roleIds.includes("super_admin");
+}
+
 export async function POST(request: NextRequest) {
   try {
     const cookieStore = await cookies();
@@ -21,14 +40,13 @@ export async function POST(request: NextRequest) {
     const { reportedUserId, type, reason, evidence, contentId, contentType } =
       await request.json();
 
-    if (!reportedUserId || !type || !reason) {
+    if (!reportedUserId || !reason) {
       return NextResponse.json(
         { success: false, message: "参数不完整" },
         { status: 400 },
       );
     }
 
-    // 不能举报自己
     if (reporterId === reportedUserId) {
       return NextResponse.json(
         { success: false, message: "不能举报自己" },
@@ -36,7 +54,6 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // 检查是否已举报过
     const existingReport = await prisma.userReport.findFirst({
       where: {
         reporterId,
@@ -52,22 +69,18 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // 创建举报记录
     const report = await prisma.userReport.create({
       data: {
         reporterId,
         reportedUserId,
-        type,
         reason,
         evidence,
         status: "pending",
       },
     });
 
-    // 更新被举报用户的风险评分
     await updateUserRiskScore(reportedUserId);
 
-    // 如果被举报次数过多，发送警告
     const reportCount = await prisma.userReport.count({
       where: {
         reportedUserId,
@@ -81,9 +94,18 @@ export async function POST(request: NextRequest) {
         data: { status: "warning" },
       });
 
-      // 通知管理员
       const admins = await prisma.user.findMany({
-        where: { role: { in: ["admin", "super_admin"] } },
+        where: {
+          userRoles: {
+            some: {
+              role: {
+                roleId: {
+                  in: ["admin", "super_admin"],
+                },
+              },
+            },
+          },
+        },
         select: { id: true },
       });
 
@@ -114,7 +136,6 @@ export async function POST(request: NextRequest) {
   }
 }
 
-// 获取举报列表（管理员）
 export async function GET(request: NextRequest) {
   try {
     const cookieStore = await cookies();
@@ -129,13 +150,9 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    // 检查是否为管理员
-    const admin = await prisma.user.findUnique({
-      where: { id: adminId },
-      select: { role: true },
-    });
+    const isAdmin = await checkIsAdmin(adminId);
 
-    if (!admin || (admin.role !== "admin" && admin.role !== "super_admin")) {
+    if (!isAdmin) {
       return NextResponse.json(
         { success: false, message: "权限不足" },
         { status: 403 },
@@ -191,7 +208,6 @@ export async function GET(request: NextRequest) {
   }
 }
 
-// 处理举报（管理员）
 export async function PUT(request: NextRequest) {
   try {
     const cookieStore = await cookies();
@@ -206,13 +222,9 @@ export async function PUT(request: NextRequest) {
       );
     }
 
-    // 检查是否为管理员
-    const admin = await prisma.user.findUnique({
-      where: { id: adminId },
-      select: { role: true },
-    });
+    const isAdmin = await checkIsAdmin(adminId);
 
-    if (!admin || (admin.role !== "admin" && admin.role !== "super_admin")) {
+    if (!isAdmin) {
       return NextResponse.json(
         { success: false, message: "权限不足" },
         { status: 403 },
@@ -239,18 +251,16 @@ export async function PUT(request: NextRequest) {
       );
     }
 
-    // 更新举报状态
     await prisma.userReport.update({
       where: { id: reportId },
       data: {
         status: action === "resolve" ? "resolved" : "rejected",
-        result,
+        handleResult: result,
         handledBy: adminId,
         handledAt: new Date(),
       },
     });
 
-    // 通知举报人
     await prisma.notification.create({
       data: {
         userId: report.reporterId,
@@ -264,7 +274,6 @@ export async function PUT(request: NextRequest) {
       },
     });
 
-    // 如果举报成立，更新被举报人风险评分
     if (action === "resolve") {
       await updateUserRiskScore(report.reportedUserId);
     }
@@ -282,12 +291,11 @@ export async function PUT(request: NextRequest) {
   }
 }
 
-// 更新用户风险评分
 async function updateUserRiskScore(userId: string) {
   const recentAnomalies = await prisma.loginAnomaly.count({
     where: {
       userId,
-      isResolved: false,
+      status: "unresolved",
       createdAt: { gte: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000) },
     },
   });
@@ -321,22 +329,18 @@ async function updateUserRiskScore(userId: string) {
     update: {
       score,
       level,
-      factors: JSON.stringify({
-        loginAnomalies: recentAnomalies,
-        violations,
-        reports,
-      }),
-      lastCalculated: new Date(),
+      anomalyCount: recentAnomalies,
+      violationCount: violations,
+      reportCount: reports,
+      lastScoreUpdate: new Date(),
     },
     create: {
       userId,
       score,
       level,
-      factors: JSON.stringify({
-        loginAnomalies: recentAnomalies,
-        violations,
-        reports,
-      }),
+      anomalyCount: recentAnomalies,
+      violationCount: violations,
+      reportCount: reports,
     },
   });
 

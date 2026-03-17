@@ -14,12 +14,13 @@ import {
   Blocks,
   BarChart3,
   Home,
+  Shield,
 } from "lucide-react";
 import { UserRole } from "@/config/permissions";
 import { Sidebar, MenuItem } from "@/components/layout/Sidebar";
 import { Header } from "@/components/layout/Header";
 
-// 所有菜单项定义 - 带角色权限
+// 所有菜单项定义 - 带角色权限（资源优先排序）
 const ALL_MENU_ITEMS: MenuItem[] = [
   {
     href: "/profile/overview",
@@ -34,21 +35,27 @@ const ALL_MENU_ITEMS: MenuItem[] = [
     roles: ["user", "creator", "admin", "super_admin"] as UserRole[],
   },
   {
+    href: "/profile/wallet",
+    label: "资产中心",
+    icon: Wallet,
+    roles: ["user", "creator", "admin", "super_admin"] as UserRole[],
+  },
+  {
     href: "/profile/favorites",
     label: "我的收藏",
     icon: Heart,
     roles: ["user", "creator", "admin", "super_admin"] as UserRole[],
   },
   {
-    href: "/profile/bounty",
-    label: "我的悬赏",
-    icon: ScrollText,
-    roles: ["user", "creator", "admin", "super_admin"] as UserRole[],
-  },
-  {
     href: "/profile/lego",
     label: "我的乐高",
     icon: Blocks,
+    roles: ["user", "creator", "admin", "super_admin"] as UserRole[],
+  },
+  {
+    href: "/profile/bounty",
+    label: "我的悬赏",
+    icon: ScrollText,
     roles: ["user", "creator", "admin", "super_admin"] as UserRole[],
   },
   {
@@ -64,9 +71,9 @@ const ALL_MENU_ITEMS: MenuItem[] = [
     roles: ["user", "creator", "admin", "super_admin"] as UserRole[],
   },
   {
-    href: "/profile/wallet",
-    label: "资产中心",
-    icon: Wallet,
+    href: "/profile/permissions",
+    label: "权限管理",
+    icon: Shield,
     roles: ["user", "creator", "admin", "super_admin"] as UserRole[],
   },
   {
@@ -102,7 +109,7 @@ export default function ProfileLayout({
           const data = await response.json();
           if (data.success && data.data) {
             setUser({
-              name: data.data.nickname || data.data.username || "用户",
+              name: data.data.username || "用户",
               role: data.data.role || "user",
               avatar: data.data.avatar || "",
             });
@@ -134,7 +141,7 @@ export default function ProfileLayout({
             const data = await response.json();
             if (data.success && data.data) {
               setUser({
-                name: data.data.nickname || data.data.username || "用户",
+                name: data.data.username || "用户",
                 role: data.data.role || "user",
                 avatar: data.data.avatar || "",
               });
@@ -181,6 +188,7 @@ export default function ProfileLayout({
       admin: "管理员",
       super_admin: "超级管理员",
       creator: "创作者",
+      vip: "VIP会员",
       user: "普通用户",
     };
     return roleMap[role.toLowerCase()] || role;

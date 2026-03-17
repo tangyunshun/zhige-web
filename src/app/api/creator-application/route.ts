@@ -3,7 +3,6 @@ import { prisma } from "@/lib/prisma";
 import { cookies } from "next/headers";
 import { parseUserIdFromCookie } from "@/lib/auth-utils";
 
-// 获取创作者申请数据
 export async function GET(request: NextRequest) {
   const cookieStore = await cookies();
   const userId = await parseUserIdFromCookie(
@@ -24,12 +23,15 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    // 获取用户信息
     const user = await prisma.user.findUnique({
       where: { id: userId },
       select: {
-        role: true,
         createdAt: true,
+        userRoles: {
+          include: {
+            role: true,
+          },
+        },
       },
     });
 
@@ -46,32 +48,40 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    // 计算账号注册天数
+    let userRole = "user";
+    if (user.userRoles && user.userRoles.length > 0) {
+      const roleIds = user.userRoles.map((ur) => ur.role.roleId);
+      if (roleIds.includes("super_admin")) {
+        userRole = "super_admin";
+      } else if (roleIds.includes("admin")) {
+        userRole = "admin";
+      } else if (roleIds.includes("creator")) {
+        userRole = "creator";
+      }
+    }
+
     const createdDate = new Date(user.createdAt);
     const currentDate = new Date();
     const days = Math.floor(
       (currentDate.getTime() - createdDate.getTime()) / (1000 * 60 * 60 * 24),
     );
 
-    // 获取用户上传的资源数量
     const uploads = await prisma.resource.count({
       where: { userId },
     });
 
-    // 获取用户上传的资源获得的累计点赞数
     const likes = await prisma.resource.aggregate({
       where: { userId },
       _sum: { likes: true },
     });
 
-    // 获取申请状态
     const application = await prisma.creatorApplication.findUnique({
       where: { userId },
     });
 
     return NextResponse.json(
       {
-        userRole: user.role,
+        userRole,
         uploads,
         likes: likes._sum.likes || 0,
         days,
@@ -79,12 +89,11 @@ export async function GET(request: NextRequest) {
         applicationData: application
           ? {
               realName: application.realName,
-              idNumber: application.idNumber,
-              industry: application.industry,
-              expertise: application.expertise,
-              experience: application.experience,
-              sampleWork: application.sampleWork,
-              motivation: application.motivation,
+              idCard: application.idCard,
+              phone: application.phone,
+              email: application.email,
+              introduction: application.introduction,
+              portfolio: application.portfolio,
               status: application.status,
               createdAt: application.createdAt,
             }
@@ -107,10 +116,8 @@ export async function GET(request: NextRequest) {
   }
 }
 
-// 提交创作者申请
 export async function POST(request: NextRequest) {
   try {
-    // 验证用户登录
     const cookieStore = await cookies();
     const userId = await parseUserIdFromCookie(
       cookieStore.get("zhige_token")?.value,
@@ -123,44 +130,25 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // 获取请求数据
-    const {
-      realName,
-      idNumber,
-      industry,
-      expertise,
-      experience,
-      sampleWork,
-      motivation,
-    } = await request.json();
+    const { realName, idCard, phone, email, introduction, portfolio } =
+      await request.json();
 
-    // 验证必填字段
-    if (
-      !realName ||
-      !idNumber ||
-      !industry ||
-      !expertise ||
-      !experience ||
-      !sampleWork ||
-      !motivation
-    ) {
+    if (!realName || !idCard || !phone || !email || !introduction) {
       return NextResponse.json(
         { success: false, error: "请填写完整的申请信息" },
         { status: 400 },
       );
     }
 
-    // 验证身份证号格式
-    const idNumberRegex =
+    const idCardRegex =
       /^[1-9]\d{5}(18|19|20)\d{2}(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])\d{3}[0-9Xx]$/;
-    if (!idNumberRegex.test(idNumber)) {
+    if (!idCardRegex.test(idCard)) {
       return NextResponse.json(
         { success: false, error: "请输入有效的身份证号" },
         { status: 400 },
       );
     }
 
-    // 检查用户是否已有申请
     const existingApplication = await prisma.creatorApplication.findUnique({
       where: { userId },
     });
@@ -177,53 +165,58 @@ export async function POST(request: NextRequest) {
           { status: 400 },
         );
       }
-      // 如果之前被拒绝，可以重新申请，更新原有记录
     }
 
-    // 检查用户是否已经是创作者
     const user = await prisma.user.findUnique({
       where: { id: userId },
-      select: { role: true },
+      select: {
+        userRoles: {
+          include: {
+            role: true,
+          },
+        },
+      },
     });
 
-    if (user?.role === "creator" || user?.role === "admin" || user?.role === "super_admin") {
+    const userRoleIds = user?.userRoles?.map((ur) => ur.role.roleId) || [];
+    const isCreatorOrAdmin =
+      userRoleIds.includes("creator") ||
+      userRoleIds.includes("admin") ||
+      userRoleIds.includes("super_admin");
+
+    if (isCreatorOrAdmin) {
       return NextResponse.json(
         { success: false, error: "您已经是创作者或管理员，无需申请" },
         { status: 400 },
       );
     }
 
-    // 创建或更新申请
     if (existingApplication) {
-      // 更新原有申请
       await prisma.creatorApplication.update({
         where: { userId },
         data: {
           realName,
-          idNumber,
-          industry,
-          expertise,
-          experience,
-          sampleWork,
-          motivation,
+          idCard,
+          phone,
+          email,
+          introduction,
+          portfolio,
           status: "pending",
-          reviewerId: null,
+          reviewedBy: null,
           reviewNote: null,
           reviewedAt: null,
         },
       });
     } else {
-      // 创建新申请
       await prisma.creatorApplication.create({
         data: {
           userId,
           realName,
-          idNumber,
-          industry,
-          expertise,
-          experience,
-          sampleWork,
-          motivation,
+          idCard,
+          phone,
+          email,
+          introduction,
+          portfolio,
           status: "pending",
         },
       });
