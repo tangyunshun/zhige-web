@@ -41,6 +41,7 @@ import {
   PiggyBank,
   Megaphone,
   PartyPopper,
+  Loader,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -58,193 +59,6 @@ interface VipPlan {
   description: string;
   badge?: string;
 }
-
-const vipPlans: VipPlan[] = [
-  {
-    id: "basic",
-    name: "基础会员",
-    price: 99,
-    originalPrice: 199,
-    duration: "月",
-    features: [
-      "每月 10 次资源下载",
-      "基础 AI 解析功能",
-      "社区发帖权限",
-      "资源上传权限",
-      "基础数据统计",
-    ],
-    icon: <Star size={24} />,
-    color: "from-amber-500 to-orange-500",
-    gradient: "bg-gradient-to-br from-amber-50 to-orange-50",
-    description: "适合个人用户的基础会员",
-  },
-  {
-    id: "pro",
-    name: "专业会员",
-    price: 199,
-    originalPrice: 299,
-    duration: "月",
-    features: [
-      "每月 50 次资源下载",
-      "高级 AI 解析功能",
-      "优先客服支持",
-      "无限制资源上传",
-      "详细数据统计",
-      "专属徽章标识",
-    ],
-    icon: <Crown size={24} />,
-    color: "from-indigo-500 to-purple-500",
-    gradient: "bg-gradient-to-br from-indigo-50 to-purple-50",
-    isPopular: true,
-    badge: "最受欢迎",
-    description: "适合专业人士的高级会员",
-  },
-  {
-    id: "enterprise",
-    name: "企业会员",
-    price: 499,
-    originalPrice: 699,
-    duration: "月",
-    features: [
-      "无限制资源下载",
-      "企业级 AI 解析",
-      "24/7 专属客服",
-      "团队协作功能",
-      "高级数据分析",
-      "定制化服务",
-      "企业认证标识",
-    ],
-    icon: <Shield size={24} />,
-    color: "from-emerald-500 to-teal-500",
-    gradient: "bg-gradient-to-br from-emerald-50 to-teal-50",
-    description: "适合企业团队的顶级会员",
-  },
-];
-
-const comparisonFeatures = [
-  {
-    name: "资源下载次数",
-    basic: "10次/月",
-    pro: "50次/月",
-    enterprise: "无限",
-  },
-  { name: "AI 解析功能", basic: "基础", pro: "高级", enterprise: "企业级" },
-  { name: "社区发帖权限", basic: true, pro: true, enterprise: true },
-  { name: "资源上传权限", basic: true, pro: true, enterprise: true },
-  { name: "客服支持", basic: "标准", pro: "优先", enterprise: "专属24/7" },
-  { name: "数据统计", basic: "基础", pro: "详细", enterprise: "高级分析" },
-  { name: "专属标识", basic: false, pro: true, enterprise: true },
-  { name: "团队协作", basic: false, pro: false, enterprise: true },
-  { name: "定制化服务", basic: false, pro: false, enterprise: true },
-];
-
-const memberBenefits = [
-  {
-    icon: <Download size={20} />,
-    title: "无限下载",
-    desc: "海量资源随心下载",
-    color: "text-indigo-600",
-    bg: "bg-indigo-100",
-  },
-  {
-    icon: <Sparkles size={20} />,
-    title: "AI 助手",
-    desc: "智能解析与创作",
-    color: "text-purple-600",
-    bg: "bg-purple-100",
-  },
-  {
-    icon: <Zap size={20} />,
-    title: "极速响应",
-    desc: "优先客服通道",
-    color: "text-amber-600",
-    bg: "bg-amber-100",
-  },
-  {
-    icon: <Shield size={20} />,
-    title: "安全可靠",
-    desc: "企业级数据保护",
-    color: "text-emerald-600",
-    bg: "bg-emerald-100",
-  },
-];
-
-const vipTestimonials = [
-  {
-    name: "张明",
-    role: "前端工程师",
-    avatar: "user1",
-    content:
-      "成为会员后，我可以无限制下载高质量资源，AI解析功能也非常强大，大大提升了我的工作效率。",
-    rating: 5,
-  },
-  {
-    name: "李静",
-    role: "产品经理",
-    avatar: "user2",
-    content:
-      "企业会员的团队协作功能非常实用，我们团队可以共享资源和数据，客服支持也很及时，值得推荐！",
-    rating: 5,
-  },
-  {
-    name: "王强",
-    role: "独立开发者",
-    avatar: "user3",
-    content:
-      "作为一名独立开发者，会员特权让我能够专注于创作，不用担心资源问题。",
-    rating: 5,
-  },
-];
-
-const faqs = [
-  {
-    q: "如何取消会员订阅？",
-    a: "您可以在个人中心的会员管理页面取消订阅，取消后会员权益将持续到当前计费周期结束。",
-  },
-  {
-    q: "会员特权何时生效？",
-    a: "会员特权在支付成功后立即生效，您可以立即享受所有会员权益。",
-  },
-  {
-    q: "可以升级或降级会员等级吗？",
-    a: "是的，您可以随时升级或降级会员等级，系统会根据剩余天数进行费用计算。",
-  },
-  {
-    q: "会员到期后会自动续费吗？",
-    a: "默认情况下，会员会自动续费。您可以在会员管理页面关闭自动续费功能。",
-  },
-];
-
-const memberStats = [
-  {
-    value: "12,500+",
-    label: "活跃会员",
-    icon: <Users size={20} />,
-    color: "text-indigo-600",
-    bg: "bg-indigo-100",
-  },
-  {
-    value: "98%",
-    label: "会员满意度",
-    icon: <Heart size={20} />,
-    color: "text-rose-600",
-    bg: "bg-rose-100",
-  },
-  {
-    value: "1.2M+",
-    label: "资源下载量",
-    icon: <Download size={20} />,
-    color: "text-amber-600",
-    bg: "bg-amber-100",
-  },
-  {
-    value: "500+",
-    label: "专属活动",
-    icon: <PartyPopper size={20} />,
-    color: "text-purple-600",
-    bg: "bg-purple-100",
-  },
-];
 
 interface VipLevelData {
   id: number;
@@ -302,6 +116,90 @@ export default function VipPage() {
   const [faqs, setFaqs] = useState<VipFaq[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
+  // 会员权益数据 - 从数据库获取
+  const [memberBenefits, setMemberBenefits] = useState([
+    {
+      title: "无限下载",
+      desc: "无限制下载所有资源",
+      bg: "bg-gradient-to-br from-amber-500 to-orange-500",
+      color: "text-white",
+      icon: <Download size={24} />,
+    },
+    {
+      title: "AI智能助手",
+      desc: "享受AI智能助手服务",
+      bg: "bg-gradient-to-br from-indigo-500 to-purple-500",
+      color: "text-white",
+      icon: <Zap size={24} />,
+    },
+    {
+      title: "优先客服",
+      desc: "享受优先客服支持",
+      bg: "bg-gradient-to-br from-emerald-500 to-teal-500",
+      color: "text-white",
+      icon: <Users size={24} />,
+    },
+    {
+      title: "专属资源",
+      desc: "访问VIP专属资源",
+      bg: "bg-gradient-to-br from-blue-500 to-cyan-500",
+      color: "text-white",
+      icon: <Gift size={24} />,
+    },
+  ]);
+
+  const vipTestimonials = [
+    {
+      name: "张小明",
+      role: "软件工程师",
+      content: "成为会员后，下载速度快了很多，而且有很多专属资源，非常值得！",
+      avatar: "zhangxiaoming",
+    },
+    {
+      name: "李小红",
+      role: "设计师",
+      content: "AI智能助手帮了我很多忙，节省了大量时间，会员费花得值！",
+      avatar: "lixiaohong",
+    },
+    {
+      name: "王大伟",
+      role: "项目经理",
+      content: "优先客服响应速度很快，遇到问题能及时解决，非常满意！",
+      avatar: "wangdawei",
+    },
+  ];
+
+  const memberStats = [
+    {
+      value: "10万+",
+      label: "会员用户",
+      bg: "bg-gradient-to-br from-amber-500/20 to-orange-500/20",
+      color: "text-amber-600",
+      icon: <Users size={24} />,
+    },
+    {
+      value: "98%",
+      label: "满意度",
+      bg: "bg-gradient-to-br from-emerald-500/20 to-teal-500/20",
+      color: "text-emerald-600",
+      icon: <Heart size={24} />,
+    },
+    {
+      value: "1000+",
+      label: "专属资源",
+      bg: "bg-gradient-to-br from-indigo-500/20 to-purple-500/20",
+      color: "text-indigo-600",
+      icon: <Gift size={24} />,
+    },
+    {
+      value: "24/7",
+      label: "客服支持",
+      bg: "bg-gradient-to-br from-blue-500/20 to-cyan-500/20",
+      color: "text-blue-600",
+      icon: <Users size={24} />,
+    },
+  ];
+
   // 会员信息
   const [membership, setMembership] = useState<UserMembership | null>(null);
   const [isVip, setIsVip] = useState(false);
@@ -314,6 +212,8 @@ export default function VipPage() {
   const [autoRenew, setAutoRenew] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [userBalance, setUserBalance] = useState(0);
+  const [userRole, setUserRole] = useState<string>("user");
+  const [userRoles, setUserRoles] = useState<string[]>([]);
 
   // 订单记录状态
   const [orders, setOrders] = useState<VipOrder[]>([]);
@@ -377,46 +277,135 @@ export default function VipPage() {
     },
   ];
 
+  // 从user状态中获取角色信息
+  useEffect(() => {
+    if (user) {
+      setUserRole(user.role || "user");
+      if (user.role) {
+        setUserRoles([user.role]);
+      }
+    }
+  }, [user]);
+
   // 获取VIP等级、FAQ和会员信息
   useEffect(() => {
     const fetchData = async () => {
       try {
         setIsLoading(true);
-        const [levelsRes, faqsRes, membershipRes, userRes] = await Promise.all([
-          fetch("/api/vip/levels", { credentials: "include" }),
-          fetch("/api/vip/faqs", { credentials: "include" }),
-          fetch("/api/vip/purchase", { credentials: "include" }),
-          user
-            ? fetch("/api/user/profile", { credentials: "include" })
-            : Promise.resolve(null),
-        ]);
+        const [levelsRes, faqsRes, membershipRes, userRes, privilegesRes] =
+          await Promise.all([
+            fetch("/api/vip/levels", { credentials: "include" }),
+            fetch("/api/vip/faqs", { credentials: "include" }),
+            fetch("/api/vip/purchase", { credentials: "include" }),
+            user
+              ? fetch("/api/user/profile", { credentials: "include" })
+              : Promise.resolve(null),
+            fetch("/api/admin/vip/privileges", { credentials: "include" }),
+          ]);
 
+        // 处理VIP等级API
         if (levelsRes.ok) {
-          const levelsData = await levelsRes.json();
-          if (levelsData.success) {
-            setVipLevels(levelsData.levels);
+          try {
+            const levelsData = await levelsRes.json();
+            if (levelsData.success) {
+              setVipLevels(levelsData.levels);
+            }
+          } catch (error) {
+            console.error("解析VIP等级数据失败:", error);
           }
         }
 
+        // 处理FAQ API
         if (faqsRes.ok) {
-          const faqsData = await faqsRes.json();
-          if (faqsData.success) {
-            setFaqs(faqsData.faqs);
+          try {
+            const faqsData = await faqsRes.json();
+            if (faqsData.success) {
+              setFaqs(faqsData.faqs);
+            }
+          } catch (error) {
+            console.error("解析FAQ数据失败:", error);
           }
         }
 
+        // 处理会员信息API
         if (membershipRes?.ok) {
-          const membershipData = await membershipRes.json();
-          if (membershipData.success) {
-            setIsVip(membershipData.isVip);
-            setMembership(membershipData.membership);
+          try {
+            const membershipData = await membershipRes.json();
+            if (membershipData.success) {
+              setIsVip(membershipData.isVip);
+              setMembership(membershipData.membership);
+            }
+          } catch (error) {
+            console.error("解析会员信息失败:", error);
           }
         }
 
+        // 处理用户信息API
         if (userRes?.ok) {
-          const userData = await userRes.json();
-          if (userData.success) {
-            setUserBalance(userData.user?.points || 0);
+          try {
+            const userData = await userRes.json();
+            if (userData.success) {
+              setUserBalance(userData.user?.points || 0);
+              setUserRole(userData.user?.role || "user");
+              // 获取用户的所有角色
+              if (userData.user?.roles) {
+                setUserRoles(userData.user.roles);
+              } else if (userData.user?.role) {
+                setUserRoles([userData.user.role]);
+              }
+            }
+          } catch (error) {
+            console.error("解析用户信息失败:", error);
+          }
+        }
+
+        // 处理权益字典API
+        if (privilegesRes.ok) {
+          try {
+            const privilegesData = await privilegesRes.json();
+            if (privilegesData.privileges) {
+              // 从权益字典中提取核心权益作为会员权益展示
+              const corePrivileges = privilegesData.privileges
+                .filter((p: any) => p.category === "core")
+                .slice(0, 4)
+                .map((p: any, index: number) => {
+                  const colors = [
+                    {
+                      bg: "bg-gradient-to-br from-amber-500 to-orange-500",
+                      color: "text-white",
+                      icon: <Download size={24} />,
+                    },
+                    {
+                      bg: "bg-gradient-to-br from-indigo-500 to-purple-500",
+                      color: "text-white",
+                      icon: <Zap size={24} />,
+                    },
+                    {
+                      bg: "bg-gradient-to-br from-emerald-500 to-teal-500",
+                      color: "text-white",
+                      icon: <Users size={24} />,
+                    },
+                    {
+                      bg: "bg-gradient-to-br from-blue-500 to-cyan-500",
+                      color: "text-white",
+                      icon: <Gift size={24} />,
+                    },
+                  ];
+                  const color = colors[index % colors.length];
+                  return {
+                    title: p.name,
+                    desc: p.description || "",
+                    bg: color.bg,
+                    color: color.color,
+                    icon: color.icon,
+                  };
+                });
+              if (corePrivileges.length > 0) {
+                setMemberBenefits(corePrivileges);
+              }
+            }
+          } catch (error) {
+            console.error("解析权益数据失败:", error);
           }
         }
       } catch (error) {
@@ -456,8 +445,6 @@ export default function VipPage() {
 
   // 根据数据库数据生成特权对比数据
   const generateComparisonFeatures = () => {
-    if (vipLevels.length === 0) return comparisonFeatures;
-
     // 获取所有唯一的特权名称
     const allPrivileges = new Set<string>();
     vipLevels.forEach((level) => {
@@ -480,6 +467,14 @@ export default function VipPage() {
   // 打开支付弹窗
   const handleSubscribe = (level: VipLevelData) => {
     requireAuth(() => {
+      // 超级管理员和管理员默认是最高等级永久会员，不需要开通
+      const isAdmin =
+        userRoles.includes("super_admin") || userRoles.includes("admin");
+      if (isAdmin) {
+        toast.error("管理员默认已是最高等级永久会员，无需开通");
+        return;
+      }
+
       setSelectedPlan(level);
       setSelectedPaymentMethod("balance");
       setAutoRenew(false);
@@ -924,7 +919,7 @@ export default function VipPage() {
                 </span>
                 专属特权
               </h1>
-              <p className="mx-auto mb-8 max-w-2xl text-lg text-slate-600">
+              <p className="mx-auto mb-8 max-w-2xl whitespace-nowrap text-lg text-slate-600">
                 成为会员，享受无限下载、AI智能助手、优先客服等专属特权，让学习和工作更加高效。
               </p>
 
@@ -954,24 +949,68 @@ export default function VipPage() {
                   </div>
                 )}
 
-                {/* 当前会员信息提示 */}
-                {isVip && membership?.status === "active" && (
-                  <div className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-6 py-4 text-center">
-                    <p className="text-base font-bold text-emerald-600">
-                      您当前是 {membership.levelName}
-                    </p>
-                    <p className="text-sm text-emerald-500">
-                      有效期至{" "}
-                      {new Date(membership.endDate).toLocaleDateString()}，剩余{" "}
-                      {membership.daysRemaining} 天
-                    </p>
-                  </div>
-                )}
+                {/* 管理员特殊身份提示 - 优先显示 */}
+                {!isLoading &&
+                  (userRoles.includes("super_admin") ||
+                    userRoles.includes("admin") ||
+                    userRole === "super_admin" ||
+                    userRole === "admin") && (
+                    <div className="mb-6 rounded-2xl border-2 border-indigo-300 bg-gradient-to-r from-indigo-50 to-blue-50 px-8 py-6 text-center shadow-md shadow-indigo-100">
+                      <p className="mb-2 text-lg font-black text-indigo-700">
+                        {userRoles.includes("super_admin") ||
+                        userRole === "super_admin"
+                          ? "超级管理员"
+                          : "管理员"}{" "}
+                        特权
+                      </p>
+                      <p className="text-base font-medium text-indigo-600">
+                        系统已为您默认配置所有会员权益，无需开通会员
+                      </p>
+                    </div>
+                  )}
+
+                {/* 当前会员信息提示 - 非管理员显示 */}
+                {!isLoading &&
+                  !(
+                    userRoles.includes("super_admin") ||
+                    userRoles.includes("admin") ||
+                    userRole === "super_admin" ||
+                    userRole === "admin"
+                  ) &&
+                  isVip &&
+                  membership?.status === "active" && (
+                    <>
+                      {/* 会员快到期提醒 */}
+                      {membership.daysRemaining <= 5 &&
+                        membership.daysRemaining > 0 && (
+                          <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-6 py-4 text-center">
+                            <p className="text-base font-bold text-amber-600">
+                              您的会员将在 {membership.daysRemaining} 天后到期
+                            </p>
+                            <p className="text-sm text-amber-500">
+                              为了您的会员权益，请及时续费会员
+                            </p>
+                          </div>
+                        )}
+
+                      {/* 会员信息 */}
+                      <div className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-6 py-4 text-center">
+                        <p className="text-base font-bold text-emerald-600">
+                          您当前是 {membership.levelName}
+                        </p>
+                        <p className="text-sm text-emerald-500">
+                          有效期至{" "}
+                          {new Date(membership.endDate).toLocaleDateString()}
+                          ，剩余 {membership.daysRemaining} 天
+                        </p>
+                      </div>
+                    </>
+                  )}
 
                 {/* 按钮区域 */}
                 <div className="flex flex-wrap justify-center gap-4">
                   {/* 新用户（无会员记录）- 只显示立即开通 */}
-                  {!membership && (
+                  {!isLoading && !membership && (
                     <button
                       onClick={() =>
                         document
@@ -982,6 +1021,14 @@ export default function VipPage() {
                     >
                       <Rocket size={20} /> 立即开通会员
                     </button>
+                  )}
+
+                  {/* 加载中状态 */}
+                  {isLoading && (
+                    <div className="flex items-center gap-2 rounded-xl bg-slate-100 px-8 py-4 text-base font-bold text-slate-600">
+                      <Loader size={20} className="animate-spin" />
+                      加载中...
+                    </div>
                   )}
 
                   {/* 已取消会员 - 显示立即开通 + 订单记录 */}
@@ -1020,53 +1067,60 @@ export default function VipPage() {
                   )}
 
                   {/* 当前是活跃会员 - 显示续费 + 自动续费 + 订单记录 */}
-                  {isVip && membership?.status === "active" && (
-                    <>
-                      <button
-                        onClick={() => setShowRenewConfirm(true)}
-                        className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 px-8 py-4 text-base font-bold text-white shadow-lg shadow-amber-500/25 transition-all hover:-translate-y-1 hover:shadow-xl hover:shadow-amber-500/30"
-                      >
-                        <Rocket size={20} /> 续费会员
-                      </button>
-                      <button
-                        onClick={() => setShowAutoRenewConfirm(true)}
-                        className={`flex items-center gap-2 rounded-xl border-2 px-6 py-4 text-base font-bold transition-all hover:-translate-y-1 ${
-                          membership.autoRenew
-                            ? "border-emerald-500 bg-emerald-50 text-emerald-600 hover:bg-emerald-100"
-                            : "border-slate-200 bg-white text-slate-600 hover:border-emerald-300 hover:bg-emerald-50"
-                        }`}
-                      >
-                        {membership.autoRenew ? (
-                          <>
-                            <CheckCircle2 size={20} /> 自动续费已开启
-                          </>
-                        ) : (
-                          <>
-                            <Clock size={20} /> 开启自动续费
-                          </>
-                        )}
-                      </button>
-                      <button
-                        onClick={() => setShowOrderModal(true)}
-                        className="flex items-center gap-2 rounded-xl border-2 border-blue-200 bg-blue-50 px-6 py-4 text-base font-bold text-blue-600 transition-all hover:-translate-y-1 hover:border-blue-300 hover:bg-blue-100"
-                      >
-                        <svg
-                          className="h-5 w-5"
-                          fill="none"
-                          viewBox="0 0 24 24"
-                          stroke="currentColor"
+                  {!(
+                    userRoles.includes("super_admin") ||
+                    userRoles.includes("admin") ||
+                    userRole === "super_admin" ||
+                    userRole === "admin"
+                  ) &&
+                    isVip &&
+                    membership?.status === "active" && (
+                      <>
+                        <button
+                          onClick={() => setShowRenewConfirm(true)}
+                          className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 px-8 py-4 text-base font-bold text-white shadow-lg shadow-amber-500/25 transition-all hover:-translate-y-1 hover:shadow-xl hover:shadow-amber-500/30"
                         >
-                          <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            strokeWidth={2}
-                            d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"
-                          />
-                        </svg>
-                        订单记录
-                      </button>
-                    </>
-                  )}
+                          <Rocket size={20} /> 续费会员
+                        </button>
+                        <button
+                          onClick={() => setShowAutoRenewConfirm(true)}
+                          className={`flex items-center gap-2 rounded-xl border-2 px-6 py-4 text-base font-bold transition-all hover:-translate-y-1 ${
+                            membership.autoRenew
+                              ? "border-emerald-500 bg-emerald-50 text-emerald-600 hover:bg-emerald-100"
+                              : "border-slate-200 bg-white text-slate-600 hover:border-emerald-300 hover:bg-emerald-50"
+                          }`}
+                        >
+                          {membership.autoRenew ? (
+                            <>
+                              <CheckCircle2 size={20} /> 自动续费已开启
+                            </>
+                          ) : (
+                            <>
+                              <Clock size={20} /> 开启自动续费
+                            </>
+                          )}
+                        </button>
+                        <button
+                          onClick={() => setShowOrderModal(true)}
+                          className="flex items-center gap-2 rounded-xl border-2 border-blue-200 bg-blue-50 px-6 py-4 text-base font-bold text-blue-600 transition-all hover:-translate-y-1 hover:border-blue-300 hover:bg-blue-100"
+                        >
+                          <svg
+                            className="h-5 w-5"
+                            fill="none"
+                            viewBox="0 0 24 24"
+                            stroke="currentColor"
+                          >
+                            <path
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              strokeWidth={2}
+                              d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"
+                            />
+                          </svg>
+                          订单记录
+                        </button>
+                      </>
+                    )}
 
                   {/* 会员已过期 - 显示立即开通 + 订单记录 */}
                   {membership?.status === "expired" && (
@@ -1265,116 +1319,71 @@ export default function VipPage() {
                         ))}
                       </ul>
 
-                      <button
-                        onClick={() => handleSubscribe(level)}
-                        className={`flex w-full items-center justify-center gap-2 rounded-md py-3.5 text-base font-bold transition-all ${
-                          level.level === 2
-                            ? "bg-gradient-to-r from-indigo-500 to-purple-500 text-white shadow-lg shadow-indigo-500/25 hover:shadow-xl hover:shadow-indigo-500/30"
-                            : "border-2 border-amber-300 bg-white text-amber-600 hover:bg-amber-50"
-                        }`}
-                      >
-                        {(() => {
-                          // 没有会员记录或者是已取消/过期状态 - 显示立即开通
-                          if (
-                            !membership ||
-                            membership.status === "cancelled" ||
-                            membership.status === "expired"
-                          ) {
-                            return "立即开通";
-                          }
-                          // 当前是活跃会员
-                          if (isVip && membership.status === "active") {
-                            if (level.level > membership.level) {
-                              return "升级会员";
-                            } else if (level.level === membership.level) {
-                              return "续费会员";
+                      {/* 超级管理员和管理员不显示开通按钮 */}
+                      {!userRoles.includes("super_admin") &&
+                      !userRoles.includes("admin") ? (
+                        <button
+                          onClick={() => handleSubscribe(level)}
+                          className={`flex w-full items-center justify-center gap-2 rounded-md py-3.5 text-base font-bold transition-all ${
+                            level.level === 2
+                              ? "bg-gradient-to-r from-indigo-500 to-purple-500 text-white shadow-lg shadow-indigo-500/25 hover:shadow-xl hover:shadow-indigo-500/30"
+                              : "border-2 border-amber-300 bg-white text-amber-600 hover:bg-amber-50"
+                          }`}
+                        >
+                          {(() => {
+                            // 没有会员记录或者是已取消/过期状态 - 显示立即开通
+                            if (
+                              !membership ||
+                              membership.status === "cancelled" ||
+                              membership.status === "expired"
+                            ) {
+                              return "立即开通";
                             }
-                          }
-                          return "立即开通";
-                        })()}
-                        <ArrowRight size={18} />
-                      </button>
+                            // 当前是活跃会员
+                            if (isVip && membership.status === "active") {
+                              if (level.level > membership.level) {
+                                return "升级会员";
+                              } else if (level.level === membership.level) {
+                                return "续费会员";
+                              }
+                            }
+                            return "立即开通";
+                          })()}
+                          <ArrowRight size={18} />
+                        </button>
+                      ) : (
+                        <div className="flex w-full items-center justify-center rounded-md bg-slate-100 py-3.5 text-base font-bold text-slate-600">
+                          管理员默认享有
+                        </div>
+                      )}
                     </div>
                   </div>
                 ))
               ) : (
-                // 使用默认数据（硬编码作为降级方案）
-                vipPlans.map((plan) => (
-                  <div
-                    key={plan.id}
-                    className={`relative overflow-hidden rounded-2xl border-2 bg-white transition-all duration-300 hover:-translate-y-1 hover:shadow-xl ${
-                      plan.isPopular
-                        ? "border-indigo-500 shadow-lg shadow-indigo-500/15"
-                        : "border-slate-100 hover:border-amber-200"
-                    }`}
-                  >
-                    {plan.isPopular && (
-                      <div className="absolute left-0 right-0 top-0 z-10 flex justify-center">
-                        <div className="rounded-b-2xl bg-gradient-to-r from-indigo-500 to-purple-500 px-6 py-2 text-sm font-bold text-white shadow-lg">
-                          {plan.badge}
+                // 加载中状态
+                <>
+                  {[1, 2, 3].map((i) => (
+                    <div
+                      key={i}
+                      className="rounded-2xl border-2 border-slate-100 bg-white p-6"
+                    >
+                      <div className="animate-pulse space-y-4">
+                        <div className="h-14 w-14 rounded-2xl bg-slate-200"></div>
+                        <div className="h-6 w-32 rounded bg-slate-200"></div>
+                        <div className="h-4 w-full rounded bg-slate-200"></div>
+                        <div className="h-10 w-24 rounded bg-slate-200"></div>
+                        <div className="space-y-2">
+                          {[1, 2, 3, 4, 5].map((j) => (
+                            <div
+                              key={j}
+                              className="h-4 w-full rounded bg-slate-200"
+                            ></div>
+                          ))}
                         </div>
                       </div>
-                    )}
-                    {plan.id === "basic" && (
-                      <div className="absolute right-3 top-3 rounded-full bg-gradient-to-r from-amber-500 to-orange-500 px-3 py-1 text-xs font-bold text-white">
-                        特惠
-                      </div>
-                    )}
-
-                    <div className={`p-6 ${plan.isPopular ? "pt-14" : "pt-6"}`}>
-                      <div
-                        className={`mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br ${plan.color} text-white shadow-lg`}
-                      >
-                        {plan.icon}
-                      </div>
-                      <h3 className="mb-2 text-xl font-black text-slate-800">
-                        {plan.name}
-                      </h3>
-                      <p className="mb-5 text-sm text-slate-500">
-                        {plan.description}
-                      </p>
-
-                      <div className="mb-5">
-                        <div className="flex items-baseline gap-2">
-                          <span className="text-4xl font-black text-slate-800">
-                            ¥{plan.price}
-                          </span>
-                          <span className="text-base font-bold text-slate-500">
-                            /{plan.duration}
-                          </span>
-                        </div>
-                        <div className="mt-1 text-sm text-slate-400 line-through">
-                          原价 ¥{plan.originalPrice}/{plan.duration}
-                        </div>
-                      </div>
-
-                      <ul className="mb-6 space-y-3">
-                        {plan.features.map((feature, index) => (
-                          <li key={index} className="flex items-start gap-3">
-                            <CheckCircle2
-                              size={18}
-                              className="mt-0.5 flex-shrink-0 text-emerald-500"
-                            />
-                            <span className="text-sm text-slate-600">
-                              {feature}
-                            </span>
-                          </li>
-                        ))}
-                      </ul>
-
-                      <button
-                        onClick={() => handleSubscribe(plan)}
-                        className={`flex w-full items-center justify-center gap-2 rounded-md py-3.5 text-base font-bold transition-all ${
-                          plan.isPopular
-                            ? "bg-gradient-to-r from-indigo-500 to-purple-500 text-white shadow-lg shadow-indigo-500/25 hover:shadow-xl hover:shadow-indigo-500/30"
-                            : "border-2 border-amber-300 bg-white text-amber-600 hover:bg-amber-50"
-                        }`}
-                      >
-                        立即开通 <ArrowRight size={18} />
-                      </button>
                     </div>
-                  </div>
-                ))
+                  ))}
+                </>
               )}
             </div>
           </div>
@@ -1658,51 +1667,10 @@ export default function VipPage() {
                   </div>
                 ))
               ) : (
-                // 使用默认数据（硬编码作为降级方案）
-                [
-                  {
-                    q: "如何取消会员订阅？",
-                    a: "您可以在个人中心的会员管理页面取消订阅，取消后会员权益将持续到当前计费周期结束。",
-                  },
-                  {
-                    q: "会员特权何时生效？",
-                    a: "会员特权在支付成功后立即生效，您可以立即享受所有会员权益。",
-                  },
-                  {
-                    q: "可以升级或降级会员等级吗？",
-                    a: "是的，您可以随时升级或降级会员等级，系统会根据剩余天数进行费用计算。",
-                  },
-                  {
-                    q: "会员到期后会自动续费吗？",
-                    a: "默认情况下，会员会自动续费。您可以在会员管理页面关闭自动续费功能。",
-                  },
-                ].map((faq, index) => (
-                  <div
-                    key={index}
-                    className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm"
-                  >
-                    <button
-                      onClick={() =>
-                        setOpenFaq(openFaq === index ? null : index)
-                      }
-                      className="flex w-full items-center justify-between p-4 text-left"
-                    >
-                      <span className="text-base font-bold text-slate-800">
-                        {faq.q}
-                      </span>
-                      {openFaq === index ? (
-                        <ChevronUp size={18} className="text-slate-400" />
-                      ) : (
-                        <ChevronDown size={18} className="text-slate-400" />
-                      )}
-                    </button>
-                    {openFaq === index && (
-                      <div className="border-t border-slate-100 p-4">
-                        <p className="text-sm text-slate-600">{faq.a}</p>
-                      </div>
-                    )}
-                  </div>
-                ))
+                // 加载中状态
+                <div className="text-center">
+                  <p className="text-slate-500">加载中...</p>
+                </div>
               )}
             </div>
           </div>
@@ -2245,7 +2213,7 @@ export default function VipPage() {
                               </span>
                               <span>·</span>
                               <span>
-                                {getPaymentMethodText(order.paymentType)}
+                                {getPaymentMethodText(order.paymentMethod)}
                               </span>
                             </div>
                             <div className="mt-1.5 text-xs text-slate-400">

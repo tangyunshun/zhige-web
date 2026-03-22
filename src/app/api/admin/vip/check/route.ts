@@ -29,13 +29,10 @@ export async function GET(request: NextRequest) {
             username: true,
           },
         },
-        level: {
-          select: {
-            name: true,
-          },
-        },
       },
     });
+
+    const levelMap = new Map(levels.map(l => [l.id, l]));
 
     return NextResponse.json({
       success: true,
@@ -55,13 +52,16 @@ export async function GET(request: NextRequest) {
           startDate: m.startDate,
           endDate: m.endDate,
         })),
-        orders: orders.map((o) => ({
-          id: o.id,
-          username: o.user.username,
-          levelName: o.level.name,
-          amount: Number(o.amount),
-          status: o.status,
-        })),
+        orders: orders.map((o) => {
+          const level = levelMap.get(o.levelId);
+          return {
+            id: o.id,
+            username: o.user.username,
+            levelName: level?.name || '',
+            amount: Number(o.amount),
+            status: o.status,
+          };
+        }),
         counts: {
           levels: levels.length,
           memberships: memberships.length,

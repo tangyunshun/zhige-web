@@ -4,7 +4,14 @@ import { prisma } from "@/lib/prisma";
 export async function GET(request: NextRequest) {
   try {
     // 尝试从数据库获取FAQ
-    let faqs = [];
+    let faqs: {
+      id: number;
+      question: string;
+      answer: string;
+      category: string;
+      isActive: boolean;
+      order: number;
+    }[] = [];
     try {
       faqs = await prisma.faq.findMany({
         where: { category: "vip", isActive: true },

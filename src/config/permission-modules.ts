@@ -459,44 +459,6 @@ export const permissionModules: PermissionModule[] = [
       },
     ],
   },
-  {
-    id: "vip",
-    name: "VIP会员",
-    icon: Crown,
-    permissions: [
-      {
-        id: "vip.view",
-        name: "查看VIP",
-        desc: "查看VIP会员信息",
-        isBasic: true,
-      },
-      {
-        id: "vip.purchase",
-        name: "购买VIP",
-        desc: "购买VIP会员",
-        isBasic: true,
-      },
-      { id: "vip.renew", name: "续费VIP", desc: "续费VIP会员", isBasic: true },
-      {
-        id: "vip.upgrade",
-        name: "升级VIP",
-        desc: "升级VIP等级",
-        isBasic: true,
-      },
-      {
-        id: "vip.privileges",
-        name: "VIP特权",
-        desc: "使用VIP特权功能",
-        isBasic: true,
-      },
-      {
-        id: "vip.history",
-        name: "VIP记录",
-        desc: "查看VIP购买记录",
-        isBasic: true,
-      },
-    ],
-  },
 
   // ==================== 工作台模块 ====================
   {
@@ -863,6 +825,54 @@ export const permissionModules: PermissionModule[] = [
     ],
   },
   {
+    id: "vip",
+    name: "会员中心",
+    icon: Crown,
+    permissions: [
+      {
+        id: "vip.view",
+        name: "查看会员中心",
+        desc: "访问会员中心页面",
+        isBasic: true,
+      },
+      {
+        id: "vip.purchase",
+        name: "购买会员",
+        desc: "购买会员资格",
+        isBasic: true,
+      },
+      {
+        id: "vip.renew",
+        name: "续费会员",
+        desc: "续费会员资格",
+        isBasic: true,
+      },
+      {
+        id: "vip.upgrade",
+        name: "升级会员",
+        desc: "升级会员等级",
+        isBasic: true,
+      },
+      {
+        id: "vip.privileges",
+        name: "会员特权",
+        desc: "使用会员特权功能",
+        isBasic: true,
+      },
+      {
+        id: "vip.history",
+        name: "会员记录",
+        desc: "查看会员购买记录",
+        isBasic: true,
+      },
+      {
+        id: "vip.manage",
+        name: "管理会员",
+        desc: "管理会员等级和权限",
+      },
+    ],
+  },
+  {
     id: "settings",
     name: "设置中心",
     icon: Settings,
@@ -906,50 +916,68 @@ export const permissionModules: PermissionModule[] = [
     ],
   },
   {
-    id: "creator_center",
+    id: "creator",
     name: "创作者中心",
     icon: PenTool,
     permissions: [
       {
-        id: "creator_center.apply",
+        id: "creator.apply",
         name: "申请入驻",
         desc: "申请成为创作者",
         isBasic: true,
       },
       {
-        id: "creator_center.status",
+        id: "creator.status",
         name: "审核状态",
         desc: "查看创作者申请状态",
         isBasic: true,
       },
       {
-        id: "creator_center.dashboard",
+        id: "creator.dashboard",
         name: "创作者面板",
         desc: "访问创作者面板",
         isCreator: true,
       },
       {
-        id: "creator_center.upload",
+        id: "creator.upload",
         name: "上传资源",
         desc: "上传资源到平台",
         isCreator: true,
       },
       {
-        id: "creator_center.analytics",
+        id: "creator.analytics",
         name: "数据分析",
         desc: "查看创作者数据分析",
         isCreator: true,
       },
       {
-        id: "creator_center.fans",
+        id: "creator.fans",
         name: "粉丝管理",
         desc: "管理粉丝关系",
         isCreator: true,
       },
       {
-        id: "creator_center.income",
+        id: "creator.income",
         name: "收入管理",
         desc: "管理创作者收入",
+        isCreator: true,
+      },
+      {
+        id: "creator.manage",
+        name: "内容管理",
+        desc: "管理已发布的内容",
+        isCreator: true,
+      },
+      {
+        id: "creator.draft",
+        name: "草稿箱",
+        desc: "管理未发布的内容草稿",
+        isCreator: true,
+      },
+      {
+        id: "creator.comments",
+        name: "评论管理",
+        desc: "管理作品评论和互动",
         isCreator: true,
       },
     ],

@@ -509,7 +509,7 @@ export default function CreatorsManagementPage() {
             <XCircle className="h-8 w-8 text-red-600" />
           </div>
           <h3 className="text-lg font-bold text-gray-900">权限不足</h3>
-          <p className="text-sm text-gray-600">您没有权限访问此页面</p>
+          <p className="text-sm text-gray-600">没有权限访问此页面</p>
           <button
             onClick={() => router.push("/admin")}
             className="mt-4 h-10 rounded-lg bg-indigo-600 px-4 text-sm font-medium text-white shadow-md shadow-indigo-200 transition-all hover:bg-indigo-700"
@@ -1726,7 +1726,7 @@ export default function CreatorsManagementPage() {
               <div className="flex-1 overflow-y-auto p-4">
                 <div className="space-y-4">
                   <p className="text-sm text-gray-700">
-                    您确定要批量{batchAction === "approve" ? "通过" : "拒绝"}
+                    确定要批量{batchAction === "approve" ? "通过" : "拒绝"}
                     选中的 {selectedIds.length} 条申请吗？
                   </p>
                 </div>

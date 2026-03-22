@@ -25,7 +25,7 @@ interface SearchResult {
   authorName: string;
   authorAvatar: string;
   fileType: string;
-  createdAt: Date;
+  createdAt: string;
 }
 
 function SearchPageContent() {
@@ -227,7 +227,7 @@ function SearchPageContent() {
                           />
                           {result.authorName}
                         </span>
-                        <span>{formatDate(result.createdAt)}</span>
+                        <span>{formatDate(new Date(result.createdAt))}</span>
                         <span className="flex items-center gap-1">
                           👁 {result.views}
                         </span>

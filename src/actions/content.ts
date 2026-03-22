@@ -15,6 +15,15 @@ export async function createResourceAction(formData: FormData) {
   const authorName = formData.get("authorName") as string;
   const file = formData.get("file") as File;
 
+  console.log("createResourceAction 接收到的数据:", {
+    title,
+    hasFile: !!file,
+    fileType: typeof file,
+    fileName: file?.name,
+    fileSize: file?.size,
+    rawUserId,
+  });
+
   if (!title) return { success: false, message: "资源标题不能为空" };
   if (!file || typeof file === "string") {
     return { success: false, message: "未接收到有效的文件流，请检查前端" };
@@ -88,6 +97,10 @@ export async function createResourceAction(formData: FormData) {
       price: Number(newResource.price),
       views: Number(newResource.views) || 0,
       downloads: Number(newResource.downloads) || 0,
+      likes: Number(newResource.likes) || 0,
+      purchases: Number(newResource.purchases) || 0,
+      complaintCount: Number(newResource.complaintCount) || 0,
+      totalRevenue: newResource.totalRevenue ? Number(newResource.totalRevenue) : 0,
       createdAt:
         newResource.createdAt?.toISOString() || new Date().toISOString(),
     };

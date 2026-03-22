@@ -138,7 +138,22 @@ export async function getMyAssets(
 
     return {
       success: true,
-      data,
+      data: data.map((item: any) => ({
+        ...item,
+        cost: item.cost ? Number(item.cost) : 0,
+        resource: item.resource ? {
+          ...item.resource,
+          price: Number(item.resource.price),
+          views: Number(item.resource.views) || 0,
+          downloads: Number(item.resource.downloads) || 0,
+          likes: Number(item.resource.likes) || 0,
+          purchases: Number(item.resource.purchases) || 0,
+          complaintCount: Number(item.resource.complaintCount) || 0,
+          totalRevenue: item.resource.totalRevenue ? Number(item.resource.totalRevenue) : 0,
+          createdAt: item.resource.createdAt?.toISOString() || new Date().toISOString(),
+        } : null,
+        createdAt: item.createdAt?.toISOString() || new Date().toISOString(),
+      })),
       total: totalCount,
       totalCost,
       page,

@@ -60,9 +60,29 @@ export async function POST(
 
     // 处理审核
     if (action === "approve") {
-      // 默认30天有效期
+      // 根据用户申请的时长计算过期时间
+      const duration = permissionRequest.duration || "1_month";
       expiresAt = new Date(now);
-      expiresAt.setDate(expiresAt.getDate() + 30);
+
+      switch (duration) {
+        case "1_month":
+          expiresAt.setMonth(expiresAt.getMonth() + 1);
+          break;
+        case "3_months":
+          expiresAt.setMonth(expiresAt.getMonth() + 3);
+          break;
+        case "6_months":
+          expiresAt.setMonth(expiresAt.getMonth() + 6);
+          break;
+        case "1_year":
+          expiresAt.setFullYear(expiresAt.getFullYear() + 1);
+          break;
+        case "permanent":
+          expiresAt = null; // 永久权限
+          break;
+        default:
+          expiresAt.setMonth(expiresAt.getMonth() + 1); // 默认1个月
+      }
 
       // 更新申请状态
       await db.permissionRequest.update({
@@ -88,12 +108,15 @@ export async function POST(
       });
 
       // 发送通知给用户
+      const validityText = expiresAt
+        ? `有效期至${expiresAt.toLocaleDateString("zh-CN")}`
+        : "永久有效";
       await db.notification.create({
         data: {
           userId: permissionRequest.userId,
           type: "permission_approved",
           title: "权限申请已通过",
-          content: `您申请的权限已通过审核，有效期至${expiresAt.toLocaleDateString("zh-CN")}`,
+          content: `您申请的权限已通过审核，${validityText}`,
           isRead: false,
         },
       });

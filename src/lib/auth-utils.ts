@@ -25,8 +25,11 @@ export async function getAuthUser() {
     return null;
   }
 
-  // 解析 token，格式为 "userId:role"
-  const [userId, cookieRole] = token.split(":");
+  const tokenParts = token.split(":");
+  const userId = tokenParts[0];
+  const cookieRole = tokenParts[1];
+  const cookieSessionToken = tokenParts[2];
+
   if (!userId) {
     return null;
   }
@@ -45,16 +48,20 @@ export async function getAuthUser() {
 
   if (!user) return null;
 
-  // 优先使用 cookie 中的角色信息，其次从数据库获取
+  if (cookieSessionToken && user.sessionToken !== cookieSessionToken) {
+    return null;
+  }
+
   let userRole = cookieRole || "user";
 
-  // 如果 cookie 中没有角色信息，从 UserRole 表中获取
   if (!cookieRole && user.userRoles && user.userRoles.length > 0) {
     const roleIds = user.userRoles.map((ur) => ur.role.roleId);
     if (roleIds.includes("super_admin")) {
       userRole = "super_admin";
     } else if (roleIds.includes("admin")) {
       userRole = "admin";
+    } else if (roleIds.includes("creator")) {
+      userRole = "creator";
     }
   }
 
@@ -76,4 +83,89 @@ export async function requireSuperAdmin() {
   if (user.role !== "super_admin") {
     throw new Error("FORBIDDEN");
   }
+}
+
+/**
+ * 检查用户是否拥有指定权限
+ * @param permissionId 权限ID，如 "admin_user_view"
+ * @returns 是否拥有权限
+ */
+export async function checkUserPermission(permissionId: string): Promise<boolean> {
+  const user = await getAuthUser();
+  if (!user) return false;
+
+  const userRoleIds = user.userRoles?.map((ur) => ur.role.roleId) || [];
+
+  if (userRoleIds.includes("super_admin")) return true;
+
+  const rolePermissions = await db.rolePermission.findFirst({
+    where: {
+      permissionId,
+      roleId: { in: userRoleIds },
+    },
+  });
+
+  return !!rolePermissions;
+}
+
+/**
+ * 检查用户是否拥有管理员权限（super_admin 或 admin 角色）
+ * @returns 是否拥有管理员权限
+ */
+export async function isAdmin(): Promise<boolean> {
+  const user = await getAuthUser();
+  if (!user) return false;
+
+  const userRoleIds = user.userRoles?.map((ur) => ur.role.roleId) || [];
+  return userRoleIds.includes("super_admin") || userRoleIds.includes("admin");
+}
+
+/**
+ * 检查用户是否拥有指定角色
+ * @param roleId 角色ID
+ * @returns 是否拥有该角色
+ */
+export async function hasRole(roleId: string): Promise<boolean> {
+  const user = await getAuthUser();
+  if (!user) return false;
+
+  const userRoleIds = user.userRoles?.map((ur) => ur.role.roleId) || [];
+  return userRoleIds.includes(roleId);
+}
+
+/**
+ * 获取用户的所有角色ID
+ * @returns 角色ID数组
+ */
+export async function getUserRoleIds(): Promise<string[]> {
+  const user = await getAuthUser();
+  if (!user) return [];
+  return user.userRoles?.map((ur) => ur.role.roleId) || [];
+}
+
+/**
+ * 获取用户的所有权限ID
+ * @returns 权限ID数组
+ */
+export async function getUserPermissions(): Promise<string[]> {
+  const user = await getAuthUser();
+  if (!user) return [];
+
+  const userRoleIds = user.userRoles?.map((ur) => ur.role.roleId) || [];
+  if (userRoleIds.includes("super_admin")) {
+    const allPermissions = await db.permission.findMany({
+      where: { isActive: true },
+      select: { permissionId: true },
+    });
+    return allPermissions.map((p) => p.permissionId);
+  }
+
+  const rolePermissions = await db.rolePermission.findMany({
+    where: {
+      roleId: { in: userRoleIds },
+    },
+    select: { permissionId: true },
+  });
+
+  return [...new Set(rolePermissions.map((rp) => rp.permissionId))];
 }

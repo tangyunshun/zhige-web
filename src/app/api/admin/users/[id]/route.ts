@@ -115,6 +115,16 @@ export async function GET(
       );
     }
 
+    // 获取所有启用的角色名称映射
+    const activeRoles = await db.roleConfig.findMany({
+      where: { isActive: true },
+      select: { roleId: true, name: true },
+    });
+    const roleNameMap: Record<string, string> = {};
+    activeRoles.forEach((r) => {
+      roleNameMap[r.roleId] = r.name;
+    });
+
     // 计算用户角色
     let userRole = "user";
     if (user.userRoles && user.userRoles.length > 0) {
@@ -127,6 +137,9 @@ export async function GET(
         userRole = "creator";
       } else if (roleIds.includes("vip")) {
         userRole = "vip";
+      } else {
+        // 对于其他角色，使用第一个角色
+        userRole = roleIds[0];
       }
     }
 
@@ -137,7 +150,7 @@ export async function GET(
       nickname: user.userProfile?.nickname || user.username,
       avatar: user.userProfile?.avatar,
       role: userRole,
-      roleName: getRoleName(userRole),
+      roleName: roleNameMap[userRole] || userRole,
       level: user.userProfile?.level || 1,
       points: user.userProfile?.points || 0,
       email: user.userProfile?.email,
@@ -225,12 +238,6 @@ export async function PATCH(
 
       // 更新用户角色
       if (body.role) {
-        // 验证角色是否有效
-        const validRoles = ["super_admin", "admin", "creator", "vip", "user"];
-        if (!validRoles.includes(body.role)) {
-          throw new Error("无效的角色");
-        }
-
         console.log(`更新用户 ${id} 的角色为 ${body.role}`);
 
         // 检查角色是否存在且启用

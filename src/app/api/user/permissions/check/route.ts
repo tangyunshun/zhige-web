@@ -44,9 +44,20 @@ export async function GET(request: NextRequest) {
           where: {
             permissionId: permissionId,
             isActive: true,
-            expiresAt: {
-              gt: new Date(),
-            },
+            AND: [
+              {
+                OR: [
+                  { effectiveAt: null }, // 立即生效
+                  { effectiveAt: { lte: new Date() } }, // 已到生效时间
+                ],
+              },
+              {
+                OR: [
+                  { expiresAt: null }, // 永久权限
+                  { expiresAt: { gt: new Date() } }, // 未过期的临时权限
+                ],
+              },
+            ],
           },
         },
       },
@@ -73,6 +84,26 @@ export async function GET(request: NextRequest) {
       });
     }
 
+    // 检查是否有被收回的权限（优先检查，如果被收回则不允许使用）
+    const revokedRequest = await prisma.permissionRequest.findFirst({
+      where: {
+        userId: userId,
+        permissionId: permissionId,
+        status: "revoked",
+      },
+      orderBy: {
+        reviewedAt: "desc",
+      },
+    });
+
+    if (revokedRequest) {
+      return NextResponse.json({
+        hasPermission: false,
+        status: "revoked",
+        rejectReason: revokedRequest.reviewNote || "权限已被收回",
+      });
+    }
+
     // 检查是否是基础权限（注册用户自动拥有）
     if (isBasicPermission(permissionId)) {
       return NextResponse.json({
@@ -94,10 +125,45 @@ export async function GET(request: NextRequest) {
     // 检查用户是否有临时权限
     if (user.temporaryPermissions.length > 0) {
       const tempPerm = user.temporaryPermissions[0];
+      const now = new Date();
+
+      // 检查是否是周期性权限
+      if (tempPerm.isRecurring && tempPerm.recurrenceRule) {
+        try {
+          const rule = JSON.parse(tempPerm.recurrenceRule);
+          const { isRecurringPermissionEffective } = await import("@/lib/permission-time");
+
+          if (isRecurringPermissionEffective(rule, now)) {
+            return NextResponse.json({
+              hasPermission: true,
+              status: "granted",
+              isRecurring: true,
+              expiresAt: tempPerm.expiresAt,
+            });
+          } else {
+            // 周期性权限今天不生效
+            return NextResponse.json({
+              hasPermission: false,
+              status: "inactive",
+              isRecurring: true,
+              message: "该权限在今日不生效",
+            });
+          }
+        } catch {
+          // 解析失败，按普通权限处理
+          return NextResponse.json({
+            hasPermission: true,
+            status: "granted",
+            expiresAt: tempPerm.expiresAt,
+          });
+        }
+      }
+
       return NextResponse.json({
         hasPermission: true,
         status: "granted",
         expiresAt: tempPerm.expiresAt,
+        effectiveAt: tempPerm.effectiveAt,
       });
     }
 

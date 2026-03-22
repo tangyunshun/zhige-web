@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
+import { requireAnyPermission } from "@/lib/permission-check";
+import { PERMISSIONS } from "@/config/permission-constants";
 
 function getRoleName(role: string): string {
   const roleMap: Record<string, string> = {
@@ -54,11 +56,19 @@ function formatDate(date: Date | string): string {
 }
 
 export async function GET(request: NextRequest) {
-  try {
-    // 暂时绕过身份验证，直接获取用户列表
-    console.log("绕过身份验证，直接获取用户列表...");
+  const permissionResult = await requireAnyPermission([
+    PERMISSIONS.USER.LIST,
+    PERMISSIONS.ADMIN.ACCESS,
+  ]);
 
-    // 获取查询参数
+  if (!permissionResult.authorized) {
+    return NextResponse.json(
+      { success: false, message: permissionResult.error },
+      { status: permissionResult.status },
+    );
+  }
+
+  try {
     const { searchParams } = new URL(request.url);
     const page = parseInt(searchParams.get("page") || "1");
     const limit = parseInt(searchParams.get("limit") || "20");
@@ -79,10 +89,20 @@ export async function GET(request: NextRequest) {
     // 首先获取所有启用的角色
     const activeRoles = await db.roleConfig.findMany({
       where: { isActive: true },
-      select: { roleId: true },
+      select: { roleId: true, name: true, id: true },
     });
     const activeRoleIds = activeRoles.map((r) => r.roleId);
+    // 创建角色ID到名称的映射
+    const roleNameMap: Record<string, string> = {};
+    // 创建角色ID到优先级的映射（ID越小，优先级越高）
+    const rolePriorityMap: Record<string, number> = {};
+    activeRoles.forEach((r) => {
+      roleNameMap[r.roleId] = r.name;
+      rolePriorityMap[r.roleId] = r.id;
+    });
     console.log("API - 启用的角色:", activeRoleIds);
+    console.log("API - 角色名称映射:", roleNameMap);
+    console.log("API - 角色优先级映射:", rolePriorityMap);
 
     // 构建查询条件
     const where: any = {};
@@ -280,11 +300,6 @@ export async function GET(request: NextRequest) {
           select: {
             roleId: true,
           },
-          where: {
-            role: {
-              isActive: true,
-            },
-          },
         },
         riskScore: {
           select: {
@@ -295,6 +310,10 @@ export async function GET(request: NextRequest) {
         loginDevices: {
           select: {
             lastActive: true,
+            isActive: true,
+          },
+          where: {
+            isActive: true,
           },
           orderBy: {
             lastActive: "desc",
@@ -327,30 +346,45 @@ export async function GET(request: NextRequest) {
       console.log("API - user.id:", user.id, "user.username:", user.username);
       console.log("API - user.userRoles:", user.userRoles);
       // 从 userRoles 中获取用户角色（已经只包含启用的角色）
-      // 优先使用 super_admin，其次是 admin，然后是 creator，然后是 vip，最后是 user
+      // 使用数据库查询的优先级来选择角色（ID越小，优先级越高）
       let userRole = "user";
       if (user.userRoles && user.userRoles.length > 0) {
         const roleIds = user.userRoles.map((ur) => ur.roleId);
         console.log("API - roleIds:", roleIds);
 
-        if (roleIds.includes("super_admin")) {
-          userRole = "super_admin";
-        } else if (roleIds.includes("admin")) {
-          userRole = "admin";
-        } else if (roleIds.includes("creator")) {
-          userRole = "creator";
-        } else if (roleIds.includes("vip")) {
-          userRole = "vip";
+        // 根据优先级选择角色（ID越小，优先级越高）
+        let highestPriorityRole = roleIds[0];
+        let highestPriority = rolePriorityMap[roleIds[0]] || Infinity;
+
+        for (const roleId of roleIds) {
+          const priority = rolePriorityMap[roleId] || Infinity;
+          if (priority < highestPriority) {
+            highestPriority = priority;
+            highestPriorityRole = roleId;
+          }
         }
+
+        userRole = highestPriorityRole;
       }
       console.log("API - userRole:", userRole);
+      // 计算用户在线状态
+      const lastActiveTime =
+        user.loginDevices[0]?.lastActive ||
+        user.userProfile?.updatedAt ||
+        user.createdAt;
+      const now = new Date();
+      const timeDiff = now.getTime() - new Date(lastActiveTime).getTime();
+      // 延长在线状态的判断时间，从30分钟改为2小时
+      const twoHours = 2 * 60 * 60 * 1000;
+      const isOnline = timeDiff < twoHours;
+
       return {
         id: user.id,
         username: user.username,
         nickname: user.userProfile?.nickname || user.username,
         avatar: user.userProfile?.avatar,
         role: userRole,
-        roleName: getRoleName(userRole),
+        roleName: roleNameMap[userRole] || userRole,
         level: user.userProfile?.level || 1,
         points: user.userProfile?.points || 0,
         email: user.userProfile?.email,
@@ -365,10 +399,8 @@ export async function GET(request: NextRequest) {
                 ? "other"
                 : undefined,
         tags: user.userProfile?.tags ? user.userProfile.tags.split(",") : [],
-        lastActive:
-          user.loginDevices[0]?.lastActive ||
-          user.userProfile?.updatedAt ||
-          user.createdAt,
+        lastActive: lastActiveTime,
+        isOnline: isOnline,
         joined: formatDate(user.createdAt),
         status: user.status || "active",
         riskScore: user.riskScore?.score || 0,
@@ -416,32 +448,57 @@ export async function GET(request: NextRequest) {
       },
     });
 
+    // 首先获取所有启用的角色
+    const enabledRoles = await db.roleConfig.findMany({
+      where: { isActive: true },
+      select: { roleId: true },
+    });
+    const enabledRoleIds = enabledRoles.map((r) => r.roleId);
+
     // 基于启用的角色计算统计数据
+    const roleStats: Record<string, number> = {};
+
+    // 初始化所有启用角色的统计数据
+    enabledRoleIds.forEach((roleId) => {
+      roleStats[roleId] = 0;
+    });
+
+    // 计算每个角色的用户数
+    allUsersForStats.forEach((user) => {
+      if (user.userRoles && user.userRoles.length > 0) {
+        // 对于有多个角色的用户，按照优先级统计
+        const roleIds = user.userRoles.map((ur) => ur.roleId);
+        if (roleIds.includes("super_admin")) {
+          roleStats["super_admin"]++;
+        } else if (roleIds.includes("admin")) {
+          roleStats["admin"]++;
+        } else if (roleIds.includes("creator")) {
+          roleStats["creator"]++;
+        } else if (roleIds.includes("vip")) {
+          roleStats["vip"]++;
+        } else if (roleIds.length > 0) {
+          // 对于其他角色，统计第一个角色
+          roleStats[roleIds[0]]++;
+        } else {
+          // 没有角色的用户归为普通用户
+          if (roleStats["user"] !== undefined) {
+            roleStats["user"]++;
+          }
+        }
+      } else {
+        // 没有角色的用户归为普通用户
+        if (roleStats["user"] !== undefined) {
+          roleStats["user"]++;
+        }
+      }
+    });
+
     const stats = {
       total: allUsersForStats.length,
       active: allUsersForStats.filter((u) => u.status === "active").length,
       warning: allUsersForStats.filter((u) => u.status === "warning").length,
       banned: allUsersForStats.filter((u) => u.status === "banned").length,
-      super_admin: allUsersForStats.filter((u) =>
-        u.userRoles.some((ur) => ur.roleId === "super_admin"),
-      ).length,
-      admin: allUsersForStats.filter((u) =>
-        u.userRoles.some((ur) => ur.roleId === "admin"),
-      ).length,
-      creator: allUsersForStats.filter((u) =>
-        u.userRoles.some((ur) => ur.roleId === "creator"),
-      ).length,
-      vip: allUsersForStats.filter((u) =>
-        u.userRoles.some((ur) => ur.roleId === "vip"),
-      ).length,
-      user: allUsersForStats.filter((u) => {
-        // 没有启用的角色记录，或者只有user角色
-        const activeRoles = u.userRoles;
-        return (
-          activeRoles.length === 0 ||
-          (activeRoles.length === 1 && activeRoles[0].roleId === "user")
-        );
-      }).length,
+      ...roleStats,
       riskLevels: {
         low: allUsersForStats.filter(
           (u) => !u.riskScore || u.riskScore.level === "low",

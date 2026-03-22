@@ -348,12 +348,7 @@ export default function AgreementsPage() {
     showToast("协议状态已更新");
   };
 
-  const toggleArticleTop = (id: number) => {
-    setHelpArticles(
-      helpArticles.map((a) => (a.id === id ? { ...a, isTop: !a.isTop } : a)),
-    );
-    showToast("置顶状态已更新");
-  };
+
 
   const filteredAgreements = agreements.filter((a) => {
     const matchSearch = a.title

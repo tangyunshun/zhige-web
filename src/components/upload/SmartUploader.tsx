@@ -83,9 +83,21 @@ export default function SmartUploader({
 
   // 定义切片大小：5MB
   const CHUNK_SIZE = 5 * 1024 * 1024;
+  
+  // 使用 ref 来跟踪正在上传的文件ID，防止重复上传
+  const uploadingRef = useRef<Set<string>>(new Set());
 
   // 1. 真实文件上传逻辑 - 分片上传
   const uploadFile = async (file: UploadFile) => {
+    // 如果该文件已经在上传中，则跳过
+    if (uploadingRef.current.has(file.id)) {
+      console.log(`文件 ${file.file.name} 正在上传中，跳过`);
+      return;
+    }
+    
+    // 标记文件为上传中
+    uploadingRef.current.add(file.id);
+    
     try {
       console.log("开始分片上传文件:", file.file.name);
 
@@ -130,11 +142,11 @@ export default function SmartUploader({
           throw new Error(result.message || "分片上传失败");
         }
 
-        // 更新进度
+        // 更新进度 - 使用函数式更新确保进度只增不减
         const progress = Math.round(((i + 1) / totalChunks) * 100);
         setFiles((prev) =>
           prev.map((f) => {
-            if (f.id === file.id) {
+            if (f.id === file.id && f.progress < progress) {
               return {
                 ...f,
                 progress,
@@ -176,27 +188,21 @@ export default function SmartUploader({
                 ...f,
                 progress: 100,
                 status: "success" as FileStatus,
-                fileUrl: mergeResult.fileUrl, // 保存文件 URL
+                fileUrl: mergeResult.fileUrl,
               };
             }
             return f;
           });
-          console.log(
-            "更新后的文件状态:",
-            updatedFiles.map((f) => ({
-              id: f.id,
-              status: f.status,
-              fileUrl: f.fileUrl,
-            })),
-          );
           return updatedFiles;
         });
         console.log("文件上传成功，fileUrl:", mergeResult.fileUrl);
+        toast.success(`文件 "${file.file.name}" 上传成功`);
       } else {
         throw new Error(mergeResult.message || "文件合并失败");
       }
     } catch (error) {
       console.error("文件上传失败:", error);
+      toast.error(`文件 "${file.file.name}" 上传失败: ${error instanceof Error ? error.message : '未知错误'}`);
       // 上传失败，更新文件状态
       setFiles((prev) =>
         prev.map((f) => {
@@ -209,12 +215,15 @@ export default function SmartUploader({
           return f;
         }),
       );
+    } finally {
+      // 上传完成（成功或失败），移除标记
+      uploadingRef.current.delete(file.id);
     }
   };
 
   // 监听文件状态变化，开始上传
   useEffect(() => {
-    const activeUploads = files.filter((f) => f.status === "uploading");
+    const activeUploads = files.filter((f) => f.status === "uploading" && !uploadingRef.current.has(f.id));
     if (activeUploads.length === 0) return;
 
     console.log(

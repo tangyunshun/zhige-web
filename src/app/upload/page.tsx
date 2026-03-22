@@ -24,10 +24,13 @@ import {
   CheckCircle,
   Package,
   LayoutDashboard,
+  Shield,
+  Loader2,
 } from "lucide-react";
 import { toast } from "sonner";
-import { createResourceAction } from "@/actions/content";
 import { getCurrentUser } from "@/actions/user";
+import PermissionRequestModal from "@/components/PermissionRequestModal";
+import { checkPermission } from "@/hooks/usePermission";
 
 // 文件状态类型
 type FileStatus = "pending" | "uploading" | "paused" | "success" | "error";
@@ -44,6 +47,7 @@ interface UploadFile {
   fileDescription: string;
   publishStatus: PublishStatus;
   isExpanded: boolean;
+  fileUrl?: string; // 上传成功后返回的文件URL
 }
 
 const sensitiveWords = [
@@ -74,6 +78,10 @@ export default function UploadPage() {
 
   // 获取当前登录用户
   const [user, setUser] = useState<any>(null);
+  const [checkingPermission, setCheckingPermission] = useState(true);
+  const [hasPermission, setHasPermission] = useState(false);
+  const [showPermissionModal, setShowPermissionModal] = useState(false);
+
   useEffect(() => {
     const fetchUserInfo = async () => {
       try {
@@ -85,6 +93,15 @@ export default function UploadPage() {
           const data = await response.json();
           if (data.success && data.data) {
             setUser(data.data);
+
+            // 检查用户是否有上传权限
+            const permResult = await checkPermission("creator.upload");
+            if (permResult.hasPermission) {
+              setHasPermission(true);
+            } else {
+              setHasPermission(false);
+              setShowPermissionModal(true);
+            }
           } else {
             // 用户未登录，重定向到首页
             const homeUrl = new URL(window.location.origin);
@@ -105,34 +122,173 @@ export default function UploadPage() {
         homeUrl.searchParams.set("auth", "login");
         homeUrl.searchParams.set("redirect", "/upload");
         window.location.href = homeUrl.toString();
+      } finally {
+        setCheckingPermission(false);
       }
     };
 
     fetchUserInfo();
   }, [router]);
 
-  // 1. 模拟底层分片上传引擎 (断点续传核心逻辑展示)
-  useEffect(() => {
-    const activeUploads = files.filter((f) => f.status === "uploading");
-    if (activeUploads.length === 0) return;
+  const handlePermissionGranted = async () => {
+    const result = await checkPermission("creator.upload");
+    if (result.hasPermission) {
+      setHasPermission(true);
+      setShowPermissionModal(false);
+    }
+  };
 
-    const timer = setInterval(() => {
+  // 定义切片大小：5MB
+  const CHUNK_SIZE = 5 * 1024 * 1024;
+  
+  // 使用 ref 来跟踪正在上传的文件ID，防止重复上传
+  const uploadingRef = useRef<Set<string>>(new Set());
+
+  // 1. 真实的分片上传函数
+  const uploadFile = async (file: UploadFile) => {
+    // 如果该文件已经在上传中，则跳过
+    if (uploadingRef.current.has(file.id)) {
+      console.log(`文件 ${file.file.name} 正在上传中，跳过`);
+      return;
+    }
+    
+    // 标记文件为上传中
+    uploadingRef.current.add(file.id);
+    
+    try {
+      console.log("开始分片上传文件:", file.file.name);
+
+      // 生成唯一 uploadId
+      const uploadId = `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+      const totalChunks = Math.ceil(file.file.size / CHUNK_SIZE);
+
+      console.log(`文件大小: ${file.file.size} 字节，总分片数: ${totalChunks}`);
+
+      // 循环上传分片
+      for (let i = 0; i < totalChunks; i++) {
+        // 检查是否暂停或取消
+        const currentFile = files.find((f) => f.id === file.id);
+        if (!currentFile || currentFile.status === "paused") {
+          console.log("上传已暂停:", file.file.name);
+          uploadingRef.current.delete(file.id);
+          return;
+        }
+
+        const start = i * CHUNK_SIZE;
+        const end = Math.min(start + CHUNK_SIZE, file.file.size);
+        const chunk = file.file.slice(start, end);
+
+        // 创建 FormData 对象
+        const formData = new FormData();
+        formData.append("chunk", chunk);
+        formData.append("chunkIndex", i.toString());
+        formData.append("fileName", file.file.name);
+        formData.append("uploadId", uploadId);
+
+        // 上传分片到服务器
+        console.log(`发送分片 ${i + 1}/${totalChunks} 到 /api/upload/chunk`);
+        const response = await fetch("/api/upload/chunk", {
+          method: "POST",
+          body: formData,
+        });
+
+        console.log("收到响应:", response.status, response.statusText);
+
+        if (!response.ok) {
+          throw new Error(
+            `分片上传失败: ${response.status} ${response.statusText}`,
+          );
+        }
+
+        const result = await response.json();
+        console.log("分片上传响应:", result);
+
+        if (!result.success) {
+          throw new Error(result.message || "分片上传失败");
+        }
+
+        // 更新进度 - 使用函数式更新确保进度只增不减
+        const progress = Math.round(((i + 1) / totalChunks) * 100);
+        setFiles((prev) =>
+          prev.map((f) => {
+            if (f.id === file.id && f.progress < progress) {
+              return {
+                ...f,
+                progress,
+              };
+            }
+            return f;
+          }),
+        );
+      }
+
+      // 所有分片上传完成，请求合并
+      console.log("所有分片上传完成，请求合并文件");
+      const mergeFormData = new FormData();
+      mergeFormData.append("fileName", file.file.name);
+      mergeFormData.append("uploadId", uploadId);
+      mergeFormData.append("totalChunks", totalChunks.toString());
+
+      const mergeResponse = await fetch("/api/upload/merge", {
+        method: "POST",
+        body: mergeFormData,
+      });
+
+      if (!mergeResponse.ok) {
+        throw new Error(
+          `文件合并失败: ${mergeResponse.status} ${mergeResponse.statusText}`,
+        );
+      }
+
+      const mergeResult = await mergeResponse.json();
+      console.log("合并响应:", mergeResult);
+
+      if (mergeResult.success && mergeResult.fileUrl) {
+        // 上传成功，更新文件状态
+        setFiles((prev) => {
+          const updatedFiles = prev.map((f) => {
+            if (f.id === file.id) {
+              console.log("更新文件状态，fileUrl:", mergeResult.fileUrl);
+              return {
+                ...f,
+                progress: 100,
+                status: "success" as FileStatus,
+                fileUrl: mergeResult.fileUrl,
+              };
+            }
+            return f;
+          });
+          return updatedFiles;
+        });
+        console.log("文件上传成功，fileUrl:", mergeResult.fileUrl);
+        toast.success(`文件 "${file.file.name}" 上传成功`);
+      } else {
+        throw new Error(mergeResult.message || "文件合并失败");
+      }
+    } catch (error) {
+      console.error("文件上传失败:", error);
       setFiles((prev) =>
-        prev.map((f) => {
-          if (f.status !== "uploading") return f;
-          // 模拟真实的分片上传进度增加
-          const increment = Math.random() * 5 + 2;
-          const newProgress = Math.min(f.progress + increment, 100);
-          return {
-            ...f,
-            progress: newProgress,
-            status: newProgress === 100 ? "success" : "uploading",
-          };
-        }),
+        prev.map((f) =>
+          f.id === file.id
+            ? { ...f, status: "error" as FileStatus }
+            : f,
+        ),
       );
-    }, 300);
+      toast.error(`文件 "${file.file.name}" 上传失败: ${error instanceof Error ? error.message : '未知错误'}`);
+    } finally {
+      // 上传完成（成功或失败），移除标记
+      uploadingRef.current.delete(file.id);
+    }
+  };
 
-    return () => clearInterval(timer);
+  // 1. 监听上传状态变化，触发真实上传
+  useEffect(() => {
+    const activeUploads = files.filter((f) => f.status === "uploading" && !uploadingRef.current.has(f.id));
+    if (activeUploads.length === 0) return;
+    
+    activeUploads.forEach((file) => {
+      uploadFile(file);
+    });
   }, [files]);
 
   // 2. 文件选择与拖拽处理
@@ -295,14 +451,8 @@ export default function UploadPage() {
     validateField(id, field, value);
   };
 
-  // 🔥 核心底层：构建真实的 FormData，这是文件不落盘报错的根本解法
-  const buildFormData = async (file: UploadFile) => {
-    const formData = new FormData();
-    formData.append("title", file.title);
-    formData.append("description", file.description);
-    formData.append("fileDescription", file.fileDescription);
-    formData.append("price", file.price || "0");
-
+  // 构建资源数据对象（使用已上传的文件URL）
+  const buildResourceData = async (file: UploadFile) => {
     // 从后端获取正确的用户 ID
     const currentUserRes = await getCurrentUser();
     if (!currentUserRes.success || !currentUserRes.user) {
@@ -310,10 +460,18 @@ export default function UploadPage() {
     }
     const currentUserId = currentUserRes.user.id;
 
-    formData.append("userId", currentUserId);
-    formData.append("authorName", user?.nickname || user?.username || "匿名");
-    formData.append("file", file.file); // 必传！这就是真实的物理二进制文件
-    return formData;
+    return {
+      title: file.title,
+      description: file.description,
+      fileDescription: file.fileDescription,
+      price: file.price || "0",
+      userId: currentUserId,
+      authorName: user?.nickname || user?.username || "匿名",
+      fileUrl: file.fileUrl, // 使用已上传成功的文件URL
+      fileName: file.file.name,
+      fileSize: file.file.size,
+      fileType: file.file.type,
+    };
   };
 
   // 5. 单个文件发布
@@ -322,6 +480,7 @@ export default function UploadPage() {
     const file = files.find((f) => f.id === fileId);
     if (!file) return;
     if (file.status !== "success") return toast.warning("请等待文件上传完成");
+    if (!file.fileUrl) return toast.warning("文件尚未上传完成，请稍后再试");
 
     const errors = validateFile(file);
     if (errors.length > 0) return toast.error(errors.join("\n"));
@@ -333,10 +492,20 @@ export default function UploadPage() {
     );
 
     try {
-      const formData = await buildFormData(file);
-      const res = await createResourceAction(formData);
+      const resourceData = await buildResourceData(file);
 
-      if (res.success) {
+      // 使用 JSON 格式调用 API，避免 FormData 的 "Unexpected end of form" 错误
+      const res = await fetch("/api/upload-resource", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(resourceData),
+      });
+
+      const result = await res.json();
+
+      if (result.success) {
         setFiles((prev) =>
           prev.map((f) =>
             f.id === fileId ? { ...f, publishStatus: "published" } : f,
@@ -349,7 +518,7 @@ export default function UploadPage() {
           setShowPublishModal(true);
         }
       } else {
-        throw new Error(res.message);
+        throw new Error(result.message);
       }
     } catch (error: any) {
       setFiles((prev) =>
@@ -365,9 +534,13 @@ export default function UploadPage() {
   const handleBatchPublish = async () => {
     if (!user) return toast.error("请先登录");
     const unpublishedFiles = files.filter(
-      (f) => f.status === "success" && f.publishStatus === "unpublished",
+      (f) =>
+        f.status === "success" &&
+        f.publishStatus === "unpublished" &&
+        f.fileUrl,
     );
-    if (unpublishedFiles.length === 0) return toast.warning("没有待发布的文件");
+    if (unpublishedFiles.length === 0)
+      return toast.warning("没有待发布的文件（请确保文件已上传完成）");
 
     const allErrors: string[] = [];
     unpublishedFiles.forEach((file) => {
@@ -388,9 +561,20 @@ export default function UploadPage() {
 
     const publishPromises = unpublishedFiles.map(async (file) => {
       try {
-        const formData = await buildFormData(file);
-        const res = await createResourceAction(formData);
-        if (res.success) {
+        const resourceData = await buildResourceData(file);
+
+        // 使用 JSON 格式调用 API，避免 FormData 的 "Unexpected end of form" 错误
+        const res = await fetch("/api/upload-resource", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(resourceData),
+        });
+
+        const result = await res.json();
+
+        if (result.success) {
           setFiles((prev) =>
             prev.map((f) =>
               f.id === file.id ? { ...f, publishStatus: "published" } : f,
@@ -398,7 +582,7 @@ export default function UploadPage() {
           );
           return { success: true, file };
         } else {
-          throw new Error(res.message);
+          throw new Error(result.message);
         }
       } catch (error: any) {
         setFiles((prev) =>
@@ -468,8 +652,32 @@ export default function UploadPage() {
   const publishingFiles = files.filter((f) => f.publishStatus === "publishing");
   const canPublishAll = unpublishedFiles.length > 0;
 
+  // 权限检查中，显示加载状态
+  if (checkingPermission) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-slate-50">
+        <div className="flex flex-col items-center gap-4">
+          <Loader2 className="h-8 w-8 animate-spin text-indigo-500" />
+          <p className="text-sm text-slate-500">正在检查权限...</p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-slate-50">
+      {/* 权限申请弹窗 */}
+      <PermissionRequestModal
+        isOpen={showPermissionModal}
+        onClose={() => {
+          setShowPermissionModal(false);
+          router.push("/market");
+        }}
+        permissionId="resource:create"
+        permissionName="上传内容"
+        onSuccess={handlePermissionGranted}
+      />
+
       {/* 发布完成弹窗 */}
       {showPublishModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">

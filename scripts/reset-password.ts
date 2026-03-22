@@ -1,5 +1,5 @@
-const { PrismaClient } = require('@prisma/client');
-const bcrypt = require('bcryptjs');
+import { PrismaClient } from '@prisma/client';
+import bcrypt from 'bcryptjs';
 
 const prisma = new PrismaClient();
 
@@ -8,7 +8,6 @@ async function resetPassword() {
     const username = 'userone';
     const newPassword = 'userone';
     
-    // 查找用户
     const user = await prisma.user.findUnique({
       where: { username }
     });
@@ -18,10 +17,8 @@ async function resetPassword() {
       return;
     }
     
-    // 加密新密码
     const hashedPassword = await bcrypt.hash(newPassword, 10);
     
-    // 更新密码
     await prisma.user.update({
       where: { id: user.id },
       data: { password: hashedPassword }

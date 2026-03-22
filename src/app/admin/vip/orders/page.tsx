@@ -62,6 +62,8 @@ export default function VipOrdersPage() {
   const [filterLevel, setFilterLevel] = useState<string>("all");
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
 
   const { year: localYear, month: localMonth } = getLocalDateParts();
   const [selectedYear, setSelectedYear] = useState(localYear);
@@ -69,39 +71,47 @@ export default function VipOrdersPage() {
   const [refreshTrigger, setRefreshTrigger] = useState(0);
 
   useEffect(() => {
-    if (user !== null) {
-      checkPermission();
-    }
-  }, [user]);
-
-  useEffect(() => {
     fetchOrders();
-  }, [currentPage, filterStatus, filterLevel, searchQuery, refreshTrigger]);
-
-  const checkPermission = async () => {
-    if (user === null) return;
-    if (!user) {
-      router.push("/");
-      return;
-    }
-
-    const isSuperAdmin = hasRole("super_admin");
-    const isAdmin = hasRole("admin");
-
-    if (!isSuperAdmin && !isAdmin) {
-      router.push("/admin");
-    }
-  };
+  }, [
+    currentPage,
+    filterStatus,
+    filterLevel,
+    searchQuery,
+    refreshTrigger,
+    selectedYear,
+    selectedMonth,
+    startDate,
+    endDate,
+  ]);
 
   const fetchOrders = async () => {
     try {
       setIsLoading(true);
+
+      // 构建日期筛选条件
+      let dateStart: Date = new Date(selectedYear, selectedMonth - 1, 1);
+      let dateEnd: Date = new Date(selectedYear, selectedMonth, 0);
+      dateEnd.setHours(23, 59, 59, 999);
+
+      // 如果用户选择了自定义日期范围，优先使用自定义日期
+      if (startDate && endDate) {
+        dateStart = new Date(startDate);
+        dateEnd = new Date(endDate);
+        dateEnd.setHours(23, 59, 59, 999);
+      }
+
       const params = new URLSearchParams({
         page: currentPage.toString(),
         pageSize: "10",
         ...(filterStatus !== "all" && { status: filterStatus }),
         ...(filterLevel !== "all" && { levelId: filterLevel }),
         ...(searchQuery && { search: searchQuery }),
+        // 添加日期筛选条件
+        startDate: dateStart.toISOString(),
+        endDate: dateEnd.toISOString(),
+        // 添加月份和年份参数，用于计算总收入和总订单数
+        year: selectedYear.toString(),
+        month: selectedMonth.toString(),
       });
 
       const response = await fetch(`/api/admin/vip/orders?${params}`);
@@ -279,7 +289,7 @@ export default function VipOrdersPage() {
               </p>
             </div>
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-100">
-              <DollarSign className="text-emerald-600" size={16} />
+              ¥
             </div>
           </div>
           <div className="mt-2 text-xs text-slate-400">累计订单收入</div>
@@ -333,7 +343,7 @@ export default function VipOrdersPage() {
 
       <div className="rounded-xl border border-slate-100 bg-white p-6 shadow-sm">
         <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex flex-1 gap-3">
+          <div className="flex flex-1 flex-wrap gap-3">
             <div className="relative max-w-xs flex-1">
               <Search
                 className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
@@ -377,6 +387,37 @@ export default function VipOrdersPage() {
               <option value="2">白银会员</option>
               <option value="3">黄金会员</option>
             </select>
+            <div className="flex items-center gap-2">
+              <input
+                type="date"
+                value={startDate}
+                onChange={(e) => {
+                  setStartDate(e.target.value);
+                  setCurrentPage(1);
+                }}
+                className="rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+              />
+              <span>至</span>
+              <input
+                type="date"
+                value={endDate}
+                onChange={(e) => {
+                  setEndDate(e.target.value);
+                  setCurrentPage(1);
+                }}
+                className="rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+              />
+              <button
+                onClick={() => {
+                  setStartDate("");
+                  setEndDate("");
+                  setCurrentPage(1);
+                }}
+                className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              >
+                重置
+              </button>
+            </div>
           </div>
           <button
             onClick={handleExportData}
@@ -438,12 +479,20 @@ export default function VipOrdersPage() {
                   <tr key={order.id} className="hover:bg-slate-50">
                     <td className="px-4 py-3">
                       <div>
-                        <p className="text-sm font-medium text-slate-900">
-                          {order.id.substring(0, 8)}...
+                        <p
+                          className="truncate text-sm font-medium text-slate-900"
+                          title={`订单号: ${order.id}`}
+                        >
+                          订单号: {order.id.substring(0, 12)}...
                         </p>
-                        {order.transactionId && (
-                          <p className="text-xs text-slate-500">
-                            交易号: {order.transactionId.substring(0, 12)}...
+
+                        {order.paidAt && (
+                          <p
+                            className="text-xs text-slate-500"
+                            title={`支付时间: ${new Date(order.paidAt).toLocaleString("zh-CN")}`}
+                          >
+                            支付时间:{" "}
+                            {new Date(order.paidAt).toLocaleString("zh-CN")}
                           </p>
                         )}
                       </div>

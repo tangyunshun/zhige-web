@@ -15,7 +15,9 @@ export async function getResourcesAction(
 ) {
   try {
     // 构建查询条件
-    const whereClause: any = {};
+    const whereClause: any = {
+      status: "active", // 只显示上架的资源
+    };
 
     // 搜索词过滤
     if (keyword && keyword.trim() !== "") {
@@ -58,11 +60,9 @@ export async function getResourcesAction(
       orderBy = { downloads: "desc" };
     }
 
-    // 计算偏移量
-    const skip = (page - 1) * pageSize;
-
     // 查询数据库，包含用户信息
-    const resources = await prisma.resource.findMany({
+    // 先获取所有符合条件的资源，然后在内存中排序
+    const allResources = await prisma.resource.findMany({
       where: whereClause,
       orderBy: orderBy,
       include: {
@@ -74,9 +74,25 @@ export async function getResourcesAction(
           },
         },
       },
-      skip: skip,
-      take: pageSize,
     });
+
+    // 在内存中排序：置顶 > 精华 > 普通
+    const resources = allResources.sort((a, b) => {
+      // 置顶优先
+      if (a.isPinned && !b.isPinned) return -1;
+      if (!a.isPinned && b.isPinned) return 1;
+      
+      // 精华次之
+      if (a.isFeatured && !b.isFeatured) return -1;
+      if (!a.isFeatured && b.isFeatured) return 1;
+      
+      // 其他按原排序
+      return 0;
+    });
+
+    // 计算偏移量和分页
+    const skip = (page - 1) * pageSize;
+    const paginatedResources = resources.slice(skip, skip + pageSize);
 
     // 查询总数据量
     const totalCount = await prisma.resource.count({
@@ -84,7 +100,7 @@ export async function getResourcesAction(
     });
 
     // 获取所有资源的剪藏数量
-    const resourceIds = resources.map((r) => r.id);
+    const resourceIds = paginatedResources.map((r) => r.id);
     const clipCounts = await prisma.legoClip.groupBy({
       by: ["resourceId"],
       where: { resourceId: { in: resourceIds } },
@@ -98,7 +114,7 @@ export async function getResourcesAction(
     });
 
     // 序列化数据，将 Decimal 转换为 number
-    const serializedResources = resources.map((resource) => {
+    const serializedResources = paginatedResources.map((resource) => {
       // 只通过userId关联获取用户信息
       const author = resource.user;
 
@@ -123,10 +139,16 @@ export async function getResourcesAction(
         price: Number(resource.price),
         views: Number(resource.views) || 0,
         downloads: Number(resource.downloads) || 0,
+        likes: Number(resource.likes) || 0,
+        purchases: Number(resource.purchases) || 0,
+        complaintCount: Number(resource.complaintCount) || 0,
+        totalRevenue: resource.totalRevenue ? Number(resource.totalRevenue) : 0,
         fileSize:
           typeof resource.fileSize === "object"
             ? Number(resource.fileSize)
             : resource.fileSize || "未知",
+        createdAt:
+          resource.createdAt?.toISOString() || new Date().toISOString(),
         // 使用用户信息（通过userId关联）
         user: author,
         // 更新作者名称，确保与用户信息一致
@@ -154,7 +176,7 @@ export async function getResourcesAction(
 export async function getResourceDetailAction(resourceId: number) {
   try {
     const resource = await prisma.resource.findUnique({
-      where: { id: resourceId },
+      where: { id: resourceId, status: "active" }, // 只获取上架的资源
       include: {
         user: {
           select: {
@@ -196,6 +218,10 @@ export async function getResourceDetailAction(resourceId: number) {
       price: Number(resource.price),
       views: Number(resource.views) || 0,
       downloads: Number(resource.downloads) || 0,
+      likes: Number(resource.likes) || 0,
+      purchases: Number(resource.purchases) || 0,
+      complaintCount: Number(resource.complaintCount) || 0,
+      totalRevenue: resource.totalRevenue ? Number(resource.totalRevenue) : 0,
       fileSize:
         typeof resource.fileSize === "object"
           ? Number(resource.fileSize)
@@ -208,8 +234,8 @@ export async function getResourceDetailAction(resourceId: number) {
         id: resource.user?.id || "",
         username: resource.user?.username || "",
         nickname: authorName,
-        avatar: avatar
-      }
+        avatar: avatar,
+      },
     };
 
     return {

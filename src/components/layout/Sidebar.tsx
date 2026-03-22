@@ -11,6 +11,8 @@ export interface MenuItem {
   icon?: React.ComponentType<{ size?: number; className?: string }>;
   children?: MenuItem[];
   roles?: string[];
+  permissions?: string[];
+  requireAll?: boolean;
   badge?: string;
 }
 
@@ -26,6 +28,9 @@ interface SidebarProps {
   onLogout?: () => void;
   userRole?: string;
   userRoles?: string[];
+  userPermissions?: string[];
+  hasAnyPermission?: (permissions: string[]) => boolean;
+  hasAllPermissions?: (permissions: string[]) => boolean;
 }
 
 export function Sidebar({
@@ -36,6 +41,9 @@ export function Sidebar({
   onLogout,
   userRole,
   userRoles = [],
+  userPermissions = [],
+  hasAnyPermission,
+  hasAllPermissions,
 }: SidebarProps) {
   const pathname = usePathname();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -46,82 +54,87 @@ export function Sidebar({
     setExpandedMenus((prev) => {
       const newSet = new Set<string>();
       if (prev.has(menuLabel)) {
-        // 如果点击的是已展开的菜单，则收起
         return newSet;
       } else {
-        // 只展开当前点击的菜单，其他菜单自动收起
         newSet.add(menuLabel);
         return newSet;
       }
     });
   };
 
-  // 初始化时根据当前路径自动展开对应菜单
   useEffect(() => {
-    const expandMenuForPath = (items: MenuItem[]): string | null => {
+    const findBestMatch = (items: MenuItem[]): { menuLabel: string; matchLength: number } | null => {
+      let bestMatch: { menuLabel: string; matchLength: number } | null = null;
+
       for (const item of items) {
         if (item.children) {
           for (const child of item.children) {
-            if (child.href && pathname.startsWith(child.href)) {
-              return item.label;
+            if (child.href) {
+              if (pathname === child.href || pathname.startsWith(child.href + "/")) {
+                const matchLength = child.href.length;
+                if (!bestMatch || matchLength > bestMatch.matchLength) {
+                  bestMatch = { menuLabel: item.label, matchLength };
+                }
+              }
             }
           }
-          const nestedMenu = expandMenuForPath(item.children);
-          if (nestedMenu) return nestedMenu;
+          
+          const childMatch = findBestMatch(item.children);
+          if (childMatch) {
+            if (!bestMatch || childMatch.matchLength > bestMatch.matchLength) {
+              bestMatch = childMatch;
+            }
+          }
         }
       }
-      return null;
+
+      return bestMatch;
     };
 
-    const menuToExpand = expandMenuForPath(menuItems);
-    if (menuToExpand) {
-      setExpandedMenus(new Set([menuToExpand]));
+    const bestMatch = findBestMatch(menuItems);
+    if (bestMatch) {
+      setExpandedMenus(new Set([bestMatch.menuLabel]));
     }
   }, [pathname, menuItems]);
 
-  // 检查用户是否有权限访问菜单项
   const hasPermission = (item: MenuItem): boolean => {
-    console.log(
-      "Sidebar - hasPermission - item:",
-      item.label,
-      "roles:",
-      item.roles,
-      "userRole:",
-      userRole,
-      "userRoles:",
-      userRoles,
-    );
-    // 如果菜单项没有指定 roles，则默认允许访问
-    if (!item.roles || item.roles.length === 0) {
-      console.log("Sidebar - hasPermission - 菜单项没有指定 roles，允许访问");
-      return true;
-    }
-    // 检查用户是否拥有超级管理员角色
     if (userRole === "super_admin" || userRoles.includes("super_admin")) {
-      console.log("Sidebar - hasPermission - 用户是超级管理员，允许访问");
       return true;
     }
-    // 检查用户的任何角色是否在菜单项的 roles 列表中
-    const allUserRoles =
-      userRoles.length > 0
-        ? userRoles
-        : ([userRole].filter(Boolean) as string[]);
-    const hasAccess = allUserRoles.some((role) => item.roles?.includes(role));
-    console.log(
-      "Sidebar - hasPermission - allUserRoles:",
-      allUserRoles,
-      "hasAccess:",
-      hasAccess,
-    );
-    return hasAccess;
+
+    if (item.roles && item.roles.length > 0) {
+      const allUserRoles =
+        userRoles.length > 0
+          ? userRoles
+          : ([userRole].filter(Boolean) as string[]);
+      const hasRoleAccess = allUserRoles.some((role) => item.roles?.includes(role));
+      if (hasRoleAccess) return true;
+    }
+
+    if (item.permissions && item.permissions.length > 0) {
+      if (item.requireAll) {
+        if (hasAllPermissions) {
+          return hasAllPermissions(item.permissions);
+        }
+        return item.permissions.every((p) => userPermissions.includes(p));
+      } else {
+        if (hasAnyPermission) {
+          return hasAnyPermission(item.permissions);
+        }
+        return item.permissions.some((p) => userPermissions.includes(p));
+      }
+    }
+
+    if (!item.roles && !item.permissions) {
+      return true;
+    }
+
+    return false;
   };
 
-  // 保存和恢复滚动位置
   useEffect(() => {
-    // 恢复滚动位置
     const savedScrollTop = sessionStorage.getItem("sidebarScrollTop");
     if (savedScrollTop && navRef.current) {
-      // 使用 requestAnimationFrame 确保 DOM 已经渲染完成
       requestAnimationFrame(() => {
         if (navRef.current) {
           navRef.current.scrollTop = parseInt(savedScrollTop, 10);
@@ -129,7 +142,6 @@ export function Sidebar({
       });
     }
 
-    // 监听滚动事件保存位置
     const handleScroll = () => {
       if (navRef.current) {
         sessionStorage.setItem(
@@ -155,31 +167,59 @@ export function Sidebar({
       return true;
     }
     if (item.children) {
-      return item.children.some((child) => {
-        if (child.href && pathname.startsWith(child.href)) {
-          return true;
+      const hasMatchingChild = item.children.some((child) => {
+        if (child.href) {
+          if (pathname === child.href) {
+            return true;
+          }
+          if (pathname.startsWith(child.href + "/")) {
+            return true;
+          }
         }
         return false;
       });
+      
+      if (hasMatchingChild) {
+        let isMostSpecific = true;
+        
+        menuItems.forEach((otherItem) => {
+          if (otherItem !== item && otherItem.children) {
+            otherItem.children.forEach((otherChild) => {
+              if (otherChild.href) {
+                if (pathname === otherChild.href || pathname.startsWith(otherChild.href + "/")) {
+                  const currentMatchingChild = item.children!.find((child) => {
+                    if (child.href) {
+                      return pathname === child.href || pathname.startsWith(child.href + "/");
+                    }
+                    return false;
+                  });
+                  
+                  if (currentMatchingChild && currentMatchingChild.href && otherChild.href.length > currentMatchingChild.href.length) {
+                    isMostSpecific = false;
+                  }
+                }
+              }
+            });
+          }
+        });
+        
+        return isMostSpecific;
+      }
     }
     return false;
   };
 
-  // 根据层级设置不同的选中样式
   const getActiveClass = (menuLevel: number, isActive: boolean) => {
     if (!isActive) return "text-indigo-700 hover:bg-indigo-100/50";
 
     if (menuLevel === 0) {
-      // 一级菜单：深紫色渐变
       return "bg-gradient-to-r from-indigo-500 to-violet-500 text-white shadow-sm";
     } else {
-      // 二级菜单：浅紫色背景
       return "bg-indigo-100 text-indigo-700";
     }
   };
 
   const renderMenuItem = (item: MenuItem, level: number = 0) => {
-    // 检查用户是否有权限访问该菜单项
     if (!hasPermission(item)) {
       return null;
     }
@@ -189,7 +229,6 @@ export function Sidebar({
     const isExpanded = expandedMenus.has(item.label);
     const hasChildren = item.children && item.children.length > 0;
 
-    // 过滤子菜单，只保留用户有权限的子菜单项
     const filteredChildren = item.children
       ? item.children.filter((child) => hasPermission(child))
       : [];
@@ -221,6 +260,9 @@ export function Sidebar({
             href={item.href || "#"}
             className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-all duration-200 ${getActiveClass(level, isActive)}`}
             style={{ paddingLeft: `${level * 12 + 12}px` }}
+            onClick={(e) => {
+              e.stopPropagation();
+            }}
           >
             {Icon && <Icon size={16} />}
             <span className="flex-1">{item.label}</span>
@@ -281,7 +323,6 @@ export function Sidebar({
         </div>
       </aside>
 
-      {/* Mobile Menu Button */}
       <button
         onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
         className="fixed left-4 top-4 z-50 rounded-lg bg-white p-2 text-indigo-600 shadow-md hover:bg-indigo-100/50 lg:hidden"
@@ -289,7 +330,6 @@ export function Sidebar({
         {isMobileMenuOpen ? <X size={20} /> : <Menu size={20} />}
       </button>
 
-      {/* Mobile Overlay */}
       {isMobileMenuOpen && (
         <div
           className="fixed inset-0 z-30 bg-black/50 lg:hidden"

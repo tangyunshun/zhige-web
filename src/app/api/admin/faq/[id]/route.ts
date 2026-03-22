@@ -1,19 +1,23 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 
-export async function PUT(request: NextRequest, { params }: { params: { id: string } }) {
+export async function PUT(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> },
+) {
   try {
-    const id = parseInt(params.id);
+    const { id } = await params;
+    const parsedId = parseInt(id);
     const data = await request.json();
     const faq = await prisma.faq.update({
-      where: { id },
+      where: { id: parsedId },
       data: {
         question: data.question,
         answer: data.answer,
         category: data.category,
         order: data.order,
-        isActive: data.isActive
-      }
+        isActive: data.isActive,
+      },
     });
     // 转换数据结构，确保字段名与前端接口一致
     const formattedFaq = {
@@ -24,11 +28,11 @@ export async function PUT(request: NextRequest, { params }: { params: { id: stri
       order: faq.order,
       isActive: faq.isActive,
       createdAt: faq.createdAt,
-      updatedAt: faq.updatedAt
+      updatedAt: faq.updatedAt,
     };
     return NextResponse.json({
       success: true,
-      faq: formattedFaq
+      faq: formattedFaq,
     });
   } catch (error) {
     console.error("更新FAQ失败:", error);
@@ -36,15 +40,19 @@ export async function PUT(request: NextRequest, { params }: { params: { id: stri
   }
 }
 
-export async function DELETE(request: NextRequest, { params }: { params: { id: string } }) {
+export async function DELETE(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> },
+) {
   try {
-    const id = parseInt(params.id);
+    const { id } = await params;
+    const parsedId = parseInt(id);
     await prisma.faq.delete({
-      where: { id }
+      where: { id: parsedId },
     });
     return NextResponse.json({
       success: true,
-      message: "FAQ删除成功"
+      message: "FAQ删除成功",
     });
   } catch (error) {
     console.error("删除FAQ失败:", error);

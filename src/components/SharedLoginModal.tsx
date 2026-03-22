@@ -238,7 +238,9 @@ export function SharedLoginModal() {
 
   // 用户登录后关闭弹窗
   useEffect(() => {
+    console.log("SharedLoginModal - 检查用户状态和弹窗状态:", { user, isLoginOpen });
     if (user && isLoginOpen) {
+      console.log("SharedLoginModal - 用户已登录，关闭弹窗");
       setIsLoginOpen(false);
     }
   }, [user, isLoginOpen]);

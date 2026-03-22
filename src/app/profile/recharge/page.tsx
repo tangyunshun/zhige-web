@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { getCurrentUser } from "@/actions/user";
 import { rechargePointsAction } from "@/actions/wallet";
@@ -94,10 +94,25 @@ const PAYMENT_METHODS = [
   },
 ];
 
-export default function RechargePage() {
-  const router = useRouter();
+// 搜索参数组件
+function SearchParamsComponent({
+  onFromChange,
+}: {
+  onFromChange: (from: string | null) => void;
+}) {
   const searchParams = useSearchParams();
   const from = searchParams.get("from");
+
+  useEffect(() => {
+    onFromChange(from);
+  }, [from, onFromChange]);
+
+  return null;
+}
+
+export default function RechargePage() {
+  const router = useRouter();
+  const [from, setFrom] = useState<string | null>(null);
   const [user, setUser] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [selectedPackage, setSelectedPackage] = useState(RECHARGE_PACKAGES[2]);
@@ -183,6 +198,9 @@ export default function RechargePage() {
 
   return (
     <div className="flex h-full flex-col bg-gradient-to-br from-amber-50/50 via-white to-orange-50/30">
+      <Suspense fallback={null}>
+        <SearchParamsComponent onFromChange={setFrom} />
+      </Suspense>
       {/* 顶部标题栏 - 放大 */}
       <div className="flex items-center gap-3 border-b border-amber-100/60 bg-white/80 px-4 py-3 backdrop-blur-sm">
         <button
@@ -230,9 +248,7 @@ export default function RechargePage() {
           <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50/80 p-3">
             <div className="flex items-center gap-2">
               <ArrowRightLeft className="h-4 w-4 text-amber-600" />
-              <span className="text-sm font-bold text-amber-800">
-                兑换规则
-              </span>
+              <span className="text-sm font-bold text-amber-800">兑换规则</span>
               <span className="ml-auto text-xs text-amber-600">
                 1元 = 10积分
               </span>

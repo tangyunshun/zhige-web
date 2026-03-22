@@ -2,250 +2,349 @@
 
 import { useState, useEffect, useCallback } from "react";
 
-export type PermissionStatus =
-  | "granted" // 拥有权限
-  | "denied" // 无权限，可申请
-  | "pending" // 申请审核中
-  | "rejected" // 申请被驳回
-  | "expired"; // 权限已过期
+interface UsePermissionReturn {
+  hasPermission: (permissionId: string) => boolean;
+  hasAnyPermission: (permissionIds: string[]) => boolean;
+  hasAllPermissions: (permissionIds: string[]) => boolean;
+  hasRole: (roleId: string) => boolean;
+  isLoading: boolean;
+  refresh: () => Promise<void>;
+}
+
+interface PermissionData {
+  userId: string;
+  username: string;
+  roles: string[];
+  permissions: string[];
+}
 
 export interface PermissionCheckResult {
   hasPermission: boolean;
-  status: PermissionStatus;
-  requestId?: string;
-  expiresAt?: Date;
-  rejectReason?: string;
+  status: "granted" | "denied" | "pending" | "expired" | "rejected";
+  request?: {
+    id: string;
+    status: string;
+    expiresAt: string;
+    reason: string;
+    createdAt: string;
+  };
 }
 
-export interface PermissionRequest {
-  id: string;
-  permissionId: string;
-  permissionName: string;
-  moduleName: string;
-  reason: string;
-  duration: string;
-  status: "pending" | "approved" | "rejected" | "cancelled" | "expired";
-  createdAt: Date;
-  reviewedAt?: Date;
-  reviewNote?: string;
-  expiresAt?: Date;
-}
-
-// 时长选项
 export const DURATION_OPTIONS = [
-  { value: "1_month", label: "1个月", days: 30 },
-  { value: "3_months", label: "3个月", days: 90 },
-  { value: "6_months", label: "6个月", days: 180 },
-  { value: "1_year", label: "1年", days: 365 },
-  { value: "permanent", label: "永久", days: null },
+  { value: "1_week", label: "1周" },
+  { value: "1_month", label: "1个月" },
+  { value: "3_months", label: "3个月" },
+  { value: "6_months", label: "6个月" },
+  { value: "1_year", label: "1年" },
+  { value: "permanent", label: "永久" },
 ] as const;
 
-// 检查用户是否拥有指定权限
+export function getDurationLabel(value: string): string {
+  const option = DURATION_OPTIONS.find((opt) => opt.value === value);
+  return option?.label || value;
+}
+
+let cachedPermissions: PermissionData | null = null;
+let fetchPromise: Promise<PermissionData | null> | null = null;
+
+export function usePermission(): UsePermissionReturn {
+  const [permissionData, setPermissionData] = useState<PermissionData | null>(
+    cachedPermissions,
+  );
+  const [isLoading, setIsLoading] = useState(!cachedPermissions);
+
+  const fetchPermissions = useCallback(async () => {
+    if (fetchPromise) {
+      return fetchPromise;
+    }
+
+    fetchPromise = fetch("/api/auth/permissions", {
+      credentials: "include",
+    })
+      .then((res) => res.json())
+      .then((result) => {
+        if (result.success && result.data) {
+          cachedPermissions = result.data;
+          return result.data;
+        }
+        return null;
+      })
+      .finally(() => {
+        fetchPromise = null;
+      });
+
+    return fetchPromise;
+  }, []);
+
+  useEffect(() => {
+    if (!cachedPermissions) {
+      setIsLoading(true);
+      fetchPermissions().then((data) => {
+        setPermissionData(data);
+        setIsLoading(false);
+      });
+    }
+  }, [fetchPermissions]);
+
+  const hasPermission = useCallback(
+    (permissionId: string): boolean => {
+      if (!permissionData) return false;
+      if (permissionData.roles.includes("super_admin")) return true;
+      return permissionData.permissions.includes(permissionId);
+    },
+    [permissionData],
+  );
+
+  const hasAnyPermission = useCallback(
+    (permissionIds: string[]): boolean => {
+      if (!permissionData) return false;
+      if (permissionData.roles.includes("super_admin")) return true;
+      return permissionIds.some((id) =>
+        permissionData.permissions.includes(id),
+      );
+    },
+    [permissionData],
+  );
+
+  const hasAllPermissions = useCallback(
+    (permissionIds: string[]): boolean => {
+      if (!permissionData) return false;
+      if (permissionData.roles.includes("super_admin")) return true;
+      return permissionIds.every((id) =>
+        permissionData.permissions.includes(id),
+      );
+    },
+    [permissionData],
+  );
+
+  const hasRole = useCallback(
+    (roleId: string): boolean => {
+      if (!permissionData) return false;
+      return permissionData.roles.includes(roleId);
+    },
+    [permissionData],
+  );
+
+  const refresh = useCallback(async () => {
+    setIsLoading(true);
+    cachedPermissions = null;
+    const data = await fetchPermissions();
+    setPermissionData(data);
+    setIsLoading(false);
+  }, [fetchPermissions]);
+
+  return {
+    hasPermission,
+    hasAnyPermission,
+    hasAllPermissions,
+    hasRole,
+    isLoading,
+    refresh,
+  };
+}
+
+export function usePermissionCheck(permissionId: string): {
+  hasPermission: boolean;
+  isLoading: boolean;
+} {
+  const { hasPermission, isLoading } = usePermission();
+  return {
+    hasPermission: hasPermission(permissionId),
+    isLoading,
+  };
+}
+
+export function useRoleCheck(roleId: string): {
+  hasRole: boolean;
+  isLoading: boolean;
+} {
+  const { hasRole, isLoading } = usePermission();
+  return {
+    hasRole: hasRole(roleId),
+    isLoading,
+  };
+}
+
 export async function checkPermission(
   permissionId: string,
 ): Promise<PermissionCheckResult> {
   try {
-    const url = `/api/user/permissions/check?permissionId=${encodeURIComponent(permissionId)}`;
-
-    const response = await fetch(url, {
+    const response = await fetch("/api/auth/check-permission", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
       credentials: "include",
+      body: JSON.stringify({ permissionId }),
     });
 
-    if (!response.ok) {
-      console.error("权限检查失败:", response.status);
-      return { hasPermission: false, status: "denied" };
+    const result = await response.json();
+
+    if (result.success) {
+      return {
+        hasPermission: result.hasPermission || false,
+        status: result.status || (result.hasPermission ? "granted" : "denied"),
+        request: result.request,
+      };
     }
 
-    const data = await response.json();
-    return data;
+    return {
+      hasPermission: false,
+      status: "denied",
+    };
   } catch (error) {
     console.error("检查权限失败:", error);
-    return { hasPermission: false, status: "denied" };
+    return {
+      hasPermission: false,
+      status: "denied",
+    };
   }
 }
 
-// 提交权限申请
 export async function submitPermissionRequest(
   permissionId: string,
   reason: string,
   duration: string,
-): Promise<{ success: boolean; message: string; requestId?: string }> {
+): Promise<{
+  success: boolean;
+  error?: string;
+  message?: string;
+  requestId?: string;
+}> {
   try {
-    const response = await fetch("/api/user/permissions/request", {
+    const response = await fetch("/api/auth/permission-requests", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+      },
       credentials: "include",
-      body: JSON.stringify({ permissionId, reason, duration }),
+      body: JSON.stringify({
+        permissionId,
+        reason,
+        duration,
+      }),
     });
 
-    const data = await response.json();
+    const result = await response.json();
+
     return {
-      success: response.ok,
-      message: data.message || (response.ok ? "申请提交成功" : "申请提交失败"),
-      requestId: data.requestId,
+      success: result.success || false,
+      error: result.error,
+      message: result.message,
+      requestId: result.data?.id,
     };
   } catch (error) {
-    console.error("提交申请失败:", error);
-    return { success: false, message: "网络错误，请重试" };
+    console.error("提交权限申请失败:", error);
+    return {
+      success: false,
+      error: "提交申请失败，请稍后重试",
+    };
   }
 }
 
-// 批量提交权限申请
 export async function submitBatchPermissionRequest(
-  requests: { permissionId: string; reason: string; duration: string }[],
-): Promise<{ success: boolean; message: string; results?: any[] }> {
+  requests: Array<{ permissionId: string; reason: string; duration: string }>,
+): Promise<{
+  success: boolean;
+  error?: string;
+  message?: string;
+  results?: Array<{ permissionId: string; success: boolean; error?: string }>;
+}> {
   try {
-    const response = await fetch("/api/user/permissions/request/batch", {
+    const response = await fetch("/api/auth/permission-requests/batch", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+      },
       credentials: "include",
       body: JSON.stringify({ requests }),
     });
 
-    const data = await response.json();
+    const result = await response.json();
+
     return {
-      success: response.ok,
-      message:
-        data.message || (response.ok ? "批量申请提交成功" : "批量申请提交失败"),
-      results: data.results,
+      success: result.success || false,
+      error: result.error,
+      message: result.message,
+      results: result.results,
     };
   } catch (error) {
-    console.error("批量提交申请失败:", error);
-    return { success: false, message: "网络错误，请重试" };
+    console.error("批量提交权限申请失败:", error);
+    return {
+      success: false,
+      error: "批量提交申请失败，请稍后重试",
+    };
   }
 }
 
-// 撤销权限申请
 export async function cancelPermissionRequest(
   requestId: string,
-): Promise<{ success: boolean; message: string }> {
+): Promise<{ success: boolean; error?: string; message?: string }> {
   try {
-    const response = await fetch(
-      `/api/user/permissions/request/${requestId}/cancel`,
-      {
-        method: "POST",
-        credentials: "include",
-      },
-    );
-
-    const data = await response.json();
-    return {
-      success: response.ok,
-      message: data.message || (response.ok ? "撤销成功" : "撤销失败"),
-    };
-  } catch (error) {
-    console.error("撤销申请失败:", error);
-    return { success: false, message: "网络错误，请重试" };
-  }
-}
-
-// 获取用户的权限申请记录
-export async function getPermissionRequests(): Promise<PermissionRequest[]> {
-  try {
-    const response = await fetch("/api/user/permissions/requests", {
+    const response = await fetch(`/api/auth/permission-requests/${requestId}`, {
+      method: "DELETE",
       credentials: "include",
     });
 
-    if (!response.ok) {
-      throw new Error("获取申请记录失败");
-    }
+    const result = await response.json();
 
-    const data = await response.json();
-    return data.requests || [];
+    return {
+      success: result.success || false,
+      error: result.error,
+      message: result.message,
+    };
   } catch (error) {
-    console.error("获取申请记录失败:", error);
-    return [];
+    console.error("取消权限申请失败:", error);
+    return {
+      success: false,
+      error: "取消申请失败，请稍后重试",
+    };
   }
 }
 
-// 获取时长标签
-export function getDurationLabel(duration: string): string {
-  const option = DURATION_OPTIONS.find((opt) => opt.value === duration);
-  return option?.label || duration;
-}
+export async function getPermissionRequests(): Promise<{
+  success: boolean;
+  error?: string;
+  data?: Array<{
+    id: string;
+    permissionId: string;
+    permissionName: string;
+    moduleName: string;
+    status:
+      | "pending"
+      | "approved"
+      | "rejected"
+      | "cancelled"
+      | "expired"
+      | "revoked";
+    reason: string;
+    duration: string;
+    durationLabel?: string;
+    createdAt: string;
+    reviewedAt?: string;
+    reviewedBy?: string;
+    reviewNote?: string;
+    expiresAt?: string;
+  }>;
+}> {
+  try {
+    const response = await fetch("/api/auth/permission-requests", {
+      method: "GET",
+      credentials: "include",
+    });
 
-// 计算到期时间
-export function calculateExpiryDate(
-  duration: string,
-  startDate: Date = new Date(),
-): Date | null {
-  const option = DURATION_OPTIONS.find((opt) => opt.value === duration);
-  if (!option || option.days === null) return null;
+    const result = await response.json();
 
-  const expiry = new Date(startDate);
-  expiry.setDate(expiry.getDate() + option.days);
-  return expiry;
-}
-
-// Hook: 使用权限检测
-export function usePermission(permissionId: string) {
-  const [result, setResult] = useState<PermissionCheckResult>({
-    hasPermission: false,
-    status: "denied",
-  });
-  const [loading, setLoading] = useState(true);
-
-  const check = useCallback(async () => {
-    setLoading(true);
-    const checkResult = await checkPermission(permissionId);
-    setResult(checkResult);
-    setLoading(false);
-  }, [permissionId]);
-
-  useEffect(() => {
-    check();
-  }, [check]);
-
-  return {
-    ...result,
-    loading,
-    refresh: check,
-  };
-}
-
-// Hook: 使用权限申请
-export function usePermissionRequest() {
-  const [submitting, setSubmitting] = useState(false);
-  const [cancelling, setCancelling] = useState(false);
-
-  const submit = useCallback(
-    async (permissionId: string, reason: string, duration: string) => {
-      setSubmitting(true);
-      const result = await submitPermissionRequest(
-        permissionId,
-        reason,
-        duration,
-      );
-      setSubmitting(false);
-      return result;
-    },
-    [],
-  );
-
-  const submitBatch = useCallback(
-    async (
-      requests: { permissionId: string; reason: string; duration: string }[],
-    ) => {
-      setSubmitting(true);
-      const result = await submitBatchPermissionRequest(requests);
-      setSubmitting(false);
-      return result;
-    },
-    [],
-  );
-
-  const cancel = useCallback(async (requestId: string) => {
-    setCancelling(true);
-    const result = await cancelPermissionRequest(requestId);
-    setCancelling(false);
-    return result;
-  }, []);
-
-  return {
-    submit,
-    submitBatch,
-    cancel,
-    submitting,
-    cancelling,
-  };
+    return {
+      success: result.success || false,
+      error: result.error,
+      data: result.data,
+    };
+  } catch (error) {
+    console.error("获取权限申请列表失败:", error);
+    return {
+      success: false,
+      error: "获取权限申请列表失败，请稍后重试",
+    };
+  }
 }

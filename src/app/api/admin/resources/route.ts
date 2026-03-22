@@ -9,29 +9,171 @@ export async function GET(request: NextRequest) {
     const search = searchParams.get("search") || "";
     const fileType = searchParams.get("fileType") || "";
     const status = searchParams.get("status") || "";
+    const price = searchParams.get("price") || "";
+    const date = searchParams.get("date") || "";
+    const sortBy = searchParams.get("sortBy") || "createdAt";
+    const sortOrder = searchParams.get("sortOrder") || "desc";
 
     const skip = (page - 1) * pageSize;
 
     const where: any = {};
+    const conditions: any[] = [];
 
     if (search) {
-      where.OR = [
-        { title: { contains: search } },
-        { authorName: { contains: search } },
-        { description: { contains: search } },
-      ];
+      conditions.push({
+        OR: [
+          { title: { contains: search } },
+          { authorName: { contains: search } },
+          { description: { contains: search } },
+        ],
+      });
     }
 
     if (fileType) {
-      where.fileType = fileType;
+      const fileTypeLower = fileType.toLowerCase();
+
+      // 使用 MIME 类型前缀匹配，更精确
+      const typePatterns: { [key: string]: string[] } = {
+        pdf: ["application/pdf"],
+        doc: [
+          "application/msword",
+          "application/vnd.openxmlformats-officedocument.wordprocessingml",
+        ],
+        xls: [
+          "application/vnd.ms-excel",
+          "application/vnd.openxmlformats-officedocument.spreadsheetml",
+        ],
+        ppt: [
+          "application/vnd.ms-powerpoint",
+          "application/vnd.openxmlformats-officedocument.presentationml",
+        ],
+        jpg: ["image/"],
+        mp4: ["video/"],
+        mp3: ["audio/"],
+        zip: [
+          "application/zip",
+          "application/x-rar",
+          "application/x-7z",
+          "application/x-tar",
+          "application/gzip",
+        ],
+      };
+
+      const patterns = typePatterns[fileTypeLower];
+      if (patterns) {
+        conditions.push({
+          OR: patterns.map((pattern) => ({
+            fileType: { startsWith: pattern },
+          })),
+        });
+      } else {
+        conditions.push({
+          fileType: { contains: fileType },
+        });
+      }
     }
 
-    const [resources, total] = await Promise.all([
+    if (conditions.length > 0) {
+      where.AND = conditions;
+    }
+
+    if (status) {
+      where.status = status;
+    }
+
+    if (price) {
+      switch (price) {
+        case "free":
+          where.price = 0;
+          break;
+        case "paid":
+          where.price = { gt: 0 };
+          break;
+        case "0-10":
+          where.price = { gte: 0, lte: 10 };
+          break;
+        case "10-50":
+          where.price = { gt: 10, lte: 50 };
+          break;
+        case "50-100":
+          where.price = { gt: 50, lte: 100 };
+          break;
+        case "100+":
+          where.price = { gt: 100 };
+          break;
+      }
+    }
+
+    if (date) {
+      // 检查是否是日期范围格式（YYYY-MM-DD,YYYY-MM-DD）
+      if (date.includes(",")) {
+        const [startDateStr, endDateStr] = date.split(",");
+        const startDate = new Date(startDateStr);
+        const endDate = new Date(endDateStr);
+
+        // 确保日期有效
+        if (!isNaN(startDate.getTime()) && !isNaN(endDate.getTime())) {
+          // 设置结束日期为当天的23:59:59
+          endDate.setHours(23, 59, 59, 999);
+          where.createdAt = {
+            gte: startDate,
+            lte: endDate,
+          };
+        }
+      } else {
+        // 处理预设的时间范围
+        const now = new Date();
+        let startDate: Date;
+        switch (date) {
+          case "today":
+            startDate = new Date(now.setHours(0, 0, 0, 0));
+            break;
+          case "week":
+            startDate = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+            break;
+          case "month":
+            startDate = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+            break;
+          case "quarter":
+            startDate = new Date(now.getTime() - 90 * 24 * 60 * 60 * 1000);
+            break;
+          case "year":
+            startDate = new Date(now.getTime() - 365 * 24 * 60 * 60 * 1000);
+            break;
+          default:
+            startDate = new Date(0);
+        }
+        where.createdAt = { gte: startDate };
+      }
+    }
+
+    const validSortFields = [
+      "createdAt",
+      "views",
+      "downloads",
+      "likes",
+      "purchases",
+      "price",
+      "totalRevenue",
+    ];
+    const orderByField = validSortFields.includes(sortBy)
+      ? sortBy
+      : "createdAt";
+    const orderByOrder = sortOrder === "asc" ? "asc" : "desc";
+
+    let orderBy: any;
+    if (orderByField === "isPinned") {
+      orderBy = [{ isPinned: "desc" }, { [orderByField]: orderByOrder }];
+    } else {
+      orderBy = [{ isPinned: "desc" }, { [orderByField]: orderByOrder }];
+    }
+
+    const [resources, total, stats] = await Promise.all([
       prisma.resource.findMany({
         where,
         skip,
         take: pageSize,
-        orderBy: { createdAt: "desc" },
+        orderBy,
         include: {
           user: {
             select: {
@@ -48,15 +190,28 @@ export async function GET(request: NextRequest) {
         },
       }),
       prisma.resource.count({ where }),
+      prisma.resource.aggregate({
+        _sum: {
+          views: true,
+          downloads: true,
+          purchases: true,
+          totalRevenue: true,
+        },
+        _count: {
+          id: true,
+        },
+      }),
     ]);
 
     const serializedResources = resources.map((resource) => ({
       ...resource,
       price: Number(resource.price),
+      totalRevenue: resource.totalRevenue ? Number(resource.totalRevenue) : 0,
       views: Number(resource.views) || 0,
       downloads: Number(resource.downloads) || 0,
       likes: Number(resource.likes) || 0,
       purchases: Number(resource.purchases) || 0,
+      complaintCount: Number(resource.complaintCount) || 0,
       createdAt: resource.createdAt.toISOString(),
     }));
 
@@ -68,13 +223,22 @@ export async function GET(request: NextRequest) {
         page,
         pageSize,
         totalPages: Math.ceil(total / pageSize),
+        stats: {
+          total: stats._count.id,
+          totalViews: Number(stats._sum.views) || 0,
+          totalDownloads: Number(stats._sum.downloads) || 0,
+          totalPurchases: Number(stats._sum.purchases) || 0,
+          totalRevenue: stats._sum.totalRevenue
+            ? Number(stats._sum.totalRevenue)
+            : 0,
+        },
       },
     });
   } catch (error) {
     console.error("获取资源列表失败:", error);
     return NextResponse.json(
       { success: false, error: "服务器内部错误" },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }
@@ -87,7 +251,7 @@ export async function DELETE(request: NextRequest) {
     if (!id) {
       return NextResponse.json(
         { success: false, error: "缺少资源ID" },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
@@ -103,7 +267,7 @@ export async function DELETE(request: NextRequest) {
     console.error("删除资源失败:", error);
     return NextResponse.json(
       { success: false, error: "删除资源失败" },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }

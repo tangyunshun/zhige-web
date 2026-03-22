@@ -12,6 +12,8 @@ import {
   FileText,
   Calendar,
   Info,
+  RefreshCw,
+  Ban,
 } from "lucide-react";
 import {
   checkPermission,
@@ -31,6 +33,10 @@ interface PermissionRequestModalProps {
   onSuccess?: () => void;
 }
 
+type ExtendedPermissionStatus = Omit<PermissionCheckResult, "status"> & {
+  status: PermissionCheckResult["status"] | "reapplying" | "revoked";
+};
+
 export default function PermissionRequestModal({
   isOpen,
   onClose,
@@ -43,7 +49,7 @@ export default function PermissionRequestModal({
   const [submitting, setSubmitting] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [permissionStatus, setPermissionStatus] =
-    useState<PermissionCheckResult>({
+    useState<ExtendedPermissionStatus>({
       hasPermission: false,
       status: "denied",
     });
@@ -51,11 +57,31 @@ export default function PermissionRequestModal({
   const [duration, setDuration] = useState("1_month");
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [isReapplying, setIsReapplying] = useState(false); // 重新申请模式
+  const [countdown, setCountdown] = useState(5); // 通过状态倒计时
 
   // 确保只在客户端渲染
   useEffect(() => {
     setMounted(true);
   }, []);
+
+  // 通过状态自动关闭倒计时
+  useEffect(() => {
+    if (isOpen && permissionStatus.status === "granted") {
+      setCountdown(5);
+      const timer = setInterval(() => {
+        setCountdown((prev) => {
+          if (prev <= 1) {
+            clearInterval(timer);
+            handleClose();
+            return 0;
+          }
+          return prev - 1;
+        });
+      }, 1000);
+      return () => clearInterval(timer);
+    }
+  }, [isOpen, permissionStatus.status]);
 
   // 获取权限信息
   const permissionInfo = permissionModules
@@ -114,25 +140,32 @@ export default function PermissionRequestModal({
     );
 
     if (result.success) {
-      setSuccess(result.message);
+      setSuccess(result.message || "申请提交成功");
+      setIsReapplying(false);
       setPermissionStatus({
         ...permissionStatus,
         status: "pending",
-        requestId: result.requestId,
+        request: {
+          id: result.requestId || "",
+          status: "pending",
+          expiresAt: "",
+          reason: reason,
+          createdAt: new Date().toISOString(),
+        },
       });
       onSuccess?.();
     } else {
-      setError(result.message);
+      setError(result.error || "申请提交失败");
     }
 
     setSubmitting(false);
   };
 
   const handleCancel = async () => {
-    if (!permissionStatus.requestId) return;
+    if (!permissionStatus.request?.id) return;
 
     setCancelling(true);
-    const result = await cancelPermissionRequest(permissionStatus.requestId);
+    const result = await cancelPermissionRequest(permissionStatus.request.id);
 
     if (result.success) {
       setSuccess("申请已撤销，您可以重新申请");
@@ -142,7 +175,7 @@ export default function PermissionRequestModal({
       });
       setReason("");
     } else {
-      setError(result.message);
+      setError(result.error || "撤销失败");
     }
 
     setCancelling(false);
@@ -153,6 +186,7 @@ export default function PermissionRequestModal({
     setDuration("1_month");
     setError("");
     setSuccess("");
+    setIsReapplying(false);
     onClose();
   };
 
@@ -160,7 +194,15 @@ export default function PermissionRequestModal({
 
   // 渲染状态图标
   const renderStatusIcon = () => {
-    switch (permissionStatus.status) {
+    const currentStatus = permissionStatus.status as
+      | "granted"
+      | "denied"
+      | "pending"
+      | "expired"
+      | "rejected"
+      | "reapplying"
+      | "revoked";
+    switch (currentStatus) {
       case "granted":
         return (
           <div className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100">
@@ -179,10 +221,22 @@ export default function PermissionRequestModal({
             <AlertCircle className="h-6 w-6 text-rose-600" />
           </div>
         );
+      case "reapplying":
+        return (
+          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-rose-100">
+            <AlertCircle className="h-6 w-6 text-rose-600" />
+          </div>
+        );
       case "expired":
         return (
           <div className="flex h-12 w-12 items-center justify-center rounded-full bg-slate-100">
             <Calendar className="h-6 w-6 text-slate-600" />
+          </div>
+        );
+      case "revoked":
+        return (
+          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-rose-100">
+            <Ban className="h-6 w-6 text-rose-600" />
           </div>
         );
       default:
@@ -196,10 +250,20 @@ export default function PermissionRequestModal({
 
   // 渲染状态标题
   const renderStatusTitle = () => {
-    switch (permissionStatus.status) {
+    const currentStatus = permissionStatus.status as
+      | "granted"
+      | "denied"
+      | "pending"
+      | "expired"
+      | "rejected"
+      | "reapplying"
+      | "revoked";
+    switch (currentStatus) {
       case "granted":
         return (
-          <h3 className="text-sm font-bold text-emerald-700">您已拥有此权限</h3>
+          <h3 className="text-sm font-bold text-emerald-700">
+            🎉 恭喜您申请的权限审核通过
+          </h3>
         );
       case "pending":
         return (
@@ -209,8 +273,16 @@ export default function PermissionRequestModal({
         return (
           <h3 className="text-sm font-bold text-rose-700">权限申请被驳回</h3>
         );
+      case "reapplying":
+        return (
+          <h3 className="text-sm font-bold text-indigo-700">重新申请权限</h3>
+        );
       case "expired":
         return <h3 className="text-sm font-bold text-slate-700">权限已过期</h3>;
+      case "revoked":
+        return (
+          <h3 className="text-sm font-bold text-rose-700">权限已被收回</h3>
+        );
       default:
         return <h3 className="text-sm font-bold text-indigo-700">申请权限</h3>;
     }
@@ -218,20 +290,33 @@ export default function PermissionRequestModal({
 
   // 渲染状态描述
   const renderStatusDesc = () => {
-    switch (permissionStatus.status) {
+    const currentStatus = permissionStatus.status as
+      | "granted"
+      | "denied"
+      | "pending"
+      | "expired"
+      | "rejected"
+      | "reapplying"
+      | "revoked";
+    switch (currentStatus) {
       case "granted":
         return (
-          <p className="text-xs text-slate-600">
-            您已获得<strong>{displayName}</strong>权限
-            {permissionStatus.expiresAt && (
-              <span>
-                ，有效期至
-                {new Date(permissionStatus.expiresAt).toLocaleDateString(
-                  "zh-CN",
-                )}
-              </span>
+          <div className="rounded-lg bg-emerald-50 p-3 text-xs">
+            <p className="font-medium text-emerald-800">
+              ✅ 恭喜您！您申请的 <strong>{displayName}</strong> 权限已通过审核
+            </p>
+            <p className="mt-2 text-emerald-700">
+              您现在可以使用该权限的所有功能了。
+            </p>
+            {permissionStatus.request?.expiresAt && (
+              <p className="mt-2 text-amber-600">
+                ⏰ 有效期至：
+                {new Date(
+                  permissionStatus.request.expiresAt,
+                ).toLocaleDateString("zh-CN")}
+              </p>
             )}
-          </p>
+          </div>
         );
       case "pending":
         return (
@@ -245,11 +330,20 @@ export default function PermissionRequestModal({
             <p>
               您申请的<strong>{displayName}</strong>权限未通过审核
             </p>
-            {permissionStatus.rejectReason && (
+            {permissionStatus.request?.reason && (
               <p className="mt-1 text-rose-600">
-                驳回原因：{permissionStatus.rejectReason}
+                驳回原因：{permissionStatus.request.reason}
               </p>
             )}
+          </div>
+        );
+      case "reapplying":
+        return (
+          <div className="text-xs text-slate-600">
+            <p>
+              正在重新申请<strong>{displayName}</strong>权限
+            </p>
+            <p className="mt-1 text-slate-500">请填写新的申请信息并提交</p>
           </div>
         );
       case "expired":
@@ -257,6 +351,19 @@ export default function PermissionRequestModal({
           <p className="text-xs text-slate-600">
             您的<strong>{displayName}</strong>权限已过期，需要重新申请
           </p>
+        );
+      case "revoked":
+        return (
+          <div className="text-xs text-slate-600">
+            <p>
+              您的<strong>{displayName}</strong>权限已被管理员收回
+            </p>
+            {permissionStatus.request?.reason && (
+              <p className="mt-1 text-rose-600">
+                收回原因：{permissionStatus.request.reason}
+              </p>
+            )}
+          </div>
         );
       default:
         return (
@@ -326,10 +433,93 @@ export default function PermissionRequestModal({
                 </div>
               )}
 
-              {/* 申请表单 - 仅在denied或rejected或expired状态显示 */}
+              {/* 拒绝状态 - 显示申请信息和重新申请按钮 */}
+              {permissionStatus.status === "rejected" && !isReapplying && (
+                <div className="space-y-3">
+                  {/* 申请信息摘要 */}
+                  <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+                    <h4 className="mb-2 text-xs font-semibold text-slate-700">
+                      申请信息
+                    </h4>
+                    <div className="space-y-1 text-xs">
+                      <div className="flex justify-between">
+                        <span className="text-slate-500">权限名称：</span>
+                        <span className="font-medium text-slate-900">
+                          {displayName}
+                        </span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-slate-500">权限模块：</span>
+                        <span className="font-medium text-slate-900">
+                          {moduleName}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* 重新申请按钮 */}
+                  <button
+                    onClick={() => {
+                      setIsReapplying(true);
+                      setPermissionStatus((prev) => ({
+                        ...prev,
+                        status: "reapplying",
+                      }));
+                    }}
+                    className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-gradient-to-r from-indigo-500 to-purple-600 px-4 py-2.5 text-xs font-medium text-white shadow-md shadow-indigo-200 transition-all hover:shadow-lg hover:shadow-indigo-300"
+                  >
+                    <RefreshCw size={14} />
+                    重新申请
+                  </button>
+                </div>
+              )}
+
+              {/* 已收回状态 - 显示申请信息和重新申请按钮 */}
+              {permissionStatus.status === "revoked" && !isReapplying && (
+                <div className="space-y-3">
+                  {/* 申请信息摘要 */}
+                  <div className="rounded-lg border border-rose-200 bg-rose-50 p-3">
+                    <h4 className="mb-2 text-xs font-semibold text-rose-700">
+                      申请信息
+                    </h4>
+                    <div className="space-y-1 text-xs">
+                      <div className="flex justify-between">
+                        <span className="text-slate-500">权限名称：</span>
+                        <span className="font-medium text-slate-900">
+                          {displayName}
+                        </span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-slate-500">权限模块：</span>
+                        <span className="font-medium text-slate-900">
+                          {moduleName}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* 重新申请按钮 */}
+                  <button
+                    onClick={() => {
+                      setIsReapplying(true);
+                      setPermissionStatus((prev) => ({
+                        ...prev,
+                        status: "reapplying",
+                      }));
+                    }}
+                    className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-gradient-to-r from-indigo-500 to-purple-600 px-4 py-2.5 text-xs font-medium text-white shadow-md shadow-indigo-200 transition-all hover:shadow-lg hover:shadow-indigo-300"
+                  >
+                    <RefreshCw size={14} />
+                    重新申请
+                  </button>
+                </div>
+              )}
+
+              {/* 申请表单 - 在denied、reapplying、expired状态显示，或在revoked状态且isReapplying为true时显示 */}
               {(permissionStatus.status === "denied" ||
-                permissionStatus.status === "rejected" ||
-                permissionStatus.status === "expired") && (
+                permissionStatus.status === "reapplying" ||
+                permissionStatus.status === "expired" ||
+                (permissionStatus.status === "revoked" && isReapplying)) && (
                 <div className="space-y-3">
                   {/* 申请理由 */}
                   <div>
@@ -397,13 +587,17 @@ export default function PermissionRequestModal({
 
         {/* Footer */}
         <div className="flex shrink-0 items-center justify-end gap-2 border-t border-slate-100 p-3">
+          {/* 提交申请按钮 - 在denied、reapplying、expired状态显示，或在revoked状态且isReapplying为true时显示 */}
           {(permissionStatus.status === "denied" ||
-            permissionStatus.status === "rejected" ||
-            permissionStatus.status === "expired") && (
+            permissionStatus.status === "reapplying" ||
+            permissionStatus.status === "expired" ||
+            (permissionStatus.status === "revoked" && isReapplying)) && (
             <button
               onClick={handleSubmit}
-              disabled={submitting || !reason.trim() || reason.trim().length < 10}
-              className="flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-indigo-500 to-purple-600 px-4 py-2 text-xs font-medium text-white shadow-md shadow-indigo-200 transition-all hover:shadow-lg hover:shadow-indigo-300 disabled:opacity-50 disabled:cursor-not-allowed"
+              disabled={
+                submitting || !reason.trim() || reason.trim().length < 10
+              }
+              className="flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-indigo-500 to-purple-600 px-4 py-2 text-xs font-medium text-white shadow-md shadow-indigo-200 transition-all hover:shadow-lg hover:shadow-indigo-300 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {submitting ? (
                 <>
@@ -433,12 +627,15 @@ export default function PermissionRequestModal({
             </button>
           )}
 
-          <button
-            onClick={handleClose}
-            className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-medium text-slate-700 transition-all hover:bg-slate-50"
-          >
-            {permissionStatus.status === "granted" ? "确定" : "关闭"}
-          </button>
+          {/* 关闭按钮 - 在非reapplying状态显示 */}
+          {permissionStatus.status !== "reapplying" && (
+            <button
+              onClick={handleClose}
+              className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-medium text-slate-700 transition-all hover:bg-slate-50"
+            >
+              {permissionStatus.status === "granted" ? "确定" : "关闭"}
+            </button>
+          )}
         </div>
       </div>
     </div>,

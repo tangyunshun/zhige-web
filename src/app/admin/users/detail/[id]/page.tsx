@@ -9,6 +9,7 @@ import {
   Calendar,
   Clock,
   Shield,
+  ShieldCheck,
   Edit3,
   Trash2,
   AlertTriangle,
@@ -24,6 +25,8 @@ import {
   Heart,
   Users,
   Eye,
+  Ban,
+  RefreshCw,
 } from "lucide-react";
 import { getUserAvatar } from "@/lib/avatar-utils";
 
@@ -72,6 +75,26 @@ export default function UserDetailPage() {
   const [showEditModal, setShowEditModal] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [showResetPasswordModal, setShowResetPasswordModal] = useState(false);
+  const [showActionModal, setShowActionModal] = useState(false);
+  const [actionType, setActionType] = useState("");
+  const [actionReason, setActionReason] = useState("");
+  const [confirmDialog, setConfirmDialog] = useState({
+    isOpen: false,
+    title: "",
+    message: "",
+    confirmText: "确认",
+    cancelText: "取消",
+    type: "danger" as "danger" | "warning" | "info",
+    inputField: undefined as
+      | {
+          label: string;
+          placeholder: string;
+          minLength?: number;
+        }
+      | undefined,
+    onConfirm: (input?: string) => {},
+    onCancel: () => {},
+  });
   const [generatedTempPassword, setGeneratedTempPassword] = useState("");
   const [avatarPreview, setAvatarPreview] = useState("");
   const [formErrors, setFormErrors] = useState({
@@ -194,6 +217,115 @@ export default function UserDetailPage() {
       default:
         return "text-slate-600 bg-slate-100";
     }
+  };
+
+  // 确认对话框组件
+  const ConfirmDialog = ({
+    isOpen,
+    title,
+    message,
+    confirmText,
+    cancelText,
+    onConfirm,
+    onCancel,
+    type = "danger",
+    inputField,
+  }: {
+    isOpen: boolean;
+    title: string;
+    message: string;
+    confirmText: string;
+    cancelText: string;
+    onConfirm: (input?: string) => void;
+    onCancel: () => void;
+    type?: "danger" | "warning" | "info";
+    inputField?: {
+      label: string;
+      placeholder: string;
+      minLength?: number;
+    };
+  }) => {
+    const [inputValue, setInputValue] = useState("");
+
+    if (!isOpen) return null;
+
+    const colors = {
+      danger: { bg: "bg-red-500", hover: "hover:bg-red-600" },
+      warning: { bg: "bg-amber-500", hover: "hover:bg-amber-600" },
+      info: { bg: "bg-blue-500", hover: "hover:bg-blue-600" },
+    };
+
+    const handleConfirm = () => {
+      if (
+        inputField &&
+        inputField.minLength &&
+        inputValue.trim().length < inputField.minLength
+      ) {
+        return;
+      }
+      onConfirm(inputValue);
+      setInputValue("");
+    };
+
+    const handleCancel = () => {
+      onCancel();
+      setInputValue("");
+    };
+
+    const isConfirmDisabled =
+      inputField && inputField.minLength
+        ? inputValue.trim().length < inputField.minLength
+        : false;
+
+    return (
+      <div className="fixed inset-0 z-50 flex animate-fade-in items-center justify-center bg-black/50 p-4">
+        <div className="animate-scale-in w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+          <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-slate-100">
+            <AlertTriangle size={24} className="text-slate-600" />
+          </div>
+          <h3 className="mb-2 text-lg font-semibold text-slate-900">{title}</h3>
+          <p className="mb-4 text-sm text-slate-500">{message}</p>
+          {inputField && (
+            <div className="mb-6 space-y-2">
+              <label className="text-sm font-medium text-slate-700">
+                {inputField.label}
+              </label>
+              <input
+                type="text"
+                value={inputValue}
+                onChange={(e) => setInputValue(e.target.value)}
+                placeholder={inputField.placeholder}
+                minLength={inputField.minLength}
+                className="w-full rounded-lg border border-slate-200 px-4 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+              />
+              {inputField.minLength &&
+                inputValue.trim().length > 0 &&
+                inputValue.trim().length < inputField.minLength && (
+                  <p className="text-xs text-red-500">
+                    操作原因至少需要{inputField.minLength}个字符，当前
+                    {inputValue.trim().length}个字符
+                  </p>
+                )}
+            </div>
+          )}
+          <div className="flex gap-3">
+            <button
+              onClick={handleCancel}
+              className="flex-1 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50"
+            >
+              {cancelText}
+            </button>
+            <button
+              onClick={handleConfirm}
+              disabled={isConfirmDisabled}
+              className={`flex-1 rounded-lg ${colors[type].bg} px-4 py-2.5 text-sm font-medium text-white transition-colors ${colors[type].hover} disabled:cursor-not-allowed disabled:opacity-50`}
+            >
+              {confirmText}
+            </button>
+          </div>
+        </div>
+      </div>
+    );
   };
 
   const getStatusText = (status: string) => {
@@ -322,6 +454,259 @@ export default function UserDetailPage() {
       showToast("更新失败", "error");
     } finally {
       setIsSaving(false);
+    }
+  };
+
+  const handleUserAction = async (action: string) => {
+    if (!userDetail) return;
+
+    if (action === "recalculate_risk") {
+      setConfirmDialog({
+        isOpen: true,
+        title: "确认重新计算风险",
+        message: `确定要重新计算用户 ${userDetail.nickname} 的风险评分吗？`,
+        confirmText: "确认计算",
+        cancelText: "取消",
+        type: "info",
+        inputField: undefined,
+        onConfirm: async () => {
+          try {
+            const response = await fetch("/api/admin/users/action", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              credentials: "include",
+              body: JSON.stringify({ userId: userDetail.id, action }),
+            });
+
+            const data = await response.json();
+            if (data.success) {
+              showToast(data.message || "操作成功");
+              fetchUserDetail();
+            } else {
+              showToast(data.message || "操作失败", "error");
+            }
+          } catch (error) {
+            showToast("操作失败", "error");
+          }
+        },
+        onCancel: () => {
+          setConfirmDialog({ ...confirmDialog, isOpen: false });
+        },
+      });
+    } else if (action === "ban") {
+      setConfirmDialog({
+        isOpen: true,
+        title: "确认封禁",
+        message: `确定要封禁用户 ${userDetail.nickname} 吗？`,
+        confirmText: "确认封禁",
+        cancelText: "取消",
+        type: "danger",
+        inputField: {
+          label: "请填写封禁原因（至少5个字符）：",
+          placeholder: "请输入封禁原因...",
+          minLength: 5,
+        },
+        onConfirm: async (reason) => {
+          if (reason && reason.trim().length >= 5) {
+            try {
+              const response = await fetch("/api/admin/users/action", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                credentials: "include",
+                body: JSON.stringify({
+                  userId: userDetail.id,
+                  action: "ban",
+                  reason: reason.trim(),
+                }),
+              });
+
+              const data = await response.json();
+              if (data.success) {
+                showToast(data.message || "操作成功");
+                fetchUserDetail();
+              } else {
+                showToast(data.message || "操作失败", "error");
+              }
+            } catch (error) {
+              showToast("操作失败", "error");
+            }
+          }
+        },
+        onCancel: () => {
+          setConfirmDialog({ ...confirmDialog, isOpen: false });
+        },
+      });
+    } else if (action === "warn") {
+      setConfirmDialog({
+        isOpen: true,
+        title: "确认警告",
+        message: `确定要警告用户 ${userDetail.nickname} 吗？`,
+        confirmText: "确认警告",
+        cancelText: "取消",
+        type: "warning",
+        inputField: {
+          label: "请填写警告原因（至少5个字符）：",
+          placeholder: "请输入警告原因...",
+          minLength: 5,
+        },
+        onConfirm: async (reason) => {
+          if (reason && reason.trim().length >= 5) {
+            try {
+              const response = await fetch("/api/admin/users/action", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                credentials: "include",
+                body: JSON.stringify({
+                  userId: userDetail.id,
+                  action: "warn",
+                  reason: reason.trim(),
+                }),
+              });
+
+              const data = await response.json();
+              if (data.success) {
+                showToast(data.message || "操作成功");
+                fetchUserDetail();
+              } else {
+                showToast(data.message || "操作失败", "error");
+              }
+            } catch (error) {
+              showToast("操作失败", "error");
+            }
+          }
+        },
+        onCancel: () => {
+          setConfirmDialog({ ...confirmDialog, isOpen: false });
+        },
+      });
+    } else if (action === "add_whitelist" || action === "remove_whitelist") {
+      const isAdding = action === "add_whitelist";
+      setConfirmDialog({
+        isOpen: true,
+        title: isAdding ? "确认加入白名单" : "确认移除白名单",
+        message: isAdding
+          ? `确定要将用户 ${userDetail.nickname} 加入白名单吗？`
+          : `确定要将用户 ${userDetail.nickname} 从白名单中移除吗？`,
+        confirmText: isAdding ? "确认添加" : "确认移除",
+        cancelText: "取消",
+        type: "info",
+        inputField: {
+          label: "请填写操作原因（至少5个字符）：",
+          placeholder: "请输入操作原因...",
+          minLength: 5,
+        },
+        onConfirm: async (reason) => {
+          if (reason && reason.trim().length >= 5) {
+            try {
+              const response = await fetch("/api/admin/users/action", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                credentials: "include",
+                body: JSON.stringify({
+                  userId: userDetail.id,
+                  action,
+                  reason: reason.trim(),
+                }),
+              });
+
+              const data = await response.json();
+              if (data.success) {
+                showToast(data.message || "操作成功");
+                fetchUserDetail();
+              } else {
+                showToast(data.message || "操作失败", "error");
+              }
+            } catch (error) {
+              showToast("操作失败", "error");
+            }
+          }
+        },
+        onCancel: () => {
+          setConfirmDialog({ ...confirmDialog, isOpen: false });
+        },
+      });
+    } else if (action === "activate") {
+      setConfirmDialog({
+        isOpen: true,
+        title: "确认解除限制",
+        message: `确定要解除用户 ${userDetail.nickname} 的限制吗？`,
+        confirmText: "确认解除",
+        cancelText: "取消",
+        type: "info",
+        inputField: {
+          label: "请填写操作原因（至少5个字符）：",
+          placeholder: "请输入操作原因...",
+          minLength: 5,
+        },
+        onConfirm: async (reason) => {
+          if (reason && reason.trim().length >= 5) {
+            try {
+              const response = await fetch("/api/admin/users/action", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                credentials: "include",
+                body: JSON.stringify({
+                  userId: userDetail.id,
+                  action: "unban",
+                  reason: reason.trim(),
+                }),
+              });
+
+              const data = await response.json();
+              if (data.success) {
+                showToast(data.message || "操作成功");
+                fetchUserDetail();
+              } else {
+                showToast(data.message || "操作失败", "error");
+              }
+            } catch (error) {
+              showToast("操作失败", "error");
+            }
+          }
+        },
+        onCancel: () => {
+          setConfirmDialog({ ...confirmDialog, isOpen: false });
+        },
+      });
+    }
+  };
+
+  const handleConfirmAction = async () => {
+    if (!userDetail) return;
+
+    if (
+      (actionType === "ban" ||
+        actionType === "warn" ||
+        actionType === "add_whitelist" ||
+        actionType === "remove_whitelist") &&
+      actionReason.trim().length < 5
+    ) {
+      showToast("操作原因至少需要5个字符", "error");
+      return;
+    }
+
+    try {
+      const response = await fetch("/api/admin/users/action", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          userId: userDetail.id,
+          action: actionType,
+          reason: actionReason,
+        }),
+      });
+
+      const data = await response.json();
+      if (data.success) {
+        showToast(data.message || "操作成功");
+        setShowActionModal(false);
+        fetchUserDetail();
+      } else {
+        showToast(data.message || "操作失败", "error");
+      }
+    } catch (error) {
+      showToast("操作失败", "error");
     }
   };
 
@@ -513,12 +898,12 @@ export default function UserDetailPage() {
 
               <div className="mt-2 flex items-center gap-2">
                 <span
-                  className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${getStatusColor(userDetail.status)}`}
+                  className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-medium ${getStatusColor(userDetail.status)} whitespace-nowrap`}
                 >
                   {getStatusText(userDetail.status)}
                 </span>
                 <span
-                  className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                  className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-medium ${
                     userDetail.role === "super_admin"
                       ? "bg-purple-100 text-purple-700"
                       : userDetail.role === "admin"
@@ -526,7 +911,7 @@ export default function UserDetailPage() {
                         : userDetail.role === "creator"
                           ? "bg-amber-100 text-amber-700"
                           : "bg-slate-100 text-slate-700"
-                  }`}
+                  } whitespace-nowrap`}
                 >
                   {userDetail.roleName}
                 </span>
@@ -640,6 +1025,62 @@ export default function UserDetailPage() {
                   <p className="text-xs text-slate-500">举报</p>
                 </div>
               </div>
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+            <h3 className="mb-3 text-sm font-bold text-slate-900">风险管理</h3>
+            <div className="space-y-2">
+              {userDetail.status !== "banned" && (
+                <button
+                  onClick={() => handleUserAction("ban")}
+                  className="flex w-full items-center justify-center gap-2 rounded-lg bg-red-50 px-3 py-2 text-sm font-medium text-red-600 transition-colors hover:bg-red-100"
+                >
+                  <Ban size={14} />
+                  封禁用户
+                </button>
+              )}
+              {userDetail.status !== "warning" && (
+                <button
+                  onClick={() => handleUserAction("warn")}
+                  className="flex w-full items-center justify-center gap-2 rounded-lg bg-amber-50 px-3 py-2 text-sm font-medium text-amber-600 transition-colors hover:bg-amber-100"
+                >
+                  <AlertTriangle size={14} />
+                  发送警告
+                </button>
+              )}
+              {(userDetail.status === "banned" ||
+                userDetail.status === "warning") && (
+                <button
+                  onClick={() => handleUserAction("activate")}
+                  className="flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-600 transition-colors hover:bg-emerald-100"
+                >
+                  <CheckCircle2 size={14} />
+                  解除限制
+                </button>
+              )}
+              <button
+                onClick={() => handleUserAction("recalculate_risk")}
+                className="flex w-full items-center justify-center gap-2 rounded-lg bg-blue-50 px-3 py-2 text-sm font-medium text-blue-600 transition-colors hover:bg-blue-100"
+              >
+                <RefreshCw size={14} />
+                重新计算风险
+              </button>
+              <button
+                onClick={() =>
+                  handleUserAction(
+                    userDetail.riskLevel === "whitelist"
+                      ? "remove_whitelist"
+                      : "add_whitelist",
+                  )
+                }
+                className="flex w-full items-center justify-center gap-2 rounded-lg bg-green-50 px-3 py-2 text-sm font-medium text-green-600 transition-colors hover:bg-green-100"
+              >
+                <ShieldCheck size={14} />
+                {userDetail.riskLevel === "whitelist"
+                  ? "移除白名单"
+                  : "加入白名单"}
+              </button>
             </div>
           </div>
         </div>
@@ -1174,6 +1615,130 @@ export default function UserDetailPage() {
                     确认重置
                   </button>
                 )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 确认对话框 */}
+      <ConfirmDialog
+        isOpen={confirmDialog.isOpen}
+        title={confirmDialog.title}
+        message={confirmDialog.message}
+        confirmText={confirmDialog.confirmText}
+        cancelText={confirmDialog.cancelText}
+        type={confirmDialog.type}
+        inputField={confirmDialog.inputField}
+        onConfirm={confirmDialog.onConfirm}
+        onCancel={confirmDialog.onCancel}
+      />
+
+      {showActionModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
+          <div className="flex max-h-[85vh] w-full max-w-md flex-col overflow-hidden rounded-xl bg-white shadow-xl">
+            <div className="flex shrink-0 items-center justify-between border-b border-slate-200 p-4">
+              <h3 className="text-base font-semibold text-slate-800">
+                {actionType === "ban"
+                  ? "封禁用户"
+                  : actionType === "warn"
+                    ? "发送警告"
+                    : actionType === "activate"
+                      ? "解除限制"
+                      : actionType === "add_whitelist"
+                        ? "加入白名单"
+                        : "移除白名单"}
+              </h3>
+              <button
+                onClick={() => setShowActionModal(false)}
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-4">
+              <div className="mb-4 flex items-center gap-3 rounded-lg bg-slate-50 p-3">
+                <div
+                  className={`flex h-10 w-10 items-center justify-center rounded-full ${
+                    actionType === "ban"
+                      ? "bg-red-100"
+                      : actionType === "warn"
+                        ? "bg-amber-100"
+                        : actionType === "activate"
+                          ? "bg-emerald-100"
+                          : "bg-green-100"
+                  }`}
+                >
+                  {actionType === "ban" ? (
+                    <Ban size={20} className="text-red-600" />
+                  ) : actionType === "warn" ? (
+                    <AlertTriangle size={20} className="text-amber-600" />
+                  ) : actionType === "activate" ? (
+                    <CheckCircle2 size={20} className="text-emerald-600" />
+                  ) : (
+                    <ShieldCheck size={20} className="text-green-600" />
+                  )}
+                </div>
+                <div>
+                  <p className="text-sm font-semibold text-slate-800">
+                    {userDetail.nickname}
+                  </p>
+                  <p className="text-xs text-slate-500">
+                    @{userDetail.username}
+                  </p>
+                </div>
+              </div>
+
+              <div className="space-y-3">
+                <p className="text-sm text-slate-600">
+                  {actionType === "ban"
+                    ? "确定要封禁该用户吗？封禁后该用户将无法登录系统。"
+                    : actionType === "warn"
+                      ? "确定要警告该用户吗？警告后该用户状态将变为警告状态。"
+                      : actionType === "activate"
+                        ? "确定要解除该用户的限制吗？解除后该用户将恢复正常使用权限。"
+                        : actionType === "add_whitelist"
+                          ? "确定要将该用户加入白名单吗？加入后该用户将不受风险评分系统影响。"
+                          : "确定要移除该用户的白名单吗？移除后该用户将不再受白名单保护。"}
+                </p>
+                <div>
+                  <label className="mb-1 block text-sm font-medium text-slate-700">
+                    操作原因（至少5个字符）
+                  </label>
+                  <textarea
+                    value={actionReason}
+                    onChange={(e) => setActionReason(e.target.value)}
+                    placeholder="请输入操作原因..."
+                    rows={3}
+                    className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="shrink-0 border-t border-slate-200 p-4">
+              <div className="flex justify-end gap-3">
+                <button
+                  onClick={() => setShowActionModal(false)}
+                  className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50"
+                >
+                  取消
+                </button>
+                <button
+                  onClick={handleConfirmAction}
+                  className={`rounded-lg px-4 py-2 text-sm font-medium text-white ${
+                    actionType === "ban"
+                      ? "bg-red-600 hover:bg-red-700"
+                      : actionType === "warn"
+                        ? "bg-amber-600 hover:bg-amber-700"
+                        : actionType === "activate"
+                          ? "bg-emerald-600 hover:bg-emerald-700"
+                          : "bg-green-600 hover:bg-green-700"
+                  }`}
+                >
+                  确认
+                </button>
               </div>
             </div>
           </div>

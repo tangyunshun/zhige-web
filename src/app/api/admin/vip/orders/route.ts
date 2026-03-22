@@ -29,14 +29,40 @@ export async function GET(request: NextRequest) {
     const startDate = searchParams.get("startDate");
     const endDate = searchParams.get("endDate");
 
+    console.log("Received parameters:");
+    console.log("levelId:", levelId);
+    console.log("status:", status);
+    console.log("startDate:", startDate);
+    console.log("endDate:", endDate);
+
     const where: any = {};
 
     if (status && status !== "all") {
       where.status = status;
     }
 
+    // 先查询所有VIP等级，用于后续的筛选和映射
+    const levels = await prisma.vipLevel.findMany();
+    const levelMap = new Map(levels.map((l) => [l.id, l]));
+    const levelByLevelValueMap = new Map(levels.map((l) => [l.level, l]));
+
     if (levelId && levelId !== "all") {
-      where.levelId = parseInt(levelId);
+      try {
+        const parsedLevel = parseInt(levelId);
+        console.log("Parsed level:", parsedLevel);
+
+        // 查找对应level的VipLevel记录
+        const level = levelByLevelValueMap.get(parsedLevel);
+
+        if (level) {
+          where.levelId = level.id;
+          console.log("Found level with id:", level.id);
+        } else {
+          console.log("No level found for level:", parsedLevel);
+        }
+      } catch (error) {
+        console.error("Invalid levelId:", error);
+      }
     }
 
     if (paymentType && paymentType !== "all") {
@@ -52,31 +78,40 @@ export async function GET(request: NextRequest) {
       };
     }
 
-    // 计算一年前的日期
-    const oneYearAgo = new Date();
-    oneYearAgo.setFullYear(oneYearAgo.getFullYear() - 1);
+    // 计算三年前的日期
+    const threeYearsAgo = new Date();
+    threeYearsAgo.setFullYear(threeYearsAgo.getFullYear() - 3);
 
     if (startDate || endDate) {
       where.createdAt = {};
       if (startDate) {
         where.createdAt.gte = new Date(startDate);
       } else {
-        // 默认只显示一年以内的订单
-        where.createdAt.gte = oneYearAgo;
+        // 默认只显示三年以内的订单
+        where.createdAt.gte = threeYearsAgo;
       }
       if (endDate) {
         const end = new Date(endDate);
-        end.setHours(23, 59, 59, 999);
+        // 确保结束日期包含当天的所有时间
+        if (
+          end.getHours() === 0 &&
+          end.getMinutes() === 0 &&
+          end.getSeconds() === 0
+        ) {
+          end.setHours(23, 59, 59, 999);
+        }
         where.createdAt.lte = end;
       }
     } else {
-      // 默认只显示一年以内的订单
+      // 默认只显示三年以内的订单
       where.createdAt = {
-        gte: oneYearAgo,
+        gte: threeYearsAgo,
       };
     }
 
-    const [orders, total, levels] = await Promise.all([
+    console.log("Final where condition:", where);
+
+    const [orders, total] = await Promise.all([
       prisma.vipOrder.findMany({
         where,
         include: {
@@ -98,13 +133,40 @@ export async function GET(request: NextRequest) {
         take: pageSize,
       }),
       prisma.vipOrder.count({ where }),
-      prisma.vipLevel.findMany(),
     ]);
 
-    const levelMap = new Map(levels.map((l) => [l.id, l]));
+    // 根据月份和年份计算统计数据，不受具体日期范围控制
+    let statsWhere: {
+      status: string;
+      createdAt?: {
+        gte: Date;
+        lte: Date;
+      };
+    } = {
+      status: "paid",
+    };
+
+    // 从请求参数中获取月份和年份
+    const year = request.nextUrl.searchParams.get("year");
+    const month = request.nextUrl.searchParams.get("month");
+
+    if (year && month) {
+      const parsedYear = parseInt(year);
+      const parsedMonth = parseInt(month);
+
+      // 构建该月份的开始和结束日期
+      const monthStart = new Date(parsedYear, parsedMonth - 1, 1);
+      const monthEnd = new Date(parsedYear, parsedMonth, 0);
+      monthEnd.setHours(23, 59, 59, 999);
+
+      statsWhere.createdAt = {
+        gte: monthStart,
+        lte: monthEnd,
+      };
+    }
 
     const stats = await prisma.vipOrder.aggregate({
-      where: { status: "paid" },
+      where: statsWhere,
       _sum: {
         amount: true,
       },
@@ -113,13 +175,43 @@ export async function GET(request: NextRequest) {
       },
     });
 
+    // 计算今日统计数据，受日期范围控制
     const todayStart = new Date();
     todayStart.setHours(0, 0, 0, 0);
-    const todayStats = await prisma.vipOrder.aggregate({
-      where: {
-        status: "paid",
-        createdAt: { gte: todayStart },
+    const todayEnd = new Date();
+    todayEnd.setHours(23, 59, 59, 999);
+
+    // 构建今日统计的查询条件，确保在传入的日期范围内
+    const todayWhere = {
+      status: "paid",
+      createdAt: {
+        gte: todayStart,
+        lte: todayEnd,
+        ...(where.createdAt
+          ? {
+              gte: where.createdAt.gte
+                ? new Date(
+                    Math.max(
+                      new Date(where.createdAt.gte).getTime(),
+                      todayStart.getTime(),
+                    ),
+                  )
+                : todayStart,
+              lte: where.createdAt.lte
+                ? new Date(
+                    Math.min(
+                      new Date(where.createdAt.lte).getTime(),
+                      todayEnd.getTime(),
+                    ),
+                  )
+                : todayEnd,
+            }
+          : {}),
       },
+    };
+
+    const todayStats = await prisma.vipOrder.aggregate({
+      where: todayWhere,
       _sum: {
         amount: true,
       },
@@ -163,10 +255,7 @@ export async function GET(request: NextRequest) {
     });
   } catch (error) {
     console.error("获取VIP订单列表失败:", error);
-    return NextResponse.json(
-      { error: "获取VIP订单列表失败" },
-      { status: 500 },
-    );
+    return NextResponse.json({ error: "获取VIP订单列表失败" }, { status: 500 });
   }
 }
 

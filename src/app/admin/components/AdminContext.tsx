@@ -30,40 +30,34 @@ interface User {
 }
 
 interface AdminContextType {
-  // 用户信息
   user: User | null;
   logout: () => Promise<void>;
-  // 日期筛选 - 月份选择
   selectedYear: number;
   selectedMonth: number;
   setSelectedYear: (year: number) => void;
   setSelectedMonth: (month: number) => void;
-  // 日期筛选 - 自定义区间
   dateRange: DateRange;
   setDateRange: (range: DateRange) => void;
   isCustomDateRange: boolean;
   setIsCustomDateRange: (isCustom: boolean) => void;
-  // 时间范围类型
   timeRangeType: string;
   setTimeRangeType: (type: string) => void;
-  // 刷新数据
   refreshTrigger: number;
   triggerRefresh: () => void;
-  // 导出报表
   exportTrigger: number;
   triggerExport: () => void;
-  // 获取日期字符串
   getSelectedDateString: () => string;
-  // 获取查询参数
   getQueryParams: () => {
     month?: string;
     startDate?: string;
     endDate?: string;
   };
-  // 权限检查
   checkPermission: (permissionId: string) => Promise<boolean>;
-  // 检查用户是否拥有特定角色
   hasRole: (roleId: string) => boolean;
+  userPermissions: string[];
+  refreshPermissions: () => Promise<void>;
+  hasAnyPermission: (permissions: string[]) => boolean;
+  hasAllPermissions: (permissions: string[]) => boolean;
 }
 
 const AdminContext = createContext<AdminContextType | undefined>(undefined);
@@ -71,7 +65,6 @@ const AdminContext = createContext<AdminContextType | undefined>(undefined);
 export function AdminProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
 
-  // 使用本地时间初始化
   const { year: localYear, month: localMonth } = getLocalDateParts();
 
   const [selectedYear, setSelectedYear] = useState(localYear);
@@ -80,8 +73,8 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
   const [refreshTrigger, setRefreshTrigger] = useState(0);
   const [exportTrigger, setExportTrigger] = useState(0);
   const [user, setUser] = useState<User | null>(null);
+  const [userPermissions, setUserPermissions] = useState<string[]>([]);
 
-  // 自定义日期区间状态
   const today = new Date();
   const thirtyDaysAgo = new Date(today);
   thirtyDaysAgo.setDate(today.getDate() - 30);
@@ -92,7 +85,6 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
   });
   const [isCustomDateRange, setIsCustomDateRange] = useState(false);
 
-  // 从 localStorage 恢复状态
   useEffect(() => {
     const savedState = localStorage.getItem("adminDashboardState");
     if (savedState) {
@@ -110,7 +102,6 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  // 保存状态到 localStorage
   useEffect(() => {
     const state = {
       selectedYear,
@@ -136,7 +127,6 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
     setExportTrigger((prev) => prev + 1);
   }, []);
 
-  // 获取当前用户信息
   useEffect(() => {
     const fetchUserInfo = async () => {
       try {
@@ -146,7 +136,7 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
         if (response.ok) {
           const result = await response.json();
           if (result.success && result.data) {
-            // 获取用户角色信息
+            const userData = result.data;
             const rolesResponse = await fetch("/api/auth/roles", {
               credentials: "include",
             });
@@ -157,26 +147,47 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
                 roles = rolesResult.data.roles || [];
               }
             }
+
+            const permissionsResponse = await fetch("/api/auth/permissions", {
+              credentials: "include",
+            });
+            let permissions = [];
+            if (permissionsResponse.ok) {
+              const permissionsResult = await permissionsResponse.json();
+              if (permissionsResult.success && permissionsResult.data) {
+                permissions = permissionsResult.data.permissions || [];
+              }
+            }
+
+            const hasAdminAccess =
+              userData.role === "super_admin" ||
+              userData.role === "admin" ||
+              userData.role === "administrator" ||
+              roles.some((r: Role) => r.roleId === "super_admin" || r.roleId === "admin") ||
+              permissions.includes("admin_access");
+
+            if (!hasAdminAccess) {
+              router.push("/");
+              return;
+            }
+
             setUser({
-              id: result.data.userId,
-              username: result.data.username,
-              role: result.data.role,
+              id: userData.userId,
+              username: userData.username,
+              role: userData.role,
               roles,
             });
+            setUserPermissions(permissions);
           } else {
-            // 未登录，清空本地存储和 cookie 并重定向到首页
             localStorage.removeItem("zhige_user");
             localStorage.removeItem("zhige_token");
             document.cookie = "zhige_token=; max-age=0; path=/;";
-            // 重定向到首页并显示登录模态框
             router.push("/?login=true");
           }
         } else {
-          // 获取用户信息失败，清空本地存储和 cookie 并重定向到首页
           localStorage.removeItem("zhige_user");
           localStorage.removeItem("zhige_token");
           document.cookie = "zhige_token=; max-age=0; path=/;";
-          // 重定向到首页并显示登录模态框
           router.push("/?login=true");
         }
       } catch (error) {
@@ -184,7 +195,6 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
         localStorage.removeItem("zhige_user");
         localStorage.removeItem("zhige_token");
         document.cookie = "zhige_token=; max-age=0; path=/;";
-        // 重定向到首页并显示登录模态框
         router.push("/?login=true");
       }
     };
@@ -192,7 +202,6 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
     fetchUserInfo();
   }, [router]);
 
-  // 退出登录
   const logout = useCallback(async () => {
     try {
       const response = await fetch("/api/auth/logout", {
@@ -201,7 +210,6 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
       });
       if (response.ok) {
         setUser(null);
-        // 强制刷新页面以清除所有状态
         window.location.href = "/";
       }
     } catch (error) {
@@ -213,7 +221,6 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
     return `${selectedYear}-${String(selectedMonth).padStart(2, "0")}`;
   }, [selectedYear, selectedMonth]);
 
-  // 获取查询参数 - 根据是否使用自定义日期区间返回不同参数
   const getQueryParams = useCallback(() => {
     if (isCustomDateRange) {
       return {
@@ -226,13 +233,42 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
     };
   }, [isCustomDateRange, dateRange, selectedYear, selectedMonth]);
 
-  // 权限检查
+  const hasRole = useCallback(
+    (roleId: string): boolean => {
+      if (!user) return false;
+      if (user.role === roleId) return true;
+      return user.roles.some((role) => role.roleId === roleId);
+    },
+    [user],
+  );
+
+  const hasAnyPermission = useCallback(
+    (permissions: string[]): boolean => {
+      if (!user) return false;
+      if (hasRole("super_admin")) return true;
+      return permissions.some((p) => userPermissions.includes(p));
+    },
+    [user, userPermissions, hasRole],
+  );
+
+  const hasAllPermissions = useCallback(
+    (permissions: string[]): boolean => {
+      if (!user) return false;
+      if (hasRole("super_admin")) return true;
+      return permissions.every((p) => userPermissions.includes(p));
+    },
+    [user, userPermissions, hasRole],
+  );
+
   const checkPermission = useCallback(
     async (permissionId: string): Promise<boolean> => {
       if (!user) return false;
 
-      // 检查用户是否拥有超级管理员或管理员角色
       if (hasRole("super_admin") || hasRole("admin")) {
+        return true;
+      }
+
+      if (userPermissions.includes(permissionId)) {
         return true;
       }
 
@@ -251,6 +287,9 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
 
         if (response.ok) {
           const result = await response.json();
+          if (result.hasPermission && !userPermissions.includes(permissionId)) {
+            setUserPermissions((prev) => [...prev, permissionId]);
+          }
           return result.hasPermission;
         }
         return false;
@@ -259,17 +298,25 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
         return false;
       }
     },
-    [user],
+    [user, userPermissions, hasRole],
   );
 
-  // 检查用户是否拥有特定角色
-  const hasRole = useCallback(
-    (roleId: string): boolean => {
-      if (!user) return false;
-      return user.roles.some((role) => role.roleId === roleId);
-    },
-    [user],
-  );
+  const refreshPermissions = useCallback(async () => {
+    if (!user) return;
+    try {
+      const response = await fetch("/api/auth/permissions", {
+        credentials: "include",
+      });
+      if (response.ok) {
+        const result = await response.json();
+        if (result.success && result.data) {
+          setUserPermissions(result.data.permissions || []);
+        }
+      }
+    } catch (error) {
+      console.error("刷新权限失败:", error);
+    }
+  }, [user]);
 
   return (
     <AdminContext.Provider
@@ -294,6 +341,10 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
         getQueryParams,
         checkPermission,
         hasRole,
+        userPermissions,
+        refreshPermissions,
+        hasAnyPermission,
+        hasAllPermissions,
       }}
     >
       {children}

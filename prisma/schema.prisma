@@ -28,6 +28,12 @@ model Resource {
   fileDescription String?          @map("file_description") @db.Text
   fileUrl         String?          @map("file_url")
   likes           Int              @default(0)
+  category        String?
+  complaintCount  Int              @default(0) @map("complaint_count")
+  isFeatured      Boolean          @default(false) @map("is_featured")
+  isPinned        Boolean          @default(false) @map("is_pinned")
+  status          String           @default("active")
+  totalRevenue    Decimal          @default(0.00) @map("total_revenue") @db.Decimal(10, 2)
   aiChats         AIChatSession[]
   downloadRecords DownloadRecord[]
   favorites       Favorite[]
@@ -153,6 +159,8 @@ model User {
   status               String                    @default("active")
   sessionToken         String?                   @map("session_token")
   sessionUpdatedAt     DateTime?                 @map("session_updated_at")
+  adminOperations      AdminOperationLog[]       @relation("AdminOperations")
+  adminOperationLogs   AdminOperationLog[]       @relation("AdminOperationLogs")
   agreements           Agreement[]
   aiChats              AIChatSession[]
   appealsAsAppellant   Appeal[]                  @relation("AppellantRelation")
@@ -180,6 +188,8 @@ model User {
   reports              Report[]
   resources            Resource[]
   resourceLikes        ResourceLike[]
+  riskAlerts           RiskAlert[]
+  riskWhitelist        RiskWhitelist?
   submissionReplies    SubmissionReply[]
   reportsReceived      UserReport[]              @relation("ReportedUserRelation")
   reportsMade          UserReport[]              @relation("ReporterRelation")
@@ -516,21 +526,62 @@ model Faq {
 }
 
 model Permission {
-  id              Int              @id @default(autoincrement())
-  permissionId    String           @unique @map("permission_id")
+  id              Int                      @id @default(autoincrement())
+  permissionId    String                   @unique @map("permission_id")
   name            String
-  description     String?          @db.Text
+  description     String?                  @db.Text
   module          String
-  createdAt       DateTime         @default(now()) @map("created_at")
-  updatedAt       DateTime         @updatedAt @map("updated_at")
-  isActive        Boolean          @default(true) @map("is_active")
-  isSystem        Boolean          @default(false) @map("is_system")
+  createdAt       DateTime                 @default(now()) @map("created_at")
+  updatedAt       DateTime                 @updatedAt @map("updated_at")
+  isActive        Boolean                  @default(true) @map("is_active")
+  isSystem        Boolean                  @default(false) @map("is_system")
+  templateItems   PermissionTemplateItem[]
   rolePermissions RolePermission[]
 
   @@index([module])
   @@index([permissionId])
   @@index([isActive])
   @@map("permission")
+}
+
+// 权限分类表（一级分类）
+model PermissionCategory {
+  id          Int        @id @default(autoincrement())
+  categoryId  String     @unique @map("category_id")
+  name        String
+  description String?
+  icon        String     @default("Folder")
+  sortOrder   Int        @default(0) @map("sort_order")
+  isActive    Boolean    @default(true) @map("is_active")
+  createdAt   DateTime   @default(now()) @map("created_at")
+  updatedAt   DateTime   @updatedAt @map("updated_at")
+  modules     PermissionModule[]
+
+  @@index([categoryId])
+  @@index([isActive])
+  @@index([sortOrder])
+  @@map("permission_category")
+}
+
+// 权限模块表（二级分类）
+model PermissionModule {
+  id          Int                @id @default(autoincrement())
+  moduleId    String             @unique @map("module_id")
+  name        String
+  description String?
+  categoryId  String             @map("category_id")
+  icon        String             @default("FileText")
+  sortOrder   Int                @default(0) @map("sort_order")
+  isActive    Boolean            @default(true) @map("is_active")
+  createdAt   DateTime           @default(now()) @map("created_at")
+  updatedAt   DateTime           @updatedAt @map("updated_at")
+  category    PermissionCategory @relation(fields: [categoryId], references: [categoryId], onDelete: Cascade)
+
+  @@index([moduleId])
+  @@index([categoryId])
+  @@index([isActive])
+  @@index([sortOrder])
+  @@map("permission_module")
 }
 
 model RoleConfig {
@@ -541,6 +592,8 @@ model RoleConfig {
   isActive        Boolean          @default(true) @map("is_active")
   createdAt       DateTime         @default(now()) @map("created_at")
   updatedAt       DateTime         @updatedAt @map("updated_at")
+  color           String           @default("from-indigo-500 to-purple-600")
+  icon            String           @default("User")
   rolePermissions RolePermission[]
   userRoles       UserRole[]
 
@@ -667,6 +720,53 @@ model PermissionLog {
   @@map("permission_log")
 }
 
+model PermissionTemplate {
+  id          Int                      @id @default(autoincrement())
+  templateId  String                   @unique @map("template_id")
+  name        String
+  description String?                  @db.Text
+  isSystem    Boolean                  @default(false) @map("is_system")
+  isActive    Boolean                  @default(true) @map("is_active")
+  createdAt   DateTime                 @default(now()) @map("created_at")
+  updatedAt   DateTime                 @updatedAt @map("updated_at")
+  createdBy   String                   @map("created_by")
+  updatedBy   String?                  @map("updated_by")
+  items       PermissionTemplateItem[]
+
+  @@index([templateId])
+  @@index([isActive])
+  @@map("permission_template")
+}
+
+model PermissionTemplateItem {
+  id           Int                @id @default(autoincrement())
+  templateId   String             @map("template_id")
+  permissionId String             @map("permission_id")
+  createdAt    DateTime           @default(now()) @map("created_at")
+  permission   Permission         @relation(fields: [permissionId], references: [permissionId], onDelete: Cascade)
+  template     PermissionTemplate @relation(fields: [templateId], references: [templateId], onDelete: Cascade)
+
+  @@unique([templateId, permissionId])
+  @@index([templateId])
+  @@index([permissionId])
+  @@map("permission_template_item")
+}
+
+model PermissionTemplateUsage {
+  id             Int      @id @default(autoincrement())
+  templateId     String   @map("template_id")
+  targetType     String   @map("target_type") // "role" or "user"
+  targetId       String   @map("target_id") // roleId or userId
+  appliedBy      String   @map("applied_by")
+  appliedAt      DateTime @default(now()) @map("applied_at")
+  replaceExisting Boolean @default(false) @map("replace_existing")
+
+  @@unique([templateId, targetType, targetId])
+  @@index([templateId])
+  @@index([targetType, targetId])
+  @@map("permission_template_usage")
+}
+
 model CreatorApplication {
   id           String    @id @default(uuid())
   realName     String    @map("real_name")
@@ -709,6 +809,89 @@ model UserRiskScore {
   @@index([level])
   @@index([userId])
   @@map("user_risk_score")
+}
+
+model RiskRule {
+  id          String   @id @default(uuid())
+  name        String
+  description String?  @db.Text
+  type        String
+  condition   String   @db.Text
+  scoreImpact Int      @map("score_impact")
+  level       String
+  isActive    Boolean  @default(true) @map("is_active")
+  priority    Int      @default(0)
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+  createdBy   String   @map("created_by")
+  updatedBy   String?  @map("updated_by")
+
+  @@index([type])
+  @@index([isActive])
+  @@index([priority])
+  @@map("risk_rule")
+}
+
+model RiskAlertConfig {
+  id              String   @id @default(uuid())
+  name            String
+  description     String?  @db.Text
+  minScore        Int      @map("min_score")
+  level           String?
+  notifyAdmin     Boolean  @default(true) @map("notify_admin")
+  notifyEmail     Boolean  @default(false) @map("notify_email")
+  notifySystem    Boolean  @default(true) @map("notify_system")
+  autoAction      String?  @map("auto_action")
+  autoActionDelay Int      @default(0) @map("auto_action_delay")
+  isActive        Boolean  @default(true) @map("is_active")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+  createdBy       String   @map("created_by")
+  updatedBy       String?  @map("updated_by")
+
+  @@index([isActive])
+  @@index([minScore])
+  @@map("risk_alert_config")
+}
+
+model RiskWhitelist {
+  id        String    @id @default(uuid())
+  userId    String    @unique @map("user_id")
+  reason    String?   @db.Text
+  expiresAt DateTime? @map("expires_at")
+  isActive  Boolean   @default(true) @map("is_active")
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  createdBy String    @map("created_by")
+  updatedBy String?   @map("updated_by")
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([isActive])
+  @@index([expiresAt])
+  @@map("risk_whitelist")
+}
+
+model RiskAlert {
+  id            String    @id @default(uuid())
+  userId        String    @map("user_id")
+  alertConfigId String    @map("alert_config_id")
+  riskScoreId   String    @map("risk_score_id")
+  level         String
+  score         Int
+  message       String    @db.Text
+  status        String    @default("pending")
+  handledBy     String?   @map("handled_by")
+  handledAt     DateTime? @map("handled_at")
+  handleNote    String?   @map("handle_note") @db.Text
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([status])
+  @@index([createdAt])
+  @@map("risk_alert")
 }
 
 model ViolationRecord {
@@ -791,6 +974,7 @@ model PermissionRequest {
   createdAt    DateTime  @default(now()) @map("created_at")
   updatedAt    DateTime  @updatedAt @map("updated_at")
   reviewedBy   String?   @map("reviewed_by")
+  duration     String    @default("1_month")
   reviewer     User?     @relation("PermissionRequestReviewer", fields: [reviewedBy], references: [id])
   requester    User      @relation("PermissionRequestUser", fields: [userId], references: [id], onDelete: Cascade)
 
@@ -803,19 +987,24 @@ model PermissionRequest {
 }
 
 model UserTemporaryPermission {
-  id           String   @id @default(uuid())
-  userId       String   @map("user_id")
-  permissionId String   @map("permission_id")
-  expiresAt    DateTime @map("expires_at")
-  isActive     Boolean  @default(true) @map("is_active")
-  createdAt    DateTime @default(now()) @map("created_at")
-  updatedAt    DateTime @updatedAt @map("updated_at")
-  grantedBy    String   @map("granted_by")
-  reason       String   @db.Text
-  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id                String    @id @default(uuid())
+  userId            String    @map("user_id")
+  permissionId      String    @map("permission_id")
+  expiresAt         DateTime? @map("expires_at")
+  isActive          Boolean   @default(true) @map("is_active")
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime  @updatedAt @map("updated_at")
+  grantedBy         String    @map("granted_by")
+  reason            String    @db.Text
+  effectiveAt       DateTime? @map("effective_at")
+  isRecurring       Boolean   @default(false) @map("is_recurring")
+  recurrenceEndDate DateTime? @map("recurrence_end_date")
+  recurrenceRule    String?   @map("recurrence_rule") @db.Text
+  user              User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
   @@index([permissionId])
+  @@index([effectiveAt])
   @@index([expiresAt])
   @@index([isActive])
   @@map("user_temporary_permission")
@@ -880,4 +1069,38 @@ model VipOrder {
   @@index([createdAt])
   @@index([membershipId], map: "vip_order_membership_id_fkey")
   @@map("vip_order")
+}
+
+model vip_privilege {
+  id          Int      @id @default(autoincrement())
+  name        String   @db.VarChar(100)
+  category    String   @db.VarChar(50)
+  description String?  @db.Text
+  is_active   Boolean  @default(true)
+  created_at  DateTime @db.DateTime(0)
+  updated_at  DateTime @db.DateTime(0)
+
+  @@index([category], map: "idx_category")
+  @@index([is_active], map: "idx_is_active")
+}
+
+model AdminOperationLog {
+  id            Int      @id @default(autoincrement())
+  adminId       String   @map("admin_id")
+  targetUserId  String?  @map("target_user_id")
+  operationType String   @map("operation_type")
+  operationData String?  @map("operation_data") @db.Text
+  ipAddress     String?  @map("ip_address")
+  userAgent     String?  @map("user_agent")
+  status        String   @default("success")
+  errorMessage  String?  @map("error_message") @db.Text
+  createdAt     DateTime @default(now()) @map("created_at")
+  admin         User     @relation("AdminOperations", fields: [adminId], references: [id], onDelete: Cascade)
+  targetUser    User?    @relation("AdminOperationLogs", fields: [targetUserId], references: [id])
+
+  @@index([adminId])
+  @@index([targetUserId])
+  @@index([operationType])
+  @@index([createdAt])
+  @@map("admin_operation_log")
 }

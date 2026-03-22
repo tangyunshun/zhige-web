@@ -46,11 +46,12 @@ export async function POST(
       );
     }
 
-    // 更新申请状态为已撤销
+    // 更新申请状态为已撤销，并记录撤销时间
     await prisma.permissionRequest.update({
       where: { id: requestId },
       data: {
         status: "cancelled",
+        reviewedAt: new Date(),
       },
     });
 

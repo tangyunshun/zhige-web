@@ -1,133 +1,92 @@
 "use client";
 
-import React, { useState } from "react";
-import PermissionRequestModal from "./PermissionRequestModal";
-import { checkPermission } from "@/hooks/usePermission";
+import React from "react";
+import { usePermission } from "@/hooks/usePermission";
 
 interface PermissionGuardProps {
-  permissionId: string;
-  permissionName?: string;
+  permission?: string;
+  permissions?: string[];
+  requireAll?: boolean;
+  role?: string;
+  roles?: string[];
+  fallback?: React.ReactNode;
   children: React.ReactNode;
-  onPermissionGranted?: () => void;
 }
 
-// 权限守卫组件 - 包裹需要权限的功能按钮或区域
-export default function PermissionGuard({
-  permissionId,
-  permissionName,
+export function PermissionGuard({
+  permission,
+  permissions,
+  requireAll = false,
+  role,
+  roles,
+  fallback = null,
   children,
-  onPermissionGranted,
 }: PermissionGuardProps) {
-  const [showModal, setShowModal] = useState(false);
-  const [checking, setChecking] = useState(false);
+  const { hasPermission, hasAnyPermission, hasAllPermissions, hasRole, isLoading } =
+    usePermission();
 
-  // 检查权限并处理
-  const handleClick = async (e: React.MouseEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
+  if (isLoading) {
+    return null;
+  }
 
-    if (checking) return;
-
-    setChecking(true);
-
-    try {
-      const result = await checkPermission(permissionId);
-
-      if (result.hasPermission) {
-        onPermissionGranted?.();
-      } else {
-        setShowModal(true);
-      }
-    } catch (error) {
-      console.error("检查权限失败:", error);
-      setShowModal(true);
-    } finally {
-      setChecking(false);
+  if (permission) {
+    if (!hasPermission(permission)) {
+      return <>{fallback}</>;
     }
-  };
+  }
 
-  const handleModalClose = () => {
-    setShowModal(false);
-  };
-
-  const handleModalSuccess = () => {
-    checkPermission(permissionId).then((result) => {
-      if (result.hasPermission) {
-        onPermissionGranted?.();
+  if (permissions && permissions.length > 0) {
+    if (requireAll) {
+      if (!hasAllPermissions(permissions)) {
+        return <>{fallback}</>;
       }
-    });
-  };
+    } else {
+      if (!hasAnyPermission(permissions)) {
+        return <>{fallback}</>;
+      }
+    }
+  }
 
+  if (role) {
+    if (!hasRole(role)) {
+      return <>{fallback}</>;
+    }
+  }
+
+  if (roles && roles.length > 0) {
+    if (!roles.some((r) => hasRole(r))) {
+      return <>{fallback}</>;
+    }
+  }
+
+  return <>{children}</>;
+}
+
+interface AdminGuardProps {
+  fallback?: React.ReactNode;
+  children: React.ReactNode;
+}
+
+export function AdminGuard({ fallback = null, children }: AdminGuardProps) {
   return (
-    <>
-      <div
-        onClick={handleClick}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            handleClick(e as unknown as React.MouseEvent);
-          }
-        }}
-        role="button"
-        tabIndex={0}
-        style={{ 
-          display: 'inline-block',
-          opacity: checking ? 0.7 : 1,
-          pointerEvents: checking ? 'none' : 'auto',
-          cursor: 'pointer'
-        }}
-      >
-        {children}
-      </div>
-
-      <PermissionRequestModal
-        isOpen={showModal}
-        onClose={handleModalClose}
-        permissionId={permissionId}
-        permissionName={permissionName}
-        onSuccess={handleModalSuccess}
-      />
-    </>
+    <PermissionGuard
+      roles={["admin", "super_admin"]}
+      fallback={fallback}
+    >
+      {children}
+    </PermissionGuard>
   );
 }
 
-// Hook: 使用权限守卫
-export function usePermissionGuard(permissionId: string) {
-  const [showModal, setShowModal] = useState(false);
-  const [hasPermission, setHasPermission] = useState(false);
-  const [checking, setChecking] = useState(false);
-
-  const checkAndExecute = async (onGranted: () => void) => {
-    if (checking) return;
-
-    setChecking(true);
-
-    try {
-      const result = await checkPermission(permissionId);
-
-      if (result.hasPermission) {
-        setHasPermission(true);
-        onGranted();
-      } else {
-        setHasPermission(false);
-        setShowModal(true);
-      }
-    } catch (error) {
-      console.error("检查权限失败:", error);
-      setShowModal(true);
-    } finally {
-      setChecking(false);
-    }
-  };
-
-  const closeModal = () => {
-    setShowModal(false);
-  };
-
-  return {
-    showModal,
-    hasPermission,
-    checking,
-    checkAndExecute,
-    closeModal,
-  };
+export function SuperAdminGuard({ fallback = null, children }: AdminGuardProps) {
+  return (
+    <PermissionGuard
+      role="super_admin"
+      fallback={fallback}
+    >
+      {children}
+    </PermissionGuard>
+  );
 }
+
+export default PermissionGuard;

@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
+import { cookies } from "next/headers";
 import { getAuthUser } from "@/lib/auth-utils";
 import { prisma } from "@/lib/prisma";
 
 export async function GET(
   request: NextRequest,
-  { params }: { params: { id: string } },
+  { params }: { params: Promise<{ id: string }> },
 ) {
   try {
     // 尝试从请求头中获取 token
@@ -30,18 +31,20 @@ export async function GET(
       return NextResponse.json({ error: "未授权" }, { status: 401 });
     }
 
-    const orderId = params.id;
+    const { id: orderId } = await params;
 
     const order = await prisma.vipOrder.findUnique({
       where: { id: orderId },
-      include: {
-        level: true,
-      },
     });
 
     if (!order) {
       return NextResponse.json({ error: "订单不存在" }, { status: 404 });
     }
+
+    // 获取等级信息
+    const level = await prisma.vipLevel.findUnique({
+      where: { id: order.levelId },
+    });
 
     // 验证订单归属
     if (order.userId !== userId) {
@@ -55,7 +58,7 @@ export async function GET(
         amount: Number(order.amount),
         status: order.status,
         paymentType: order.paymentType,
-        levelName: order.level?.name,
+        levelName: level?.name,
         transactionId: order.transactionId,
         createdAt: order.createdAt.toISOString(),
         paidAt: order.paidAt?.toISOString(),

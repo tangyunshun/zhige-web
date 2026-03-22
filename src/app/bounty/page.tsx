@@ -604,11 +604,18 @@ export default function BountyHallPage() {
 
               {/* 发布按钮 */}
               <PermissionGuard
-                permissionId="bounty.publish"
-                permissionName="发布悬赏"
-                onPermissionGranted={() => setShowCreateModal(true)}
+                permission="bounty:create"
+                fallback={
+                  <div className="flex cursor-not-allowed items-center gap-2 rounded-xl bg-gray-200 px-5 py-4 text-sm font-bold text-gray-400">
+                    <Plus className="h-5 w-5" />
+                    发布悬赏
+                  </div>
+                }
               >
-                <div className="flex items-center gap-2 rounded-xl bg-white px-5 py-4 text-sm font-bold text-amber-600 shadow-lg transition-all hover:scale-105 hover:shadow-xl">
+                <div
+                  onClick={() => setShowCreateModal(true)}
+                  className="flex cursor-pointer items-center gap-2 rounded-xl bg-white px-5 py-4 text-sm font-bold text-amber-600 shadow-lg transition-all hover:scale-105 hover:shadow-xl"
+                >
                   <Plus className="h-5 w-5" />
                   发布悬赏
                 </div>
@@ -682,11 +689,18 @@ export default function BountyHallPage() {
               成为第一个发布悬赏的人吧
             </p>
             <PermissionGuard
-              permissionId="bounty.publish"
-              permissionName="发布悬赏"
-              onPermissionGranted={() => setShowCreateModal(true)}
+              permission="bounty:create"
+              fallback={
+                <div className="flex cursor-not-allowed items-center gap-1.5 rounded-lg bg-gray-200 px-4 py-2 text-sm font-bold text-gray-400">
+                  <Plus size={16} />
+                  发布悬赏
+                </div>
+              }
             >
-              <div className="flex cursor-pointer items-center gap-1.5 rounded-lg bg-amber-500 px-4 py-2 text-sm font-bold text-white">
+              <div
+                onClick={() => setShowCreateModal(true)}
+                className="flex cursor-pointer items-center gap-1.5 rounded-lg bg-amber-500 px-4 py-2 text-sm font-bold text-white"
+              >
                 <Plus size={16} />
                 发布悬赏
               </div>

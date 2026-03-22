@@ -233,14 +233,19 @@ export default function Navbar({ variant = "white" }: NavbarProps) {
         </div>
 
         <div className="flex items-center gap-2">
-          {/* 发布悬赏按钮 - 使用 PermissionGuard 检查权限 */}
           <PermissionGuard
-            permissionId="bounty.publish"
-            permissionName="发布悬赏"
-            onPermissionGranted={() => router.push("/bounty/create")}
+            permission="bounty:create"
+            fallback={
+              <button
+                className="hidden h-9 cursor-not-allowed items-center gap-2 rounded-full bg-gray-300 px-3 text-xs font-bold text-gray-500 sm:flex"
+                disabled
+              >
+                <Sparkles size={14} className="fill-current" /> 发布悬赏
+              </button>
+            }
           >
             <button
-              onClick={() => requireAuth(() => {}, "请先登录后发布悬赏")}
+              onClick={() => router.push("/bounty/create")}
               className={`hidden h-9 items-center gap-2 rounded-full px-3 text-xs font-bold shadow-md transition-all hover:scale-105 active:scale-95 sm:flex ${
                 isTransparent
                   ? "bg-gradient-to-r from-amber-400 to-yellow-300 text-amber-900 shadow-lg shadow-amber-500/30"
@@ -251,14 +256,19 @@ export default function Navbar({ variant = "white" }: NavbarProps) {
             </button>
           </PermissionGuard>
 
-          {/* 共享知识按钮 - 使用 PermissionGuard 检查权限 */}
           <PermissionGuard
-            permissionId="creator.upload"
-            permissionName="上传内容"
-            onPermissionGranted={() => router.push("/upload")}
+            permission="resource:create"
+            fallback={
+              <button
+                className="hidden h-9 cursor-not-allowed items-center gap-2 rounded-full bg-gray-300 px-3 text-xs font-bold text-gray-500 sm:flex"
+                disabled
+              >
+                <UploadCloud size={14} /> 共享知识
+              </button>
+            }
           >
             <button
-              onClick={() => requireAuth(() => {}, "请先登录后上传资源")}
+              onClick={() => router.push("/upload")}
               className={`hidden h-9 items-center gap-2 rounded-full px-3 text-xs font-bold shadow-md transition-all hover:scale-105 active:scale-95 sm:flex ${
                 isTransparent
                   ? "bg-gradient-to-r from-indigo-500 to-purple-500 text-white shadow-lg shadow-indigo-500/30"
@@ -515,17 +525,23 @@ export default function Navbar({ variant = "white" }: NavbarProps) {
             ))}
 
             <div className="flex flex-col gap-3 px-6 pt-4">
-              {/* 移动端发布悬赏按钮 */}
               <PermissionGuard
-                permissionId="bounty.publish"
-                permissionName="发布悬赏"
-                onPermissionGranted={() => {
-                  router.push("/bounty/create");
-                  setIsMenuOpen(false);
-                }}
+                permission="bounty:create"
+                fallback={
+                  <button
+                    className="flex h-9 w-full cursor-not-allowed items-center justify-center gap-2 rounded-full bg-gray-300 px-5 text-xs font-bold text-gray-500"
+                    disabled
+                  >
+                    <Sparkles size={14} className="fill-current" />
+                    发布悬赏
+                  </button>
+                }
               >
                 <button
-                  onClick={() => requireAuth(() => {}, "请先登录后发布悬赏")}
+                  onClick={() => {
+                    router.push("/bounty/create");
+                    setIsMenuOpen(false);
+                  }}
                   className="flex h-9 w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-amber-400 to-yellow-300 px-5 text-xs font-bold text-amber-900 shadow-md"
                 >
                   <Sparkles size={14} className="fill-current" />
@@ -533,17 +549,23 @@ export default function Navbar({ variant = "white" }: NavbarProps) {
                 </button>
               </PermissionGuard>
 
-              {/* 移动端共享知识按钮 */}
               <PermissionGuard
-                permissionId="creator.upload"
-                permissionName="上传内容"
-                onPermissionGranted={() => {
-                  router.push("/upload");
-                  setIsMenuOpen(false);
-                }}
+                permission="resource:create"
+                fallback={
+                  <button
+                    className="flex h-9 w-full cursor-not-allowed items-center justify-center gap-2 rounded-full bg-gray-300 px-5 text-xs font-bold text-gray-500"
+                    disabled
+                  >
+                    <UploadCloud size={14} />
+                    共享知识
+                  </button>
+                }
               >
                 <button
-                  onClick={() => requireAuth(() => {}, "请先登录后上传资源")}
+                  onClick={() => {
+                    router.push("/upload");
+                    setIsMenuOpen(false);
+                  }}
                   className="flex h-9 w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-indigo-500 to-purple-500 px-5 text-xs font-bold text-white shadow-md"
                 >
                   <UploadCloud size={14} />

@@ -1,26 +1,21 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { verifyToken } from "@/lib/jwt";
+import { getAuthUser } from "@/lib/auth-utils";
 
 // 取消VIP订单
 export async function POST(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> },
 ) {
   try {
     // 验证用户身份
-    const token = request.cookies.get("zhige_token")?.value;
-    if (!token) {
+    const user = await getAuthUser();
+    if (!user) {
       return NextResponse.json({ error: "未授权" }, { status: 401 });
     }
 
-    const payload = await verifyToken(token);
-    if (!payload || !payload.userId) {
-      return NextResponse.json({ error: "无效的token" }, { status: 401 });
-    }
-
-    const userId = payload.userId as number;
-    const orderId = params.id;
+    const userId = user.id;
+    const { id: orderId } = await params;
 
     // 查找订单
     const order = await prisma.vipOrder.findUnique({
@@ -40,7 +35,7 @@ export async function POST(
     if (order.status !== "pending") {
       return NextResponse.json(
         { error: "只能取消待支付的订单" },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
@@ -49,7 +44,6 @@ export async function POST(
       where: { id: orderId },
       data: {
         status: "cancelled",
-        updatedAt: new Date(),
       },
     });
 

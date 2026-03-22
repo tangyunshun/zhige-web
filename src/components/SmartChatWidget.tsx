@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
+import { usePathname } from "next/navigation";
 import {
   MessageSquare,
   Bot,
@@ -24,6 +25,7 @@ type SystemSettings = {
 };
 
 export function SmartChatWidget() {
+  const pathname = usePathname();
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState<any[]>([
     {
@@ -92,6 +94,11 @@ export function SmartChatWidget() {
       ]);
     }, 800);
   };
+
+  // 在管理员后台不显示悬浮客服按钮
+  if (pathname?.startsWith("/admin")) {
+    return null;
+  }
 
   return (
     <>

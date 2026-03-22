@@ -137,6 +137,41 @@ export async function POST(
       },
     });
 
+    // 添加VIP角色，并移除user角色
+    // 从数据库查询角色ID，而不是硬编码
+    const vipRoleConfig = await prisma.roleConfig.findUnique({
+      where: { roleId: "vip" },
+    });
+    const userRoleConfig = await prisma.roleConfig.findUnique({
+      where: { roleId: "user" },
+    });
+
+    if (!vipRoleConfig || !userRoleConfig) {
+      console.error("角色配置不存在");
+      return NextResponse.json({ error: "角色配置不存在" }, { status: 500 });
+    }
+
+    const existingVipRole = await prisma.userRole.findFirst({
+      where: { userId: user.id, roleId: vipRoleConfig.roleId },
+    });
+
+    if (!existingVipRole) {
+      await prisma.userRole.create({
+        data: {
+          userId: user.id,
+          roleId: vipRoleConfig.roleId,
+        },
+      });
+    }
+
+    // 移除user角色，确保用户只显示VIP角色
+    await prisma.userRole.deleteMany({
+      where: {
+        userId: user.id,
+        roleId: userRoleConfig.roleId,
+      },
+    });
+
     return NextResponse.json({
       success: true,
       message: "支付成功",

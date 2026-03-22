@@ -127,6 +127,13 @@ export async function GET(request: NextRequest) {
     const startOfMonth = startDate;
     const endOfMonth = endDate;
 
+    const lastMonthStart = new Date(
+      targetDate.getFullYear(),
+      targetDate.getMonth() - 1,
+      1,
+    );
+    const lastMonthEnd = startOfMonth;
+
     const [
       totalUsers,
       totalCreators,
@@ -152,6 +159,9 @@ export async function GET(request: NextRequest) {
       totalLikes,
       totalFavorites,
       totalShares,
+      currentVipUsers, // 现有VIP用户数
+      lastMonthCurrentVipUsers, // 上月现有VIP用户数（暂不可用）
+      totalVipOrders, // 历史开通会员数
     ] = await Promise.all([
       db.user.count(),
       db.user.count({
@@ -278,6 +288,31 @@ export async function GET(request: NextRequest) {
         where: { createdAt: { gte: startOfMonth, lt: endOfMonth } },
       }),
       Promise.resolve(0),
+      // 现有VIP用户数（当前拥有VIP角色的用户）
+      db.user.count({
+        where: {
+          userRoles: {
+            some: {
+              roleId: "vip",
+              role: {
+                isActive: true,
+              },
+            },
+          },
+        },
+      }),
+      // 上月现有VIP用户数
+      Promise.resolve(0), // 暂时无法获取历史数据，使用0
+      // 历史开通会员数（从VipOrder表中统计不同用户的数量）
+      db.vipOrder.findMany({
+        where: {
+          status: "paid",
+        },
+        select: {
+          userId: true,
+        },
+        distinct: ["userId"],
+      }).then((orders) => orders.length),
     ]);
 
     const recentActiveUsers = await db.user.count({
@@ -448,12 +483,7 @@ export async function GET(request: NextRequest) {
       };
     });
 
-    const lastMonthStart = new Date(
-      targetDate.getFullYear(),
-      targetDate.getMonth() - 1,
-      1,
-    );
-    const lastMonthEnd = startOfMonth;
+    // 已在前面定义lastMonthStart和lastMonthEnd
 
     const [
       monthLikes,
@@ -590,6 +620,9 @@ export async function GET(request: NextRequest) {
       lastMonthPosts + lastMonthResources,
     );
 
+    // 暂时不计算VIP趋势，因为历史数据获取较复杂
+    const vipTrendValue = "0%";
+
     let revenueTrend: any[] = [];
 
     if (timeRangeType === "monthly") {
@@ -663,137 +696,86 @@ export async function GET(request: NextRequest) {
 
     console.log("开始统计用户分布数据");
 
-    // 统计有角色的用户
-    const [normalUsers, adminUsers, superAdminUsers, creatorUsers, vipUsers] =
-      await Promise.all([
-        db.user.count({
-          where: {
-            userRoles: {
-              some: {
-                roleId: "user",
-                role: {
-                  isActive: true,
-                },
-              },
-            },
-            createdAt: { gte: startOfMonth, lt: endOfMonth },
+    // 获取所有用户及其角色
+    const allUsers = await db.user.findMany({
+      include: {
+        userRoles: {
+          include: {
+            role: true,
           },
-        }),
-        db.user.count({
-          where: {
-            userRoles: {
-              some: {
-                roleId: "admin",
-                role: {
-                  isActive: true,
-                },
-              },
-            },
-            createdAt: { gte: startOfMonth, lt: endOfMonth },
-          },
-        }),
-        db.user.count({
-          where: {
-            userRoles: {
-              some: {
-                roleId: "super_admin",
-                role: {
-                  isActive: true,
-                },
-              },
-            },
-            createdAt: { gte: startOfMonth, lt: endOfMonth },
-          },
-        }),
-        db.user.count({
-          where: {
-            userRoles: {
-              some: {
-                roleId: "creator",
-              },
-            },
-            createdAt: { gte: startOfMonth, lt: endOfMonth },
-          },
-        }),
-        db.user.count({
-          where: {
-            userRoles: {
-              some: {
-                roleId: "vip",
-              },
-            },
-            createdAt: { gte: startOfMonth, lt: endOfMonth },
-          },
-        }),
-      ]);
+        },
+      },
+    });
+
+    // 统计用户分布（去重，每个用户只统计一次，按角色优先级）
+    const countUsers = (users: any[], timeFilter: boolean = false) => {
+      const userMap = new Map();
+
+      users.forEach((user) => {
+        // 时间过滤
+        if (timeFilter) {
+          const userCreatedAt = new Date(user.createdAt);
+          if (userCreatedAt < startOfMonth || userCreatedAt >= endOfMonth) {
+            return;
+          }
+        }
+
+        // 按角色优先级判断用户类型
+        let userType = "普通用户";
+
+        // 检查用户是否有角色
+        if (user.userRoles && user.userRoles.length > 0) {
+          const roleIds = user.userRoles.map((ur: any) => ur.role.roleId);
+
+          if (roleIds.includes("super_admin")) {
+            userType = "超级管理员";
+          } else if (roleIds.includes("admin")) {
+            userType = "管理员";
+          } else if (roleIds.includes("vip")) {
+            userType = "VIP";
+          } else if (roleIds.includes("creator")) {
+            userType = "创作者";
+          }
+        }
+
+        userMap.set(user.id, userType);
+      });
+
+      // 统计各类型用户数量
+      const counts: Record<string, number> = {
+        普通用户: 0,
+        创作者: 0,
+        VIP: 0,
+        管理员: 0,
+        超级管理员: 0,
+      };
+
+      userMap.forEach((type) => {
+        counts[type]++;
+      });
+
+      return counts;
+    };
+
+    // 本月用户分布
+    const monthCounts = countUsers(allUsers, true);
+    const normalUsers = monthCounts["普通用户"];
+    const creatorUsers = monthCounts["创作者"];
+    const vipUsers = monthCounts["VIP"];
+    const adminUsers = monthCounts["管理员"];
+    const superAdminUsers = monthCounts["超级管理员"];
+
+    // 总用户分布
+    const totalCounts = countUsers(allUsers, false);
+    const totalNormalUsers = totalCounts["普通用户"];
+    const totalCreatorsCount = totalCounts["创作者"];
+    const totalVipUsers = totalCounts["VIP"];
+    const totalAdminUsers = totalCounts["管理员"];
+    const totalSuperAdminUsers = totalCounts["超级管理员"];
 
     console.log(
       `本月用户分布: 普通用户 ${normalUsers}, 管理员 ${adminUsers}, 超级管理员 ${superAdminUsers}, 创作者 ${creatorUsers}, VIP ${vipUsers}`,
     );
-
-    // 总用户分布
-    const [
-      totalNormalUsers,
-      totalCreatorsCount,
-      totalAdminUsers,
-      totalSuperAdminUsers,
-      totalVipUsers,
-    ] = await Promise.all([
-      db.user.count({
-        where: {
-          userRoles: {
-            some: {
-              roleId: "user",
-              role: {
-                isActive: true,
-              },
-            },
-          },
-        }
-      }),
-      db.user.count({
-        where: {
-          userRoles: {
-            some: {
-              roleId: "creator",
-              role: {
-                isActive: true,
-              },
-            },
-          },
-        }
-      }),
-      db.user.count({
-        where: {
-          userRoles: {
-            some: {
-              roleId: "admin",
-              role: {
-                isActive: true,
-              },
-            },
-          },
-        }
-      }),
-      db.user.count({
-        where: {
-          userRoles: {
-            some: {
-              roleId: "super_admin",
-            },
-          },
-        }
-      }),
-      db.user.count({
-        where: {
-          userRoles: {
-            some: {
-              roleId: "vip",
-            },
-          },
-        }
-      }),
-    ]);
 
     console.log(
       `总用户分布: 普通用户 ${totalNormalUsers}, 管理员 ${totalAdminUsers}, 超级管理员 ${totalSuperAdminUsers}, 创作者 ${totalCreatorsCount}, VIP ${totalVipUsers}`,
@@ -882,26 +864,18 @@ export async function GET(request: NextRequest) {
             bgColor: "bg-blue-50",
           },
           {
-            id: "bounties",
-            title: "流转悬赏金",
-            value: (monthBounties._sum.bountyAmount || 0).toString(),
-            unit: "积分(PT)",
-            trend: bountiesTrendValue,
-            isUp: bountiesTrendValue.includes("+"),
-            icon: "Gift",
-            color: "text-amber-500",
-            bgColor: "bg-amber-50",
-          },
-          {
-            id: "downloads",
-            title: "干货总下载",
-            value: monthDownloads.toString(),
-            unit: "次",
-            trend: downloadsTrendValue,
-            isUp: downloadsTrendValue.includes("+"),
-            icon: "DownloadCloud",
-            color: "text-emerald-600",
-            bgColor: "bg-emerald-50",
+            id: "vips",
+            title: "开通会员数",
+            value: currentVipUsers.toString(),
+            unit: "人",
+            subValue: totalVipOrders.toString(),
+            subLabel: "历史开通",
+            trend: "0%",
+            isUp: true,
+            icon: "Award",
+            color: "text-rose-500",
+            bgColor: "bg-rose-50",
+            tooltip: "现有会员数 / 历史开通会员数",
           },
           {
             id: "posts",
@@ -915,15 +889,26 @@ export async function GET(request: NextRequest) {
             bgColor: "bg-purple-50",
           },
           {
-            id: "comments",
-            title: "互动评论数",
-            value: totalComments.toString(),
-            unit: "条",
-            trend: commentsTrendValue,
-            isUp: commentsTrendValue.includes("+"),
-            icon: "MessageSquare",
-            color: "text-rose-500",
-            bgColor: "bg-rose-50",
+            id: "downloads",
+            title: "干货总下载",
+            value: monthDownloads.toString(),
+            unit: "次",
+            trend: downloadsTrendValue,
+            isUp: downloadsTrendValue.includes("+"),
+            icon: "DownloadCloud",
+            color: "text-emerald-600",
+            bgColor: "bg-emerald-50",
+          },
+          {
+            id: "bounties",
+            title: "流转悬赏金",
+            value: (monthBounties._sum.bountyAmount || 0).toString(),
+            unit: "积分(PT)",
+            trend: bountiesTrendValue,
+            isUp: bountiesTrendValue.includes("+"),
+            icon: "Gift",
+            color: "text-amber-500",
+            bgColor: "bg-amber-50",
           },
         ],
         alerts: [
@@ -1006,10 +991,11 @@ export async function GET(request: NextRequest) {
         totalUsersCount:
           totalNormalUsers +
           totalCreatorsCount +
+          totalVipUsers +
           totalAdminUsers +
           totalSuperAdminUsers,
         monthUsersCount:
-          normalUsers + creatorUsers + adminUsers + superAdminUsers,
+          normalUsers + creatorUsers + vipUsers + adminUsers + superAdminUsers,
       },
     });
   } catch (error) {

@@ -53,7 +53,7 @@ interface Resource {
   purchases: number;
   authorName: string;
   fileType: string;
-  fileSize: string;
+  fileSize: string | number;
   currencyType: string;
   uiColor: string;
   createdAt: string;
@@ -63,6 +63,8 @@ interface Resource {
   } | null;
   authorAvatar: string;
   clipCount?: number;
+  isPinned?: boolean;
+  isFeatured?: boolean;
 }
 
 interface UserType {
@@ -239,12 +241,8 @@ export default function MarketPage() {
           pageSize,
         );
         if (res.success && res.data) {
-          const formattedData = res.data.map((r: any) => ({
-            ...r,
-            createdAt: r.createdAt?.toISOString() || "",
-          }));
-          setAllResources(formattedData);
-          setResources(formattedData);
+          setAllResources(res.data);
+          setResources(res.data);
           setTotalResources(res.total || 0);
         } else {
           toast.error(res.message || "加载资源失败");
@@ -343,12 +341,18 @@ export default function MarketPage() {
                 </div>
               </div>
               <PermissionGuard
-                permissionId="creator.upload"
-                permissionName="上传内容"
-                onPermissionGranted={() => router.push("/upload")}
+                permission="resource:create"
+                fallback={
+                  <button
+                    className="flex shrink-0 items-center gap-1.5 rounded-xl bg-gray-300 px-5 py-2.5 text-sm font-black text-gray-500 cursor-not-allowed"
+                    disabled
+                  >
+                    <UploadCloud size={16} /> 上传发布
+                  </button>
+                }
               >
                 <button
-                  onClick={() => requireAuth(() => {}, "请先登录后上传资源")}
+                  onClick={() => router.push("/upload")}
                   className="flex shrink-0 items-center gap-1.5 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-black text-white shadow-md transition-all hover:-translate-y-0.5 hover:bg-indigo-700 hover:shadow-lg"
                 >
                   <UploadCloud size={16} /> 上传发布

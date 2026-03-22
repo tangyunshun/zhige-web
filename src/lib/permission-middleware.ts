@@ -180,6 +180,17 @@ export function checkPermissionMiddleware(request: NextRequest) {
     return NextResponse.next();
   }
 
+  // 对于需要前端权限检查的路径，不进行重定向，让前端组件处理
+  // 这些路径会在页面组件中使用 PermissionGuard 或 usePermission 进行权限检查
+  const frontendPermissionPaths = [
+    "/upload",
+    "/bounty/create",
+  ];
+  
+  if (frontendPermissionPaths.some(path => pathname.startsWith(path))) {
+    return NextResponse.next();
+  }
+
   // 检查用户是否有权限访问当前路径
   const hasPermission = checkUserPermission(user.role, pathname);
 

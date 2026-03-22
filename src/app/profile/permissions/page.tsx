@@ -48,12 +48,31 @@ interface PermissionRequest {
   moduleName: string;
   reason: string;
   duration: string;
-  status: "pending" | "approved" | "rejected" | "cancelled" | "expired";
-  createdAt: Date;
-  reviewedAt?: Date;
+  durationLabel?: string;
+  status:
+    | "pending"
+    | "approved"
+    | "rejected"
+    | "cancelled"
+    | "expired"
+    | "revoked";
+  createdAt: string;
+  reviewedAt?: string;
   reviewNote?: string;
-  expiresAt?: Date;
-  cancelledAt?: Date;
+  reviewedBy?: string;
+  expiresAt?: string;
+}
+
+interface UserPermission {
+  id: string;
+  name: string;
+  module: string;
+  isTemporary: boolean;
+  expiresAt: Date | null;
+  grantedAt: Date | null;
+  effectiveAt: Date | null;
+  isRecurring: boolean;
+  recurrenceRule: string | null;
 }
 
 interface SelectedPermission {
@@ -70,6 +89,9 @@ export default function PermissionsPage() {
   >("overview");
   const [requests, setRequests] = useState<PermissionRequest[]>([]);
   const [userPermissions, setUserPermissions] = useState<string[]>([]);
+  const [userPermissionsDetail, setUserPermissionsDetail] = useState<
+    UserPermission[]
+  >([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
@@ -100,11 +122,15 @@ export default function PermissionsPage() {
       const permissionsRes = await fetch("/api/user/permissions");
       if (permissionsRes.ok) {
         const permissionsData = await permissionsRes.json();
-        setUserPermissions(permissionsData.permissions || []);
+        const permissions = permissionsData.permissions || [];
+        setUserPermissions(permissions.map((p: UserPermission) => p.id));
+        setUserPermissionsDetail(permissions);
       }
 
       const requestsData = await getPermissionRequests();
-      setRequests(requestsData);
+      if (requestsData.success && requestsData.data) {
+        setRequests(requestsData.data);
+      }
     } catch (err) {
       setError("加载数据失败，请刷新页面重试");
       console.error("加载用户数据失败:", err);
@@ -217,13 +243,13 @@ export default function PermissionsPage() {
     );
 
     if (result.success) {
-      setSuccess(result.message);
+      setSuccess(result.message || "申请提交成功");
       setSelectedPermissions([]);
       setShowBatchForm(false);
       setCommonReason("");
       await loadUserData();
     } else {
-      setError(result.message);
+      setError(result.error || "申请提交失败");
     }
 
     setSubmitting(false);
@@ -234,10 +260,10 @@ export default function PermissionsPage() {
     const result = await cancelPermissionRequest(requestId);
 
     if (result.success) {
-      setSuccess("申请已撤销");
+      setSuccess(result.message || "申请已撤销");
       await loadUserData();
     } else {
-      setError(result.message);
+      setError(result.error || "撤销失败");
     }
 
     setCancellingId(null);
@@ -328,10 +354,22 @@ export default function PermissionsPage() {
       desc: string;
       type: string;
       id: string;
+      isTemporary: boolean;
+      expiresAt: Date | null;
+      grantedAt: Date | null;
+      effectiveAt: Date | null;
+      isRecurring: boolean;
+      recurrenceRule: string | null;
     }[] = [];
+
+    const permissionDetailMap = new Map(
+      userPermissionsDetail.map((p) => [p.id, p]),
+    );
+
     permissionModules.forEach((module) => {
       module.permissions.forEach((perm) => {
         if (hasPermission(perm.id)) {
+          const detail = permissionDetailMap.get(perm.id);
           list.push({
             module: module.name,
             name: perm.name,
@@ -342,12 +380,18 @@ export default function PermissionsPage() {
                 ? "creator"
                 : "special",
             id: perm.id,
+            isTemporary: detail?.isTemporary || false,
+            expiresAt: detail?.expiresAt || null,
+            grantedAt: detail?.grantedAt || null,
+            effectiveAt: detail?.effectiveAt || null,
+            isRecurring: detail?.isRecurring || false,
+            recurrenceRule: detail?.recurrenceRule || null,
           });
         }
       });
     });
     return list;
-  }, [userPermissions]);
+  }, [userPermissions, userPermissionsDetail]);
 
   const filteredModules = useMemo(() => {
     return permissionModules.filter((module) => {
@@ -1153,62 +1197,121 @@ export default function PermissionsPage() {
                     .filter(
                       (p) => filterType === "all" || p.type === filterType,
                     )
-                    .map((perm) => (
-                      <div
-                        key={perm.id}
-                        className="rounded-lg border border-slate-200 bg-white p-3 shadow-sm"
-                      >
-                        <div className="flex items-start gap-3">
-                          <div
-                            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
-                              perm.type === "basic"
-                                ? "bg-emerald-100 text-emerald-600"
-                                : perm.type === "creator"
-                                  ? "bg-blue-100 text-blue-600"
-                                  : "bg-purple-100 text-purple-600"
-                            }`}
-                          >
-                            {perm.type === "basic" ? (
-                              <Star size={16} />
-                            ) : perm.type === "creator" ? (
-                              <PenTool size={16} />
-                            ) : (
-                              <Shield size={16} />
-                            )}
-                          </div>
-                          <div className="min-w-0 flex-1">
-                            <div className="flex items-center gap-2">
-                              <p className="font-medium text-slate-800">
-                                {perm.name}
-                              </p>
-                              <span
-                                className={`rounded-full px-1.5 py-0.5 text-[10px] font-medium ${
-                                  perm.type === "basic"
-                                    ? "bg-emerald-100 text-emerald-700"
-                                    : perm.type === "creator"
-                                      ? "bg-blue-100 text-blue-700"
-                                      : "bg-purple-100 text-purple-700"
-                                }`}
-                              >
-                                {perm.type === "basic"
-                                  ? "基础"
+                    .map((perm) => {
+                      const isExpiringSoon =
+                        perm.expiresAt &&
+                        new Date(perm.expiresAt).getTime() - Date.now() <
+                          7 * 24 * 60 * 60 * 1000;
+
+                      return (
+                        <div
+                          key={perm.id}
+                          className="rounded-lg border border-slate-200 bg-white p-3 shadow-sm"
+                        >
+                          <div className="flex items-start gap-3">
+                            <div
+                              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
+                                perm.type === "basic"
+                                  ? "bg-emerald-100 text-emerald-600"
                                   : perm.type === "creator"
-                                    ? "创作者"
-                                    : "特殊"}
-                              </span>
+                                    ? "bg-blue-100 text-blue-600"
+                                    : "bg-purple-100 text-purple-600"
+                              }`}
+                            >
+                              {perm.type === "basic" ? (
+                                <Star size={16} />
+                              ) : perm.type === "creator" ? (
+                                <PenTool size={16} />
+                              ) : (
+                                <Shield size={16} />
+                              )}
                             </div>
-                            <p className="text-xs text-slate-500">
-                              {perm.module}
-                            </p>
-                            {perm.desc && (
-                              <p className="mt-1 text-xs text-slate-400">
-                                {perm.desc}
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center gap-2">
+                                <p className="font-medium text-slate-800">
+                                  {perm.name}
+                                </p>
+                                <span
+                                  className={`rounded-full px-1.5 py-0.5 text-[10px] font-medium ${
+                                    perm.type === "basic"
+                                      ? "bg-emerald-100 text-emerald-700"
+                                      : perm.type === "creator"
+                                        ? "bg-blue-100 text-blue-700"
+                                        : "bg-purple-100 text-purple-700"
+                                  }`}
+                                >
+                                  {perm.type === "basic"
+                                    ? "基础"
+                                    : perm.type === "creator"
+                                      ? "创作者"
+                                      : "特殊"}
+                                </span>
+                                {perm.isTemporary && (
+                                  <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-700">
+                                    临时
+                                  </span>
+                                )}
+                              </div>
+                              <p className="text-xs text-slate-500">
+                                {perm.module}
                               </p>
-                            )}
+                              {perm.desc && (
+                                <p className="mt-1 text-xs text-slate-400">
+                                  {perm.desc}
+                                </p>
+                              )}
+                              {perm.effectiveAt &&
+                                new Date(perm.effectiveAt) > new Date() && (
+                                  <div className="mt-2 flex items-center gap-1 text-xs text-blue-600">
+                                    <Clock size={12} />
+                                    <span>
+                                      待生效:{" "}
+                                      {format(
+                                        new Date(perm.effectiveAt),
+                                        "yyyy-MM-dd HH:mm",
+                                        { locale: zhCN },
+                                      )}
+                                    </span>
+                                  </div>
+                                )}
+                              {perm.isRecurring && (
+                                <div className="mt-2 flex items-center gap-1 text-xs text-purple-600">
+                                  <RefreshCw size={12} />
+                                  <span>周期性权限</span>
+                                </div>
+                              )}
+                              {perm.isTemporary && perm.expiresAt && (
+                                <div
+                                  className={`mt-2 flex items-center gap-1 text-xs ${isExpiringSoon ? "text-red-600" : "text-amber-600"}`}
+                                >
+                                  <Clock size={12} />
+                                  <span>
+                                    {isExpiringSoon
+                                      ? "即将到期: "
+                                      : "有效期至: "}
+                                    {format(
+                                      new Date(perm.expiresAt),
+                                      "yyyy-MM-dd",
+                                      { locale: zhCN },
+                                    )}
+                                  </span>
+                                </div>
+                              )}
+                              {perm.grantedAt && (
+                                <p className="mt-1 text-xs text-slate-400">
+                                  获得时间:{" "}
+                                  {format(
+                                    new Date(perm.grantedAt),
+                                    "yyyy-MM-dd",
+                                    { locale: zhCN },
+                                  )}
+                                </p>
+                              )}
+                            </div>
                           </div>
                         </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                 </div>
               )}
             </div>
@@ -1230,6 +1333,11 @@ export default function PermissionsPage() {
               ) : (
                 requests.map((request) => {
                   const status = getStatusDisplay(request.status);
+                  const isExpiringSoon =
+                    request.expiresAt &&
+                    new Date(request.expiresAt).getTime() - Date.now() <
+                      7 * 24 * 60 * 60 * 1000;
+
                   return (
                     <div
                       key={request.id}
@@ -1254,7 +1362,9 @@ export default function PermissionsPage() {
                           <div className="mt-2 flex flex-wrap items-center gap-4 text-xs text-slate-500">
                             <span className="flex items-center gap-1">
                               <Calendar size={12} />
-                              申请时长: {getDurationLabel(request.duration)}
+                              申请时长:{" "}
+                              {request.durationLabel ||
+                                getDurationLabel(request.duration)}
                             </span>
                             <span className="flex items-center gap-1">
                               <Clock size={12} />
@@ -1265,17 +1375,20 @@ export default function PermissionsPage() {
                                 { locale: zhCN },
                               )}
                             </span>
-                            {request.expiresAt && (
-                              <span className="flex items-center gap-1 text-amber-600">
-                                <AlertCircle size={12} />
-                                到期时间:{" "}
-                                {format(
-                                  new Date(request.expiresAt),
-                                  "yyyy-MM-dd",
-                                  { locale: zhCN },
-                                )}
-                              </span>
-                            )}
+                            {request.status === "approved" &&
+                              request.expiresAt && (
+                                <span
+                                  className={`flex items-center gap-1 ${isExpiringSoon ? "text-red-600" : "text-amber-600"}`}
+                                >
+                                  <AlertCircle size={12} />
+                                  {isExpiringSoon ? "即将到期: " : "到期时间: "}
+                                  {format(
+                                    new Date(request.expiresAt),
+                                    "yyyy-MM-dd",
+                                    { locale: zhCN },
+                                  )}
+                                </span>
+                              )}
                           </div>
                           {request.reviewNote && (
                             <div className="mt-2 rounded-lg bg-slate-50 p-2 text-xs text-slate-600">

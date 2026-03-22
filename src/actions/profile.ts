@@ -52,7 +52,10 @@ export async function getUserProfile() {
     // 强制从数据库中获取最新用户资料，不使用缓存
     let user = await prisma.user.findUnique({
       where: { id: userId },
-      include: { userProfile: true },
+      include: { 
+        userProfile: true,
+        userRoles: { include: { role: true } }
+      },
     });
 
     // 打印原始数据
@@ -65,6 +68,9 @@ export async function getUserProfile() {
 
     // 获取用户角色
     const userRole = await getUserRole(userId);
+
+    // 获取用户的所有角色
+    const userRoles = user.userRoles.map((ur) => ur.role.roleId);
 
     // 如果用户存在但没有个人资料，创建一个默认的
     if (!user.userProfile) {
@@ -97,9 +103,22 @@ export async function getUserProfile() {
             },
           },
         },
-        include: { userProfile: true },
+        include: { userProfile: true, userRoles: { include: { role: true } } },
       });
-      return { success: true, data: updatedUser.userProfile };
+      
+      const updatedUserRoles = updatedUser.userRoles.map((ur) => ur.role.roleId);
+      const normalizedRole = userRole.toLowerCase().replace("-", "_");
+      
+      const resultData = {
+        ...updatedUser.userProfile,
+        id: updatedUser.id,
+        username: updatedUser.username,
+        role: normalizedRole,
+        roles: updatedUserRoles,
+        deletionRequestedAt: updatedUser.userProfile?.deletionRequestedAt,
+      };
+      
+      return { success: true, data: resultData };
     }
 
     // 检查并更新管理员和超级管理员的等级
@@ -122,7 +141,7 @@ export async function getUserProfile() {
         // 重新获取更新后的用户资料
         user = await prisma.user.findUnique({
           where: { id: userId },
-          include: { userProfile: true },
+          include: { userProfile: true, userRoles: { include: { role: true } } },
         });
       }
     }
@@ -135,6 +154,7 @@ export async function getUserProfile() {
       id: user!.id,
       username: user!.username,
       role: normalizedRole,
+      roles: userRoles,
       deletionRequestedAt: user?.userProfile?.deletionRequestedAt,
     };
     console.log("getUserProfile 返回数据:", resultData);

@@ -247,19 +247,40 @@ async function handlePurchase(
     },
   });
 
-  // 添加VIP角色
+  // 添加VIP角色，并移除user角色
+  // 从数据库查询角色ID，而不是硬编码
+  const vipRoleConfig = await prisma.roleConfig.findUnique({
+    where: { roleId: "vip" },
+  });
+  const userRoleConfig = await prisma.roleConfig.findUnique({
+    where: { roleId: "user" },
+  });
+
+  if (!vipRoleConfig || !userRoleConfig) {
+    console.error("角色配置不存在");
+    return NextResponse.json({ error: "角色配置不存在" }, { status: 500 });
+  }
+
   const existingVipRole = await prisma.userRole.findFirst({
-    where: { userId, roleId: "vip" },
+    where: { userId, roleId: vipRoleConfig.roleId },
   });
 
   if (!existingVipRole) {
     await prisma.userRole.create({
       data: {
         userId,
-        roleId: "vip",
+        roleId: vipRoleConfig.roleId,
       },
     });
   }
+
+  // 移除user角色，确保用户只显示VIP角色
+  await prisma.userRole.deleteMany({
+    where: {
+      userId,
+      roleId: userRoleConfig.roleId,
+    },
+  });
 
   return NextResponse.json({
     success: true,
@@ -593,20 +614,24 @@ async function processBalancePayment(
     // 获取用户余额
     const user = await prisma.user.findUnique({
       where: { id: userId },
-      select: { points: true },
+      include: {
+        userProfile: {
+          select: { points: true },
+        },
+      },
     });
 
     if (!user) {
       return { success: false, error: "用户不存在" };
     }
 
-    if (user.points < amount) {
+    if (!user.userProfile || user.userProfile.points < amount) {
       return { success: false, error: "余额不足，请充值或选择其他支付方式" };
     }
 
     // 扣除余额
-    await prisma.user.update({
-      where: { id: userId },
+    await prisma.userProfile.update({
+      where: { userId },
       data: { points: { decrement: amount } },
     });
 

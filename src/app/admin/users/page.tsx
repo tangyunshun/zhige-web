@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React, { useState, useEffect, useMemo } from "react";
 import {
@@ -46,7 +46,121 @@ import {
 } from "lucide-react";
 import { useAdmin } from "../components/AdminContext";
 import { getUserAvatar } from "@/lib/avatar-utils";
-import { ConfirmDialog } from "@/components/ConfirmDialog";
+
+// 确认对话框组件（与风险管控页面完全一致）
+const ConfirmDialog = ({
+  isOpen,
+  title,
+  message,
+  confirmText,
+  cancelText,
+  onConfirm,
+  onCancel,
+  type = "danger",
+  inputField,
+}: {
+  isOpen: boolean;
+  title: string;
+  message: string;
+  confirmText: string;
+  cancelText: string;
+  onConfirm: (input?: string) => void;
+  onCancel: () => void;
+  type?: "danger" | "warning" | "info";
+  inputField?: {
+    label: string;
+    placeholder: string;
+    minLength?: number;
+  };
+}) => {
+  const [inputValue, setInputValue] = useState("");
+
+  if (!isOpen) return null;
+
+  const colors = {
+    danger: { bg: "bg-red-500", hover: "hover:bg-red-600" },
+    warning: { bg: "bg-amber-500", hover: "hover:bg-amber-600" },
+    info: { bg: "bg-blue-500", hover: "hover:bg-blue-600" },
+  };
+
+  const handleConfirm = () => {
+    if (
+      inputField &&
+      inputField.minLength &&
+      inputValue.trim().length < inputField.minLength
+    ) {
+      return;
+    }
+    onConfirm(inputValue);
+    setInputValue("");
+  };
+
+  const handleCancel = () => {
+    onCancel();
+    setInputValue("");
+  };
+
+  const isConfirmDisabled =
+    inputField && inputField.minLength
+      ? inputValue.trim().length < inputField.minLength
+      : false;
+
+  return (
+    <div className="fixed inset-0 z-50 flex animate-fade-in items-center justify-center bg-black/50 p-4">
+      <div className="animate-scale-in w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+        <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-slate-100">
+          <AlertTriangle size={24} className="text-slate-600" />
+        </div>
+        <h3 className="mb-2 text-lg font-semibold text-slate-900">{title}</h3>
+        <p className="mb-4 text-sm text-slate-500">{message}</p>
+        {inputField && (
+          <div className="mb-6 space-y-2">
+            <label className="text-sm font-medium text-slate-700">
+              {inputField.label}
+            </label>
+            <input
+              type="text"
+              value={inputValue}
+              onChange={(e) => setInputValue(e.target.value)}
+              placeholder={inputField.placeholder}
+              minLength={inputField.minLength}
+              className="w-full rounded-lg border border-slate-200 px-4 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+            />
+            {inputField.minLength &&
+              inputValue.trim().length > 0 &&
+              inputValue.trim().length < inputField.minLength && (
+                <p className="text-xs text-red-500">
+                  封禁原因至少需要{inputField.minLength}个字符，当前
+                  {inputValue.trim().length}个字符
+                </p>
+              )}
+          </div>
+        )}
+        <div className="flex gap-3">
+          <button
+            onClick={handleCancel}
+            className="flex-1 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50"
+          >
+            {cancelText}
+          </button>
+          <button
+            onClick={handleConfirm}
+            disabled={isConfirmDisabled}
+            className={`flex-1 rounded-lg ${colors[type].bg} px-4 py-2.5 text-sm font-medium text-white transition-colors ${colors[type].hover} disabled:cursor-not-allowed disabled:opacity-50`}
+          >
+            {confirmText}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// 根据角色ID获取颜色（全局函数，避免重复定义）
+const getRoleColor = (roleId: string, roles: any[]) => {
+  const role = roles.find((r) => r.roleId === roleId);
+  return role?.color || "slate";
+};
 
 interface User {
   id: string;
@@ -108,7 +222,7 @@ export default function UsersPage() {
   const [filterLevel, setFilterLevel] = useState({ min: 1, max: 5 });
   const [filterPoints, setFilterPoints] = useState({ min: 0, max: 10000 });
   const [filterRiskLevel, setFilterRiskLevel] = useState("all");
-  // 初始状态设置为当月范围
+  // 初始状态态设置为当月范围
   const [filterJoinedDate, setFilterJoinedDate] = useState({
     start: "",
     end: "",
@@ -134,13 +248,28 @@ export default function UsersPage() {
   const [showLevelModal, setShowLevelModal] = useState(false);
   const [showPointsModal, setShowPointsModal] = useState(false);
   const [showRoleModal, setShowRoleModal] = useState(false);
+  // 确认对话框状态态（与风险管控页面完全一致）
   const [confirmDialog, setConfirmDialog] = useState<{
     isOpen: boolean;
     title: string;
     message: string;
-    onConfirm: () => void;
+    confirmText: string;
+    cancelText: string;
+    onConfirm: (input?: string) => void;
     type?: "danger" | "warning" | "info";
-  } | null>(null);
+    inputField?: {
+      label: string;
+      placeholder: string;
+      minLength?: number;
+    };
+  }>({
+    isOpen: false,
+    title: "",
+    message: "",
+    confirmText: "",
+    cancelText: "",
+    onConfirm: () => {},
+  });
   const [openDropdownId, setOpenDropdownId] = useState<string | null>(null);
   const [dropdownPosition, setDropdownPosition] = useState<"up" | "down">(
     "down",
@@ -204,8 +333,9 @@ export default function UsersPage() {
   });
   const [hasAccess, setHasAccess] = useState(() => {
     if (adminUser) {
+      const highestRole = roles[0];
       return adminUser.roles.some(
-        (role) => role.roleId === "super_admin" || role.roleId === "admin",
+        (role) => highestRole && role.roleId === highestRole.roleId,
       );
     }
     return false;
@@ -216,18 +346,19 @@ export default function UsersPage() {
 
   // 跟踪stats状态变化
   useEffect(() => {
-    console.log("stats状态变化:", stats);
+    console.log("stats状态变化", stats);
   }, [stats]);
 
   // 当adminUser变化时，更新hasAccess状态
   useEffect(() => {
     if (adminUser) {
+      const highestRole = roles[0];
       const hasAdminRole = adminUser.roles.some(
-        (role) => role.roleId === "super_admin" || role.roleId === "admin",
+        (role) => highestRole && role.roleId === highestRole.roleId,
       );
       setHasAccess(hasAdminRole);
     }
-  }, [adminUser]);
+  }, [adminUser, roles]);
 
   // 当组件加载时，获取当前用户信息、用户列表和角色列表
   useEffect(() => {
@@ -272,7 +403,7 @@ export default function UsersPage() {
     const year = now.getFullYear();
     const month = now.getMonth();
 
-    // 当月1号
+    // 当月1日
     const startDate = new Date(year, month, 1);
 
     // 当月最后一天
@@ -291,7 +422,7 @@ export default function UsersPage() {
       end: formatDate(endDate),
     };
 
-    console.log("计算的当月范围:", currentMonthRange);
+    console.log("计算的当月范围", currentMonthRange);
     console.log("当前日期:", now);
 
     // 只在filterJoinedDate和filterLastActiveDate为空时设置默认值，避免触发重复的API调用
@@ -329,7 +460,7 @@ export default function UsersPage() {
       const response = await fetch("/api/auth/me", {
         credentials: "include",
       });
-      console.log("获取当前用户信息响应状态:", response.status);
+      console.log("获取当前用户信息响应状态", response.status);
       const data = await response.json();
       console.log("获取当前用户信息响应数据:", data);
       if (data.success && data.data) {
@@ -353,12 +484,17 @@ export default function UsersPage() {
       ]);
 
       // 处理角色配置
+      console.log("角色API响应状态:", rolesRes.status);
       const rolesData = await rolesRes.json();
+      console.log("角色API返回:", rolesData);
       if (rolesData.success) {
         // 只显示启用的角色
-        setRoles(rolesData.data.filter((role: any) => role.isActive));
+        const activeRoles = rolesData.data.filter((role: any) => role.isActive);
+        console.log("启用的角色:", activeRoles);
+        setRoles(activeRoles);
       } else {
         console.error("获取角色列表失败:", rolesData.message);
+        setRoles([]);
       }
 
       // 处理状态配置
@@ -366,10 +502,13 @@ export default function UsersPage() {
       if (statusesData.success && Array.isArray(statusesData.data)) {
         setStatusConfigs(statusesData.data);
       } else {
-        console.error("获取状态配置失败:", statusesData.message);
+        console.error("获取状态配置失败", statusesData.message);
+        setStatusConfigs([]);
       }
     } catch (error) {
       console.error("获取配置失败:", error);
+      setRoles([]);
+      setStatusConfigs([]);
     } finally {
       setIsLoadingRoles(false);
     }
@@ -422,7 +561,7 @@ export default function UsersPage() {
       const response = await fetch(`/api/admin/users?${params.toString()}`, {
         credentials: "include",
       });
-      console.log("API响应状态:", response.status);
+      console.log("API响应状态", response.status);
       const data = await response.json();
       console.log("API响应数据:", JSON.stringify(data, null, 2));
 
@@ -430,15 +569,15 @@ export default function UsersPage() {
         console.log("获取到的用户数据:", data.data.users);
         console.log("用户数量:", data.data.users.length);
         console.log("总用户数:", data.data.total);
-        console.log("总页数:", data.data.totalPages);
+        console.log("总页数", data.data.totalPages);
         console.log("统计数据:", data.data.stats);
         console.log("是否有stats:", data.data.hasOwnProperty("stats"));
-        // 检查是否有管理员账号
-        const adminUsers = data.data.users.filter(
-          (user: { role: string }) =>
-            user.role === "admin" || user.role === "super_admin",
+        // 检查是否有管理员账号（前两个角色视为管理员
+        const adminRoleIds = roles.slice(0, 2).map((r: any) => r.roleId);
+        const adminUsers = data.data.users.filter((user: { role: string }) =>
+          adminRoleIds.includes(user.role),
         );
-        console.log("管理员账号:", adminUsers);
+        console.log("管理员账号", adminUsers);
 
         // 在线状态筛选
         let filteredUsers = data.data.users;
@@ -449,7 +588,7 @@ export default function UsersPage() {
           });
         }
 
-        // 存储原始用户数据（未经过在线状态筛选）
+        // 存储原始用户数据（未经过在线状态态筛选）
         setOriginalUsers(data.data.users);
         setUsers(filteredUsers);
         setTotalUsers(filteredUsers.length);
@@ -566,41 +705,54 @@ export default function UsersPage() {
   const canEditUser = (user: User): boolean => {
     const currentUser = getCurrentUser();
     if (!currentUser) return false;
-    // 超级管理员不能编辑其他超级管理员
-    if (user.role === "super_admin" && user.id !== currentUser.id) return false;
+    // 获取最高风险权限角色（第一个角色）
+    const highestRole = roles[0];
+    // 最高风险权限角色不能编辑其他最高权限角色"
+    if (
+      highestRole &&
+      user.role === highestRole.roleId &&
+      user.id !== currentUser.id
+    )
+      return false;
     if (user.id === currentUser.id) {
       return true;
     }
-    const roleHierarchy = {
-      super_admin: 5,
-      admin: 4,
-      creator: 3,
-      vip: 2,
-      user: 1,
-    };
-    return (
-      (roleHierarchy[currentUser.role as keyof typeof roleHierarchy] || 0) >
-      (roleHierarchy[user.role as keyof typeof roleHierarchy] || 0)
+    // 使用 roles 数组中风险的索引作为层级（索引越小，层级越高
+    const currentUserRoleIndex = roles.findIndex(
+      (r: any) => r.roleId === currentUser.role,
     );
+    const targetUserRoleIndex = roles.findIndex(
+      (r: any) => r.roleId === user.role,
+    );
+    // 如果找不到角色，默认层级为0
+    const currentUserLevel =
+      currentUserRoleIndex === -1 ? 0 : roles.length - currentUserRoleIndex;
+    const targetUserLevel =
+      targetUserRoleIndex === -1 ? 0 : roles.length - targetUserRoleIndex;
+    return currentUserLevel > targetUserLevel;
   };
 
   const canDeleteUser = (user: User): boolean => {
     const currentUser = getCurrentUser();
     if (!currentUser) return false;
-    // 超级管理员不能删除其他超级管理员
-    if (user.role === "super_admin") return false;
+    // 获取最高风险权限角色（第一个角色）
+    const highestRole = roles[0];
+    // 不能删除最高权限角色"
+    if (highestRole && user.role === highestRole.roleId) return false;
     if (user.id === currentUser.id) return false;
-    const roleHierarchy = {
-      super_admin: 5,
-      admin: 4,
-      creator: 3,
-      vip: 2,
-      user: 1,
-    };
-    return (
-      (roleHierarchy[currentUser.role as keyof typeof roleHierarchy] || 0) >
-      (roleHierarchy[user.role as keyof typeof roleHierarchy] || 0)
+    // 使用 roles 数组中风险的索引作为层级（索引越小，层级越高
+    const currentUserRoleIndex = roles.findIndex(
+      (r: any) => r.roleId === currentUser.role,
     );
+    const targetUserRoleIndex = roles.findIndex(
+      (r: any) => r.roleId === user.role,
+    );
+    // 如果找不到角色，默认层级为0
+    const currentUserLevel =
+      currentUserRoleIndex === -1 ? 0 : roles.length - currentUserRoleIndex;
+    const targetUserLevel =
+      targetUserRoleIndex === -1 ? 0 : roles.length - targetUserRoleIndex;
+    return currentUserLevel > targetUserLevel;
   };
 
   const isUserOnline = (user: User): boolean => {
@@ -623,7 +775,7 @@ export default function UsersPage() {
       return `${year}-${month}-${day} ${hours}:${minutes}:${seconds}`;
     };
     console.log(
-      `用户 ${user.username} 在线状态: ${isOnline}, 最后活跃时间: ${formatDate(new Date(user.lastActive))}, 当前时间: ${formatDate(new Date())}, 时间差: ${(now - lastActiveTime) / 1000} 秒`,
+      `用户 ${user.username} 在线状态 ${isOnline}, 最后活跃时间 ${formatDate(new Date(user.lastActive))}, 当前时间: ${formatDate(new Date())}, 时间差 ${(now - lastActiveTime) / 1000} 秒`,
     );
     return isOnline;
   };
@@ -634,30 +786,35 @@ export default function UsersPage() {
       console.log("canKickUser: 没有当前用户");
       return false;
     }
-    // 超级管理员不能踢其他超级管理员
-    if (user.role === "super_admin") {
-      console.log(`canKickUser: 用户 ${user.username} 是超级管理员，不能踢出`);
+    // 获取最高风险权限角色（第一个角色）
+    const highestRole = roles[0];
+    // 最高风险权限角色不能踢其他最高权限角色"
+    if (highestRole && user.role === highestRole.roleId) {
+      console.log(
+        `canKickUser: 用户 ${user.username} 是最高风险权限角色，不能踢出`,
+      );
       return false;
     }
     if (user.id === currentUser.id) {
       console.log(`canKickUser: 不能踢自己`);
       return false;
     }
-    const roleHierarchy = {
-      super_admin: 5,
-      admin: 4,
-      creator: 3,
-      vip: 2,
-      user: 1,
-    };
+    // 使用 roles 数组中风险的索引作为层级（索引越小，层级越高
+    const currentUserRoleIndex = roles.findIndex(
+      (r: any) => r.roleId === currentUser.role,
+    );
+    const targetUserRoleIndex = roles.findIndex(
+      (r: any) => r.roleId === user.role,
+    );
+    // 如果找不到角色，默认层级为0
     const currentUserRoleLevel =
-      roleHierarchy[currentUser.role as keyof typeof roleHierarchy] || 0;
+      currentUserRoleIndex === -1 ? 0 : roles.length - currentUserRoleIndex;
     const targetUserRoleLevel =
-      roleHierarchy[user.role as keyof typeof roleHierarchy] || 0;
+      targetUserRoleIndex === -1 ? 0 : roles.length - targetUserRoleIndex;
     const hasPermission = currentUserRoleLevel > targetUserRoleLevel;
     const isOnline = isUserOnline(user);
     console.log(
-      `canKickUser: 当前用户 ${currentUser.username} (角色等级: ${currentUserRoleLevel}), 目标用户 ${user.username} (角色等级: ${targetUserRoleLevel}), 有权限: ${hasPermission}, 在线: ${isOnline}, 最终结果: ${hasPermission && isOnline}`,
+      `canKickUser: 当前用户 ${currentUser.username} (角色等级: ${currentUserRoleLevel}), 目标用户 ${user.username} (角色等级: ${targetUserRoleLevel}), 有权限 ${hasPermission}, 在线: ${isOnline}, 最终结果 ${hasPermission && isOnline}`,
     );
     return hasPermission && isOnline;
   };
@@ -665,81 +822,100 @@ export default function UsersPage() {
   const canBanUser = (user: User): boolean => {
     const currentUser = getCurrentUser();
     if (!currentUser) return false;
-    // 超级管理员不能封禁其他超级管理员
-    if (user.role === "super_admin") return false;
+    // 获取最高风险权限角色（第一个角色）
+    const highestRole = roles[0];
+    // 最高风险权限角色不能封禁其他最高权限角色"
+    if (highestRole && user.role === highestRole.roleId) return false;
     if (user.id === currentUser.id) return false;
-    const roleHierarchy = {
-      super_admin: 5,
-      admin: 4,
-      creator: 3,
-      vip: 2,
-      user: 1,
-    };
-    return (
-      (roleHierarchy[currentUser.role as keyof typeof roleHierarchy] || 0) >
-      (roleHierarchy[user.role as keyof typeof roleHierarchy] || 0)
+    // 使用 roles 数组中风险的索引作为层级（索引越小，层级越高
+    const currentUserRoleIndex = roles.findIndex(
+      (r: any) => r.roleId === currentUser.role,
     );
+    const targetUserRoleIndex = roles.findIndex(
+      (r: any) => r.roleId === user.role,
+    );
+    // 如果找不到角色，默认层级为0
+    const currentUserLevel =
+      currentUserRoleIndex === -1 ? 0 : roles.length - currentUserRoleIndex;
+    const targetUserLevel =
+      targetUserRoleIndex === -1 ? 0 : roles.length - targetUserRoleIndex;
+    return currentUserLevel > targetUserLevel;
   };
 
   const canResetPassword = (user: User): boolean => {
     const currentUser = getCurrentUser();
     if (!currentUser) return false;
-    // 超级管理员不能重置其他超级管理员密码
-    if (user.role === "super_admin" && user.id !== currentUser.id) return false;
+    // 获取最高风险权限角色（第一个角色）
+    const highestRole = roles[0];
+    // 最高风险权限角色不能重置其他最高风险权限角色密码
+    if (
+      highestRole &&
+      user.role === highestRole.roleId &&
+      user.id !== currentUser.id
+    )
+      return false;
     if (user.id === currentUser.id) return false;
-    const roleHierarchy = {
-      super_admin: 5,
-      admin: 4,
-      creator: 3,
-      vip: 2,
-      user: 1,
-    };
-    return (
-      (roleHierarchy[currentUser.role as keyof typeof roleHierarchy] || 0) >
-      (roleHierarchy[user.role as keyof typeof roleHierarchy] || 0)
+    // 使用 roles 数组中风险的索引作为层级（索引越小，层级越高
+    const currentUserRoleIndex = roles.findIndex(
+      (r: any) => r.roleId === currentUser.role,
     );
+    const targetUserRoleIndex = roles.findIndex(
+      (r: any) => r.roleId === user.role,
+    );
+    // 如果找不到角色，默认层级为0
+    const currentUserLevel =
+      currentUserRoleIndex === -1 ? 0 : roles.length - currentUserRoleIndex;
+    const targetUserLevel =
+      targetUserRoleIndex === -1 ? 0 : roles.length - targetUserRoleIndex;
+    return currentUserLevel > targetUserLevel;
   };
 
   const canModifyUserRole = (user: User): boolean => {
     const currentUser = getCurrentUser();
     if (!currentUser) return false;
     if (user.id === currentUser.id) return false;
-    if (currentUser.role !== "super_admin") return false;
-    // 超级管理员不能修改其他超级管理员的角色
-    return user.role !== "super_admin";
+    // 获取最高风险权限角色（第一个角色）
+    const highestRole = roles[0];
+    if (!highestRole || currentUser.role !== highestRole.roleId) return false;
+    // 最高风险权限角色不能修改其他最高风险权限角色的角色
+    return user.role !== highestRole.roleId;
   };
 
   const canModifyUserLevel = (user: User): boolean => {
     const currentUser = getCurrentUser();
     if (!currentUser) return false;
     if (user.id === currentUser.id) return false;
-    const roleHierarchy = {
-      super_admin: 5,
-      admin: 4,
-      creator: 3,
-      vip: 2,
-      user: 1,
-    };
-    return (
-      (roleHierarchy[currentUser.role as keyof typeof roleHierarchy] || 0) >
-      (roleHierarchy[user.role as keyof typeof roleHierarchy] || 0)
+    // 使用 roles 数组中风险的索引作为层级（索引越小，层级越高
+    const currentUserRoleIndex = roles.findIndex(
+      (r: any) => r.roleId === currentUser.role,
     );
+    const targetUserRoleIndex = roles.findIndex(
+      (r: any) => r.roleId === user.role,
+    );
+    // 如果找不到角色，默认层级为0
+    const currentUserLevel =
+      currentUserRoleIndex === -1 ? 0 : roles.length - currentUserRoleIndex;
+    const targetUserLevel =
+      targetUserRoleIndex === -1 ? 0 : roles.length - targetUserRoleIndex;
+    return currentUserLevel > targetUserLevel;
   };
 
   const canModifyUserPoints = (user: User): boolean => {
     const currentUser = getCurrentUser();
     if (!currentUser) return false;
-    const roleHierarchy = {
-      super_admin: 5,
-      admin: 4,
-      creator: 3,
-      vip: 2,
-      user: 1,
-    };
-    return (
-      (roleHierarchy[currentUser.role as keyof typeof roleHierarchy] || 0) >
-      (roleHierarchy[user.role as keyof typeof roleHierarchy] || 0)
+    // 使用 roles 数组中风险的索引作为层级（索引越小，层级越高
+    const currentUserRoleIndex = roles.findIndex(
+      (r: any) => r.roleId === currentUser.role,
     );
+    const targetUserRoleIndex = roles.findIndex(
+      (r: any) => r.roleId === user.role,
+    );
+    // 如果找不到角色，默认层级为0
+    const currentUserLevel =
+      currentUserRoleIndex === -1 ? 0 : roles.length - currentUserRoleIndex;
+    const targetUserLevel =
+      targetUserRoleIndex === -1 ? 0 : roles.length - targetUserRoleIndex;
+    return currentUserLevel > targetUserLevel;
   };
 
   const getUserOperationStatus = (user: User) => {
@@ -752,30 +928,32 @@ export default function UsersPage() {
     const canModifyRole = canModifyUserRole(user);
     const canModifyLevel = canModifyUserLevel(user);
     const canModifyPoints = canModifyUserPoints(user);
-    // 检查是否有踢出权限（不考虑在线状态）
+    // 检查是否有踢出权限（不考虑在线状态态）
     const currentUser = getCurrentUser();
     let hasKickPermission = false;
     if (currentUser) {
-      if (user.role === "super_admin") {
+      const highestRole = roles[0];
+      if (highestRole && user.role === highestRole.roleId) {
         hasKickPermission = false;
       } else if (user.id === currentUser.id) {
         hasKickPermission = false;
       } else {
-        const roleHierarchy = {
-          super_admin: 5,
-          admin: 4,
-          creator: 3,
-          vip: 2,
-          user: 1,
-        };
+        // 使用 roles 数组中风险的索引作为层级（索引越小，层级越高
+        const currentUserRoleIndex = roles.findIndex(
+          (r: any) => r.roleId === currentUser.role,
+        );
+        const targetUserRoleIndex = roles.findIndex(
+          (r: any) => r.roleId === user.role,
+        );
+        // 如果找不到角色，默认层级为0
         const currentUserRoleLevel =
-          roleHierarchy[currentUser.role as keyof typeof roleHierarchy] || 0;
+          currentUserRoleIndex === -1 ? 0 : roles.length - currentUserRoleIndex;
         const targetUserRoleLevel =
-          roleHierarchy[user.role as keyof typeof roleHierarchy] || 0;
+          targetUserRoleIndex === -1 ? 0 : roles.length - targetUserRoleIndex;
         hasKickPermission = currentUserRoleLevel > targetUserRoleLevel;
       }
     }
-    // 踢出登录按钮是否禁用（有权限但用户离线）
+    // 踢出登录按钮是否禁用户（有权限但用户离线）
     const canKickDisabled = hasKickPermission && !isUserOnline(user);
 
     return {
@@ -825,7 +1003,9 @@ export default function UsersPage() {
     setConfirmDialog({
       isOpen: true,
       title: "确认删除",
-      message: `确定要删除用户 "${user.nickname}" 吗？此操作不可恢复，该用户的所有数据将被永久删除。`,
+      message: `确定要删除用户"${user.nickname}" 吗？此操作不可恢复，该用户的所有数据将被永久删除。`,
+      confirmText: "确认删除",
+      cancelText: "取消",
       onConfirm: async () => {
         try {
           const response = await fetch(`/api/admin/users/${user.id}`, {
@@ -847,7 +1027,7 @@ export default function UsersPage() {
           console.error("删除用户失败:", error);
           showToast("删除失败", "error");
         }
-        setConfirmDialog(null);
+        setConfirmDialog((prev) => ({ ...prev, isOpen: false }));
       },
       type: "danger",
     });
@@ -901,7 +1081,7 @@ export default function UsersPage() {
         body: JSON.stringify(editForm),
       });
 
-      console.log("API响应状态:", response.status);
+      console.log("API响应状态", response.status);
       const data = await response.json();
       console.log("API响应数据:", data);
       if (data.success) {
@@ -923,18 +1103,13 @@ export default function UsersPage() {
                   bio: editForm.bio,
                   tags: editForm.tags,
                   roleName:
-                    editForm.role === "super_admin"
-                      ? "超级管理员"
-                      : editForm.role === "admin"
-                        ? "管理员"
-                        : editForm.role === "creator"
-                          ? "创作者"
-                          : "普通用户",
+                    roles.find((r: any) => r.roleId === editForm.role)?.name ||
+                    editForm.role,
                 }
               : user,
           ),
         );
-        // 同时更新 selectedUser 状态，确保用户详情页显示最新数据
+        // 同时更新 selectedUser 状态态，确保用户详情页显示最新数据
         setSelectedUser((prev) =>
           prev && prev.id === editingUser!.id
             ? {
@@ -949,13 +1124,8 @@ export default function UsersPage() {
                 bio: editForm.bio,
                 tags: editForm.tags,
                 roleName:
-                  editForm.role === "super_admin"
-                    ? "超级管理员"
-                    : editForm.role === "admin"
-                      ? "管理员"
-                      : editForm.role === "creator"
-                        ? "创作者"
-                        : "普通用户",
+                  roles.find((r: any) => r.roleId === editForm.role)?.name ||
+                  editForm.role,
               }
             : prev,
         );
@@ -1003,7 +1173,7 @@ export default function UsersPage() {
   };
 
   const generateRandomAvatar = () => {
-    // 生成随机头像URL - 使用dicebear头像生成器
+    // 生成随机头像URL - 使用 dicebear头像生成器
     const randomSeed = Math.random().toString(36).substring(7);
     const styles = [
       "adventurer",
@@ -1071,46 +1241,14 @@ export default function UsersPage() {
     }
   };
 
-  const handleBanUser = (user: User) => {
-    if (!user) return;
-    const isBanning = user.status === "active";
-    setConfirmDialog({
-      isOpen: true,
-      title: isBanning ? "封禁用户" : "解封用户",
-      message: `${isBanning ? `确定要封禁用户 "${user.nickname}" 吗？封禁后该用户将无法登录系统。` : `确定要解封用户 "${user.nickname}" 吗？解封后该用户将恢复正常使用权限。`}`,
-      onConfirm: async () => {
-        try {
-          const newStatus = user.status === "active" ? "banned" : "active";
-          const response = await fetch(`/api/admin/users/${user.id}`, {
-            method: "PATCH",
-            headers: { "Content-Type": "application/json" },
-            credentials: "include",
-            body: JSON.stringify({ status: newStatus }),
-          });
-
-          const data = await response.json();
-          if (data.success) {
-            showToast(isBanning ? "用户已封禁" : "用户已解封");
-            fetchUsers();
-          } else {
-            showToast(data.message || "操作失败", "error");
-          }
-        } catch (error) {
-          console.error("封禁/解封用户失败:", error);
-          showToast("操作失败", "error");
-        }
-        setConfirmDialog(null);
-      },
-      type: isBanning ? "danger" : "info",
-    });
-  };
-
   const handleKickUser = (user: User) => {
     if (!user) return;
     setConfirmDialog({
       isOpen: true,
       title: "踢出登录",
       message: `确定要将用户 "${user.nickname}" 踢出登录吗？该用户将被强制下线，需要重新登录才能继续使用。`,
+      confirmText: "确认踢出",
+      cancelText: "取消",
       onConfirm: async () => {
         try {
           const response = await fetch(`/api/admin/users/${user.id}/kick`, {
@@ -1129,7 +1267,7 @@ export default function UsersPage() {
           console.error("踢出用户失败:", error);
           showToast("操作失败", "error");
         }
-        setConfirmDialog(null);
+        setConfirmDialog((prev) => ({ ...prev, isOpen: false }));
       },
       type: "warning",
     });
@@ -1163,7 +1301,7 @@ export default function UsersPage() {
               : user,
           ),
         );
-        // 同时更新 selectedUser 状态，确保用户详情页显示最新数据
+        // 同时更新 selectedUser 状态态，确保用户详情页显示最新数据
         setSelectedUser((prev) =>
           prev && prev.id === levelUser!.id
             ? { ...prev, level: levelForm.level }
@@ -1188,16 +1326,19 @@ export default function UsersPage() {
 
   const handleConfirmPoints = async () => {
     try {
-      const response = await fetch(`/api/admin/users/${pointsUser!.id}/points`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({
-          amount: pointsForm.points,
-          reason: pointsForm.reason,
-          type: pointsForm.type,
-        }),
-      });
+      const response = await fetch(
+        `/api/admin/users/${pointsUser!.id}/points`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify({
+            amount: pointsForm.points,
+            reason: pointsForm.reason,
+            type: pointsForm.type,
+          }),
+        },
+      );
 
       const data = await response.json();
       console.log("积分操作API返回:", data);
@@ -1207,7 +1348,7 @@ export default function UsersPage() {
         // 立即更新本地状态
         setUsers((prevUsers) => {
           console.log(
-            "更新users前:",
+            "更新users",
             prevUsers.find((u) => u.id === pointsUser!.id),
           );
           const newUsers = prevUsers.map((user) =>
@@ -1220,14 +1361,14 @@ export default function UsersPage() {
               : user,
           );
           console.log(
-            "更新users后:",
+            "更新users",
             newUsers.find((u) => u.id === pointsUser!.id),
           );
           return newUsers;
         });
-        // 同时更新 selectedUser 状态，确保用户详情页显示最新数据
+        // 同时更新 selectedUser 状态态，确保用户详情页显示最新数据
         setSelectedUser((prev) => {
-          console.log("更新selectedUser前:", prev);
+          console.log("更新selectedUser", prev);
           const newSelectedUser =
             prev && prev.id === pointsUser!.id
               ? {
@@ -1236,7 +1377,7 @@ export default function UsersPage() {
                   level: data.data.newLevel,
                 }
               : prev;
-          console.log("更新selectedUser后:", newSelectedUser);
+          console.log("更新selectedUser", newSelectedUser);
           return newSelectedUser;
         });
         // 延迟一点再从服务器获取最新数据，确保本地更新先生效
@@ -1282,39 +1423,28 @@ export default function UsersPage() {
                   ...user,
                   role: roleForm.role,
                   roleName:
-                    roleForm.role === "super_admin"
-                      ? "超级管理员"
-                      : roleForm.role === "admin"
-                        ? "管理员"
-                        : roleForm.role === "creator"
-                          ? "创作者"
-                          : roleForm.role === "vip"
-                            ? "VIP会员"
-                            : "普通用户",
+                    roles.find((r: any) => r.roleId === roleForm.role)?.name ||
+                    roleForm.role,
                 }
               : user,
           ),
         );
-        // 同时更新 selectedUser 状态，确保用户详情页显示最新数据
+        // 同时更新 selectedUser 状态态，确保用户详情页显示最新数据
         setSelectedUser((prev) =>
           prev && prev.id === roleUser!.id
             ? {
                 ...prev,
                 role: roleForm.role,
                 roleName:
-                  roleForm.role === "super_admin"
-                    ? "超级管理员"
-                    : roleForm.role === "admin"
-                      ? "管理员"
-                      : roleForm.role === "creator"
-                        ? "创作者"
-                        : roleForm.role === "vip"
-                          ? "VIP会员"
-                          : "普通用户",
+                  roles.find((r: any) => r.roleId === roleForm.role)?.name ||
+                  roleForm.role,
               }
             : prev,
         );
-        fetchUsers();
+        // 等待 fetchUsers 完成，确保用户列表和统计数据更新
+        await fetchUsers();
+        // 同时刷新角色列表，确保统计数据正确
+        await fetchRoles();
       } else {
         showToast(data.message || "操作失败", "error");
       }
@@ -1329,12 +1459,19 @@ export default function UsersPage() {
       return;
     }
 
-    // 检查选中的用户中是否包含超级管理员
+    // 检查选中风险的用户中风险是否包含最高权限角色"
     const selectedUsers = users.filter((u) => selectedUserIds.includes(u.id));
-    const hasSuperAdmin = selectedUsers.some((u) => u.role === "super_admin");
+    // 获取第一个角色作为最高风险权限角色（roles数组按权限排序）
+    const highestRole = roles[0];
+    const hasHighestRole = highestRole
+      ? selectedUsers.some((u) => u.role === highestRole.roleId)
+      : false;
 
-    if (hasSuperAdmin) {
-      showToast("不能对超级管理员执行批量操作", "error");
+    if (hasHighestRole) {
+      showToast(
+        `不能对${highestRole?.name || "最高权限角色"}执行批量操作`,
+        "error",
+      );
       return;
     }
 
@@ -1352,7 +1489,7 @@ export default function UsersPage() {
       const data = await response.json();
       if (data.success) {
         showToast(
-          `批量${action === "ban" ? "禁用" : action === "unban" ? "启用" : action === "delete" ? "删除" : "导出"}成功`,
+          `批量${action === "ban" ? "封禁用户" : action === "unban" ? "解封用户" : action === "delete" ? "删除" : "导出"}成功`,
         );
         setSelectedUserIds([]);
         fetchUsers();
@@ -1368,7 +1505,7 @@ export default function UsersPage() {
     const csvContent = [
       [
         "用户ID",
-        "用户名",
+        "用户",
         "昵称",
         "邮箱",
         "手机号",
@@ -1433,7 +1570,7 @@ export default function UsersPage() {
         return (
           <span className="flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-500">
             <Clock size={10} />
-            未激活
+            未激活"
           </span>
         );
     }
@@ -1447,17 +1584,17 @@ export default function UsersPage() {
       case "critical":
         return (
           <span
-            className="flex items-center gap-1 rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-bold text-red-700"
+            className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-bold text-red-700"
             title={`风险评分: ${riskScore}`}
           >
             <ShieldAlert size={10} />
-            高危
+            极高风险
           </span>
         );
       case "high":
         return (
           <span
-            className="flex items-center gap-1 rounded-full bg-orange-100 px-2 py-0.5 text-[10px] font-bold text-orange-700"
+            className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-orange-100 px-2 py-0.5 text-[10px] font-bold text-orange-700"
             title={`风险评分: ${riskScore}`}
           >
             <AlertTriangle size={10} />
@@ -1467,7 +1604,7 @@ export default function UsersPage() {
       case "medium":
         return (
           <span
-            className="flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-700"
+            className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-700"
             title={`风险评分: ${riskScore}`}
           >
             <AlertCircle size={10} />
@@ -1477,7 +1614,7 @@ export default function UsersPage() {
       default:
         return (
           <span
-            className="flex items-center gap-1 rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-bold text-blue-600"
+            className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-bold text-blue-600"
             title={`风险评分: ${riskScore}`}
           >
             <Shield size={10} />
@@ -1485,6 +1622,29 @@ export default function UsersPage() {
           </span>
         );
     }
+  };
+
+  const getRoleBadgeStyle = (roleId: string) => {
+    // 如果 roles 还没有加载完成，使用户默认样式
+    if (!roles || roles.length === 0) {
+      return {
+        bg: "bg-indigo-100",
+        text: "text-indigo-700",
+      };
+    }
+
+    const role = roles.find((r: any) => r.roleId === roleId);
+    if (role && role.color) {
+      const colorClasses = role.color.split(" ");
+      return {
+        bg: `bg-gradient-to-r ${colorClasses[0]} ${colorClasses[1]}`,
+        text: "text-white",
+      };
+    }
+    return {
+      bg: "bg-slate-100",
+      text: "text-slate-700",
+    };
   };
 
   return (
@@ -1503,9 +1663,9 @@ export default function UsersPage() {
         </div>
       )}
 
-      {/* 左侧筛选面板 */}
+      {/* 左侧筛选面板*/}
       <div className="w-64 shrink-0 overflow-y-auto border-r border-slate-200 bg-white p-4">
-        {/* 快速统计 */}
+        {/* 快速统计*/}
         <div className="mb-6 space-y-3">
           <h2 className="flex items-center gap-2 text-sm font-bold text-slate-800">
             <Users size={16} className="text-indigo-600" />
@@ -1524,18 +1684,15 @@ export default function UsersPage() {
               </div>
               <div className="text-[10px] text-slate-500">活跃</div>
             </div>
-            <div className="rounded-lg bg-amber-50 p-3">
-              <div className="text-lg font-bold text-amber-600">
-                {stats.creator}
+            {/* 动态显示前两个角色的统计*/}
+            {roles.slice(0, 2).map((role: any) => (
+              <div key={role.roleId} className="rounded-lg bg-slate-50 p-3">
+                <div className="text-lg font-bold text-slate-600">
+                  {(stats as any)[role.roleId] || 0}
+                </div>
+                <div className="text-[10px] text-slate-500">{role.name}</div>
               </div>
-              <div className="text-[10px] text-slate-500">创作者</div>
-            </div>
-            <div className="rounded-lg bg-pink-50 p-3">
-              <div className="text-lg font-bold text-pink-600">
-                {stats.vip || 0}
-              </div>
-              <div className="text-[10px] text-slate-500">VIP会员</div>
-            </div>
+            ))}
             <div className="col-span-2 rounded-lg bg-red-50 p-3">
               <div className="text-lg font-bold text-red-600">
                 {stats.warning + stats.banned}
@@ -1562,9 +1719,9 @@ export default function UsersPage() {
           </div>
         </div>
 
-        {/* 筛选条件 */}
+        {/* 筛选条件*/}
         <div className="space-y-4">
-          {/* 角色筛选 */}
+          {/* 角色筛选*/}
           <div>
             <h3 className="mb-2 flex items-center gap-1.5 text-xs font-bold text-slate-700">
               <ShieldCheck size={12} /> 用户角色
@@ -1572,31 +1729,12 @@ export default function UsersPage() {
             <div className="space-y-1">
               {[
                 { key: "all", label: "全部角色", count: stats.total },
-                {
-                  key: "super_admin",
-                  label: "超级管理员",
-                  count: stats.super_admin,
-                },
-                {
-                  key: "admin",
-                  label: "管理员",
-                  count: stats.admin,
-                },
-                {
-                  key: "creator",
-                  label: "创作者",
-                  count: stats.creator,
-                },
-                {
-                  key: "vip",
-                  label: "VIP会员",
-                  count: stats.vip,
-                },
-                {
-                  key: "user",
-                  label: "普通用户",
-                  count: stats.user,
-                },
+                // 动态生成角色列表，从roles数组中获取所有启用的角色
+                ...roles.map((role) => ({
+                  key: role.roleId,
+                  label: role.name,
+                  count: (stats as any)[role.roleId] || 0,
+                })),
               ].map((role) => (
                 <button
                   key={role.key}
@@ -1612,7 +1750,7 @@ export default function UsersPage() {
             </div>
           </div>
 
-          {/* 状态筛选 */}
+          {/* 状态筛选*/}
           <div>
             <h3 className="mb-2 flex items-center gap-1.5 text-xs font-bold text-slate-700">
               <Activity size={12} /> 账号状态
@@ -1643,7 +1781,7 @@ export default function UsersPage() {
             </div>
           </div>
 
-          {/* 在线状态筛选 */}
+          {/* 在线状态筛选*/}
           <div>
             <h3 className="mb-2 flex items-center gap-1.5 text-xs font-bold text-slate-700">
               <Zap size={12} /> 在线状态
@@ -1676,7 +1814,7 @@ export default function UsersPage() {
             </div>
           </div>
 
-          {/* 风险等级筛选 */}
+          {/* 风险等级筛选*/}
           <div>
             <h3 className="mb-2 flex items-center gap-1.5 text-xs font-bold text-slate-700">
               <ShieldAlert size={12} /> 风险等级
@@ -1723,7 +1861,7 @@ export default function UsersPage() {
             </div>
           </div>
 
-          {/* 重置筛选 */}
+          {/* 重置筛选*/}
           <div className="mt-4">
             <button
               onClick={() => {
@@ -1748,7 +1886,7 @@ export default function UsersPage() {
       {/* 中间用户列表区域 */}
       {!showDetailPanel && (
         <div className="flex min-w-0 flex-1 flex-col bg-[#F8FAFC]">
-          {/* 顶部工具栏 */}
+          {/* 顶部工具栏*/}
           <div className="mx-4 mt-4 rounded-xl border border-slate-100 bg-white p-3 shadow-sm">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
@@ -1758,18 +1896,18 @@ export default function UsersPage() {
                     <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500"></span>
                   </span>
                   <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                    系统状态 · 全部正常
+                    系统状态· 全部正常
                   </span>
                 </div>
                 <h1 className="text-lg font-semibold text-slate-900 md:text-xl">
                   用户管理
                 </h1>
                 <p className="whitespace-nowrap text-xs text-slate-500">
-                  共 {sortedUsers.length} 位用户 · 实时管理平台用户
+                  {sortedUsers.length} 位用户· 实时管理平台用户
                 </p>
               </div>
               <div className="flex w-full flex-col gap-2">
-                {/* 排序和视图操作 */}
+                {/* 排序和视图操作*/}
                 <div className="flex flex-wrap items-center gap-2">
                   {/* 排序 + 对应筛选组 */}
                   <div
@@ -1783,7 +1921,7 @@ export default function UsersPage() {
                             : "border-slate-200 bg-white"
                     }`}
                   >
-                    <span className="text-xs text-slate-500">按</span>
+                    <span className="text-xs text-slate-500"></span>
                     <select
                       value={sortBy}
                       onChange={(e) => {
@@ -1795,7 +1933,7 @@ export default function UsersPage() {
                         const year = now.getFullYear();
                         const month = now.getMonth();
 
-                        // 当月1号
+                        // 当月1日
                         const startDate = new Date(year, month, 1);
 
                         // 当月最后一天
@@ -1890,7 +2028,7 @@ export default function UsersPage() {
                       </div>
                     )}
 
-                    {/* 最后活跃筛选（仅在最近活跃排序时显示） */}
+                    {/* 最后活跃筛选（仅在最近活跃排序时显示*/}
                     {sortBy === "lastActive" && (
                       <div className="flex items-center gap-2">
                         <input
@@ -2020,7 +2158,7 @@ export default function UsersPage() {
                   </div>
                 </div>
 
-                {/* 第二行：视图切换、批量操作 */}
+                {/* 第二行：视图切换、批量操作*/}
                 <div className="flex flex-wrap items-center gap-2">
                   {/* 视图切换 */}
                   <div className="flex rounded-lg border border-slate-200 bg-white p-1">
@@ -2049,8 +2187,8 @@ export default function UsersPage() {
                     }`}
                   >
                     <Ban size={12} />
-                    <span className="hidden sm:inline">批量禁用</span>
-                    <span className="sm:hidden">禁用</span>
+                    <span className="hidden sm:inline">批量禁用户</span>
+                    <span className="sm:hidden">禁用户</span>
                   </button>
                   <button
                     onClick={() => handleBatchAction("unban")}
@@ -2124,7 +2262,7 @@ export default function UsersPage() {
                     >
                       {/* 顶部背景 */}
                       <div
-                        className={`relative h-12 ${user.role === "super_admin" ? "bg-gradient-to-r from-purple-500 to-indigo-600" : user.role === "admin" ? "bg-gradient-to-r from-blue-500 to-cyan-400" : user.role === "creator" ? "bg-gradient-to-r from-amber-500 to-orange-400" : user.role === "vip" ? "bg-gradient-to-r from-pink-500 to-red-400" : "bg-gradient-to-r from-indigo-400 to-violet-500"}`}
+                        className={`relative h-12 ${getRoleBadgeStyle(user.role).bg}`}
                       >
                         {/* 复选框 */}
                         {ops.canSelect && (
@@ -2166,7 +2304,7 @@ export default function UsersPage() {
 
                       {/* 内容区域 */}
                       <div className="p-4">
-                        {/* 头像和基本信息 */}
+                        {/* 头像和基本信息*/}
                         <div className="mb-4 flex items-center gap-4">
                           <div className="relative -mt-8">
                             <div className="flex h-16 w-16 items-center justify-center rounded-full border-4 border-white shadow-md">
@@ -2180,7 +2318,7 @@ export default function UsersPage() {
                                 className="h-full w-full rounded-full object-cover"
                               />
                             </div>
-                            {/* 在线状态指示器 */}
+                            {/* 在线状态态指示器 */}
                             <div
                               className={`absolute bottom-0 right-0 h-4 w-4 rounded-full border-2 border-white ${isUserOnline(user) ? "bg-emerald-500" : "bg-slate-300"}`}
                               title={isUserOnline(user) ? "在线" : "离线"}
@@ -2201,12 +2339,21 @@ export default function UsersPage() {
                                 LV.{user.level}
                               </span>
                             </div>
-                            <div className="mt-1 flex items-center gap-1.5">
-                              <span
-                                className={`rounded-full px-2 py-0.5 text-xs font-medium ${user.role === "super_admin" ? "bg-purple-100 text-purple-700" : user.role === "admin" ? "bg-blue-100 text-blue-700" : user.role === "creator" ? "bg-amber-100 text-amber-700" : user.role === "vip" ? "bg-pink-100 text-pink-700" : "bg-slate-100 text-slate-700"}`}
-                              >
-                                {user.roleName}
-                              </span>
+                            <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                              {(() => {
+                                const style = getRoleBadgeStyle(user.role);
+                                console.log(
+                                  `用户 ${user.username} 角色 ${user.role} 样式:`,
+                                  style,
+                                );
+                                return (
+                                  <span
+                                    className={`shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-medium ${style.bg} ${style.text}`}
+                                  >
+                                    {user.roleName || user.role || "未知角色"}
+                                  </span>
+                                );
+                              })()}
                               {getRiskBadge(user.riskLevel, user.riskScore)}
                             </div>
                           </div>
@@ -2221,8 +2368,8 @@ export default function UsersPage() {
                             <div className="text-xs text-indigo-500">积分</div>
                           </div>
                           <div className="rounded-lg bg-gradient-to-br from-blue-50 to-cyan-50 p-3 shadow-sm">
-                            <div className="flex items-center gap-1">
-                              {user.stats?.posts || 0} 份/个
+                            <div className="text-base font-semibold text-blue-700">
+                              {user.stats?.posts || 0}
                             </div>
                             <div className="text-xs text-blue-500">
                               发布资源
@@ -2277,7 +2424,123 @@ export default function UsersPage() {
                                 <button
                                   onClick={(e) => {
                                     e.stopPropagation();
-                                    handleBanUser(user);
+                                    if (user.status === "active") {
+                                      // 封禁 - 需要输入原因
+                                      setConfirmDialog({
+                                        isOpen: true,
+                                        title: "确认封禁",
+                                        message: `确定要封禁用户"${user.nickname}" 吗？封禁后该用户将无法登录系统。`,
+                                        confirmText: "确认封禁",
+                                        cancelText: "取消",
+                                        type: "danger",
+                                        inputField: {
+                                          label:
+                                            "请填写封禁原因（至少5个字符）：",
+                                          placeholder: "请输入封禁原因...",
+                                          minLength: 5,
+                                        },
+                                        onConfirm: async (reason) => {
+                                          if (
+                                            reason &&
+                                            reason.trim().length >= 5
+                                          ) {
+                                            try {
+                                              const response = await fetch(
+                                                `/api/admin/users/${user.id}`,
+                                                {
+                                                  method: "PATCH",
+                                                  headers: {
+                                                    "Content-Type":
+                                                      "application/json",
+                                                  },
+                                                  credentials: "include",
+                                                  body: JSON.stringify({
+                                                    status: "banned",
+                                                    banReason: reason.trim(),
+                                                  }),
+                                                },
+                                              );
+
+                                              const data =
+                                                await response.json();
+                                              if (data.success) {
+                                                showToast("用户已封禁");
+                                                fetchUsers();
+                                              } else {
+                                                showToast(
+                                                  data.message || "操作失败",
+                                                  "error",
+                                                );
+                                              }
+                                            } catch (error) {
+                                              console.error(
+                                                "封禁用户失败:",
+                                                error,
+                                              );
+                                              showToast("操作失败", "error");
+                                            }
+                                          } else if (reason !== undefined) {
+                                            showToast(
+                                              "封禁原因至少需要5个字符",
+                                              "error",
+                                            );
+                                          }
+                                          setConfirmDialog((prev) => ({
+                                            ...prev,
+                                            isOpen: false,
+                                          }));
+                                        },
+                                      });
+                                    } else {
+                                      // 解封 - 不需要原因
+                                      setConfirmDialog({
+                                        isOpen: true,
+                                        title: "确认解封",
+                                        message: `确定要解封用户"${user.nickname}" 吗？解封后该用户将恢复正常使用权限。`,
+                                        confirmText: "确认解封",
+                                        cancelText: "取消",
+                                        type: "info",
+                                        onConfirm: async () => {
+                                          try {
+                                            const response = await fetch(
+                                              `/api/admin/users/${user.id}`,
+                                              {
+                                                method: "PATCH",
+                                                headers: {
+                                                  "Content-Type":
+                                                    "application/json",
+                                                },
+                                                credentials: "include",
+                                                body: JSON.stringify({
+                                                  status: "active",
+                                                }),
+                                              },
+                                            );
+
+                                            const data = await response.json();
+                                            if (data.success) {
+                                              showToast("用户已解封");
+                                              fetchUsers();
+                                            } else {
+                                              showToast(
+                                                data.message || "操作失败",
+                                                "error",
+                                              );
+                                            }
+                                          } catch (error) {
+                                            console.error(
+                                              "解封用户失败:",
+                                              error,
+                                            );
+                                            showToast("操作失败", "error");
+                                          }
+                                          setConfirmDialog((prev) => ({
+                                            ...prev,
+                                            isOpen: false,
+                                          }));
+                                        },
+                                      });
+                                    }
                                   }}
                                   className={`flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition-all ${user.status === "active" ? "bg-red-50 text-red-600 hover:bg-red-100 hover:text-red-700" : "bg-emerald-50 text-emerald-600 hover:bg-emerald-100 hover:text-emerald-700"}`}
                                   title={
@@ -2337,7 +2600,7 @@ export default function UsersPage() {
 
                                 {openDropdownId === user.id && (
                                   <>
-                                    {/* 遮罩层 - 点击关闭下拉菜单 */}
+                                    {/* 遮罩层- 点击关闭下拉菜单 */}
                                     <div
                                       className="fixed inset-0 z-40"
                                       onClick={(e) => {
@@ -2498,20 +2761,20 @@ export default function UsersPage() {
                           className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
                         />
                       </th>
-                      <th className="w-32 px-2 py-3 text-sm">用户信息</th>
-                      <th className="w-14 whitespace-nowrap px-1 py-3 text-center text-sm">
+                      <th className="w-48 px-2 py-3 text-sm">用户信息</th>
+                      <th className="w-16 whitespace-nowrap px-1 py-3 text-center text-sm">
                         积分
                       </th>
                       <th className="w-16 whitespace-nowrap px-1 py-3 text-center text-sm">
                         资源
                       </th>
-                      <th className="w-18 whitespace-nowrap px-1 py-3 text-center text-sm">
+                      <th className="w-20 whitespace-nowrap px-1 py-3 text-center text-sm">
                         活跃
                       </th>
-                      <th className="w-18 whitespace-nowrap px-1 py-3 text-center text-sm">
+                      <th className="w-20 whitespace-nowrap px-1 py-3 text-center text-sm">
                         注册
                       </th>
-                      <th className="w-10 whitespace-nowrap px-1 py-3 text-center text-sm">
+                      <th className="w-12 whitespace-nowrap px-1 py-3 text-center text-sm">
                         等级
                       </th>
                       <th className="w-32 px-1 py-3 text-right text-sm">
@@ -2556,7 +2819,7 @@ export default function UsersPage() {
                               </span>
                             )}
                           </td>
-                          <td className="px-1 py-2">
+                          <td className="w-[500px] px-2 py-2">
                             <div
                               className="flex items-center gap-1.5"
                               onClick={() => handleUserClick(user)}
@@ -2573,7 +2836,7 @@ export default function UsersPage() {
                                     className="h-full w-full rounded-full object-cover"
                                   />
                                 </div>
-                                {/* 在线状态标识 */}
+                                {/* 在线状态标记*/}
                                 <div
                                   className={`absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-white ${isUserOnline(user) ? "bg-emerald-500" : "bg-slate-300"}`}
                                   title={isUserOnline(user) ? "在线" : "离线"}
@@ -2586,11 +2849,11 @@ export default function UsersPage() {
                                 <span className="truncate text-xs text-slate-400">
                                   @{user.username}
                                 </span>
-                                <div className="flex items-center gap-1 overflow-hidden">
+                                <div className="mt-1.5 flex items-center gap-1.5">
                                   <span
-                                    className={`truncate text-xs ${user.role === "super_admin" ? "text-purple-600" : user.role === "admin" ? "text-blue-600" : user.role === "creator" ? "text-amber-600" : user.role === "vip" ? "text-pink-600" : "text-slate-500"}`}
+                                    className={`whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-medium ${getRoleBadgeStyle(user.role).bg} ${getRoleBadgeStyle(user.role).text}`}
                                   >
-                                    {user.roleName}
+                                    {user.roleName || user.role || "未知角色"}
                                   </span>
                                   {getRiskBadge(user.riskLevel, user.riskScore)}
                                 </div>
@@ -2661,7 +2924,123 @@ export default function UsersPage() {
                                 <button
                                   onClick={(e) => {
                                     e.stopPropagation();
-                                    handleBanUser(user);
+                                    if (user.status === "active") {
+                                      // 封禁 - 需要输入原因
+                                      setConfirmDialog({
+                                        isOpen: true,
+                                        title: "确认封禁",
+                                        message: `确定要封禁用户"${user.nickname}" 吗？封禁后该用户将无法登录系统。`,
+                                        confirmText: "确认封禁",
+                                        cancelText: "取消",
+                                        type: "danger",
+                                        inputField: {
+                                          label:
+                                            "请填写封禁原因（至少5个字符）：",
+                                          placeholder: "请输入封禁原因...",
+                                          minLength: 5,
+                                        },
+                                        onConfirm: async (reason) => {
+                                          if (
+                                            reason &&
+                                            reason.trim().length >= 5
+                                          ) {
+                                            try {
+                                              const response = await fetch(
+                                                `/api/admin/users/${user.id}`,
+                                                {
+                                                  method: "PATCH",
+                                                  headers: {
+                                                    "Content-Type":
+                                                      "application/json",
+                                                  },
+                                                  credentials: "include",
+                                                  body: JSON.stringify({
+                                                    status: "banned",
+                                                    banReason: reason.trim(),
+                                                  }),
+                                                },
+                                              );
+
+                                              const data =
+                                                await response.json();
+                                              if (data.success) {
+                                                showToast("用户已封禁");
+                                                fetchUsers();
+                                              } else {
+                                                showToast(
+                                                  data.message || "操作失败",
+                                                  "error",
+                                                );
+                                              }
+                                            } catch (error) {
+                                              console.error(
+                                                "封禁用户失败:",
+                                                error,
+                                              );
+                                              showToast("操作失败", "error");
+                                            }
+                                          } else if (reason !== undefined) {
+                                            showToast(
+                                              "封禁原因至少需要5个字符",
+                                              "error",
+                                            );
+                                          }
+                                          setConfirmDialog((prev) => ({
+                                            ...prev,
+                                            isOpen: false,
+                                          }));
+                                        },
+                                      });
+                                    } else {
+                                      // 解封 - 不需要原因
+                                      setConfirmDialog({
+                                        isOpen: true,
+                                        title: "确认解封",
+                                        message: `确定要解封用户"${user.nickname}" 吗？解封后该用户将恢复正常使用权限。`,
+                                        confirmText: "确认解封",
+                                        cancelText: "取消",
+                                        type: "info",
+                                        onConfirm: async () => {
+                                          try {
+                                            const response = await fetch(
+                                              `/api/admin/users/${user.id}`,
+                                              {
+                                                method: "PATCH",
+                                                headers: {
+                                                  "Content-Type":
+                                                    "application/json",
+                                                },
+                                                credentials: "include",
+                                                body: JSON.stringify({
+                                                  status: "active",
+                                                }),
+                                              },
+                                            );
+
+                                            const data = await response.json();
+                                            if (data.success) {
+                                              showToast("用户已解封");
+                                              fetchUsers();
+                                            } else {
+                                              showToast(
+                                                data.message || "操作失败",
+                                                "error",
+                                              );
+                                            }
+                                          } catch (error) {
+                                            console.error(
+                                              "解封用户失败:",
+                                              error,
+                                            );
+                                            showToast("操作失败", "error");
+                                          }
+                                          setConfirmDialog((prev) => ({
+                                            ...prev,
+                                            isOpen: false,
+                                          }));
+                                        },
+                                      });
+                                    }
                                   }}
                                   className={`flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition-all ${user.status === "active" ? "bg-red-50 text-red-600 hover:bg-red-100 hover:text-red-700" : "bg-emerald-50 text-emerald-600 hover:bg-emerald-100 hover:text-emerald-700"}`}
                                   title={
@@ -2712,7 +3091,7 @@ export default function UsersPage() {
                                   </button>
                                   {openDropdownId === user.id && (
                                     <>
-                                      {/* 遮罩层 - 点击关闭下拉菜单 */}
+                                      {/* 遮罩层- 点击关闭下拉菜单 */}
                                       <div
                                         className="fixed inset-0 z-40"
                                         onClick={(e) => {
@@ -2842,8 +3221,8 @@ export default function UsersPage() {
             <div className="flex items-center gap-2">
               <span className="text-xs text-slate-500">
                 显示 {(currentPage - 1) * pageSize + 1} - {""}
-                {Math.min(currentPage * pageSize, totalUsers)} 条，共 {""}
-                {totalUsers} 条
+                {Math.min(currentPage * pageSize, totalUsers)} 条，?{""}
+                {totalUsers} ?
               </span>
               <select
                 value={pageSize}
@@ -2915,7 +3294,7 @@ export default function UsersPage() {
               </button>
               <h3 className="text-lg font-semibold text-slate-800">用户详情</h3>
             </div>
-            {/* 上一个/下一个用户切换 */}
+            {/* 上一页下一个用户切换*/}
             <div className="flex items-center gap-2">
               <button
                 onClick={() => {
@@ -2957,7 +3336,7 @@ export default function UsersPage() {
             </div>
           </div>
 
-          {/* 内容区 - 响应式网格布局 */}
+          {/* 内容区- 响应式网格布局 */}
           <div className="custom-scrollbar flex-1 overflow-y-auto p-4">
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
               {/* 用户概览卡片 */}
@@ -2982,7 +3361,7 @@ export default function UsersPage() {
                         {selectedUser.username.charAt(0).toUpperCase()}
                       </div>
                     )}
-                    {/* 在线状态标识 */}
+                    {/* 在线状态标记*/}
                     <div
                       className={`absolute bottom-0 right-0 h-5 w-5 rounded-full border-2 border-white ${isUserOnline(selectedUser) ? "bg-emerald-500" : "bg-slate-300"}`}
                       title={isUserOnline(selectedUser) ? "在线" : "离线"}
@@ -2993,7 +3372,7 @@ export default function UsersPage() {
                   </h5>
                   <div className="mb-3 flex items-center justify-center gap-2">
                     <span
-                      className={`rounded-full px-3 py-1 text-sm font-medium ${selectedUser.role === "super_admin" ? "bg-purple-100 text-purple-700" : selectedUser.role === "admin" ? "bg-blue-100 text-blue-700" : selectedUser.role === "creator" ? "bg-amber-100 text-amber-700" : selectedUser.role === "vip" ? "bg-pink-100 text-pink-700" : "bg-slate-100 text-slate-700"}`}
+                      className={`rounded-lg px-3 py-1 text-sm font-medium ${selectedUser.role === "super_admin" ? "bg-purple-100 text-purple-700" : selectedUser.role === "admin" ? "bg-blue-100 text-blue-700" : selectedUser.role === "creator" ? "bg-amber-100 text-amber-700" : selectedUser.role === "vip" ? "bg-pink-100 text-pink-700" : "bg-slate-100 text-slate-700"}`}
                     >
                       {selectedUser.roleName}
                     </span>
@@ -3023,13 +3402,13 @@ export default function UsersPage() {
                     </span>
                   </div>
                   <div className="flex items-center justify-between rounded-lg bg-cyan-50 p-3">
-                    <span className="text-sm text-slate-600">粉丝数</span>
+                    <span className="text-sm text-slate-600">粉丝</span>
                     <span className="text-lg font-semibold text-cyan-700">
                       {selectedUser.stats?.followers || 0}
                     </span>
                   </div>
                   <div className="flex items-center justify-between rounded-lg bg-teal-50 p-3">
-                    <span className="text-sm text-slate-600">关注数</span>
+                    <span className="text-sm text-slate-600">关注</span>
                     <span className="text-lg font-semibold text-teal-700">
                       {selectedUser.stats?.following || 0}
                     </span>
@@ -3047,7 +3426,7 @@ export default function UsersPage() {
                   <div className="space-y-3">
                     <div className="flex flex-col">
                       <span className="mb-1 text-xs font-medium text-slate-500">
-                        用户名
+                        用户
                       </span>
                       <span className="text-sm font-medium text-slate-800">
                         {selectedUser.username}
@@ -3137,7 +3516,7 @@ export default function UsersPage() {
             </div>
           </div>
 
-          {/* 底部操作按钮区 */}
+          {/* 底部操作按钮*/}
           <div className="shrink-0 border-t border-slate-100 bg-white p-4">
             {(() => {
               const ops = getUserOperationStatus(selectedUser);
@@ -3154,7 +3533,107 @@ export default function UsersPage() {
                   )}
                   {ops.canBan && (
                     <button
-                      onClick={() => handleBanUser(selectedUser)}
+                      onClick={() => {
+                        if (selectedUser.status === "active") {
+                          // 封禁 - 需要输入原因
+                          setConfirmDialog({
+                            isOpen: true,
+                            title: "确认封禁",
+                            message: `确定要封禁用户"${selectedUser.nickname}" 吗？封禁后该用户将无法登录系统。`,
+                            confirmText: "确认封禁",
+                            cancelText: "取消",
+                            type: "danger",
+                            inputField: {
+                              label: "请填写封禁原因（至少5个字符）：",
+                              placeholder: "请输入封禁原因...",
+                              minLength: 5,
+                            },
+                            onConfirm: async (reason) => {
+                              if (reason && reason.trim().length >= 5) {
+                                try {
+                                  const response = await fetch(
+                                    `/api/admin/users/${selectedUser.id}`,
+                                    {
+                                      method: "PATCH",
+                                      headers: {
+                                        "Content-Type": "application/json",
+                                      },
+                                      credentials: "include",
+                                      body: JSON.stringify({
+                                        status: "banned",
+                                        banReason: reason.trim(),
+                                      }),
+                                    },
+                                  );
+
+                                  const data = await response.json();
+                                  if (data.success) {
+                                    showToast("用户已封禁");
+                                    fetchUsers();
+                                  } else {
+                                    showToast(
+                                      data.message || "操作失败",
+                                      "error",
+                                    );
+                                  }
+                                } catch (error) {
+                                  console.error("封禁用户失败:", error);
+                                  showToast("操作失败", "error");
+                                }
+                              } else if (reason !== undefined) {
+                                showToast("封禁原因至少需要5个字符", "error");
+                              }
+                              setConfirmDialog((prev) => ({
+                                ...prev,
+                                isOpen: false,
+                              }));
+                            },
+                          });
+                        } else {
+                          // 解封 - 不需要原因
+                          setConfirmDialog({
+                            isOpen: true,
+                            title: "确认解封",
+                            message: `确定要解封用户"${selectedUser.nickname}" 吗？解封后该用户将恢复正常使用权限。`,
+                            confirmText: "确认解封",
+                            cancelText: "取消",
+                            type: "info",
+                            onConfirm: async () => {
+                              try {
+                                const response = await fetch(
+                                  `/api/admin/users/${selectedUser.id}`,
+                                  {
+                                    method: "PATCH",
+                                    headers: {
+                                      "Content-Type": "application/json",
+                                    },
+                                    credentials: "include",
+                                    body: JSON.stringify({ status: "active" }),
+                                  },
+                                );
+
+                                const data = await response.json();
+                                if (data.success) {
+                                  showToast("用户已解封");
+                                  fetchUsers();
+                                } else {
+                                  showToast(
+                                    data.message || "操作失败",
+                                    "error",
+                                  );
+                                }
+                              } catch (error) {
+                                console.error("解封用户失败:", error);
+                                showToast("操作失败", "error");
+                              }
+                              setConfirmDialog((prev) => ({
+                                ...prev,
+                                isOpen: false,
+                              }));
+                            },
+                          });
+                        }
+                      }}
                       className={`flex items-center gap-1 rounded-lg px-3 py-2 text-sm font-medium transition-all ${selectedUser.status === "active" ? "bg-red-50 text-red-600 hover:bg-red-100 hover:text-red-700" : "bg-emerald-50 text-emerald-600 hover:bg-emerald-100 hover:text-emerald-700"}`}
                     >
                       {selectedUser.status === "active" ? (
@@ -3253,7 +3732,7 @@ export default function UsersPage() {
               </button>
             </div>
 
-            {/* 内容区 */}
+            {/* 内容区*/}
             <div className="custom-scrollbar flex-1 overflow-y-auto p-6">
               {/* 用户信息卡片 */}
               <div className="mb-6 rounded-xl border border-slate-100 bg-slate-50/50 p-4">
@@ -3372,7 +3851,7 @@ export default function UsersPage() {
                     <div>
                       <label className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-slate-600">
                         <span className="h-1.5 w-1.5 rounded-full bg-slate-400"></span>
-                        用户名
+                        用户
                       </label>
                       <input
                         type="text"
@@ -3467,7 +3946,7 @@ export default function UsersPage() {
                             }
                             className="h-4 w-4 border-slate-300 text-indigo-600 focus:ring-indigo-500"
                           />
-                          男
+                          ?
                         </label>
                         <label className="flex cursor-pointer items-center gap-1 text-xs text-slate-700">
                           <input
@@ -3483,7 +3962,7 @@ export default function UsersPage() {
                             }
                             className="h-4 w-4 border-slate-300 text-indigo-600 focus:ring-indigo-500"
                           />
-                          女
+                          ?
                         </label>
                         <label className="flex cursor-pointer items-center gap-1 text-xs text-slate-700">
                           <input
@@ -3716,10 +4195,10 @@ export default function UsersPage() {
                   </div>
                   <div>
                     <p className="text-sm font-medium text-slate-800">
-                      确定要重置用户 "{resettingUser.nickname}" 的密码吗？
+                      确定要重置用户"{resettingUser.nickname}" 的密码吗？
                     </p>
                     <p className="mt-1 text-xs text-slate-500">
-                      系统将为用户生成一个固定密码，并会在用户下次登录时进行提示。
+                      系统将为用户生成一个固定密码，并会在用户下次登录时进行提示
                     </p>
                   </div>
                 </div>
@@ -3731,10 +4210,10 @@ export default function UsersPage() {
                     </div>
                     <div>
                       <p className="text-sm font-medium text-slate-800">
-                        密码重置成功！
+                        密码重置成功
                       </p>
                       <p className="mt-1 text-xs text-slate-500">
-                        用户下次登录时将看到密码重置提示。
+                        用户下次登录时将看到密码重置提示
                       </p>
                     </div>
                   </div>
@@ -3829,7 +4308,7 @@ export default function UsersPage() {
               </button>
             </div>
 
-            {/* 内容区 */}
+            {/* 内容区*/}
             <div className="custom-scrollbar flex-1 overflow-y-auto p-6">
               {/* 用户信息卡片 */}
               <div className="mb-6 flex items-center gap-4 rounded-xl border border-slate-100 bg-slate-50/50 p-4">
@@ -3880,7 +4359,7 @@ export default function UsersPage() {
                   <div>
                     <label className="mb-2 flex items-center gap-2 text-xs font-medium text-slate-600">
                       <span className="h-1.5 w-1.5 rounded-full bg-purple-400"></span>
-                      新等级 (1-5)
+                      新等级(1-5)
                     </label>
                     <div className="flex items-center gap-3">
                       <input
@@ -3916,7 +4395,7 @@ export default function UsersPage() {
                       </span>
                     </p>
                     <p className="mt-1 text-xs text-amber-600">
-                      当前系统最高等级为 LV5
+                      当前系统最高风险等级为 LV5
                     </p>
                   </div>
                 </div>
@@ -3933,22 +4412,22 @@ export default function UsersPage() {
                     <div className="flex items-start gap-2">
                       <span className="mt-0.5 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400"></span>
                       <span>
-                        <strong className="text-slate-700">等级获取：</strong>
+                        <strong className="text-slate-700">等级获取</strong>
                         用户通过发布资源、获得点赞、评论互动等方式获取经验值，经验值累积可提升等级
                       </span>
                     </div>
                     <div className="flex items-start gap-2">
                       <span className="mt-0.5 h-1.5 w-1.5 shrink-0 rounded-full bg-blue-400"></span>
                       <span>
-                        <strong className="text-slate-700">等级范围：</strong>
-                        等级范围为 LV1-LV100，等级越高代表用户在平台的活跃度越高
+                        <strong className="text-slate-700">等级范围</strong>
+                        等级范围LV1-LV100，等级越高风险代表用户在平台的活跃度越高
                       </span>
                     </div>
                     <div className="flex items-start gap-2">
                       <span className="mt-0.5 h-1.5 w-1.5 shrink-0 rounded-full bg-amber-400"></span>
                       <span>
                         <strong className="text-slate-700">管理员调整：</strong>
-                        管理员可根据用户贡献度、违规行为等因素手动调整用户等级
+                        管理员可根据用户贡献度、违规行为等因素手机号动调整用户等级
                       </span>
                     </div>
                   </div>
@@ -3984,7 +4463,7 @@ export default function UsersPage() {
                           积分加成
                         </p>
                         <p className="text-[10px] text-slate-500">
-                          高等级用户获得更多积分
+                          高风险等级用户获得更多积分
                         </p>
                       </div>
                     </div>
@@ -4034,7 +4513,7 @@ export default function UsersPage() {
                           特权功能
                         </p>
                         <p className="text-[10px] text-slate-500">
-                          解锁高级功能
+                          解锁高风险级功能
                         </p>
                       </div>
                     </div>
@@ -4111,7 +4590,7 @@ export default function UsersPage() {
               </button>
             </div>
 
-            {/* 内容区 */}
+            {/* 内容区*/}
             <div className="custom-scrollbar flex-1 overflow-y-auto p-6">
               {/* 用户信息卡片 */}
               <div className="mb-6 flex items-center gap-4 rounded-xl border border-slate-100 bg-slate-50/50 p-4">
@@ -4217,15 +4696,13 @@ export default function UsersPage() {
 
                       {/* 当前积分显示 */}
                       <div className="mb-3 flex items-center gap-2 rounded-lg bg-slate-50 px-3 py-2">
-                        <span className="text-xs text-slate-500">
-                          当前积分：
-                        </span>
+                        <span className="text-xs text-slate-500">当前积分</span>
                         <span className="text-sm font-semibold text-slate-700">
                           {pointsUser.points?.toLocaleString() || 0}
                         </span>
                       </div>
 
-                      {/* 调整数值输入 */}
+                      {/* 调整数值输入*/}
                       <div className="flex items-center gap-3">
                         <span
                           className={`text-sm font-medium ${
@@ -4327,15 +4804,15 @@ export default function UsersPage() {
                     <div className="flex items-start gap-2">
                       <span className="mt-0.5 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400"></span>
                       <span>
-                        <strong className="text-slate-700">积分获取：</strong>
+                        <strong className="text-slate-700">积分获取</strong>
                         用户可通过发布资源、每日签到、获得点赞评论等方式获取积分
                       </span>
                     </div>
                     <div className="flex items-start gap-2">
                       <span className="mt-0.5 h-1.5 w-1.5 shrink-0 rounded-full bg-blue-400"></span>
                       <span>
-                        <strong className="text-slate-700">积分用途：</strong>
-                        积分可用于下载资源、兑换特权、参与平台活动等
+                        <strong className="text-slate-700">积分用户途：</strong>
+                        积分可用户于下载资源、兑换特权、参与平台活动等
                       </span>
                     </div>
                     <div className="flex items-start gap-2">
@@ -4348,13 +4825,13 @@ export default function UsersPage() {
                   </div>
                 </div>
 
-                {/* 积分用途 */}
+                {/* 积分用户*/}
                 <div className="rounded-xl border border-slate-100 bg-white p-4 shadow-sm">
                   <h4 className="mb-4 flex items-center gap-2 text-sm font-semibold text-slate-700">
                     <div className="flex h-5 w-5 items-center justify-center rounded bg-purple-100">
                       <span className="text-xs text-purple-600">3</span>
                     </div>
-                    积分用途
+                    积分用户
                   </h4>
                   <div className="grid gap-3 sm:grid-cols-2">
                     <div className="flex items-center gap-2 rounded-lg bg-slate-50 p-3">
@@ -4428,7 +4905,7 @@ export default function UsersPage() {
                           特权功能
                         </p>
                         <p className="text-[10px] text-slate-500">
-                          解锁高级功能
+                          解锁高风险级功能
                         </p>
                       </div>
                     </div>
@@ -4541,7 +5018,7 @@ export default function UsersPage() {
               </button>
             </div>
 
-            {/* 内容区 */}
+            {/* 内容区*/}
             <div className="custom-scrollbar flex-1 overflow-y-auto p-6">
               {/* 用户信息卡片 */}
               <div className="mb-6 flex items-center gap-4 rounded-xl border border-slate-100 bg-slate-50/50 p-4">
@@ -4606,21 +5083,7 @@ export default function UsersPage() {
                       </div>
                     ) : roles.length > 0 ? (
                       roles.map((role) => {
-                        // 根据角色ID设置颜色
-                        const getRoleColor = (roleId: string) => {
-                          switch (roleId) {
-                            case "super_admin":
-                              return "purple";
-                            case "admin":
-                              return "blue";
-                            case "creator":
-                              return "amber";
-                            default:
-                              return "slate";
-                          }
-                        };
-
-                        const color = getRoleColor(role.roleId);
+                        const color = getRoleColor(role.roleId, roles);
 
                         return (
                           <label
@@ -4644,15 +5107,7 @@ export default function UsersPage() {
                             <div className="flex-1">
                               <div className="flex items-center gap-2">
                                 <span
-                                  className={`rounded-full px-2 py-0.5 text-xs font-medium ${
-                                    role.roleId === "super_admin"
-                                      ? "bg-purple-100 text-purple-700"
-                                      : role.roleId === "admin"
-                                        ? "bg-blue-100 text-blue-700"
-                                        : role.roleId === "creator"
-                                          ? "bg-amber-100 text-amber-700"
-                                          : "bg-slate-100 text-slate-700"
-                                  }`}
+                                  className={`rounded-full px-2 py-0.5 text-xs font-medium ${getRoleBadgeStyle(role.roleId).bg} ${getRoleBadgeStyle(role.roleId).text}`}
                                 >
                                   {role.name}
                                 </span>
@@ -4666,7 +5121,7 @@ export default function UsersPage() {
                       })
                     ) : (
                       <div className="py-4 text-center text-sm text-slate-500">
-                        暂无可用角色
+                        暂无可用户角色
                       </div>
                     )}
                   </div>
@@ -4681,126 +5136,33 @@ export default function UsersPage() {
                     角色权限说明
                   </h4>
                   {(() => {
-                    const roleInfo = {
-                      super_admin: {
-                        name: "超级管理员",
-                        color: "purple",
-                        permissions: [
-                          {
-                            name: "系统管理",
-                            desc: "完整的系统配置和设置权限",
-                          },
-                          { name: "用户管理", desc: "管理所有用户账户和权限" },
-                          { name: "内容审核", desc: "审核和管理所有内容" },
-                          { name: "数据查看", desc: "查看所有统计数据和报表" },
-                          { name: "财务管理", desc: "管理收益和提现审核" },
-                        ],
-                      },
-                      admin: {
-                        name: "管理员",
-                        color: "blue",
-                        permissions: [
-                          { name: "内容审核", desc: "审核用户发布的内容" },
-                          { name: "用户管理", desc: "管理普通用户和创作者" },
-                          { name: "举报处理", desc: "处理用户举报和投诉" },
-                          { name: "数据查看", desc: "查看运营相关数据" },
-                        ],
-                      },
-                      creator: {
-                        name: "创作者",
-                        color: "amber",
-                        permissions: [
-                          { name: "发布内容", desc: "发布优质资源和文章" },
-                          { name: "收益管理", desc: "查看和管理个人收益" },
-                          { name: "粉丝互动", desc: "与粉丝进行互动交流" },
-                          { name: "数据分析", desc: "查看个人内容数据" },
-                        ],
-                      },
-                      vip: {
-                        name: "VIP会员",
-                        color: "pink",
-                        permissions: [
-                          {
-                            name: "普通用户权限",
-                            desc: "拥有所有普通用户的基础权限",
-                          },
-                          {
-                            name: "VIP专属资源",
-                            desc: "免费访问VIP专属资源内容",
-                          },
-                          { name: "下载特权", desc: "享受更高速的下载通道" },
-                          { name: "优先客服", desc: "获得优先的客户服务支持" },
-                          {
-                            name: "无广告体验",
-                            desc: "享受无广告的纯净浏览体验",
-                          },
-                        ],
-                      },
-                      user: {
-                        name: "普通用户",
-                        color: "slate",
-                        permissions: [
-                          { name: "浏览内容", desc: "浏览和搜索平台资源" },
-                          { name: "下载资源", desc: "下载已购买的资源" },
-                          { name: "收藏点赞", desc: "收藏和点赞喜欢的内容" },
-                          { name: "评论互动", desc: "参与评论和讨论" },
-                        ],
-                      },
-                    };
-                    const currentRole =
-                      roleInfo[roleForm.role as keyof typeof roleInfo];
-                    return currentRole ? (
+                    // 获取当前选中风险的角色信息
+                    const selectedRole = roles.find(
+                      (r: any) => r.roleId === roleForm.role,
+                    );
+                    if (!selectedRole) return null;
+
+                    const color = getRoleColor(roleForm.role, roles);
+
+                    return (
                       <div className="space-y-3">
                         <div
-                          className={`rounded-lg bg-${currentRole.color}-50 border p-3 border-${currentRole.color}-100`}
+                          className={`rounded-lg bg-${color}-50 border p-3 border-${color}-100`}
                         >
                           <div className="mb-2 flex items-center gap-2">
                             <span
-                              className={`rounded-full px-2 py-0.5 text-xs font-medium bg-${currentRole.color}-100 text-${currentRole.color}-700`}
+                              className={`rounded-full px-2 py-0.5 text-xs font-medium bg-${color}-100 text-${color}-700`}
                             >
-                              {currentRole.name}
+                              {selectedRole.name}
                             </span>
                           </div>
                           <p className="text-xs text-slate-600">
-                            该角色拥有以下权限：
+                            {selectedRole.description ||
+                              "该角色拥有相应的系统权限"}
                           </p>
                         </div>
-                        <div className="space-y-2">
-                          {currentRole.permissions.map((perm, idx) => (
-                            <div
-                              key={idx}
-                              className="flex items-start gap-2 rounded-lg bg-slate-50 p-2.5"
-                            >
-                              <div
-                                className={`flex h-5 w-5 shrink-0 items-center justify-center rounded bg-${currentRole.color}-100 mt-0.5`}
-                              >
-                                <svg
-                                  className={`h-3 w-3 text-${currentRole.color}-600`}
-                                  fill="none"
-                                  stroke="currentColor"
-                                  viewBox="0 0 24 24"
-                                >
-                                  <path
-                                    strokeLinecap="round"
-                                    strokeLinejoin="round"
-                                    strokeWidth={2}
-                                    d="M5 13l4 4L19 7"
-                                  />
-                                </svg>
-                              </div>
-                              <div>
-                                <span className="text-xs font-medium text-slate-700">
-                                  {perm.name}
-                                </span>
-                                <p className="text-[10px] text-slate-500">
-                                  {perm.desc}
-                                </p>
-                              </div>
-                            </div>
-                          ))}
-                        </div>
                       </div>
-                    ) : null;
+                    );
                   })()}
                 </div>
 
@@ -4829,11 +5191,11 @@ export default function UsersPage() {
                     </li>
                     <li className="flex items-start gap-1.5">
                       <span className="mt-1 h-1 w-1 shrink-0 rounded-full bg-amber-500"></span>
-                      降级为普通用户将失去管理权限
+                      降级到低风险权限角色将失去当前权限
                     </li>
                     <li className="flex items-start gap-1.5">
                       <span className="mt-1 h-1 w-1 shrink-0 rounded-full bg-amber-500"></span>
-                      请谨慎分配超级管理员权限
+                      请谨慎分配置高风险权限角色
                     </li>
                   </ul>
                 </div>
@@ -4860,16 +5222,19 @@ export default function UsersPage() {
         </div>
       )}
 
-      {confirmDialog && (
-        <ConfirmDialog
-          isOpen={confirmDialog.isOpen}
-          title={confirmDialog.title}
-          message={confirmDialog.message}
-          onConfirm={confirmDialog.onConfirm}
-          onCancel={() => setConfirmDialog(null)}
-          type={confirmDialog.type}
-        />
-      )}
+      <ConfirmDialog
+        isOpen={confirmDialog.isOpen}
+        title={confirmDialog.title}
+        message={confirmDialog.message}
+        confirmText={confirmDialog.confirmText}
+        cancelText={confirmDialog.cancelText}
+        onConfirm={confirmDialog.onConfirm}
+        onCancel={() =>
+          setConfirmDialog((prev) => ({ ...prev, isOpen: false }))
+        }
+        type={confirmDialog.type}
+        inputField={confirmDialog.inputField}
+      />
     </div>
   );
 }

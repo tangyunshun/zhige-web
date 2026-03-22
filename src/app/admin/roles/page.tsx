@@ -57,15 +57,19 @@ export default function RolesPage() {
       });
       if (response.ok) {
         const data = await response.json();
+        let rolesData: Role[] = [];
         // 支持新的返回格式 { success: true, data: [...] }
         if (data.success && Array.isArray(data.data)) {
-          setRoles(data.data);
+          rolesData = data.data;
         } else if (Array.isArray(data)) {
           // 兼容旧格式
-          setRoles(data);
-        } else {
-          setRoles([]);
+          rolesData = data;
         }
+        // 去重：基于 roleId
+        const uniqueRoles = rolesData.filter((role, index, self) =>
+          index === self.findIndex((r) => r.roleId === role.roleId)
+        );
+        setRoles(uniqueRoles);
       } else {
         const errorData = await response.json();
         setError(errorData.error || "获取角色列表失败");
@@ -220,10 +224,16 @@ export default function RolesPage() {
       } else {
         const errorData = await response.json();
         setError(errorData.error || "删除角色失败");
+        // 关闭删除确认弹窗
+        setShowDeleteModal(false);
+        setRoleToDelete(null);
       }
     } catch (error) {
       console.error("删除角色失败:", error);
       setError("网络错误，请稍后重试");
+      // 关闭删除确认弹窗
+      setShowDeleteModal(false);
+      setRoleToDelete(null);
     } finally {
       setIsDeleting(false);
     }
@@ -283,9 +293,18 @@ export default function RolesPage() {
 
       {error && (
         <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-rose-600">
-          <div className="flex items-center gap-2">
-            <AlertCircle size={20} />
-            <span>{error}</span>
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <AlertCircle size={20} />
+              <span>{error}</span>
+            </div>
+            <button
+              onClick={() => setError(null)}
+              className="rounded-full p-1 text-rose-500 transition-colors hover:bg-rose-100"
+              title="关闭提示"
+            >
+              <X size={16} />
+            </button>
           </div>
         </div>
       )}

@@ -31,7 +31,7 @@ interface PermissionLog {
 }
 
 export default function PermissionLogsPage() {
-  const { checkPermission, hasRole } = useAdmin();
+  const { hasRole } = useAdmin();
   const [logs, setLogs] = useState<PermissionLog[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -76,18 +76,14 @@ export default function PermissionLogsPage() {
 
   useEffect(() => {
     const checkAccess = async () => {
-      // 检查用户是否拥有查看权限日志的权限
-      const canAccess =
-        (await checkPermission("system:security")) ||
-        hasRole("super_admin") ||
-        hasRole("admin");
+      const canAccess = hasRole("super_admin") || hasRole("admin");
       setHasAccess(canAccess);
       if (canAccess) {
         fetchLogs();
       }
     };
     checkAccess();
-  }, [checkPermission, hasRole]);
+  }, [hasRole]);
 
   const handleFilterChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>,
@@ -160,7 +156,7 @@ export default function PermissionLogsPage() {
         <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-rose-600">
           <div className="flex items-center gap-2">
             <AlertCircle size={20} />
-            <span>您没有权限访问此页面</span>
+            <span>没有权限访问此页面</span>
           </div>
         </div>
       </div>

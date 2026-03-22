@@ -37,6 +37,9 @@ export async function GET(request: NextRequest) {
 
     if (status && status !== "all") {
       where.status = status;
+    } else if (levelId && levelId !== "all") {
+      // 当筛选特定等级的会员时，默认只显示未取消的会员
+      where.status = { not: "cancelled" };
     }
 
     if (levelId && levelId !== "all") {
@@ -74,9 +77,26 @@ export async function GET(request: NextRequest) {
       };
     }
 
+    // 构建查询条件，排除超管和管理员
+    const whereWithRoleExclusion: any = {
+      ...where,
+      user: {
+        ...where.user,
+        NOT: {
+          userRoles: {
+            some: {
+              roleId: {
+                in: ["super_admin", "admin"],
+              },
+            },
+          },
+        },
+      },
+    };
+
     const [members, total] = await Promise.all([
       prisma.vipMembership.findMany({
-        where,
+        where: whereWithRoleExclusion,
         include: {
           user: {
             select: {
@@ -97,14 +117,28 @@ export async function GET(request: NextRequest) {
         skip: (page - 1) * pageSize,
         take: pageSize,
       }),
-      prisma.vipMembership.count({ where }),
+      prisma.vipMembership.count({ where: whereWithRoleExclusion }),
     ]);
 
     const now = new Date();
     const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
 
-    // 构建统计数据的筛选条件
-    const statsWhere = { ...where };
+    // 构建统计数据的筛选条件，同样排除超管和管理员
+    const statsWhere = {
+      ...where,
+      user: {
+        ...where.user,
+        NOT: {
+          userRoles: {
+            some: {
+              roleId: {
+                in: ["super_admin", "admin"],
+              },
+            },
+          },
+        },
+      },
+    };
 
     const [
       totalMembers,
@@ -314,51 +348,79 @@ export async function PATCH(request: NextRequest) {
     if (updateData.endDate !== undefined)
       data.endDate = new Date(updateData.endDate);
 
-    // 如果是取消会员，同时更新用户角色，移除 VIP 角色
-    if (updateData.status === "cancelled") {
-      const membership = await prisma.vipMembership.findUnique({
+    // 首先获取会员信息
+    const membership = await prisma.vipMembership.findUnique({
+      where: { id },
+      include: { user: true },
+    });
+
+    if (!membership) {
+      return NextResponse.json({ error: "会员不存在" }, { status: 404 });
+    }
+
+    // 使用事务确保数据一致性
+    await prisma.$transaction(async (tx) => {
+      // 更新会员状态
+      const updatedMembership = await tx.vipMembership.update({
         where: { id },
-        include: { user: true },
+        data: data,
       });
 
-      if (membership) {
+      // 如果是取消会员，同时更新用户角色，移除 VIP 角色
+      if (updateData.status === "cancelled") {
         console.log(
           `取消会员: 用户 ID ${membership.userId}, 用户名 ${membership.user.username}`,
         );
 
+        // 从数据库查询角色ID，而不是硬编码
+        const vipRoleConfig = await tx.roleConfig.findUnique({
+          where: { roleId: "vip" },
+        });
+        const userRoleConfig = await tx.roleConfig.findUnique({
+          where: { roleId: "user" },
+        });
+
+        if (!vipRoleConfig || !userRoleConfig) {
+          console.error("角色配置不存在");
+          throw new Error("角色配置不存在");
+        }
+
         // 检查用户当前的角色
-        const userRoles = await prisma.userRole.findMany({
+        const userRoles = await tx.userRole.findMany({
           where: {
             userId: membership.userId,
           },
         });
         console.log(`用户当前角色:`, userRoles);
 
-        // 使用事务确保数据一致性
-        await prisma.$transaction(async (tx) => {
-          // 移除用户的 VIP 角色
-          const deleteResult = await tx.userRole.deleteMany({
-            where: {
-              userId: membership.userId,
-              roleId: "vip",
-            },
-          });
-          console.log(`移除 VIP 角色结果:`, deleteResult);
-
-          // 检查用户移除后的角色
-          const updatedUserRoles = await tx.userRole.findMany({
-            where: {
-              userId: membership.userId,
-            },
-          });
-          console.log(`用户移除后的角色:`, updatedUserRoles);
+        // 移除用户的 VIP 角色
+        const deleteResult = await tx.userRole.deleteMany({
+          where: {
+            userId: membership.userId,
+            roleId: vipRoleConfig.roleId,
+          },
         });
-      }
-    }
+        console.log(`移除 VIP 角色结果:`, deleteResult);
 
-    await prisma.vipMembership.update({
-      where: { id },
-      data,
+        // 检查用户移除后的角色
+        const updatedUserRoles = await tx.userRole.findMany({
+          where: {
+            userId: membership.userId,
+          },
+        });
+        console.log(`用户移除后的角色:`, updatedUserRoles);
+
+        // 如果用户没有其他角色，添加默认的 user 角色
+        if (updatedUserRoles.length === 0) {
+          const createResult = await tx.userRole.create({
+            data: {
+              userId: membership.userId,
+              roleId: userRoleConfig.roleId,
+            },
+          });
+          console.log(`添加默认 user 角色结果:`, createResult);
+        }
+      }
     });
 
     return NextResponse.json({

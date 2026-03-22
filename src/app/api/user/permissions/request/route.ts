@@ -49,6 +49,26 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // 检查用户是否频繁申请权限（一天内申请+撤销超过10次）
+    const oneDayAgo = new Date();
+    oneDayAgo.setDate(oneDayAgo.getDate() - 1);
+
+    const recentRequestCount = await prisma.permissionRequest.count({
+      where: {
+        userId: userId,
+        createdAt: {
+          gte: oneDayAgo,
+        },
+      },
+    });
+
+    if (recentRequestCount >= 10) {
+      return NextResponse.json(
+        { success: false, message: "您的账号今日的权限申请过于频繁，系统已做限制，请稍后重试" },
+        { status: 429 }
+      );
+    }
+
     // 检查是否已有待审核的申请
     const existingPending = await prisma.permissionRequest.findFirst({
       where: {
@@ -123,6 +143,7 @@ export async function POST(request: NextRequest) {
         userId: userId,
         permissionId: permissionId,
         reason: reason.trim(),
+        duration: duration,
         status: "pending",
       },
     });

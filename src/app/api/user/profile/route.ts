@@ -17,6 +17,8 @@ export async function GET(): Promise<Response> {
     const decoded = decodeURIComponent(token);
     const parts = decoded.split(":");
     const userId = parts[0];
+    const cookieRole = parts[1];
+    const cookieSessionToken = parts[2];
 
     const user = await prisma.user.findUnique({
       where: { id: userId },
@@ -35,6 +37,18 @@ export async function GET(): Promise<Response> {
         { success: false, message: "用户不存在" },
         { status: 404 },
       );
+    }
+
+    // 检查sessionToken是否匹配，实现单点登录控制
+    if (cookieSessionToken && user.sessionToken !== cookieSessionToken) {
+      // sessionToken不匹配，说明账号在其他设备登录，当前会话被踢出
+      // 清除当前cookie
+      cookieStore.delete("zhige_token");
+      return NextResponse.json({
+        success: false,
+        message: "您的账号已在其他设备登录，当前会话已失效",
+        kicked: true,
+      });
     }
 
     let role = "user";

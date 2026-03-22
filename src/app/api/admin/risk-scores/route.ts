@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getAuthUser } from "@/lib/auth-utils";
+import { isUserInWhitelist, createRiskAlert } from "@/lib/risk-utils";
 
 export async function GET(request: NextRequest) {
   try {
@@ -22,6 +23,11 @@ export async function GET(request: NextRequest) {
 
     const { searchParams } = new URL(request.url);
     const level = searchParams.get("level");
+    const status = searchParams.get("status");
+    const year = searchParams.get("year");
+    const month = searchParams.get("month");
+    const sortBy = searchParams.get("sortBy") || "score";
+    const sortOrder = searchParams.get("sortOrder") || "desc";
     const minScore = searchParams.get("minScore");
     const maxScore = searchParams.get("maxScore");
     const startDate = searchParams.get("startDate");
@@ -31,16 +37,38 @@ export async function GET(request: NextRequest) {
     if (level) where.level = level;
     if (minScore) where.score = { ...where.score, gte: parseInt(minScore) };
     if (maxScore) where.score = { ...where.score, lte: parseInt(maxScore) };
-    if (startDate)
+
+    // 处理年月筛选
+    if (year && month) {
+      const yearNum = parseInt(year);
+      const monthNum = parseInt(month);
+      const startOfMonth = new Date(yearNum, monthNum - 1, 1);
+      const endOfMonth = new Date(yearNum, monthNum, 0, 23, 59, 59, 999);
+      where.lastScoreUpdate = {
+        ...where.lastScoreUpdate,
+        gte: startOfMonth,
+        lte: endOfMonth,
+      };
+    } else if (year) {
+      const yearNum = parseInt(year);
+      const startOfYear = new Date(yearNum, 0, 1);
+      const endOfYear = new Date(yearNum, 11, 31, 23, 59, 59, 999);
+      where.lastScoreUpdate = {
+        ...where.lastScoreUpdate,
+        gte: startOfYear,
+        lte: endOfYear,
+      };
+    } else if (startDate) {
       where.lastScoreUpdate = {
         ...where.lastScoreUpdate,
         gte: new Date(startDate),
       };
-    if (endDate)
+    } else if (endDate) {
       where.lastScoreUpdate = {
         ...where.lastScoreUpdate,
         lte: new Date(endDate),
       };
+    }
 
     const riskScores = await db.userRiskScore.findMany({
       where,
@@ -62,11 +90,26 @@ export async function GET(request: NextRequest) {
           },
         },
       },
-      orderBy: { score: "desc" },
+      orderBy: { [sortBy]: sortOrder },
     });
 
-    const enrichedData = riskScores.map((risk) => ({
+    // 获取白名单状态
+    const whitelistStatuses = await Promise.all(
+      riskScores.map((risk) => isUserInWhitelist(risk.userId)),
+    );
+
+    // 根据用户状态过滤
+    let filteredRiskScores = riskScores;
+    if (status) {
+      filteredRiskScores = riskScores.filter(
+        (risk) => risk.user.status === status,
+      );
+    }
+
+    const enrichedData = filteredRiskScores.map((risk, index) => ({
       ...risk,
+      lastCalculated: risk.lastScoreUpdate || risk.createdAt,
+      isWhitelisted: whitelistStatuses[index],
       user: {
         ...risk.user,
         riskStats: {
@@ -79,7 +122,8 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      data: enrichedData,
+      users: enrichedData,
+      total: enrichedData.length,
     });
   } catch (error: any) {
     console.error("获取风险评分列表失败:", error);
@@ -115,6 +159,39 @@ export async function POST(request: NextRequest) {
         { success: false, message: "用户ID不能为空" },
         { status: 400 },
       );
+    }
+
+    // 检查用户是否在白名单中
+    const inWhitelist = await isUserInWhitelist(userId);
+    if (inWhitelist) {
+      // 白名单用户重置为低风险
+      const now = new Date();
+      const riskScore = await db.userRiskScore.upsert({
+        where: { userId },
+        update: {
+          score: 0,
+          level: "low",
+          anomalyCount: 0,
+          violationCount: 0,
+          reportCount: 0,
+          lastScoreUpdate: now,
+        },
+        create: {
+          userId,
+          score: 0,
+          level: "low",
+          anomalyCount: 0,
+          violationCount: 0,
+          reportCount: 0,
+        },
+      });
+
+      return NextResponse.json({
+        success: true,
+        message: "白名单用户，风险评分已重置为低风险",
+        data: riskScore,
+        isWhitelisted: true,
+      });
     }
 
     const recentAnomalies = await db.loginAnomaly.count({
@@ -171,7 +248,10 @@ export async function POST(request: NextRequest) {
       },
     });
 
+    // 触发风险预警
     if (level === "high" || level === "critical") {
+      await createRiskAlert(userId, String(riskScore.id), score, level);
+
       await db.user.update({
         where: { id: userId },
         data: { status: "warning" },

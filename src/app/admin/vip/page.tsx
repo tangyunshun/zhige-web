@@ -20,6 +20,7 @@ import {
   Settings,
   X,
   Download,
+  Check,
 } from "lucide-react";
 import { useAdmin } from "../components/AdminContext";
 import AdminHeader from "../components/AdminHeader";
@@ -52,6 +53,7 @@ interface VipLevel {
   privileges: string[];
   discount: number;
   memberCount: number;
+  isActive?: boolean;
 }
 
 interface VipStats {
@@ -69,14 +71,7 @@ interface DateRange {
 
 export default function VipManagementPage() {
   const router = useRouter();
-  const { user, checkPermission, hasRole } = useAdmin();
-  const [permissions, setPermissions] = useState({
-    canView: false,
-    canEdit: false,
-    canDelete: false,
-    canExport: false,
-    canBatchOperate: false,
-  });
+  const { user, hasRole } = useAdmin();
   const [members, setMembers] = useState<VipMember[]>([]);
   const [levels, setLevels] = useState<VipLevel[]>([]);
   const [statusConfigs, setStatusConfigs] = useState<
@@ -126,6 +121,9 @@ export default function VipManagementPage() {
     type?: "danger" | "warning" | "info";
   } | null>(null);
 
+  const [privilegeDictionary, setPrivilegeDictionary] = useState<string[]>([]);
+  const [isLoadingPrivileges, setIsLoadingPrivileges] = useState(false);
+
   // 独立的日期筛选状态
   const { year: localYear, month: localMonth } = getLocalDateParts();
   const [selectedYear, setSelectedYear] = useState(localYear);
@@ -157,13 +155,116 @@ export default function VipManagementPage() {
   };
 
   useEffect(() => {
-    if (user !== null) {
-      checkUserPermissions();
-    }
-  }, [user]);
+    const fetchPrivileges = async () => {
+      setIsLoadingPrivileges(true);
+      try {
+        // 尝试从权限API获取
+        console.log("从权限API获取会员权益");
+        const permResponse = await fetch(
+          "/api/admin/permissions?includeInactive=true",
+        );
+
+        if (permResponse.ok) {
+          const permData = await permResponse.json();
+          console.log("权限API返回数据:", permData);
+
+          let allPermissions: {
+            module: string;
+            name: string;
+            permissionId: string;
+          }[] = [];
+          if (permData.allPermissions) {
+            allPermissions = permData.allPermissions;
+          } else if (permData.data) {
+            Object.values(permData.data).forEach((modulePermissions) => {
+              if (Array.isArray(modulePermissions)) {
+                allPermissions = [...allPermissions, ...modulePermissions];
+              }
+            });
+          }
+
+          console.log("所有权限:", allPermissions);
+
+          // 获取当前角色的权限列表
+          const userRole = user?.role || "user";
+          const rolePermissions = await fetch(
+            `/api/admin/roles/${userRole}/permissions`,
+          );
+          let assignedPermissionIds = new Set<string>();
+
+          if (rolePermissions.ok) {
+            const rolePermData = await rolePermissions.json();
+            if (rolePermData.permissions) {
+              assignedPermissionIds = new Set(rolePermData.permissions);
+            }
+          }
+
+          const vipPrivileges = allPermissions
+            .filter(
+              (p) =>
+                p.module === "vip_privilege" &&
+                assignedPermissionIds.has(p.permissionId),
+            )
+            .map((p) => p.name);
+
+          console.log("会员权益字典:", vipPrivileges);
+
+          if (vipPrivileges.length > 0) {
+            setPrivilegeDictionary(vipPrivileges);
+          } else {
+            // 如果权限API没有返回会员权益，尝试从会员权益API获取
+            console.log("权限API没有返回会员权益，尝试从会员权益API获取");
+            const response = await fetch("/api/admin/vip/privileges");
+            if (response.ok) {
+              const data = await response.json();
+              console.log("会员权益API返回数据:", data);
+
+              if (data.privileges) {
+                const vipPrivilegesFromApi = data.privileges.map(
+                  (p: { name: string }) => p.name,
+                );
+                console.log(
+                  "会员权益字典(从会员权益API):",
+                  vipPrivilegesFromApi,
+                );
+                setPrivilegeDictionary(vipPrivilegesFromApi);
+              }
+            } else {
+              console.error("获取会员权益失败:", response.status);
+            }
+          }
+        } else {
+          console.error("获取权限失败:", permResponse.status);
+          // 如果权限API失败，尝试从会员权益API获取
+          console.log("权限API失败，尝试从会员权益API获取");
+          const response = await fetch("/api/admin/vip/privileges");
+          if (response.ok) {
+            const data = await response.json();
+            console.log("会员权益API返回数据:", data);
+
+            if (data.privileges) {
+              const vipPrivileges = data.privileges.map(
+                (p: { name: string }) => p.name,
+              );
+              console.log("会员权益字典:", vipPrivileges);
+              setPrivilegeDictionary(vipPrivileges);
+            }
+          } else {
+            console.error("获取会员权益失败:", response.status);
+          }
+        }
+      } catch (error) {
+        console.error("获取权益字典失败:", error);
+        setPrivilegeDictionary([]);
+      } finally {
+        setIsLoadingPrivileges(false);
+      }
+    };
+    fetchPrivileges();
+  }, []);
 
   useEffect(() => {
-    if (permissions.canView) {
+    if (user) {
       fetchMembers();
       fetchLevels();
     }
@@ -174,7 +275,7 @@ export default function VipManagementPage() {
     filterAutoRenew,
     filterDateRange,
     searchQuery,
-    permissions.canView,
+    user,
     selectedYear,
     selectedMonth,
     isCustomDateRange,
@@ -182,63 +283,21 @@ export default function VipManagementPage() {
     refreshTrigger,
   ]);
 
-  const checkUserPermissions = async () => {
-    // 只有在明确未登录时才重定向，避免在 user 状态初始化时重复重定向
-    if (user === null) {
-      return;
-    }
-    if (!user) {
-      router.push("/");
-      return;
-    }
-
-    const isSuperAdmin = hasRole("super_admin");
-    const isAdmin = hasRole("admin");
-
-    if (isSuperAdmin || isAdmin) {
-      setPermissions({
-        canView: true,
-        canEdit: true,
-        canDelete: true,
-        canExport: true,
-        canBatchOperate: true,
-      });
-      return;
-    }
-
-    const canView = await checkPermission("vip:view");
-    const canEdit = await checkPermission("vip:edit");
-    const canDelete = await checkPermission("vip:delete");
-    const canExport = await checkPermission("vip:export");
-    const canBatchOperate = await checkPermission("vip:batch");
-
-    setPermissions({
-      canView,
-      canEdit,
-      canDelete,
-      canExport,
-      canBatchOperate,
-    });
-
-    if (!canView) {
-      showNotification("error", "您没有权限访问此页面");
-      router.push("/admin");
-    }
-  };
-
   const fetchMembers = async () => {
     try {
       setIsLoading(true);
-      const params = new URLSearchParams({
-        page: currentPage.toString(),
-        pageSize: "10",
-        ...(filterStatus !== "all" && { status: filterStatus }),
-        ...(filterLevel !== "all" && { levelId: filterLevel }),
-        ...(filterAutoRenew !== "all" && { autoRenew: filterAutoRenew }),
-        ...(filterDateRange !== "all" && { dateRange: filterDateRange }),
-        ...(searchQuery && { search: searchQuery }),
-        ...{ year: selectedYear, month: selectedMonth },
-      });
+      const params = new URLSearchParams();
+      params.append("page", currentPage.toString());
+      params.append("pageSize", "10");
+      if (filterStatus !== "all") params.append("status", filterStatus);
+      if (filterLevel !== "all") params.append("levelId", filterLevel);
+      if (filterAutoRenew !== "all")
+        params.append("autoRenew", filterAutoRenew);
+      if (filterDateRange !== "all")
+        params.append("dateRange", filterDateRange);
+      if (searchQuery) params.append("search", searchQuery);
+      params.append("year", selectedYear.toString());
+      params.append("month", selectedMonth.toString());
 
       const response = await fetch(`/api/admin/vip?${params}`);
       if (!response.ok) throw new Error("获取数据失败");
@@ -377,8 +436,11 @@ export default function VipManagementPage() {
 
           fetchLevels();
           showNotification("success", "等级删除成功");
-        } catch (error: any) {
-          showNotification("error", error.message || "删除失败，请重试");
+        } catch (error) {
+          showNotification(
+            "error",
+            error instanceof Error ? error.message : "删除失败，请重试",
+          );
           console.error("删除等级失败:", error);
         }
         setConfirmDialog(null);
@@ -405,8 +467,11 @@ export default function VipManagementPage() {
 
       fetchLevels();
       showNotification("success", `等级已${isActive ? "启用" : "禁用"}`);
-    } catch (error: any) {
-      showNotification("error", error.message || "更新失败，请重试");
+    } catch (error) {
+      showNotification(
+        "error",
+        error instanceof Error ? error.message : "更新失败，请重试",
+      );
       console.error("更新等级状态失败:", error);
     }
   };
@@ -481,8 +546,11 @@ export default function VipManagementPage() {
       setRenewalMember(null);
       fetchMembers();
       showNotification("success", "续费成功");
-    } catch (error: any) {
-      showNotification("error", error.message || "续费失败，请重试");
+    } catch (error) {
+      showNotification(
+        "error",
+        error instanceof Error ? error.message : "续费失败，请重试",
+      );
       console.error("会员续费失败:", error);
     }
   };
@@ -643,8 +711,11 @@ export default function VipManagementPage() {
       setSelectedMembers(new Set());
       fetchMembers();
       showNotification("success", "批量操作成功");
-    } catch (error: any) {
-      showNotification("error", error.message || "批量操作失败，请重试");
+    } catch (error) {
+      showNotification(
+        "error",
+        error instanceof Error ? error.message : "批量操作失败，请重试",
+      );
       console.error("批量操作失败:", error);
     }
   };
@@ -835,8 +906,7 @@ export default function VipManagementPage() {
               setEditingLevel(null);
               setShowLevelModal(true);
             }}
-            disabled={!permissions.canEdit}
-            className="flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
+            className="flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700"
           >
             <Plus size={16} />
             添加等级
@@ -942,8 +1012,8 @@ export default function VipManagementPage() {
                 </div>
 
                 {/* 权益列表 */}
-                <div className="relative mt-4 space-y-2">
-                  {level.privileges.slice(0, 4).map((privilege, idx) => (
+                <div className="relative mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  {level.privileges.map((privilege, idx) => (
                     <div
                       key={idx}
                       className="flex items-center gap-2 text-xs text-slate-600"
@@ -956,11 +1026,6 @@ export default function VipManagementPage() {
                       <span className="truncate">{privilege}</span>
                     </div>
                   ))}
-                  {level.privileges.length > 4 && (
-                    <div className={`text-xs ${colors.text} font-medium`}>
-                      +{level.privileges.length - 4} 项更多权益
-                    </div>
-                  )}
                 </div>
 
                 {/* 会员人数 */}
@@ -993,10 +1058,9 @@ export default function VipManagementPage() {
                         onChange={(e) =>
                           handleToggleLevelStatus(level.id, e.target.checked)
                         }
-                        disabled={!permissions.canEdit}
                         className="peer sr-only"
                       />
-                      <div className="peer h-6 w-11 rounded-full bg-slate-200 after:absolute after:left-[2px] after:top-[2px] after:h-5 after:w-5 after:rounded-full after:border after:border-gray-300 after:bg-white after:transition-all after:content-[''] disabled:cursor-not-allowed disabled:opacity-50 peer-checked:bg-indigo-600 peer-checked:after:translate-x-full peer-checked:after:border-white peer-focus:outline-none"></div>
+                      <div className="peer h-6 w-11 rounded-full bg-slate-200 after:absolute after:left-[2px] after:top-[2px] after:h-5 after:w-5 after:rounded-full after:border after:border-gray-300 after:bg-white after:transition-all after:content-[''] peer-checked:bg-indigo-600 peer-checked:after:translate-x-full peer-checked:after:border-white peer-focus:outline-none"></div>
                       <span
                         className={`ml-2 text-xs font-medium ${level.isActive ? "text-emerald-600" : "text-slate-500"}`}
                       >
@@ -1010,16 +1074,14 @@ export default function VipManagementPage() {
                         setEditingLevel(level);
                         setShowLevelModal(true);
                       }}
-                      disabled={!permissions.canEdit}
-                      className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg border ${colors.border} ${colors.bg} px-4 py-2 text-xs font-semibold ${colors.text} transition-all hover:bg-white hover:shadow-sm disabled:cursor-not-allowed disabled:opacity-50`}
+                      className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg border ${colors.border} ${colors.bg} px-4 py-2 text-xs font-semibold ${colors.text} transition-all hover:bg-white hover:shadow-sm`}
                     >
                       <Edit3 size={13} />
                       编辑
                     </button>
                     <button
                       onClick={() => handleDeleteLevel(level.id)}
-                      disabled={!permissions.canDelete}
-                      className="flex items-center justify-center rounded-lg border border-rose-200 bg-rose-50 px-4 py-2 text-xs font-semibold text-rose-600 transition-all hover:bg-rose-100 hover:shadow-sm disabled:cursor-not-allowed disabled:opacity-50"
+                      className="flex items-center justify-center rounded-lg border border-rose-200 bg-rose-50 px-4 py-2 text-xs font-semibold text-rose-600 transition-all hover:bg-rose-100 hover:shadow-sm"
                     >
                       <X size={13} />
                     </button>
@@ -1053,13 +1115,12 @@ export default function VipManagementPage() {
             </div>
             <button
               onClick={handleExportData}
-              disabled={!permissions.canExport}
-              className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+              className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
             >
               <Download size={16} />
               导出数据
             </button>
-            {selectedMembers.size > 0 && permissions.canBatchOperate && (
+            {selectedMembers.size > 0 && (
               <button
                 onClick={() => setShowBatchModal(true)}
                 className="flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700"
@@ -1069,53 +1130,6 @@ export default function VipManagementPage() {
               </button>
             )}
           </div>
-        </div>
-        <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <select
-            value={filterStatus}
-            onChange={(e) => setFilterStatus(e.target.value)}
-            className="rounded-md border border-slate-200 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
-          >
-            <option value="all">全部状态</option>
-            {statusConfigs.map((status) => (
-              <option key={status.key} value={status.key}>
-                {status.label}
-              </option>
-            ))}
-          </select>
-          <select
-            value={filterLevel}
-            onChange={(e) => setFilterLevel(e.target.value)}
-            className="rounded-md border border-slate-200 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
-          >
-            <option value="all">全部等级</option>
-            {levels.map((level) => (
-              <option key={level.id} value={level.id}>
-                {level.name}
-              </option>
-            ))}
-          </select>
-          <select
-            value={filterAutoRenew}
-            onChange={(e) => setFilterAutoRenew(e.target.value)}
-            className="rounded-md border border-slate-200 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
-          >
-            <option value="all">全部续费</option>
-            <option value="true">已开启</option>
-            <option value="false">未开启</option>
-          </select>
-          <select
-            value={filterDateRange}
-            onChange={(e) => setFilterDateRange(e.target.value)}
-            className="rounded-md border border-slate-200 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
-          >
-            <option value="all">全部时间</option>
-            <option value="7">最近7天</option>
-            <option value="30">最近30天</option>
-            <option value="90">最近90天</option>
-            <option value="180">最近180天</option>
-            <option value="365">最近1年</option>
-          </select>
         </div>
 
         <div className="overflow-x-auto">
@@ -1280,8 +1294,7 @@ export default function VipManagementPage() {
                                 setRenewalMember(member);
                                 setShowRenewModal(true);
                               }}
-                              disabled={!permissions.canEdit}
-                              className="inline-flex items-center justify-center rounded-lg p-2 text-emerald-500 transition-all duration-200 hover:bg-emerald-50 hover:shadow-sm disabled:cursor-not-allowed disabled:opacity-50"
+                              className="inline-flex items-center justify-center rounded-lg p-2 text-emerald-500 transition-all duration-200 hover:bg-emerald-50 hover:shadow-sm"
                               title="续费"
                             >
                               <CreditCard size={18} />
@@ -1291,8 +1304,7 @@ export default function VipManagementPage() {
                                 setLevelChangeMember(member);
                                 setShowLevelChangeModal(true);
                               }}
-                              disabled={!permissions.canEdit}
-                              className="inline-flex items-center justify-center rounded-lg p-2 text-indigo-500 transition-all duration-200 hover:bg-indigo-50 hover:shadow-sm disabled:cursor-not-allowed disabled:opacity-50"
+                              className="inline-flex items-center justify-center rounded-lg p-2 text-indigo-500 transition-all duration-200 hover:bg-indigo-50 hover:shadow-sm"
                               title="变更等级"
                             >
                               <Crown size={18} />
@@ -1341,6 +1353,8 @@ export default function VipManagementPage() {
             setEditingLevel(null);
           }}
           onSave={handleSaveLevel}
+          privilegeDictionary={privilegeDictionary}
+          isLoadingPrivileges={isLoadingPrivileges}
         />
       )}
 
@@ -1437,10 +1451,14 @@ function LevelModal({
   level,
   onClose,
   onSave,
+  privilegeDictionary,
+  isLoadingPrivileges,
 }: {
   level: VipLevel | null;
   onClose: () => void;
   onSave: (data: Partial<VipLevel>) => void;
+  privilegeDictionary: string[];
+  isLoadingPrivileges: boolean;
 }) {
   const [name, setName] = useState(level?.name || "");
   const [levelNum, setLevelNum] = useState(level?.level || 1);
@@ -1455,6 +1473,12 @@ function LevelModal({
     if (newPrivilege.trim()) {
       setPrivileges([...privileges, newPrivilege.trim()]);
       setNewPrivilege("");
+    }
+  };
+
+  const handleAddFromDictionary = (privilege: string) => {
+    if (!privileges.includes(privilege)) {
+      setPrivileges([...privileges, privilege]);
     }
   };
 
@@ -1544,13 +1568,50 @@ function LevelModal({
               <label className="mb-1.5 block text-sm font-medium text-slate-700">
                 会员权益
               </label>
+
+              {isLoadingPrivileges ? (
+                <div className="mb-3 flex items-center gap-2 text-sm text-slate-500">
+                  <div className="h-4 w-4 animate-spin rounded-full border-2 border-indigo-500 border-t-transparent" />
+                  <span>加载权益字典中...</span>
+                </div>
+              ) : privilegeDictionary.length > 0 ? (
+                <div className="mb-3">
+                  <p className="mb-2 text-xs text-slate-500">
+                    从权益字典选择：
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {privilegeDictionary.map((privilege, index) => {
+                      const isSelected = privileges.includes(privilege);
+                      return (
+                        <button
+                          key={index}
+                          onClick={() => handleAddFromDictionary(privilege)}
+                          disabled={isSelected}
+                          className={`rounded-full px-3 py-1 text-xs font-medium transition-all ${
+                            isSelected
+                              ? "cursor-not-allowed bg-slate-100 text-slate-400"
+                              : "cursor-pointer bg-green-50 text-green-700 hover:bg-green-100"
+                          }`}
+                        >
+                          {privilege}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ) : (
+                <div className="mb-3 text-sm text-slate-500">
+                  权益字典为空，请先在权限配置页面添加会员权益
+                </div>
+              )}
+
               <div className="flex gap-2">
                 <input
                   type="text"
                   value={newPrivilege}
                   onChange={(e) => setNewPrivilege(e.target.value)}
                   className="flex-1 rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
-                  placeholder="输入权益名称"
+                  placeholder="或输入自定义权益名称"
                   onKeyPress={(e) => e.key === "Enter" && handleAddPrivilege()}
                 />
                 <button
@@ -1985,6 +2046,19 @@ function LevelChangeModal({
   );
 }
 
+interface BatchModalProps {
+  selectedCount: number;
+  levels: VipLevel[];
+  action: "renew" | "changeLevel" | "toggleAutoRenew";
+  setAction: (action: "renew" | "changeLevel" | "toggleAutoRenew") => void;
+  onClose: () => void;
+  onSubmit: (data: {
+    duration?: number;
+    levelId?: number;
+    autoRenew?: boolean;
+  }) => void;
+}
+
 function BatchModal({
   selectedCount,
   levels,
@@ -1992,14 +2066,7 @@ function BatchModal({
   setAction,
   onClose,
   onSubmit,
-}: {
-  selectedCount: number;
-  levels: VipLevel[];
-  action: "renew" | "changeLevel" | "toggleAutoRenew";
-  setAction: (action: "renew" | "changeLevel" | "toggleAutoRenew") => void;
-  onClose: () => void;
-  onSubmit: (data: any) => void;
-}) {
+}: BatchModalProps) {
   const [renewDuration, setRenewDuration] = useState(30);
   const [targetLevelId, setTargetLevelId] = useState(levels[0]?.id || 1);
 

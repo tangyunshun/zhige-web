@@ -722,10 +722,22 @@ export async function socialLoginAction(params: SocialLoginParams) {
         };
       }
 
+      // 生成唯一的sessionToken，用于单点登录控制
+      const sessionToken = randomUUID();
+
+      // 更新用户的sessionToken，这会使其他设备的登录失效
+      await prisma.user.update({
+        where: { id: existingUser.id },
+        data: {
+          sessionToken,
+          sessionUpdatedAt: new Date(),
+        },
+      });
+
       // 设置登录 cookie，从 UserRole 表获取用户角色
       const userRole = await getUserRole(existingUser.id);
       const cookieStore = await cookies();
-      const tokenValue = `${existingUser.id}:${userRole}`;
+      const tokenValue = `${existingUser.id}:${userRole}:${sessionToken}`;
       cookieStore.set("zhige_token", tokenValue, {
         httpOnly: true,
         secure: process.env.NODE_ENV === "production",
@@ -785,10 +797,22 @@ export async function socialLoginAction(params: SocialLoginParams) {
         include: { userProfile: true },
       });
 
-      // 设置登录 cookie，使用 userId:role 格式
+      // 生成唯一的sessionToken，用于单点登录控制
+      const sessionToken = randomUUID();
+
+      // 更新用户的sessionToken
+      await prisma.user.update({
+        where: { id: newUser.id },
+        data: {
+          sessionToken,
+          sessionUpdatedAt: new Date(),
+        },
+      });
+
+      // 设置登录 cookie，使用 userId:role:sessionToken 格式
       const cookieStore = await cookies();
       const normalizedRole = "user";
-      const tokenValue = `${newUser.id}:${normalizedRole}`;
+      const tokenValue = `${newUser.id}:${normalizedRole}:${sessionToken}`;
       cookieStore.set("zhige_token", tokenValue, {
         httpOnly: true,
         secure: process.env.NODE_ENV === "production",

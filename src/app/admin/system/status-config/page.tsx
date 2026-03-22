@@ -69,10 +69,9 @@ export default function StatusConfigPage() {
   // 检查用户权限
   useEffect(() => {
     if (user) {
-      // 只有超级管理员可以管理状态和风险配置
-      const canManage = hasRole("super_admin");
+      const canManage = hasRole("super_admin") || hasRole("admin");
       if (!canManage) {
-        router.push("/admin");
+        router.push("/");
       }
     }
   }, [user, hasRole, router]);
@@ -258,13 +257,13 @@ export default function StatusConfigPage() {
   }
 
   // 如果没有权限，显示无权限提示
-  if (!hasRole("super_admin")) {
+  if (!hasRole("super_admin") && !hasRole("admin")) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#F8FAFC]">
         <div className="rounded-xl border border-slate-200 bg-white p-8 text-center shadow-sm">
           <Shield size={48} className="mx-auto mb-4 text-slate-300" />
           <h2 className="text-xl font-bold text-slate-900">权限不足</h2>
-          <p className="mt-2 text-slate-500">您没有权限访问此页面</p>
+          <p className="mt-2 text-slate-500">没有权限访问此页面</p>
         </div>
       </div>
     );
