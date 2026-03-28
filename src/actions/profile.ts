@@ -6,21 +6,6 @@ import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { randomUUID } from "crypto";
 
-// 辅助函数：获取用户角色
-async function getUserRole(userId: string): Promise<string> {
-  const userRoles = await prisma.userRole.findMany({
-    where: { userId },
-    include: { role: true },
-  });
-
-  if (userRoles.length === 0) return "user";
-
-  const roleIds = userRoles.map((ur) => ur.role.roleId);
-  if (roleIds.includes("super_admin")) return "super_admin";
-  if (roleIds.includes("admin")) return "admin";
-  return "user";
-}
-
 // 默认头像列表
 const DEFAULT_AVATARS = [
   "https://api.dicebear.com/9.x/adventurer/svg?seed=Alexander&backgroundColor=b6e3f4",
@@ -52,9 +37,8 @@ export async function getUserProfile() {
     // 强制从数据库中获取最新用户资料，不使用缓存
     let user = await prisma.user.findUnique({
       where: { id: userId },
-      include: { 
+      include: {
         userProfile: true,
-        userRoles: { include: { role: true } }
       },
     });
 
@@ -66,11 +50,9 @@ export async function getUserProfile() {
       return { success: false, message: "用户不存在" };
     }
 
-    // 获取用户角色
-    const userRole = await getUserRole(userId);
-
-    // 获取用户的所有角色
-    const userRoles = user.userRoles.map((ur) => ur.role.roleId);
+    // 获取用户角色（直接从 role 字段读取）
+    const userRole = user.role;
+    const userRoles = [userRole]; // 兼容旧代码格式
 
     // 如果用户存在但没有个人资料，创建一个默认的
     if (!user.userProfile) {
@@ -103,21 +85,20 @@ export async function getUserProfile() {
             },
           },
         },
-        include: { userProfile: true, userRoles: { include: { role: true } } },
+        include: { userProfile: true },
       });
-      
-      const updatedUserRoles = updatedUser.userRoles.map((ur) => ur.role.roleId);
+
       const normalizedRole = userRole.toLowerCase().replace("-", "_");
-      
+
       const resultData = {
         ...updatedUser.userProfile,
         id: updatedUser.id,
         username: updatedUser.username,
         role: normalizedRole,
-        roles: updatedUserRoles,
+        roles: userRoles,
         deletionRequestedAt: updatedUser.userProfile?.deletionRequestedAt,
       };
-      
+
       return { success: true, data: resultData };
     }
 
@@ -141,7 +122,9 @@ export async function getUserProfile() {
         // 重新获取更新后的用户资料
         user = await prisma.user.findUnique({
           where: { id: userId },
-          include: { userProfile: true, userRoles: { include: { role: true } } },
+          include: {
+            userProfile: true,
+          },
         });
       }
     }
@@ -209,7 +192,13 @@ export async function updateProfile(formData: FormData) {
     const position = (formData.get("position") as string) || null;
     const bio = (formData.get("bio") as string) || null;
     const tags = (formData.get("tags") as string) || null;
-    const avatar = (formData.get("avatar") as string) || null;
+    let avatar = (formData.get("avatar") as string) || null;
+    // 清理 avatar 字段中的额外反引号
+    if (avatar) {
+      avatar = avatar.replace(/`/g, "").trim();
+    }
+    const ageRange = (formData.get("ageRange") as string) || null;
+    const location = (formData.get("location") as string) || null;
     const wechatId =
       formData.get("wechatId") === "bound" ? "wx_mock_id_123" : null;
     const alipayId =
@@ -227,6 +216,8 @@ export async function updateProfile(formData: FormData) {
       bio,
       tags,
       avatar: avatar ? "有头像数据" : "无头像数据",
+      ageRange,
+      location,
       wechatId,
       alipayId,
       weiboId,
@@ -243,6 +234,8 @@ export async function updateProfile(formData: FormData) {
       bio,
       tags,
       avatar,
+      ageRange,
+      location,
       wechatId,
       alipayId,
       weiboId,
@@ -605,6 +598,8 @@ export async function updateProfile(formData: FormData) {
         bio: rawData.bio,
         tags: rawData.tags,
         avatar: rawData.avatar,
+        ageRange: rawData.ageRange,
+        location: rawData.location,
         wechatId: rawData.wechatId,
         alipayId: rawData.alipayId,
         weiboId: rawData.weiboId,
@@ -623,6 +618,8 @@ export async function updateProfile(formData: FormData) {
         bio: rawData.bio,
         tags: rawData.tags,
         avatar: rawData.avatar,
+        ageRange: rawData.ageRange,
+        location: rawData.location,
         wechatId: rawData.wechatId,
         alipayId: rawData.alipayId,
         weiboId: rawData.weiboId,
@@ -698,6 +695,20 @@ export async function updateProfile(formData: FormData) {
         return {
           success: false,
           message: `保存失败，数据库字段错误: ${error.message}`,
+        };
+      } else if (
+        error.message.includes("unique") ||
+        error.message.includes("duplicate")
+      ) {
+        return {
+          success: false,
+          message: "保存失败，数据重复，请检查手机号或邮箱是否已被使用",
+        };
+      } else {
+        // 返回具体的错误信息
+        return {
+          success: false,
+          message: `保存失败: ${error.message}`,
         };
       }
     }
@@ -890,6 +901,8 @@ export async function getUsers() {
         contentCount: user.posts.length + user.resources.length,
         experience: user.userProfile?.experience || 0,
         points: user.userProfile?.points || 0,
+        ageRange: user.userProfile?.ageRange,
+        location: user.userProfile?.location,
       };
     });
 

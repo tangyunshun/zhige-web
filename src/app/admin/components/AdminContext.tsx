@@ -9,6 +9,8 @@ import React, {
 } from "react";
 import { getLocalDateParts } from "@/lib/utils";
 import { useRouter } from "next/navigation";
+import { useAuth } from "@/components/auth/AuthProvider";
+import { adminApi, setupAdminIdleTimeout } from "@/lib/api";
 
 interface DateRange {
   startDate: string;
@@ -64,6 +66,7 @@ const AdminContext = createContext<AdminContextType | undefined>(undefined);
 
 export function AdminProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
+  const auth = useAuth();
 
   const { year: localYear, month: localMonth } = getLocalDateParts();
 
@@ -102,6 +105,12 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  // B端静默超时管理
+  useEffect(() => {
+    const cleanup = setupAdminIdleTimeout();
+    return cleanup;
+  }, []);
+
   useEffect(() => {
     const state = {
       selectedYear,
@@ -130,92 +139,90 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const fetchUserInfo = async () => {
       try {
-        const response = await fetch("/api/auth/me", {
-          credentials: "include",
-        });
-        if (response.ok) {
-          const result = await response.json();
-          if (result.success && result.data) {
-            const userData = result.data;
+        // 直接使用 AuthProvider 提供的用户信息
+        if (auth.user) {
+          console.log("Using user from AuthProvider:", auth.user);
+
+          let roles = [];
+          let permissions = [];
+          try {
             const rolesResponse = await fetch("/api/auth/roles", {
               credentials: "include",
             });
-            let roles = [];
             if (rolesResponse.ok) {
-              const rolesResult = await rolesResponse.json();
-              if (rolesResult.success && rolesResult.data) {
-                roles = rolesResult.data.roles || [];
+              const rolesData = await rolesResponse.json();
+              if (rolesData.success && rolesData.data) {
+                roles = rolesData.data.roles || [];
               }
             }
 
             const permissionsResponse = await fetch("/api/auth/permissions", {
               credentials: "include",
             });
-            let permissions = [];
             if (permissionsResponse.ok) {
-              const permissionsResult = await permissionsResponse.json();
-              if (permissionsResult.success && permissionsResult.data) {
-                permissions = permissionsResult.data.permissions || [];
+              const permissionsData = await permissionsResponse.json();
+              if (permissionsData.success && permissionsData.data) {
+                permissions = permissionsData.data.permissions || [];
               }
             }
-
-            const hasAdminAccess =
-              userData.role === "super_admin" ||
-              userData.role === "admin" ||
-              userData.role === "administrator" ||
-              roles.some((r: Role) => r.roleId === "super_admin" || r.roleId === "admin") ||
-              permissions.includes("admin_access");
-
-            if (!hasAdminAccess) {
-              router.push("/");
-              return;
-            }
-
-            setUser({
-              id: userData.userId,
-              username: userData.username,
-              role: userData.role,
-              roles,
-            });
-            setUserPermissions(permissions);
-          } else {
-            localStorage.removeItem("zhige_user");
-            localStorage.removeItem("zhige_token");
-            document.cookie = "zhige_token=; max-age=0; path=/;";
-            router.push("/?login=true");
+          } catch (error) {
+            console.error("获取角色和权限失败:", error);
           }
-        } else {
-          localStorage.removeItem("zhige_user");
-          localStorage.removeItem("zhige_token");
-          document.cookie = "zhige_token=; max-age=0; path=/;";
+
+          const hasAdminAccess =
+            auth.user.role === "super_admin" ||
+            auth.user.role === "admin" ||
+            auth.user.role === "administrator" ||
+            roles.some(
+              (r: Role) => r.roleId === "super_admin" || r.roleId === "admin",
+            ) ||
+            permissions.includes("admin_access");
+
+          if (!hasAdminAccess) {
+            // 添加alert来查看用户角色信息
+            if (typeof window !== "undefined") {
+              alert(
+                `您没有管理员权限，当前角色：${auth.user.role}\n\n请使用管理员账号登录`,
+              );
+            }
+            router.push("/");
+            return;
+          }
+
+          console.log("Setting user:", auth.user);
+          setUser({
+            id: auth.user.id,
+            username: auth.user.username,
+            role: auth.user.role || "user",
+            roles,
+          });
+          setUserPermissions(permissions);
+        } else if (!auth.isLoading) {
+          // 只有当 AuthProvider 加载完成且用户为 null 时，才认为用户未登录
+          console.error("用户未登录");
+          // 重定向到登录页
           router.push("/?login=true");
         }
       } catch (error) {
         console.error("获取用户信息失败:", error);
-        localStorage.removeItem("zhige_user");
-        localStorage.removeItem("zhige_token");
-        document.cookie = "zhige_token=; max-age=0; path=/;";
-        router.push("/?login=true");
       }
     };
 
     fetchUserInfo();
-  }, [router]);
+  }, [router, auth.user, auth.isLoading]);
 
   const logout = useCallback(async () => {
     try {
-      const response = await fetch("/api/auth/logout", {
-        method: "POST",
-        credentials: "include",
-      });
-      if (response.ok) {
+      const response = await adminApi.post("/auth/logout");
+      if (response.data.success) {
+        auth.logout();
         setUser(null);
         window.location.href = "/";
       }
     } catch (error) {
       console.error("退出登录失败:", error);
     }
-  }, []);
+  }, [auth]);
 
   const getSelectedDateString = useCallback(() => {
     return `${selectedYear}-${String(selectedMonth).padStart(2, "0")}`;

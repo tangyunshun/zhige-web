@@ -18,7 +18,7 @@ export async function getHomeData() {
             select: {
               id: true,
               username: true,
-              userProfile: { select: { nickname: true, avatar: true } },
+              userProfile: { select: { nickname: true, avatar: true, ageRange: true, location: true } },
             },
           },
         },

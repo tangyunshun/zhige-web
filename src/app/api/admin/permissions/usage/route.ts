@@ -17,26 +17,28 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const rolePermissions = await db.rolePermission.groupBy({
+    // 查询每个权限被多少个角色使用
+    const usageData = await db.rolePermission.groupBy({
       by: ["permissionId"],
       _count: {
-        roleId: true,
+        permissionId: true,
       },
     });
 
-    const usageData = rolePermissions.map((item) => ({
+    // 转换为前端需要的格式
+    const formattedData = usageData.map((item) => ({
       permissionId: item.permissionId,
-      count: item._count.roleId,
+      count: item._count.permissionId,
     }));
 
     return NextResponse.json({
       success: true,
-      data: usageData,
+      data: formattedData,
     });
   } catch (error: any) {
     console.error("获取权限使用情况失败:", error);
     return NextResponse.json(
-      { success: false, error: "获取权限使用情况失败: " + (error.message || error) },
+      { success: false, error: "获取权限使用情况失败：" + (error.message || error) },
       { status: 500 },
     );
   }

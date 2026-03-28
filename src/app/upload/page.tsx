@@ -140,7 +140,7 @@ export default function UploadPage() {
 
   // 定义切片大小：5MB
   const CHUNK_SIZE = 5 * 1024 * 1024;
-  
+
   // 使用 ref 来跟踪正在上传的文件ID，防止重复上传
   const uploadingRef = useRef<Set<string>>(new Set());
 
@@ -151,10 +151,10 @@ export default function UploadPage() {
       console.log(`文件 ${file.file.name} 正在上传中，跳过`);
       return;
     }
-    
+
     // 标记文件为上传中
     uploadingRef.current.add(file.id);
-    
+
     try {
       console.log("开始分片上传文件:", file.file.name);
 
@@ -269,12 +269,12 @@ export default function UploadPage() {
       console.error("文件上传失败:", error);
       setFiles((prev) =>
         prev.map((f) =>
-          f.id === file.id
-            ? { ...f, status: "error" as FileStatus }
-            : f,
+          f.id === file.id ? { ...f, status: "error" as FileStatus } : f,
         ),
       );
-      toast.error(`文件 "${file.file.name}" 上传失败: ${error instanceof Error ? error.message : '未知错误'}`);
+      toast.error(
+        `文件 "${file.file.name}" 上传失败: ${error instanceof Error ? error.message : "未知错误"}`,
+      );
     } finally {
       // 上传完成（成功或失败），移除标记
       uploadingRef.current.delete(file.id);
@@ -283,9 +283,11 @@ export default function UploadPage() {
 
   // 1. 监听上传状态变化，触发真实上传
   useEffect(() => {
-    const activeUploads = files.filter((f) => f.status === "uploading" && !uploadingRef.current.has(f.id));
+    const activeUploads = files.filter(
+      (f) => f.status === "uploading" && !uploadingRef.current.has(f.id),
+    );
     if (activeUploads.length === 0) return;
-    
+
     activeUploads.forEach((file) => {
       uploadFile(file);
     });
@@ -771,19 +773,21 @@ export default function UploadPage() {
       )}
 
       {/* 顶部导航栏 */}
-      <div className="sticky top-0 z-40 flex h-14 items-center gap-4 border-b border-slate-200 bg-white px-6 shadow-sm">
-        <button
-          onClick={() => router.push("/")}
-          className="flex items-center gap-1 text-sm font-medium text-slate-600 hover:text-indigo-600"
-        >
-          <ArrowLeft size={16} /> 返回首页
-        </button>
-        <div className="h-4 w-px bg-slate-200"></div>
-        <div className="flex items-center gap-2">
-          <h1 className="text-lg font-black text-slate-800">上传至资料库</h1>
-          <span className="hidden rounded-full bg-indigo-100 px-2.5 py-0.5 text-xs font-bold text-indigo-700 sm:inline-flex sm:items-center sm:gap-1">
-            <Sparkles size={12} /> AI 大模型自动解析
-          </span>
+      <div className="sticky top-0 z-40 flex h-14 items-center justify-between border-b border-slate-200 bg-white px-6 shadow-sm">
+        <div className="flex items-center gap-4">
+          <button
+            onClick={() => window.close()}
+            className="flex items-center gap-1 text-sm font-medium text-slate-600 hover:text-indigo-600"
+          >
+            <ArrowLeft size={16} /> 返回
+          </button>
+          <div className="h-4 w-px bg-slate-200"></div>
+          <div className="flex items-center gap-2">
+            <h1 className="text-lg font-black text-slate-800">上传至资料库</h1>
+            <span className="hidden rounded-full bg-indigo-100 px-2.5 py-0.5 text-xs font-bold text-indigo-700 sm:inline-flex sm:items-center sm:gap-1">
+              <Sparkles size={12} /> AI 大模型自动解析
+            </span>
+          </div>
         </div>
       </div>
 

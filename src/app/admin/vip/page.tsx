@@ -28,6 +28,12 @@ import { getLocalDateParts } from "@/lib/utils";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 
+interface VipPrivilege {
+  name: string;
+  value: number;
+  unit: string;
+}
+
 interface VipMember {
   id: string;
   userId: string;
@@ -40,7 +46,7 @@ interface VipMember {
   status: string;
   autoRenew: boolean;
   totalSpent: number;
-  privileges: string[];
+  privileges: VipPrivilege[];
   userJoinedAt: string;
 }
 
@@ -54,6 +60,10 @@ interface VipLevel {
   discount: number;
   memberCount: number;
   isActive?: boolean;
+  permissions?: string[];
+  permissionDetails?: Array<{ name: string; value: number; unit: string }>;
+  permissionValues?: Record<number, number>;
+  permissionInfinite?: Record<number, boolean>;
 }
 
 interface VipStats {
@@ -121,9 +131,6 @@ export default function VipManagementPage() {
     type?: "danger" | "warning" | "info";
   } | null>(null);
 
-  const [privilegeDictionary, setPrivilegeDictionary] = useState<string[]>([]);
-  const [isLoadingPrivileges, setIsLoadingPrivileges] = useState(false);
-
   // 独立的日期筛选状态
   const { year: localYear, month: localMonth } = getLocalDateParts();
   const [selectedYear, setSelectedYear] = useState(localYear);
@@ -153,115 +160,6 @@ export default function VipManagementPage() {
   const triggerExport = () => {
     setExportTrigger((prev) => prev + 1);
   };
-
-  useEffect(() => {
-    const fetchPrivileges = async () => {
-      setIsLoadingPrivileges(true);
-      try {
-        // 尝试从权限API获取
-        console.log("从权限API获取会员权益");
-        const permResponse = await fetch(
-          "/api/admin/permissions?includeInactive=true",
-        );
-
-        if (permResponse.ok) {
-          const permData = await permResponse.json();
-          console.log("权限API返回数据:", permData);
-
-          let allPermissions: {
-            module: string;
-            name: string;
-            permissionId: string;
-          }[] = [];
-          if (permData.allPermissions) {
-            allPermissions = permData.allPermissions;
-          } else if (permData.data) {
-            Object.values(permData.data).forEach((modulePermissions) => {
-              if (Array.isArray(modulePermissions)) {
-                allPermissions = [...allPermissions, ...modulePermissions];
-              }
-            });
-          }
-
-          console.log("所有权限:", allPermissions);
-
-          // 获取当前角色的权限列表
-          const userRole = user?.role || "user";
-          const rolePermissions = await fetch(
-            `/api/admin/roles/${userRole}/permissions`,
-          );
-          let assignedPermissionIds = new Set<string>();
-
-          if (rolePermissions.ok) {
-            const rolePermData = await rolePermissions.json();
-            if (rolePermData.permissions) {
-              assignedPermissionIds = new Set(rolePermData.permissions);
-            }
-          }
-
-          const vipPrivileges = allPermissions
-            .filter(
-              (p) =>
-                p.module === "vip_privilege" &&
-                assignedPermissionIds.has(p.permissionId),
-            )
-            .map((p) => p.name);
-
-          console.log("会员权益字典:", vipPrivileges);
-
-          if (vipPrivileges.length > 0) {
-            setPrivilegeDictionary(vipPrivileges);
-          } else {
-            // 如果权限API没有返回会员权益，尝试从会员权益API获取
-            console.log("权限API没有返回会员权益，尝试从会员权益API获取");
-            const response = await fetch("/api/admin/vip/privileges");
-            if (response.ok) {
-              const data = await response.json();
-              console.log("会员权益API返回数据:", data);
-
-              if (data.privileges) {
-                const vipPrivilegesFromApi = data.privileges.map(
-                  (p: { name: string }) => p.name,
-                );
-                console.log(
-                  "会员权益字典(从会员权益API):",
-                  vipPrivilegesFromApi,
-                );
-                setPrivilegeDictionary(vipPrivilegesFromApi);
-              }
-            } else {
-              console.error("获取会员权益失败:", response.status);
-            }
-          }
-        } else {
-          console.error("获取权限失败:", permResponse.status);
-          // 如果权限API失败，尝试从会员权益API获取
-          console.log("权限API失败，尝试从会员权益API获取");
-          const response = await fetch("/api/admin/vip/privileges");
-          if (response.ok) {
-            const data = await response.json();
-            console.log("会员权益API返回数据:", data);
-
-            if (data.privileges) {
-              const vipPrivileges = data.privileges.map(
-                (p: { name: string }) => p.name,
-              );
-              console.log("会员权益字典:", vipPrivileges);
-              setPrivilegeDictionary(vipPrivileges);
-            }
-          } else {
-            console.error("获取会员权益失败:", response.status);
-          }
-        }
-      } catch (error) {
-        console.error("获取权益字典失败:", error);
-        setPrivilegeDictionary([]);
-      } finally {
-        setIsLoadingPrivileges(false);
-      }
-    };
-    fetchPrivileges();
-  }, []);
 
   useEffect(() => {
     if (user) {
@@ -315,18 +213,25 @@ export default function VipManagementPage() {
 
   const fetchLevels = async () => {
     try {
+      console.log("开始获取 VIP 等级...");
       const params = new URLSearchParams({
         year: selectedYear.toString(),
         month: selectedMonth.toString(),
       });
       const [levelsRes, statusesRes] = await Promise.all([
-        fetch(`/api/admin/vip/levels?${params}`),
-        fetch("/api/admin/vip-statuses"),
+        fetch(`/api/admin/vip/levels?${params}`, { credentials: "include" }),
+        fetch("/api/admin/vip-statuses", { credentials: "include" }),
       ]);
+
+      console.log("等级 API 响应状态:", levelsRes.status);
 
       if (levelsRes.ok) {
         const data = await levelsRes.json();
+        console.log("等级 API 返回数据:", data);
         setLevels(data.levels || []);
+        console.log("设置的等级数量:", data.levels?.length || 0);
+      } else {
+        console.error("等级 API 请求失败:", levelsRes.status);
       }
 
       if (statusesRes.ok) {
@@ -375,7 +280,14 @@ export default function VipManagementPage() {
     );
   };
 
-  const handleSaveLevel = async (levelData: Partial<VipLevel>) => {
+  const handleSaveLevel = async (
+    levelData: Partial<
+      VipLevel & {
+        permissions?: string[];
+        permissionValues?: Record<number, number>;
+      }
+    >,
+  ) => {
     try {
       if (!levelData.name || levelData.name.trim() === "") {
         showNotification("error", "请输入等级名称");
@@ -397,8 +309,12 @@ export default function VipManagementPage() {
       const url = "/api/admin/vip/levels";
       const method = editingLevel ? "PUT" : "POST";
       const body = editingLevel
-        ? { ...levelData, id: editingLevel.id }
-        : levelData;
+        ? {
+            ...levelData,
+            id: editingLevel.id,
+            permissionValues: levelData.permissionValues || {},
+          }
+        : { ...levelData, permissionValues: levelData.permissionValues || {} };
 
       const response = await fetch(url, {
         method,
@@ -406,7 +322,10 @@ export default function VipManagementPage() {
         body: JSON.stringify(body),
       });
 
-      if (!response.ok) throw new Error("保存失败");
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.error || "保存失败");
+      }
 
       fetchLevels();
       setShowLevelModal(false);
@@ -672,9 +591,12 @@ export default function VipManagementPage() {
   };
 
   const handleSelectAll = () => {
+    // 全选当前页面的会员（筛选结果集的当前页）
     if (selectedMembers.size === members.length) {
+      // 取消全选
       setSelectedMembers(new Set());
     } else {
+      // 全选当前页面的所有会员
       setSelectedMembers(new Set(members.map((m) => String(m.id))));
     }
   };
@@ -912,7 +834,6 @@ export default function VipManagementPage() {
             添加等级
           </button>
         </div>
-
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {levels.map((level, index) => {
             // 定义每个等级的配色方案
@@ -1013,19 +934,32 @@ export default function VipManagementPage() {
 
                 {/* 权益列表 */}
                 <div className="relative mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  {level.privileges.map((privilege, idx) => (
-                    <div
-                      key={idx}
-                      className="flex items-center gap-2 text-xs text-slate-600"
-                    >
+                  {(level.permissionDetails || []).map(
+                    (permission: any, idx) => (
                       <div
-                        className={`flex h-4 w-4 items-center justify-center rounded-full ${colors.lightBg}`}
+                        key={idx}
+                        className="flex min-w-0 items-center gap-2 text-xs text-slate-600"
                       >
-                        <CheckCircle size={10} className={colors.text} />
+                        <div
+                          className={`flex h-4 w-4 items-center justify-center rounded-full ${colors.lightBg} flex-shrink-0`}
+                        >
+                          <CheckCircle size={10} className={colors.text} />
+                        </div>
+                        <div className="flex min-w-0 flex-1 items-center gap-1">
+                          <span className="truncate">{permission.name}</span>
+                          {permission.value !== undefined &&
+                            permission.value !== null &&
+                            Number(permission.value) !== 0 && (
+                              <span className="ml-1 inline-flex flex-shrink-0 items-center rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
+                                {permission.value === -1
+                                  ? "无限"
+                                  : permission.value}
+                              </span>
+                            )}
+                        </div>
                       </div>
-                      <span className="truncate">{privilege}</span>
-                    </div>
-                  ))}
+                    ),
+                  )}
                 </div>
 
                 {/* 会员人数 */}
@@ -1353,8 +1287,6 @@ export default function VipManagementPage() {
             setEditingLevel(null);
           }}
           onSave={handleSaveLevel}
-          privilegeDictionary={privilegeDictionary}
-          isLoadingPrivileges={isLoadingPrivileges}
         />
       )}
 
@@ -1451,44 +1383,209 @@ function LevelModal({
   level,
   onClose,
   onSave,
-  privilegeDictionary,
-  isLoadingPrivileges,
 }: {
   level: VipLevel | null;
   onClose: () => void;
-  onSave: (data: Partial<VipLevel>) => void;
-  privilegeDictionary: string[];
-  isLoadingPrivileges: boolean;
+  onSave: (
+    data: Partial<
+      VipLevel & {
+        permissions?: string[];
+        permissionValues?: Record<number, number>;
+        permissionInfinite?: Record<number, boolean>;
+      }
+    >,
+  ) => void;
 }) {
   const [name, setName] = useState(level?.name || "");
   const [levelNum, setLevelNum] = useState(level?.level || 1);
   const [price, setPrice] = useState(level?.price || 0);
   const [duration, setDuration] = useState(level?.duration || 30);
-  const [privileges, setPrivileges] = useState<string[]>(
-    level?.privileges || [],
-  );
-  const [newPrivilege, setNewPrivilege] = useState("");
+  const [permissions, setPermissions] = useState<number[]>([]);
+  const [permissionValues, setPermissionValues] = useState<
+    Record<number, number>
+  >({});
+  const [permissionInfinite, setPermissionInfinite] = useState<
+    Record<number, boolean>
+  >({});
+  const [availablePermissions, setAvailablePermissions] = useState<
+    {
+      id: number;
+      name: string;
+      module: string;
+      hasConfigValue: boolean;
+      isSelected?: boolean;
+    }[]
+  >([]);
+  const [permissionStats, setPermissionStats] = useState<{
+    totalCount: number;
+    selectedCount: number;
+    unselectedCount: number;
+  }>({ totalCount: 0, selectedCount: 0, unselectedCount: 0 });
+  const [isLoadingPermissions, setIsLoadingPermissions] = useState(false);
 
-  const handleAddPrivilege = () => {
-    if (newPrivilege.trim()) {
-      setPrivileges([...privileges, newPrivilege.trim()]);
-      setNewPrivilege("");
+  useEffect(() => {
+    const fetchPermissions = async () => {
+      setIsLoadingPermissions(true);
+      try {
+        // 1. 获取所有 VIP 特权权限，并传递 vipLevelId 查询该等级已配置的权限
+        const url = level
+          ? `/api/admin/vip/permissions?vipLevelId=${level.id}`
+          : "/api/admin/vip/permissions";
+        const vipRolePermissionsRes = await fetch(url, {
+          credentials: "include",
+        });
+        let vipRolePermissionIds: number[] = [];
+        let allAvailablePermissions: any[] = [];
+
+        if (vipRolePermissionsRes.ok) {
+          const vipRoleData = await vipRolePermissionsRes.json();
+          vipRolePermissionIds = vipRoleData.selectedPermissionIds || [];
+          // 只显示 VIP 角色已选中的权限作为可选项，且只显示 VIP 特权权限
+          allAvailablePermissions = (vipRoleData.permissions || []).filter(
+            (p: any) => p.isSelected && p.module === "vip_privilege",
+          );
+        }
+
+        // 2. 如果是编辑模式，获取该等级已保存的权限
+        let levelSelectedIds: number[] = [];
+        if (level) {
+          const levelPermissionsRes = await fetch(
+            `/api/admin/vip/levels?levelId=${level.id}`,
+            { credentials: "include" },
+          );
+          if (levelPermissionsRes.ok) {
+            const levelData = await levelPermissionsRes.json();
+            levelSelectedIds = levelData.permissions || [];
+          }
+        }
+
+        // 设置可选项（从VIP角色权限中筛选）
+        setAvailablePermissions(
+          allAvailablePermissions.map((p: any) => ({
+            id: p.id,
+            name: p.name,
+            module: p.module,
+            hasConfigValue: p.hasConfigValue || false,
+          })),
+        );
+
+        // 设置已选中的权限（该等级已保存的权限）
+        setPermissions(levelSelectedIds);
+
+        // 如果是编辑模式，获取已保存的权限数值
+        if (level) {
+          const levelPermissionsRes = await fetch(
+            `/api/admin/vip/levels?levelId=${level.id}`,
+            { credentials: "include" },
+          );
+          if (levelPermissionsRes.ok) {
+            const levelData = await levelPermissionsRes.json();
+            const permissionValuesData: Record<number, number> = {};
+            const permissionInfiniteData: Record<number, boolean> = {};
+            if (levelData.permissionValues) {
+              Object.entries(levelData.permissionValues).forEach(
+                ([key, value]) => {
+                  const permId = parseInt(key);
+                  const numValue = parseFloat(value as string) || 0;
+                  permissionValuesData[permId] = numValue;
+                  if (numValue === -1) {
+                    permissionInfiniteData[permId] = true;
+                  }
+                },
+              );
+            }
+            setPermissionValues(permissionValuesData);
+            setPermissionInfinite(permissionInfiniteData);
+          }
+        }
+
+        setPermissionStats({
+          totalCount: allAvailablePermissions.length,
+          selectedCount: levelSelectedIds.length,
+          unselectedCount:
+            allAvailablePermissions.length - levelSelectedIds.length,
+        });
+      } catch (error) {
+        console.error("获取权限失败:", error);
+      } finally {
+        setIsLoadingPermissions(false);
+      }
+    };
+
+    fetchPermissions();
+  }, [level]);
+
+  const handleTogglePermission = (permissionId: number) => {
+    setPermissions((prev) => {
+      if (prev.includes(permissionId)) {
+        // 取消选择权限时，从 permissionValues 和 permissionInfinite 中删除对应的记录
+        setPermissionValues((prevValues) => {
+          const newValues = { ...prevValues };
+          delete newValues[permissionId];
+          return newValues;
+        });
+        setPermissionInfinite((prevInfinite) => {
+          const newInfinite = { ...prevInfinite };
+          delete newInfinite[permissionId];
+          return newInfinite;
+        });
+        return prev.filter((id) => id !== permissionId);
+      } else {
+        return [...prev, permissionId];
+      }
+    });
+  };
+
+  const handlePermissionValueChange = (permissionId: number, value: string) => {
+    const numValue = parseFloat(value) || 0;
+    setPermissionValues((prev) => ({
+      ...prev,
+      [permissionId]: numValue,
+    }));
+    // 当输入数值时，自动设置为非无限
+    setPermissionInfinite((prev) => ({
+      ...prev,
+      [permissionId]: false,
+    }));
+  };
+
+  const handlePermissionInfiniteChange = (
+    permissionId: number,
+    isInfinite: boolean,
+  ) => {
+    setPermissionInfinite((prev) => ({
+      ...prev,
+      [permissionId]: isInfinite,
+    }));
+    // 当设置为无限时，清空数值
+    if (isInfinite) {
+      setPermissionValues((prev) => {
+        const newValues = { ...prev };
+        delete newValues[permissionId];
+        return newValues;
+      });
     }
   };
 
-  const handleAddFromDictionary = (privilege: string) => {
-    if (!privileges.includes(privilege)) {
-      setPrivileges([...privileges, privilege]);
-    }
-  };
-
-  const handleRemovePrivilege = (index: number) => {
-    setPrivileges(privileges.filter((_, i) => i !== index));
+  const handleSave = () => {
+    onSave({
+      name,
+      level: levelNum,
+      price,
+      duration,
+      privileges: permissions.map((id) => {
+        const perm = availablePermissions.find((p) => p.id === id);
+        return perm ? perm.name : String(id);
+      }),
+      permissions: permissions.map((id) => String(id)), // 转换为字符串数组
+      permissionValues: permissionValues,
+      permissionInfinite: permissionInfinite,
+    });
   };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
-      <div className="flex max-h-[85vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
+      <div className="flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
         <div className="flex shrink-0 items-center justify-between border-b border-slate-100 bg-gradient-to-r from-indigo-50 to-purple-50 p-5">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-500 shadow-lg shadow-indigo-200">
@@ -1510,7 +1607,7 @@ function LevelModal({
         </div>
 
         <div className="flex-1 overflow-y-auto p-5">
-          <div className="space-y-4">
+          <div className="space-y-6">
             <div>
               <label className="mb-1.5 block text-sm font-medium text-slate-700">
                 等级名称 <span className="text-red-500">*</span>
@@ -1543,8 +1640,9 @@ function LevelModal({
                 </label>
                 <input
                   type="number"
+                  step="0.01"
                   value={price}
-                  onChange={(e) => setPrice(parseFloat(e.target.value))}
+                  onChange={(e) => setPrice(parseFloat(e.target.value) || 0)}
                   className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
                   min={0}
                 />
@@ -1566,77 +1664,81 @@ function LevelModal({
 
             <div>
               <label className="mb-1.5 block text-sm font-medium text-slate-700">
-                会员权益
+                权限配置
               </label>
 
-              {isLoadingPrivileges ? (
-                <div className="mb-3 flex items-center gap-2 text-sm text-slate-500">
+              {isLoadingPermissions ? (
+                <div className="flex items-center gap-2 text-sm text-slate-500">
                   <div className="h-4 w-4 animate-spin rounded-full border-2 border-indigo-500 border-t-transparent" />
-                  <span>加载权益字典中...</span>
+                  <span>加载权限列表中...</span>
                 </div>
-              ) : privilegeDictionary.length > 0 ? (
-                <div className="mb-3">
-                  <p className="mb-2 text-xs text-slate-500">
-                    从权益字典选择：
-                  </p>
-                  <div className="flex flex-wrap gap-2">
-                    {privilegeDictionary.map((privilege, index) => {
-                      const isSelected = privileges.includes(privilege);
-                      return (
-                        <button
-                          key={index}
-                          onClick={() => handleAddFromDictionary(privilege)}
-                          disabled={isSelected}
-                          className={`rounded-full px-3 py-1 text-xs font-medium transition-all ${
-                            isSelected
-                              ? "cursor-not-allowed bg-slate-100 text-slate-400"
-                              : "cursor-pointer bg-green-50 text-green-700 hover:bg-green-100"
-                          }`}
-                        >
-                          {privilege}
-                        </button>
-                      );
-                    })}
-                  </div>
+              ) : availablePermissions.length > 0 ? (
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  {availablePermissions.map((permission) => (
+                    <div key={permission.id} className="flex flex-col gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleTogglePermission(permission.id)}
+                        className={`w-full rounded-lg px-4 py-2 text-sm font-medium transition-all duration-200 ${
+                          permissions.includes(permission.id)
+                            ? "bg-indigo-600 text-white shadow-md"
+                            : "border border-slate-200 bg-slate-100 text-slate-700 hover:bg-slate-200"
+                        }`}
+                      >
+                        {permission.name}
+                      </button>
+                      {permissions.includes(permission.id) &&
+                        permission.hasConfigValue && (
+                          <div className="flex flex-col gap-2">
+                            <div className="flex items-center gap-2">
+                              <label className="text-sm font-medium text-slate-700">
+                                数值 <span className="text-red-500">*</span>
+                              </label>
+                              <input
+                                type="number"
+                                min="0"
+                                step="0.01"
+                                value={
+                                  permissionInfinite[permission.id]
+                                    ? ""
+                                    : permissionValues[permission.id] || 0
+                                }
+                                onChange={(e) =>
+                                  handlePermissionValueChange(
+                                    permission.id,
+                                    e.target.value,
+                                  )
+                                }
+                                disabled={permissionInfinite[permission.id]}
+                                className={`w-24 rounded-lg border px-3 py-1 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 ${permissionInfinite[permission.id] ? "border-slate-300 bg-slate-50" : "border-slate-200"}`}
+                                placeholder="0"
+                              />
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handlePermissionInfiniteChange(
+                                    permission.id,
+                                    !permissionInfinite[permission.id],
+                                  )
+                                }
+                                className={`rounded-lg px-6 py-1 text-sm font-medium transition-colors ${permissionInfinite[permission.id] ? "bg-indigo-600 text-white" : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"}`}
+                              >
+                                无限
+                              </button>
+                            </div>
+                            {!permissionInfinite[permission.id] && (
+                              <span className="ml-10 text-xs text-slate-500">
+                                数值（支持小数）
+                              </span>
+                            )}
+                          </div>
+                        )}
+                    </div>
+                  ))}
                 </div>
               ) : (
-                <div className="mb-3 text-sm text-slate-500">
-                  权益字典为空，请先在权限配置页面添加会员权益
-                </div>
+                <div className="text-sm text-slate-500">暂无数据</div>
               )}
-
-              <div className="flex gap-2">
-                <input
-                  type="text"
-                  value={newPrivilege}
-                  onChange={(e) => setNewPrivilege(e.target.value)}
-                  className="flex-1 rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
-                  placeholder="或输入自定义权益名称"
-                  onKeyPress={(e) => e.key === "Enter" && handleAddPrivilege()}
-                />
-                <button
-                  onClick={handleAddPrivilege}
-                  className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700"
-                >
-                  添加
-                </button>
-              </div>
-              <div className="mt-2 flex flex-wrap gap-2">
-                {privileges.map((privilege, index) => (
-                  <span
-                    key={index}
-                    className="flex items-center gap-1 rounded-full bg-indigo-50 px-3 py-1 text-xs font-medium text-indigo-700"
-                  >
-                    {privilege}
-                    <button
-                      onClick={() => handleRemovePrivilege(index)}
-                      className="hover:text-indigo-900"
-                    >
-                      <X size={12} />
-                    </button>
-                  </span>
-                ))}
-              </div>
             </div>
           </div>
         </div>
@@ -1650,9 +1752,7 @@ function LevelModal({
               取消
             </button>
             <button
-              onClick={() =>
-                onSave({ name, level: levelNum, price, duration, privileges })
-              }
+              onClick={handleSave}
               className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700"
             >
               保存
@@ -1782,7 +1882,9 @@ function DetailModal({
                       key={index}
                       className="rounded-full bg-indigo-50 px-3 py-1 text-xs font-medium text-indigo-700"
                     >
-                      {privilege}
+                      {privilege.value > 0
+                        ? `${privilege.name}${privilege.value}${privilege.unit === "折" ? "" : "("}${privilege.unit}${privilege.unit === "折" ? "" : ")"}`
+                        : privilege.name}
                     </span>
                   ))}
               </div>
@@ -2009,16 +2111,22 @@ function LevelChangeModal({
                   等级权益
                 </p>
                 <div className="flex flex-wrap gap-2">
-                  {levels
-                    .find((level) => level.id === selectedLevelId)
-                    ?.privileges.map((privilege, index) => (
+                  {(() => {
+                    const selectedLevel = levels.find(
+                      (level) => level.id === selectedLevelId,
+                    );
+                    const details = selectedLevel?.permissionDetails || [];
+                    return details.map((detail, index) => (
                       <span
                         key={index}
                         className="rounded-full bg-indigo-50 px-3 py-1 text-xs font-medium text-indigo-700"
                       >
-                        {privilege}
+                        {detail.value > 0
+                          ? `${detail.name}${detail.value}${detail.unit === "折" ? "" : "("}${detail.unit}${detail.unit === "折" ? "" : ")"}`
+                          : detail.name}
                       </span>
-                    ))}
+                    ));
+                  })()}
                 </div>
               </div>
             )}

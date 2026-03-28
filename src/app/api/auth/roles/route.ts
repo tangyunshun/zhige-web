@@ -24,16 +24,6 @@ export async function GET(request: NextRequest) {
 
     const user = await db.user.findUnique({
       where: { id: userId },
-      include: {
-        userRoles: {
-          include: { role: true },
-          where: {
-            role: {
-              isActive: true,
-            },
-          },
-        },
-      },
     });
 
     if (!user) {
@@ -43,11 +33,12 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    const roles = user.userRoles.map((ur) => ({
-      roleId: ur.role.roleId,
-      name: ur.role.name,
-      description: ur.role.description,
-    }));
+    // 使用用户的role字段
+    const roles = [{ 
+      roleId: user.role || "user",
+      name: user.role || "用户",
+      description: "用户角色"
+    }];
 
     return NextResponse.json({
       success: true,

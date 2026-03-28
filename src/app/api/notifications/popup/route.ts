@@ -20,7 +20,7 @@ export async function GET(request: NextRequest) {
     const popupNotifications = await prisma.popupNotification.findMany({
       where: {
         userId: userId,
-        isRead: false,
+        is_dismissed: false,
       },
       orderBy: {
         createdAt: "desc",
@@ -35,8 +35,8 @@ export async function GET(request: NextRequest) {
           },
         },
         data: {
-          isRead: true,
-          readAt: new Date(),
+          is_dismissed: true,
+          dismissed_at: new Date(),
         },
       });
     }
@@ -83,8 +83,8 @@ export async function POST(request: NextRequest) {
         userId: userId,
       },
       data: {
-        isRead: true,
-        readAt: new Date(),
+        is_dismissed: true,
+        dismissed_at: new Date(),
       },
     });
 

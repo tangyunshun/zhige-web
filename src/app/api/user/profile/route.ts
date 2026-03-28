@@ -73,9 +73,14 @@ export async function GET(): Promise<Response> {
       nickname: user.userProfile?.nickname || user.username,
       level: user.userProfile?.level || 1,
       points: user.userProfile?.points || 0,
+      ageRange: user.userProfile?.ageRange,
+      location: user.userProfile?.location,
     };
 
-    return NextResponse.json(userInfo);
+    return NextResponse.json({
+      success: true,
+      user: userInfo,
+    });
   } catch (error) {
     console.error("获取用户信息失败:", error);
     return NextResponse.json(

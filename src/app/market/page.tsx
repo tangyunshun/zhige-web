@@ -5,7 +5,9 @@ import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
 import Navbar from "@/components/Navbar";
 import PermissionGuard from "@/components/PermissionGuard";
+import PermissionRequestModal from "@/components/PermissionRequestModal";
 import { useAuth } from "@/components/auth/AuthProvider";
+import { checkPermission } from "@/hooks/usePermission";
 import {
   Search,
   FileText,
@@ -61,10 +63,7 @@ interface Resource {
     username: string;
     userProfile: { nickname: string | null; avatar: string | null } | null;
   } | null;
-  authorAvatar: string;
   clipCount?: number;
-  isPinned?: boolean;
-  isFeatured?: boolean;
 }
 
 interface UserType {
@@ -276,15 +275,39 @@ export default function MarketPage() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  const handleUploadClick = () => {
-    requireAuth(() => {
-      router.push("/upload");
-    }, "请先登录后上传资源");
+  const [showPermissionModal, setShowPermissionModal] = useState(false);
+
+  const handleUploadClick = async () => {
+    const hasAuth = requireAuth(() => {}, "请先登录后上传资源");
+    if (!hasAuth) return;
+
+    // 检查权限
+    const permissionResult = await checkPermission("resource:create");
+    if (!permissionResult.hasPermission) {
+      // 没有权限，显示权限申请弹窗
+      setShowPermissionModal(true);
+      return;
+    }
+
+    // 有权限，在新页签打开上传页面
+    window.open("/upload", "_blank");
   };
 
   return (
     <div className="flex min-h-screen flex-col bg-[#E5E5E5] font-sans selection:bg-indigo-500 selection:text-white">
       <Navbar variant="white" />
+
+      {/* 权限申请弹窗 */}
+      <PermissionRequestModal
+        isOpen={showPermissionModal}
+        onClose={() => setShowPermissionModal(false)}
+        permissionId="resource:create"
+        permissionName="上传内容"
+        onSuccess={() => {
+          setShowPermissionModal(false);
+          window.open("/upload", "_blank");
+        }}
+      />
 
       <main className="animate-fade-in-up flex-1 pb-20 pt-[72px]">
         {/* ================= 🌟 终极优化：横向折叠的极简 Hero 区域 🌟 ================= */}
@@ -344,7 +367,7 @@ export default function MarketPage() {
                 permission="resource:create"
                 fallback={
                   <button
-                    className="flex shrink-0 items-center gap-1.5 rounded-xl bg-gray-300 px-5 py-2.5 text-sm font-black text-gray-500 cursor-not-allowed"
+                    className="flex shrink-0 cursor-not-allowed items-center gap-1.5 rounded-xl bg-gray-300 px-5 py-2.5 text-sm font-black text-gray-500"
                     disabled
                   >
                     <UploadCloud size={16} /> 上传发布
@@ -352,7 +375,7 @@ export default function MarketPage() {
                 }
               >
                 <button
-                  onClick={() => router.push("/upload")}
+                  onClick={() => window.open("/upload", "_blank")}
                   className="flex shrink-0 items-center gap-1.5 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-black text-white shadow-md transition-all hover:-translate-y-0.5 hover:bg-indigo-700 hover:shadow-lg"
                 >
                   <UploadCloud size={16} /> 上传发布

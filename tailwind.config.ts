@@ -6,6 +6,17 @@ const config: Config = {
     "./src/components/**/*.{js,ts,jsx,tsx,mdx}",
     "./src/app/**/*.{js,ts,jsx,tsx,mdx}",
   ],
+  safelist: [
+    // 角色渐变色
+    'bg-gradient-to-r',
+    'from-red-500', 'to-pink-600',
+    'from-orange-500', 'to-red-600',
+    'from-yellow-500', 'to-orange-600',
+    'from-purple-500', 'to-indigo-600',
+    'from-blue-500', 'to-cyan-600',
+    'from-green-500', 'to-emerald-600',
+    'from-slate-500', 'to-gray-600',
+  ],
   theme: {
     extend: {
       fontFamily: {
@@ -25,10 +36,12 @@ const config: Config = {
           50: '#EEF2FF',
           100: '#E0E7FF',
           600: '#4F46E5',
+          foreground: '#FFFFFF',
         },
         // 辅助色：紫罗兰 (对应 Violet-500)
         secondary: {
           DEFAULT: '#8B5CF6',
+          foreground: '#FFFFFF',
         },
         // 中性色：高级灰 (对应 Slate)
         slate: {
@@ -36,7 +49,28 @@ const config: Config = {
           100: '#F1F5F9',
           200: '#E2E8F0', // 边框线
           800: '#1E293B', // 主标题
-        }
+        },
+        // 语义化颜色
+        destructive: {
+          DEFAULT: '#EF4444',
+          foreground: '#FFFFFF',
+        },
+        accent: {
+          DEFAULT: '#8B5CF6',
+          foreground: '#FFFFFF',
+        },
+        background: {
+          DEFAULT: '#F8FAFC',
+        },
+        foreground: {
+          DEFAULT: '#1E293B',
+        },
+        input: {
+          DEFAULT: '#E2E8F0',
+        },
+        ring: {
+          DEFAULT: '#4F46E5',
+        },
       },
       // 统一动画 (保留您喜欢的淡入效果)
       animation: {

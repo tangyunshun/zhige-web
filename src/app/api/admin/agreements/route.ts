@@ -11,7 +11,7 @@ export async function GET() {
     }
 
     const agreements = await prisma.agreement.findMany({
-      orderBy: { createdAt: "desc" },
+      orderBy: { created_at: "desc" },
     });
 
     return NextResponse.json({ success: true, data: agreements });
@@ -41,7 +41,7 @@ export async function PUT(request: NextRequest) {
       data: {
         title,
         content,
-        updatedAt: new Date(),
+        updated_at: new Date(),
       },
     });
 

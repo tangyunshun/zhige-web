@@ -2,24 +2,31 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getAuthUser } from "@/lib/auth-utils";
 import { isUserInWhitelist, createRiskAlert } from "@/lib/risk-utils";
+import crypto from "crypto";
 
 export async function GET(request: NextRequest) {
   try {
-    const user = await getAuthUser();
+    console.log("开始获取风险用户数据");
+    const user = await getAuthUser(request);
+    console.log("获取用户信息结果:", user ? "成功" : "失败");
 
     if (!user) {
+      console.log("用户未登录");
       return NextResponse.json(
         { success: false, message: "未登录" },
         { status: 401 },
       );
     }
 
+    console.log("用户角色:", user.role);
     if (user.role !== "admin" && user.role !== "super_admin") {
+      console.log("用户权限不足");
       return NextResponse.json(
         { success: false, message: "权限不足" },
         { status: 403 },
       );
     }
+    console.log("用户权限验证通过");
 
     const { searchParams } = new URL(request.url);
     const level = searchParams.get("level");
@@ -44,8 +51,7 @@ export async function GET(request: NextRequest) {
       const monthNum = parseInt(month);
       const startOfMonth = new Date(yearNum, monthNum - 1, 1);
       const endOfMonth = new Date(yearNum, monthNum, 0, 23, 59, 59, 999);
-      where.lastScoreUpdate = {
-        ...where.lastScoreUpdate,
+      where.last_calculated = {
         gte: startOfMonth,
         lte: endOfMonth,
       };
@@ -53,19 +59,18 @@ export async function GET(request: NextRequest) {
       const yearNum = parseInt(year);
       const startOfYear = new Date(yearNum, 0, 1);
       const endOfYear = new Date(yearNum, 11, 31, 23, 59, 59, 999);
-      where.lastScoreUpdate = {
-        ...where.lastScoreUpdate,
+      where.last_calculated = {
         gte: startOfYear,
         lte: endOfYear,
       };
     } else if (startDate) {
-      where.lastScoreUpdate = {
-        ...where.lastScoreUpdate,
+      where.last_calculated = {
+        ...where.last_calculated,
         gte: new Date(startDate),
       };
     } else if (endDate) {
-      where.lastScoreUpdate = {
-        ...where.lastScoreUpdate,
+      where.last_calculated = {
+        ...where.last_calculated,
         lte: new Date(endDate),
       };
     }
@@ -108,14 +113,14 @@ export async function GET(request: NextRequest) {
 
     const enrichedData = filteredRiskScores.map((risk, index) => ({
       ...risk,
-      lastCalculated: risk.lastScoreUpdate || risk.createdAt,
+      lastCalculated: risk.last_calculated,
       isWhitelisted: whitelistStatuses[index],
       user: {
         ...risk.user,
         riskStats: {
-          anomalies: risk.anomalyCount,
-          violations: risk.violationCount,
-          reports: risk.reportCount,
+          anomalies: 0,
+          violations: 0,
+          reports: 0,
         },
       },
     }));
@@ -171,18 +176,18 @@ export async function POST(request: NextRequest) {
         update: {
           score: 0,
           level: "low",
-          anomalyCount: 0,
-          violationCount: 0,
-          reportCount: 0,
-          lastScoreUpdate: now,
+          last_calculated: now,
         },
         create: {
+          id: crypto.randomUUID(),
           userId,
           score: 0,
           level: "low",
-          anomalyCount: 0,
-          violationCount: 0,
-          reportCount: 0,
+          factors: "白名单用户",
+          last_calculated: now,
+          user: {
+            connect: { id: userId },
+          },
         },
       });
 
@@ -197,7 +202,6 @@ export async function POST(request: NextRequest) {
     const recentAnomalies = await db.loginAnomaly.count({
       where: {
         userId,
-        status: "unresolved",
         createdAt: { gte: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000) },
       },
     });
@@ -205,14 +209,12 @@ export async function POST(request: NextRequest) {
     const violations = await db.violationRecord.count({
       where: {
         userId,
-        status: "active",
       },
     });
 
     const reports = await db.userReport.count({
       where: {
         reportedUserId: userId,
-        status: { in: ["pending", "processing"] },
       },
     });
 
@@ -233,18 +235,19 @@ export async function POST(request: NextRequest) {
       update: {
         score,
         level,
-        anomalyCount: recentAnomalies,
-        violationCount: violations,
-        reportCount: reports,
-        lastScoreUpdate: now,
+        last_calculated: now,
+        factors: `异常: ${recentAnomalies}, 违规: ${violations}, 举报: ${reports}`,
       },
       create: {
+        id: crypto.randomUUID(),
         userId,
         score,
         level,
-        anomalyCount: recentAnomalies,
-        violationCount: violations,
-        reportCount: reports,
+        factors: `异常: ${recentAnomalies}, 违规: ${violations}, 举报: ${reports}`,
+        last_calculated: now,
+        user: {
+          connect: { id: userId },
+        },
       },
     });
 

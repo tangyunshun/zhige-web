@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from "next/server";
-import { db } from "@/lib/db";
 import { getAuthUser } from "@/lib/auth-utils";
 
 // 获取单个白名单记录
@@ -24,39 +23,11 @@ export async function GET(
       );
     }
 
-    const { id } = await params;
-
-    const whitelist = await db.riskWhitelist.findUnique({
-      where: { id },
-      include: {
-        user: {
-          select: {
-            id: true,
-            username: true,
-            status: true,
-            userProfile: {
-              select: {
-                nickname: true,
-                avatar: true,
-                email: true,
-              },
-            },
-          },
-        },
-      },
-    });
-
-    if (!whitelist) {
-      return NextResponse.json(
-        { success: false, message: "记录不存在" },
-        { status: 404 },
-      );
-    }
-
-    return NextResponse.json({
-      success: true,
-      whitelist,
-    });
+    // 风险白名单模型不存在
+    return NextResponse.json(
+      { success: false, message: "功能暂未实现" },
+      { status: 501 },
+    );
   } catch (error: any) {
     console.error("获取白名单记录失败:", error);
     return NextResponse.json(
@@ -88,41 +59,11 @@ export async function PUT(
       );
     }
 
-    const { id } = await params;
-    const body = await request.json();
-    const { reason, expiresAt, isActive } = body;
-
-    const existing = await db.riskWhitelist.findUnique({
-      where: { id },
-    });
-
-    if (!existing) {
-      return NextResponse.json(
-        { success: false, message: "记录不存在" },
-        { status: 404 },
-      );
-    }
-
-    const updateData: any = {
-      updatedBy: user.id,
-    };
-
-    if (reason !== undefined) updateData.reason = reason;
-    if (expiresAt !== undefined) {
-      updateData.expiresAt = expiresAt ? new Date(expiresAt) : null;
-    }
-    if (isActive !== undefined) updateData.isActive = isActive;
-
-    const whitelist = await db.riskWhitelist.update({
-      where: { id },
-      data: updateData,
-    });
-
-    return NextResponse.json({
-      success: true,
-      message: "白名单记录更新成功",
-      whitelist,
-    });
+    // 风险白名单模型不存在
+    return NextResponse.json(
+      { success: false, message: "功能暂未实现" },
+      { status: 501 },
+    );
   } catch (error: any) {
     console.error("更新白名单记录失败:", error);
     return NextResponse.json(
@@ -154,43 +95,11 @@ export async function DELETE(
       );
     }
 
-    const { id } = await params;
-
-    const existing = await db.riskWhitelist.findUnique({
-      where: { id },
-    });
-
-    if (!existing) {
-      return NextResponse.json(
-        { success: false, message: "记录不存在" },
-        { status: 404 },
-      );
-    }
-
-    // 软删除：将isActive设为false
-    await db.riskWhitelist.update({
-      where: { id },
-      data: {
-        isActive: false,
-        updatedBy: user.id,
-      },
-    });
-
-    // 记录操作日志
-    await db.adminOperationLog.create({
-      data: {
-        adminId: user.id,
-        targetUserId: existing.userId,
-        operationType: "remove_whitelist",
-        operationData: JSON.stringify({ previousReason: existing.reason }),
-        status: "success",
-      },
-    });
-
-    return NextResponse.json({
-      success: true,
-      message: "用户已从白名单移除",
-    });
+    // 风险白名单模型不存在
+    return NextResponse.json(
+      { success: false, message: "功能暂未实现" },
+      { status: 501 },
+    );
   } catch (error: any) {
     console.error("移除白名单失败:", error);
     return NextResponse.json(

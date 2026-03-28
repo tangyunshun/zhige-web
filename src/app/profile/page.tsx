@@ -210,6 +210,8 @@ export default function SettingsPage() {
     bio: "",
     phone: "",
     email: "",
+    ageRange: "",
+    location: "",
   });
   const [refreshKey, setRefreshKey] = useState(0);
 
@@ -224,7 +226,7 @@ export default function SettingsPage() {
   });
 
   // 游戏化状态
-  const [completeness, setCompleteness] = useState(0);
+
   const [currentXP, setCurrentXP] = useState(0);
   const [showLevelModal, setShowLevelModal] = useState(false);
   const [showAvatarModal, setShowAvatarModal] = useState(false);
@@ -239,10 +241,17 @@ export default function SettingsPage() {
   const [emailError, setEmailError] = useState("");
   const [codeError, setCodeError] = useState("");
 
+  // 表单验证错误状态
+  const [nicknameError, setNicknameError] = useState("");
+  const [genderError, setGenderError] = useState("");
+  const [ageRangeError, setAgeRangeError] = useState("");
+
   // 输入框引用
   const phoneInputRef = useRef<HTMLInputElement>(null);
   const emailInputRef = useRef<HTMLInputElement>(null);
   const codeInputRef = useRef<HTMLInputElement>(null);
+  const nicknameInputRef = useRef<HTMLInputElement>(null);
+  const ageRangeSelectRef = useRef<HTMLSelectElement>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -284,14 +293,9 @@ export default function SettingsPage() {
     checkAuth();
   }, []);
 
-  // 🔥 核心逻辑：实时计算完整度和经验值
-  // 新用户默认：0 XP，Lv.1 知阁萌新
-  // 经验值获取规则：
-  // - 完善资料项（昵称、职位、行业、手机、简介、标签、性别）：+10 XP/项
-  // - 上传自定义头像（非系统头像）：+20 XP
-  // - 社交账号绑定：+20 XP/个
-  // - 发布资源、被下载、每日签到：由后端计算
-  useEffect(() => {
+  // 🔥 核心逻辑：计算完整度和经验值
+  // 使用useMemo缓存计算结果，避免每次渲染都重新计算
+  const { completeness, earnedXP } = React.useMemo(() => {
     let score = 0;
     let earnedXP = 0;
     const totalWeight = 8;
@@ -339,7 +343,7 @@ export default function SettingsPage() {
 
     // 资料完整度百分比
     const comp = Math.floor((score / totalWeight) * 100);
-    setCompleteness(comp);
+    return { completeness: comp, earnedXP };
   }, [profile, tags, socials]);
 
   // 倒计时
@@ -360,6 +364,38 @@ export default function SettingsPage() {
 
         console.log("用户数据:", userData);
         if (userData.avatar) setAvatarUrl(userData.avatar);
+
+        // 检查是否有location字段，如果没有则自动获取
+        if (!userData.location) {
+          try {
+            const locationRes = await fetch("/api/auth/location");
+            if (locationRes.ok) {
+              const locationData = await locationRes.json();
+              if (locationData.success && locationData.location) {
+                userData.location = locationData.location;
+                console.log("自动获取的地理位置:", locationData.location);
+
+                // 自动保存地理位置到数据库
+                try {
+                  const formData = new FormData();
+                  const currentUserRes = await getCurrentUser();
+                  if (currentUserRes.success && currentUserRes.user) {
+                    const currentUserId = currentUserRes.user.id;
+                    formData.set("location", locationData.location);
+                    formData.set("userId", currentUserId);
+                    await updateProfile(formData);
+                    console.log("地理位置已保存到数据库");
+                  }
+                } catch (saveError) {
+                  console.error("保存地理位置失败:", saveError);
+                }
+              }
+            }
+          } catch (error) {
+            console.error("获取地理位置失败:", error);
+          }
+        }
+
         setProfile((prev: any) => ({ ...prev, ...userData }));
         setCurrentXP(userData.experience || 0);
         console.log("设置经验值:", userData.experience);
@@ -405,6 +441,7 @@ export default function SettingsPage() {
             nickname: (userData as any).nickname || "",
             role: (userData as any).role || "user",
             avatar: (userData as any).avatar || "",
+            location: userData.location || "",
           };
           console.log("创建新的localStorage用户信息:", newUser);
           localStorage.setItem("zhige_user", JSON.stringify(newUser));
@@ -442,6 +479,15 @@ export default function SettingsPage() {
     }
   };
 
+  // 优化输入处理，使用防抖减少频繁更新
+  const debounce = (func: Function, delay: number) => {
+    let timeoutId: NodeJS.Timeout;
+    return (...args: any[]) => {
+      clearTimeout(timeoutId);
+      timeoutId = setTimeout(() => func(...args), delay);
+    };
+  };
+
   const handleInputChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
   ) => {
@@ -462,6 +508,7 @@ export default function SettingsPage() {
     toast.info(socials[key] ? "已解除绑定" : "模拟授权成功");
   };
 
+  // 优化标签输入，使用防抖减少频繁更新
   const handleAddTag = (e: React.KeyboardEvent) => {
     if (e.key === "Enter" && tagInput.trim()) {
       e.preventDefault();
@@ -470,17 +517,29 @@ export default function SettingsPage() {
     }
   };
 
+  // 优化标签输入框的onChange事件，使用防抖
+  const handleTagInputChange = debounce(
+    (e: React.ChangeEvent<HTMLInputElement>) => {
+      setTagInput(e.target.value);
+    },
+    100,
+  );
+
   // 验证手机号
   const validatePhone = (phone: string) => {
     const phoneRegex = /^1[3-9]\d{9}$/;
-    if (!phone) {
+    console.log("validatePhone called with:", phone);
+    if (!phone || phone.trim() === "") {
+      console.log("Setting phone error: 请输入手机号");
       setPhoneError("请输入手机号");
       return false;
     }
     if (!phoneRegex.test(phone)) {
+      console.log("Setting phone error: 请输入正确的手机号");
       setPhoneError("请输入正确的手机号");
       return false;
     }
+    console.log("Clearing phone error");
     setPhoneError("");
     return true;
   };
@@ -541,12 +600,24 @@ export default function SettingsPage() {
   const bindPhone = async () => {
     console.log("开始绑定手机号:", phoneForm);
 
-    if (!validatePhone(phoneForm.phone)) {
-      console.log("手机号验证失败");
-      return;
+    // 先验证手机号
+    const isPhoneValid = validatePhone(phoneForm.phone);
+
+    // 只有手机号验证通过后，才验证验证码
+    let isCodeValid = true;
+    if (isPhoneValid) {
+      isCodeValid = validateCode(phoneForm.code);
     }
-    if (!validateCode(phoneForm.code)) {
-      console.log("验证码验证失败");
+
+    if (!isPhoneValid || !isCodeValid) {
+      console.log("表单验证失败");
+      // 滚动到错误信息位置
+      setTimeout(() => {
+        const errorElement = document.querySelector(".text-rose-500");
+        if (errorElement) {
+          errorElement.scrollIntoView({ behavior: "smooth", block: "center" });
+        }
+      }, 100);
       return;
     }
 
@@ -584,6 +655,8 @@ export default function SettingsPage() {
       formData.set("bio", updatedProfile.bio || "");
       formData.set("phone", updatedProfile.phone);
       formData.set("email", updatedProfile.email || "");
+      formData.set("ageRange", updatedProfile.ageRange || "");
+      formData.set("location", updatedProfile.location || "");
       formData.set("wechatId", socials.wechat ? "bound" : "");
       formData.set("alipayId", socials.alipay ? "bound" : "");
       formData.set("weiboId", socials.weibo ? "bound" : "");
@@ -665,6 +738,8 @@ export default function SettingsPage() {
       formData.set("bio", updatedProfile.bio || "");
       formData.set("phone", updatedProfile.phone || "");
       formData.set("email", updatedProfile.email);
+      formData.set("ageRange", updatedProfile.ageRange || "");
+      formData.set("location", updatedProfile.location || "");
       formData.set("wechatId", socials.wechat ? "bound" : "");
       formData.set("alipayId", socials.alipay ? "bound" : "");
       formData.set("weiboId", socials.weibo ? "bound" : "");
@@ -700,6 +775,45 @@ export default function SettingsPage() {
   };
 
   async function handleSubmit(formData: FormData) {
+    // 重置错误状态
+    setNicknameError("");
+    setAgeRangeError("");
+
+    // 表单验证
+    let hasError = false;
+    let firstErrorRef: React.RefObject<HTMLElement> | null = null;
+
+    if (!profile.nickname || profile.nickname.trim() === "") {
+      setNicknameError("请输入昵称");
+      hasError = true;
+      if (!firstErrorRef) firstErrorRef = nicknameInputRef;
+    }
+    if (!profile.ageRange || profile.ageRange === "") {
+      setAgeRangeError("请选择年龄段");
+      hasError = true;
+      if (!firstErrorRef) firstErrorRef = ageRangeSelectRef;
+    }
+
+    if (hasError) {
+      // 滚动到第一个有错误的字段
+      setTimeout(() => {
+        if (firstErrorRef?.current) {
+          firstErrorRef.current.scrollIntoView({
+            behavior: "smooth",
+            block: "center",
+          });
+          firstErrorRef.current.focus();
+        } else {
+          // 如果没有可聚焦的元素，滚动到表单顶部
+          const formElement = document.querySelector("form");
+          if (formElement) {
+            formElement.scrollIntoView({ behavior: "smooth", block: "start" });
+          }
+        }
+      }, 100);
+      return;
+    }
+
     setSaving(true);
 
     const submitData = {
@@ -712,6 +826,8 @@ export default function SettingsPage() {
       bio: profile.bio,
       phone: profile.phone,
       email: profile.email,
+      ageRange: profile.ageRange,
+      location: profile.location,
       wechatId: socials.wechat ? "bound" : "",
       alipayId: socials.alipay ? "bound" : "",
       weiboId: socials.weibo ? "bound" : "",
@@ -727,21 +843,14 @@ export default function SettingsPage() {
     formData.set("bio", submitData.bio || "");
     formData.set("phone", submitData.phone || "");
     formData.set("email", submitData.email || "");
+    formData.set("ageRange", submitData.ageRange || "");
+    formData.set("location", submitData.location || "");
     formData.set("wechatId", submitData.wechatId);
     formData.set("alipayId", submitData.alipayId);
     formData.set("weiboId", submitData.weiboId);
     formData.set("qqId", submitData.qqId);
 
-    // 从后端获取正确的用户 ID
-    const currentUserRes = await getCurrentUser();
-    if (!currentUserRes.success || !currentUserRes.user) {
-      toast.error("获取用户信息失败，请重新登录");
-      router.push("/auth/login");
-      setSaving(false);
-      return;
-    }
-    const currentUserId = currentUserRes.user.id;
-    formData.set("userId", currentUserId);
+    // 用户 ID 会在 updateProfile 函数中从 cookies 获取
 
     let isSuccess = false;
     let savedExperience = 0;
@@ -754,10 +863,15 @@ export default function SettingsPage() {
         console.log("保存的经验值:", savedExperience);
         toast.success(res.message);
       } else {
+        console.error("保存失败原因:", res.message);
+        alert(`保存失败: ${res.message}`);
         toast.error(res.message || "保存失败，请稍后重试");
       }
     } catch (error) {
       console.error("保存失败:", error);
+      alert(
+        `保存失败: ${error instanceof Error ? error.message : "网络请求失败"}`,
+      );
       toast.error("网络请求失败，请检查网络连接");
     }
 
@@ -811,11 +925,10 @@ export default function SettingsPage() {
 
   const [user, setUser] = useState<any>(null);
   const [userRole, setUserRole] = useState("USER");
-  const [levelInfo, setLevelInfo] = useState({
-    cur: LEVEL_RULES[0],
-    next: LEVEL_RULES[1] as any,
-    needXP: LEVEL_RULES[1].xp,
-  });
+  // 使用useMemo缓存等级信息计算结果
+  const levelInfo = React.useMemo(() => {
+    return calcLevelInfo(currentXP, userRole);
+  }, [currentXP, userRole]);
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -832,22 +945,23 @@ export default function SettingsPage() {
     }
   }, []);
 
-  useEffect(() => {
-    const info = calcLevelInfo(currentXP, userRole);
-    setLevelInfo(info);
-  }, [currentXP, userRole]);
-
   const curLvl = levelInfo.cur;
   const nextLvl = levelInfo.next;
-  const progressPercent = nextLvl
-    ? Math.min(
-        100,
-        Math.max(0, ((currentXP - curLvl.xp) / (nextLvl.xp - curLvl.xp)) * 100),
-      )
-    : 100;
+  // 使用useMemo缓存进度百分比计算结果
+  const progressPercent = React.useMemo(() => {
+    return nextLvl
+      ? Math.min(
+          100,
+          Math.max(
+            0,
+            ((currentXP - curLvl.xp) / (nextLvl.xp - curLvl.xp)) * 100,
+          ),
+        )
+      : 100;
+  }, [nextLvl, currentXP, curLvl.xp]);
 
   // 头像放大查看弹窗
-  const AvatarModal = () => (
+  const AvatarModal = React.memo(() => (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/80 p-4 backdrop-blur-sm"
       onClick={() => setShowAvatarModal(false)}
@@ -869,7 +983,7 @@ export default function SettingsPage() {
         />
       </div>
     </div>
-  );
+  ));
 
   // 手机号绑定弹窗
   const PhoneModal = () => (
@@ -893,7 +1007,7 @@ export default function SettingsPage() {
         <div className="space-y-4">
           <div>
             <label className="mb-2 block text-sm font-medium text-slate-600">
-              手机号码
+              手机号码 <span className="text-red-500">*</span>
             </label>
             <input
               ref={phoneInputRef}
@@ -902,14 +1016,10 @@ export default function SettingsPage() {
               onChange={(e) => {
                 const value = e.target.value;
                 setPhoneForm((prev) => ({ ...prev, phone: value }));
-                if (value) {
-                  validatePhone(value);
-                } else {
-                  setPhoneError("");
-                }
+                validatePhone(value);
               }}
               onFocus={() => setPhoneError("")}
-              className={`h-12 w-full rounded-md border px-4 text-sm focus:ring-1 ${phoneError ? "border-rose-500 bg-rose-50 focus:border-rose-500 focus:ring-rose-500" : "border-slate-200 bg-white focus:border-indigo-500 focus:ring-indigo-500"}`}
+              className={`h-12 w-full rounded-xl border px-4 text-sm focus:border-transparent focus:ring-2 focus:ring-indigo-500 ${phoneError ? "border-rose-400 bg-rose-50" : "border-slate-200 bg-white"}`}
               placeholder="请输入手机号"
               autoFocus
             />
@@ -938,10 +1048,11 @@ export default function SettingsPage() {
                 onFocus={() => setCodeError("")}
                 className={`h-12 flex-1 rounded-md border px-4 text-sm focus:ring-1 ${codeError ? "border-rose-500 bg-rose-50 focus:border-rose-500 focus:ring-rose-500" : "border-slate-200 bg-white focus:border-indigo-500 focus:ring-indigo-500"}`}
                 placeholder="请输入验证码"
+                disabled={!phoneForm.phone || !!phoneError}
               />
               <button
                 onClick={() => sendCode("phone")}
-                disabled={countdown > 0}
+                disabled={countdown > 0 || !phoneForm.phone || !!phoneError}
                 className="h-12 whitespace-nowrap rounded-xl bg-indigo-500 px-4 text-sm font-medium text-white transition-colors hover:bg-indigo-600 disabled:bg-slate-300"
               >
                 {countdown > 0 ? `${countdown}s` : "获取验证码"}
@@ -1562,35 +1673,99 @@ export default function SettingsPage() {
                     <span className="text-red-500">*</span>
                   </label>
                   <input
+                    ref={nicknameInputRef}
                     name="nickname"
                     value={profile?.nickname || ""}
                     onChange={handleInputChange}
-                    className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-800 transition-all duration-200 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
+                    className={`h-10 w-full rounded-md border bg-white px-3 text-sm text-slate-800 transition-all duration-200 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 ${nicknameError ? "border-red-500" : "border-slate-200"}`}
                     placeholder={profile?.nickname ? "" : "请输入昵称"}
                   />
+                  {nicknameError && (
+                    <p className="mt-1 text-xs text-red-500">{nicknameError}</p>
+                  )}
                 </div>
                 <div>
-                  <label className="mb-2 block text-xs font-medium text-slate-600">
+                  <label className="mb-2 flex items-center gap-1 text-xs font-medium text-slate-600">
                     性别
+                  </label>
+                  <div className="flex gap-4">
+                    <label className="flex cursor-pointer items-center gap-2">
+                      <input
+                        type="radio"
+                        name="gender"
+                        value="1"
+                        checked={profile?.gender === 1}
+                        onChange={handleSelectChange}
+                        className="h-4 w-4 border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                      />
+                      <span className="text-sm text-slate-700">男</span>
+                    </label>
+                    <label className="flex cursor-pointer items-center gap-2">
+                      <input
+                        type="radio"
+                        name="gender"
+                        value="2"
+                        checked={profile?.gender === 2}
+                        onChange={handleSelectChange}
+                        className="h-4 w-4 border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                      />
+                      <span className="text-sm text-slate-700">女</span>
+                    </label>
+                    <label className="flex cursor-pointer items-center gap-2">
+                      <input
+                        type="radio"
+                        name="gender"
+                        value="0"
+                        checked={profile?.gender === 0 || !profile?.gender}
+                        onChange={handleSelectChange}
+                        className="h-4 w-4 border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                      />
+                      <span className="text-sm text-slate-700">保密</span>
+                    </label>
+                  </div>
+                </div>
+                <div>
+                  <label className="mb-2 flex items-center gap-1 text-xs font-medium text-slate-600">
+                    年龄段
+                    <span className="text-red-500">*</span>
                   </label>
                   <div className="relative">
                     <select
-                      name="gender"
-                      value={profile?.gender ?? 0}
+                      ref={ageRangeSelectRef}
+                      name="ageRange"
+                      value={profile?.ageRange || ""}
                       onChange={handleSelectChange}
-                      className="h-10 w-full cursor-pointer appearance-none rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-800 transition-all duration-200 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
+                      className={`h-10 w-full cursor-pointer appearance-none rounded-md border bg-white px-3 text-sm text-slate-800 transition-all duration-200 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 ${ageRangeError ? "border-red-500" : "border-slate-200"}`}
                     >
-                      {GENDERS.map((g) => (
-                        <option key={g.value} value={g.value}>
-                          {g.label}
-                        </option>
-                      ))}
+                      <option value="">请选择年龄段</option>
+                      <option value="18-20">18-20岁</option>
+                      <option value="21-30">21-30岁</option>
+                      <option value="31-40">31-40岁</option>
+                      <option value="41-50">41-50岁</option>
+                      <option value="51-59">51-59岁</option>
+                      <option value="60+">60岁及以上</option>
                     </select>
                     <ChevronDown
                       className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400"
                       size={14}
                     />
                   </div>
+                  {ageRangeError && (
+                    <p className="mt-1 text-xs text-red-500">{ageRangeError}</p>
+                  )}
+                </div>
+                <div>
+                  <label className="mb-2 block text-xs font-medium text-slate-600">
+                    所属地区
+                  </label>
+                  <input
+                    type="text"
+                    name="location"
+                    value={profile?.location || ""}
+                    readOnly
+                    className="h-10 w-full rounded-md border border-slate-200 bg-slate-50 px-3 text-sm text-slate-800 transition-all duration-200 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
+                    placeholder="系统自动获取"
+                  />
                 </div>
                 <div>
                   <label className="mb-2 block text-xs font-medium text-slate-600">
@@ -1683,7 +1858,7 @@ export default function SettingsPage() {
                 <input
                   type="text"
                   value={tagInput}
-                  onChange={(e) => setTagInput(e.target.value)}
+                  onChange={handleTagInputChange}
                   onKeyDown={handleAddTag}
                   className="min-w-[100px] flex-1 bg-transparent text-sm outline-none"
                   placeholder={

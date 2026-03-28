@@ -8,10 +8,11 @@ export async function GET(request: NextRequest) {
     const pageSize = parseInt(searchParams.get("pageSize") || "10");
     const search = searchParams.get("search") || "";
     const fileType = searchParams.get("fileType") || "";
+    const category = searchParams.get("category") || "";
     const status = searchParams.get("status") || "";
     const price = searchParams.get("price") || "";
     const date = searchParams.get("date") || "";
-    const sortBy = searchParams.get("sortBy") || "createdAt";
+    const sortBy = searchParams.get("sortBy") || "created_at";
     const sortOrder = searchParams.get("sortOrder") || "desc";
 
     const skip = (page - 1) * pageSize;
@@ -75,6 +76,10 @@ export async function GET(request: NextRequest) {
 
     if (conditions.length > 0) {
       where.AND = conditions;
+    }
+
+    if (category) {
+      where.category = category;
     }
 
     if (status) {
@@ -162,10 +167,10 @@ export async function GET(request: NextRequest) {
     const orderByOrder = sortOrder === "asc" ? "asc" : "desc";
 
     let orderBy: any;
-    if (orderByField === "isPinned") {
-      orderBy = [{ isPinned: "desc" }, { [orderByField]: orderByOrder }];
-    } else {
-      orderBy = [{ isPinned: "desc" }, { [orderByField]: orderByOrder }];
+    try {
+      orderBy = { [orderByField]: orderByOrder };
+    } catch {
+      orderBy = { created_at: "desc" };
     }
 
     const [resources, total, stats] = await Promise.all([
@@ -195,7 +200,6 @@ export async function GET(request: NextRequest) {
           views: true,
           downloads: true,
           purchases: true,
-          totalRevenue: true,
         },
         _count: {
           id: true,
@@ -203,16 +207,20 @@ export async function GET(request: NextRequest) {
       }),
     ]);
 
-    const serializedResources = resources.map((resource) => ({
+    const serializedResources = resources.map((resource: any) => ({
       ...resource,
       price: Number(resource.price),
-      totalRevenue: resource.totalRevenue ? Number(resource.totalRevenue) : 0,
+      totalRevenue: resource.total_revenue ? Number(resource.total_revenue) : 0,
       views: Number(resource.views) || 0,
       downloads: Number(resource.downloads) || 0,
       likes: Number(resource.likes) || 0,
       purchases: Number(resource.purchases) || 0,
-      complaintCount: Number(resource.complaintCount) || 0,
-      createdAt: resource.createdAt.toISOString(),
+      complaintCount: Number(resource.complaint_count) || 0,
+      status: resource.status || "active",
+      isFeatured: resource.is_featured || false,
+      isPinned: resource.is_pinned || false,
+      category: resource.category || null,
+      createdAt: resource.created_at.toISOString(),
     }));
 
     return NextResponse.json({
@@ -228,9 +236,7 @@ export async function GET(request: NextRequest) {
           totalViews: Number(stats._sum.views) || 0,
           totalDownloads: Number(stats._sum.downloads) || 0,
           totalPurchases: Number(stats._sum.purchases) || 0,
-          totalRevenue: stats._sum.totalRevenue
-            ? Number(stats._sum.totalRevenue)
-            : 0,
+          totalRevenue: 0,
         },
       },
     });

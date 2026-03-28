@@ -4,12 +4,29 @@ import { prisma } from "@/lib/prisma";
 
 export async function GET(request: NextRequest) {
   try {
-    const user = await getAuthUser();
+    const user = await getAuthUser(request);
     if (!user) {
       return NextResponse.json({ error: "未授权" }, { status: 401 });
     }
 
-    const membership = await prisma.vipMembership.findUnique({
+    // 检查是否有已支付的订单
+    const paidOrders = await prisma.vipOrder.findMany({
+      where: { 
+        userId: user.id,
+        status: "paid"
+      },
+    });
+
+    // 如果没有已支付的订单，返回非会员状态
+    if (paidOrders.length === 0) {
+      return NextResponse.json({
+        success: true,
+        isVip: false,
+        membership: null,
+      });
+    }
+
+    const membership = await prisma.vipMembership.findFirst({
       where: { userId: user.id },
       include: {
         level: true,
@@ -70,7 +87,7 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const user = await getAuthUser();
+    const user = await getAuthUser(request);
     if (!user) {
       return NextResponse.json({ error: "请先登录" }, { status: 401 });
     }
@@ -158,28 +175,41 @@ async function handlePurchase(
   }
   console.log("handlePurchase: 找到VIP等级:", level.name, "价格:", level.price);
 
-  const existingMembership = await prisma.vipMembership.findUnique({
-    where: { userId },
+  // 检查是否有已支付的订单（以订单记录为准）
+  const paidOrders = await prisma.vipOrder.findMany({
+    where: { 
+      userId,
+      status: "paid"
+    },
   });
 
-  if (existingMembership && existingMembership.status === "active") {
-    console.log("handlePurchase: 用户已有活跃会员");
-    return NextResponse.json(
-      { error: "您已有VIP会员，请选择续费或升级" },
-      { status: 400 },
-    );
+  // 只有存在已支付订单时，才检查会员资格
+  if (paidOrders.length > 0) {
+    const existingMembership = await prisma.vipMembership.findFirst({
+      where: { userId },
+    });
+
+    if (existingMembership && existingMembership.status === "active") {
+      console.log("handlePurchase: 用户已有活跃会员");
+      return NextResponse.json(
+        { error: "您已有VIP会员，请选择续费或升级" },
+        { status: 400 },
+      );
+    }
   }
 
   const price = Number(level.price);
 
-  // 创建订单
+  // 创建订单 - 让Prisma自动生成UUID
+  const now = new Date();
   const order = await prisma.vipOrder.create({
     data: {
       userId,
       levelId: level.id,
-      amount: price,
-      paymentType,
+      amount: level.price,
       status: "pending",
+      paymentType: paymentType,
+      createdAt: now,
     },
   });
   console.log(
@@ -220,20 +250,23 @@ async function handlePurchase(
   }
 
   // 支付成功，创建会员
-  const now = new Date();
   const endDate = new Date(
     now.getTime() + level.duration * 24 * 60 * 60 * 1000,
   );
 
+  const membershipId = `VIM${Date.now()}${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
   const membership = await prisma.vipMembership.create({
     data: {
+      id: membershipId,
       userId,
       levelId: level.id,
       startDate: now,
       endDate,
       status: "active",
       autoRenew,
-      totalSpent: price,
+      totalSpent: level.price,
+      createdAt: now,
+      updatedAt: now,
     },
   });
 
@@ -242,45 +275,60 @@ async function handlePurchase(
     data: {
       status: "paid",
       paidAt: now,
-      transactionId: paymentResult.transactionId,
       membershipId: membership.id,
     },
   });
 
   // 添加VIP角色，并移除user角色
   // 从数据库查询角色ID，而不是硬编码
-  const vipRoleConfig = await prisma.roleConfig.findUnique({
-    where: { roleId: "vip" },
-  });
-  const userRoleConfig = await prisma.roleConfig.findUnique({
-    where: { roleId: "user" },
-  });
-
-  if (!vipRoleConfig || !userRoleConfig) {
-    console.error("角色配置不存在");
-    return NextResponse.json({ error: "角色配置不存在" }, { status: 500 });
-  }
-
-  const existingVipRole = await prisma.userRole.findFirst({
-    where: { userId, roleId: vipRoleConfig.roleId },
-  });
-
-  if (!existingVipRole) {
-    await prisma.userRole.create({
-      data: {
-        userId,
-        roleId: vipRoleConfig.roleId,
-      },
+  try {
+    console.log("[VIP Purchase] 开始更新用户角色, userId:", userId);
+    const vipRoleConfig = await prisma.roleConfig.findUnique({
+      where: { roleId: "vip" },
     });
-  }
+    const userRoleConfig = await prisma.roleConfig.findUnique({
+      where: { roleId: "user" },
+    });
+    console.log("[VIP Purchase] vipRoleConfig:", vipRoleConfig, "userRoleConfig:", userRoleConfig);
 
-  // 移除user角色，确保用户只显示VIP角色
-  await prisma.userRole.deleteMany({
-    where: {
-      userId,
-      roleId: userRoleConfig.roleId,
-    },
-  });
+    if (vipRoleConfig && userRoleConfig) {
+      const existingVipRole = await prisma.userRole.findFirst({
+        where: { userId, roleId: vipRoleConfig.roleId },
+      });
+      console.log("[VIP Purchase] existingVipRole:", existingVipRole);
+
+      if (!existingVipRole) {
+        await prisma.userRole.create({
+          data: {
+            userId,
+            roleId: vipRoleConfig.roleId,
+          },
+        });
+        console.log("[VIP Purchase] 已创建vip角色记录");
+      }
+
+      // 移除user角色，确保用户只显示VIP角色
+      await prisma.userRole.deleteMany({
+        where: {
+          userId,
+          roleId: userRoleConfig.roleId,
+        },
+      });
+      console.log("[VIP Purchase] 已删除user角色记录");
+
+      // 同时更新user表的role字段（用于后台管理系统显示）
+      const updatedUser = await prisma.user.update({
+        where: { id: userId },
+        data: { role: "vip" },
+      });
+      console.log("[VIP Purchase] 已更新user.role为vip:", updatedUser);
+    } else {
+      console.error("[VIP Purchase] 角色配置不存在，跳过角色管理");
+    }
+  } catch (error) {
+    console.error("[VIP Purchase] 角色管理失败:", error);
+    // 角色管理失败不影响VIP购买流程，继续执行
+  }
 
   return NextResponse.json({
     success: true,
@@ -308,7 +356,23 @@ async function handleRenew(
   autoRenew: boolean,
   createOrderOnly: boolean,
 ) {
-  const existingMembership = await prisma.vipMembership.findUnique({
+  // 检查是否有已支付的订单（以订单记录为准）
+  const paidOrders = await prisma.vipOrder.findMany({
+    where: { 
+      userId,
+      status: "paid"
+    },
+  });
+
+  // 如果没有已支付订单，则不是会员
+  if (paidOrders.length === 0) {
+    return NextResponse.json(
+      { error: "您还不是VIP会员，请先购买" },
+      { status: 400 },
+    );
+  }
+
+  const existingMembership = await prisma.vipMembership.findFirst({
     where: { userId },
     include: { level: true },
   });
@@ -334,15 +398,17 @@ async function handleRenew(
 
   const price = Number(level.price);
 
-  // 创建订单
+  // 创建订单 - 让Prisma自动生成UUID
+  const now = new Date();
   const order = await prisma.vipOrder.create({
     data: {
       userId,
       levelId: level.id,
-      amount: price,
-      paymentType,
+      amount: level.price,
       status: "pending",
+      paymentType: paymentType,
       membershipId: existingMembership.id,
+      createdAt: now,
     },
   });
 
@@ -375,7 +441,6 @@ async function handleRenew(
     });
   }
 
-  const now = new Date();
   let newEndDate: Date;
 
   if (existingMembership.status === "expired") {
@@ -394,7 +459,7 @@ async function handleRenew(
       endDate: newEndDate,
       status: "active",
       autoRenew,
-      totalSpent: Number(existingMembership.totalSpent) + price,
+      totalSpent: { increment: level.price },
     },
   });
 
@@ -403,7 +468,6 @@ async function handleRenew(
     data: {
       status: "paid",
       paidAt: now,
-      transactionId: paymentResult.transactionId,
     },
   });
 
@@ -432,7 +496,23 @@ async function handleUpgrade(
   paymentType: string,
   createOrderOnly: boolean,
 ) {
-  const existingMembership = await prisma.vipMembership.findUnique({
+  // 检查是否有已支付的订单（以订单记录为准）
+  const paidOrders = await prisma.vipOrder.findMany({
+    where: { 
+      userId,
+      status: "paid"
+    },
+  });
+
+  // 如果没有已支付订单，则不是会员
+  if (paidOrders.length === 0) {
+    return NextResponse.json(
+      { error: "您还不是VIP会员，请先购买" },
+      { status: 400 },
+    );
+  }
+
+  const existingMembership = await prisma.vipMembership.findFirst({
     where: { userId },
     include: { level: true },
   });
@@ -462,18 +542,20 @@ async function handleUpgrade(
     );
   }
 
-  const priceDifference =
+  const priceDifferenceNumber =
     Number(targetLevel.price) - Number(existingMembership.level.price);
 
-  // 创建订单
+  // 创建订单 - 让Prisma自动生成UUID
+  const now = new Date();
   const order = await prisma.vipOrder.create({
     data: {
       userId,
       levelId: targetLevel.id,
-      amount: priceDifference,
-      paymentType,
+      amount: priceDifferenceNumber,
       status: "pending",
+      paymentType: paymentType,
       membershipId: existingMembership.id,
+      createdAt: now,
     },
   });
 
@@ -490,7 +572,7 @@ async function handleUpgrade(
   const paymentResult = await processPayment(
     order.id,
     userId,
-    priceDifference,
+    priceDifferenceNumber,
     paymentType,
   );
 
@@ -506,7 +588,6 @@ async function handleUpgrade(
     });
   }
 
-  const now = new Date();
   const remainingDays = Math.max(
     0,
     Math.ceil(
@@ -525,7 +606,7 @@ async function handleUpgrade(
     data: {
       levelId: targetLevel.id,
       endDate: newEndDate,
-      totalSpent: Number(existingMembership.totalSpent) + priceDifference,
+      totalSpent: { increment: priceDifferenceNumber },
     },
   });
 
@@ -534,7 +615,6 @@ async function handleUpgrade(
     data: {
       status: "paid",
       paidAt: now,
-      transactionId: paymentResult.transactionId,
     },
   });
 
@@ -557,7 +637,20 @@ async function handleUpgrade(
 }
 
 async function handleToggleAutoRenew(userId: string) {
-  const existingMembership = await prisma.vipMembership.findUnique({
+  // 检查是否有已支付的订单（以订单记录为准）
+  const paidOrders = await prisma.vipOrder.findMany({
+    where: { 
+      userId,
+      status: "paid"
+    },
+  });
+
+  // 如果没有已支付订单，则不是会员
+  if (paidOrders.length === 0) {
+    return NextResponse.json({ error: "您还不是VIP会员" }, { status: 400 });
+  }
+
+  const existingMembership = await prisma.vipMembership.findFirst({
     where: { userId },
   });
 
@@ -625,14 +718,18 @@ async function processBalancePayment(
       return { success: false, error: "用户不存在" };
     }
 
-    if (!user.userProfile || user.userProfile.points < amount) {
+    // VIP价格单位是人民币（元），积分单位是PT
+    // 兑换比例：1元 = 10积分
+    const requiredPoints = Math.ceil(amount * 10);
+
+    if (!user.userProfile || user.userProfile.points < requiredPoints) {
       return { success: false, error: "余额不足，请充值或选择其他支付方式" };
     }
 
-    // 扣除余额
+    // 扣除余额（积分）
     await prisma.userProfile.update({
       where: { userId },
-      data: { points: { decrement: amount } },
+      data: { points: { decrement: requiredPoints } },
     });
 
     // 创建资产记录
@@ -642,7 +739,7 @@ async function processBalancePayment(
         assetType: "points",
         tradeType: "expense",
         actionName: "购买VIP会员",
-        amountDisplay: `-${amount}积分`,
+        amountDisplay: `-${requiredPoints}积分`,
       },
     });
 

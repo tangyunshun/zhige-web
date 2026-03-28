@@ -13,11 +13,36 @@ export async function GET() {
     const roleIds = existingRoles.map((r) => r.roleId);
 
     const rolesToCreate = [
-      { roleId: "super_admin", name: "超级管理员", description: "系统超级管理员" },
-      { roleId: "admin", name: "管理员", description: "系统管理员" },
-      { roleId: "creator", name: "创作者", description: "内容创作者" },
-      { roleId: "user", name: "普通用户", description: "普通用户" },
-      { roleId: "vip", name: "VIP会员", description: "VIP会员" },
+      {
+        roleId: "super_admin",
+        name: "超级管理员",
+        description: "系统超级管理员",
+        permissions: "[]",
+      },
+      {
+        roleId: "admin",
+        name: "管理员",
+        description: "系统管理员",
+        permissions: "[]",
+      },
+      {
+        roleId: "creator",
+        name: "创作者",
+        description: "内容创作者",
+        permissions: "[]",
+      },
+      {
+        roleId: "user",
+        name: "普通用户",
+        description: "普通用户",
+        permissions: "[]",
+      },
+      {
+        roleId: "vip",
+        name: "VIP 会员",
+        description: "VIP 会员",
+        permissions: "[]",
+      },
     ];
 
     for (const role of rolesToCreate) {

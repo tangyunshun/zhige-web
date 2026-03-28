@@ -76,7 +76,7 @@ export async function GET(request: NextRequest) {
     });
 
     const application = await prisma.creatorApplication.findUnique({
-      where: { userId },
+      where: { user_id: userId },
     });
 
     return NextResponse.json(
@@ -89,11 +89,12 @@ export async function GET(request: NextRequest) {
         applicationData: application
           ? {
               realName: application.realName,
-              idCard: application.idCard,
-              phone: application.phone,
-              email: application.email,
-              introduction: application.introduction,
-              portfolio: application.portfolio,
+              idCard: application.id_number,
+              industry: application.industry,
+              expertise: application.expertise,
+              experience: application.experience,
+              sampleWork: application.sample_work,
+              motivation: application.motivation,
               status: application.status,
               createdAt: application.createdAt,
             }
@@ -150,7 +151,7 @@ export async function POST(request: NextRequest) {
     }
 
     const existingApplication = await prisma.creatorApplication.findUnique({
-      where: { userId },
+      where: { user_id: userId },
     });
 
     if (existingApplication) {
@@ -193,16 +194,17 @@ export async function POST(request: NextRequest) {
 
     if (existingApplication) {
       await prisma.creatorApplication.update({
-        where: { userId },
+        where: { user_id: userId },
         data: {
           realName,
-          idCard,
-          phone,
-          email,
-          introduction,
-          portfolio,
+          id_number: idCard,
+          industry: "",
+          expertise: "",
+          experience: "",
+          sample_work: "",
+          motivation: "",
           status: "pending",
-          reviewedBy: null,
+          reviewer_id: null,
           reviewNote: null,
           reviewedAt: null,
         },
@@ -210,13 +212,14 @@ export async function POST(request: NextRequest) {
     } else {
       await prisma.creatorApplication.create({
         data: {
-          userId,
+          user_id: userId,
           realName,
-          idCard,
-          phone,
-          email,
-          introduction,
-          portfolio,
+          id_number: idCard,
+          industry: "",
+          expertise: "",
+          experience: "",
+          sample_work: "",
+          motivation: "",
           status: "pending",
         },
       });

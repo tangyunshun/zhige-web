@@ -37,10 +37,8 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: "未登录" }, { status: 401 });
     }
 
-    const userRoles = user.userRoles?.map((ur) => ur.role.roleId) || [];
-
-    // 检查权限
-    if (!userRoles.includes("super_admin") && !userRoles.includes("admin")) {
+    // 检查权限 - 使用user.role字段
+    if (user.role !== "super_admin" && user.role !== "admin") {
       return NextResponse.json({ error: "权限不足" }, { status: 403 });
     }
 

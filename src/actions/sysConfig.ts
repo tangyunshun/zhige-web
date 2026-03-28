@@ -73,7 +73,7 @@ export async function initDefaultFileTypesAction() {
           name: categoryData.name,
           code: categoryData.code,
           sort: categoryData.sort,
-          extensions: {
+          sys_file_extension: {
             create: categoryData.extensions,
           },
         },
@@ -96,7 +96,7 @@ export async function getGroupedActiveFileTypesAction() {
   try {
     const categories = await prisma.fileCategory.findMany({
       include: {
-        extensions: {
+        sys_file_extension: {
           where: {
             isActive: true,
           },
@@ -115,7 +115,7 @@ export async function getGroupedActiveFileTypesAction() {
       id: category.id,
       name: category.name,
       code: category.code,
-      extensions: category.extensions.map((ext) => ({
+      extensions: category.sys_file_extension.map((ext) => ({
         id: ext.id,
         ext: ext.ext,
         description: ext.description,
@@ -134,7 +134,7 @@ export async function getAllFileTypesAdminAction() {
   try {
     const categories = await prisma.fileCategory.findMany({
       include: {
-        extensions: {
+        sys_file_extension: {
           orderBy: {
             ext: "asc",
           },
@@ -155,7 +155,7 @@ export async function getAllFileTypesAdminAction() {
 // 切换文件后缀状态
 export async function toggleFileExtensionStatusAction(id: number, isActive: boolean) {
   try {
-    await prisma.fileExtension.update({
+    await prisma.sys_file_extension.update({
       where: { id },
       data: { isActive },
     });

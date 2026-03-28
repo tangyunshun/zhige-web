@@ -126,7 +126,7 @@ export async function GET(request: NextRequest) {
     const id = searchParams.get("id");
 
     if (id) {
-      const article = await prisma.helpArticle.findUnique({
+      const article = await prisma.help_article.findUnique({
         where: { id: parseInt(id) },
       });
 
@@ -140,7 +140,7 @@ export async function GET(request: NextRequest) {
         return NextResponse.json({ error: "文章不存在" }, { status: 404 });
       }
 
-      await prisma.helpArticle.update({
+      await prisma.help_article.update({
         where: { id: parseInt(id) },
         data: { views: article.views + 1 },
       });
@@ -148,9 +148,9 @@ export async function GET(request: NextRequest) {
       return NextResponse.json(article);
     } else {
       const where = category ? { category } : {};
-      const articles = await prisma.helpArticle.findMany({
+      const articles = await prisma.help_article.findMany({
         where,
-        orderBy: { createdAt: "desc" },
+        orderBy: { created_at: "desc" },
       });
 
       if (articles.length === 0) {
@@ -190,12 +190,12 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const article = await prisma.helpArticle.create({
+    const article = await prisma.help_article.create({
       data: {
         title,
         content,
         category,
-        updatedBy: userId,
+        updated_by: userId,
       },
     });
 
@@ -231,14 +231,14 @@ export async function PUT(request: NextRequest) {
       );
     }
 
-    const updatedArticle = await prisma.helpArticle.update({
+    const updatedArticle = await prisma.help_article.update({
       where: { id: parseInt(id) },
       data: {
         title,
         content,
         category,
-        updatedBy: userId,
-        updatedAt: new Date(),
+        updated_by: userId,
+        updated_at: new Date(),
       },
     });
 
@@ -271,7 +271,7 @@ export async function DELETE(request: NextRequest) {
       );
     }
 
-    await prisma.helpArticle.delete({
+    await prisma.help_article.delete({
       where: { id: parseInt(id) },
     });
 

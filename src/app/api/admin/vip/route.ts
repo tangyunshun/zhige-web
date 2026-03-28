@@ -4,12 +4,12 @@ import { prisma } from "@/lib/prisma";
 
 async function checkVipPermission(user: any): Promise<boolean> {
   const userRoles = user.userRoles?.map((ur: any) => ur.role.roleId) || [];
-  return userRoles.includes("super_admin") || userRoles.includes("admin");
+  return userRoles.includes("super_admin") || userRoles.includes("admin") || user.role === "super_admin" || user.role === "admin";
 }
 
 export async function GET(request: NextRequest) {
   try {
-    const user = await getAuthUser();
+    const user = await getAuthUser(request);
     if (!user) {
       return NextResponse.json({ error: "未授权" }, { status: 401 });
     }
@@ -81,7 +81,7 @@ export async function GET(request: NextRequest) {
     const whereWithRoleExclusion: any = {
       ...where,
       user: {
-        ...where.user,
+        ...(where.user || {}),
         NOT: {
           userRoles: {
             some: {
@@ -127,7 +127,7 @@ export async function GET(request: NextRequest) {
     const statsWhere = {
       ...where,
       user: {
-        ...where.user,
+        ...(where.user || {}),
         NOT: {
           userRoles: {
             some: {
@@ -181,6 +181,39 @@ export async function GET(request: NextRequest) {
       }),
     ]);
 
+    // 先获取所有VIP等级的权限关联
+    const vipLevelPrivileges = await prisma.vipLevelPrivilege.findMany();
+    
+    // 获取所有权限数据
+    const allPermissions = await prisma.permission.findMany({
+      where: { module: "vip_privilege" },
+    });
+    const permissionById = new Map(allPermissions.map((p) => [p.id, p]));
+    
+    // 构建等级ID到权限的映射（包含名称和数值）
+    const levelPrivilegesMap = new Map<number, { name: string; value: number; unit: string }[]>();
+    vipLevelPrivileges.forEach((p) => {
+      if (!levelPrivilegesMap.has(p.vipLevelId)) {
+        levelPrivilegesMap.set(p.vipLevelId, []);
+      }
+      const privileges = levelPrivilegesMap.get(p.vipLevelId)!;
+      
+      // 处理permission_id关联的权限
+      if (p.permissionId && permissionById.has(p.permissionId)) {
+        const permission = permissionById.get(p.permissionId)!;
+        // 从权限名称中去掉括号内的单位，提取纯名称
+        const nameWithoutUnit = permission.name.replace(/\([^)]+\)/g, "").trim();
+        // 从权限名称中提取单位（括号内的内容）
+        const unitMatch = permission.name.match(/\(([^)]+)\)/);
+        const unit = unitMatch ? unitMatch[1] : "次";
+        privileges.push({
+          name: nameWithoutUnit,
+          value: Number(p.value),
+          unit: unit,
+        });
+      }
+    });
+
     const formattedMembers = members.map((member) => ({
       id: member.id,
       userId: member.userId,
@@ -194,9 +227,7 @@ export async function GET(request: NextRequest) {
       status: member.status,
       autoRenew: member.autoRenew,
       totalSpent: Number(member.totalSpent),
-      privileges: member.level.privileges
-        ? JSON.parse(member.level.privileges)
-        : [],
+      privileges: levelPrivilegesMap.get(member.levelId) || [],
       createdAt: member.createdAt.toISOString(),
       userJoinedAt: member.user.createdAt.toISOString(),
     }));
@@ -228,7 +259,7 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const user = await getAuthUser();
+    const user = await getAuthUser(request);
     if (!user) {
       return NextResponse.json({ error: "未授权" }, { status: 401 });
     }
@@ -242,8 +273,37 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json();
-    const { action, memberIds, data } = body;
+    const { membershipId, duration, autoRenew, action, memberIds, data } = body;
 
+    // 处理续费操作
+    if (membershipId && duration) {
+      const membership = await prisma.vipMembership.findUnique({
+        where: { id: membershipId },
+      });
+
+      if (!membership) {
+        return NextResponse.json({ error: "会员不存在" }, { status: 404 });
+      }
+
+      const newEndDate = new Date(membership.endDate);
+      newEndDate.setDate(newEndDate.getDate() + duration);
+
+      await prisma.vipMembership.update({
+        where: { id: membershipId },
+        data: {
+          endDate: newEndDate,
+          autoRenew: autoRenew !== undefined ? autoRenew : membership.autoRenew,
+          status: "active",
+        },
+      });
+
+      return NextResponse.json({
+        success: true,
+        message: "续费成功",
+      });
+    }
+
+    // 处理批量更新
     if (action === "batchUpdate" && memberIds?.length > 0) {
       if (data.status !== undefined) {
         await prisma.vipMembership.updateMany({
@@ -265,6 +325,46 @@ export async function POST(request: NextRequest) {
       });
     }
 
+    // 处理批量操作
+    if (action && memberIds?.length > 0) {
+      if (action === "renew" && data.duration) {
+        for (const id of memberIds) {
+          const membership = await prisma.vipMembership.findUnique({
+            where: { id },
+          });
+
+          if (membership) {
+            const newEndDate = new Date(membership.endDate);
+            newEndDate.setDate(newEndDate.getDate() + data.duration);
+
+            await prisma.vipMembership.update({
+              where: { id },
+              data: {
+                endDate: newEndDate,
+                autoRenew: data.autoRenew !== undefined ? data.autoRenew : membership.autoRenew,
+                status: "active",
+              },
+            });
+          }
+        }
+      } else if (action === "changeLevel" && data.levelId) {
+        await prisma.vipMembership.updateMany({
+          where: { id: { in: memberIds } },
+          data: { levelId: data.levelId },
+        });
+      } else if (action === "toggleAutoRenew") {
+        await prisma.vipMembership.updateMany({
+          where: { id: { in: memberIds } },
+          data: { autoRenew: data.autoRenew !== undefined ? data.autoRenew : true },
+        });
+      }
+
+      return NextResponse.json({
+        success: true,
+        message: "批量操作成功",
+      });
+    }
+
     return NextResponse.json({
       success: true,
       message: "操作成功",
@@ -277,7 +377,7 @@ export async function POST(request: NextRequest) {
 
 export async function PUT(request: NextRequest) {
   try {
-    const user = await getAuthUser();
+    const user = await getAuthUser(request);
     if (!user) {
       return NextResponse.json({ error: "未授权" }, { status: 401 });
     }
@@ -291,9 +391,11 @@ export async function PUT(request: NextRequest) {
     }
 
     const body = await request.json();
-    const { id, levelId, status, autoRenew, endDate } = body;
+    const { membershipId, levelId, id, status, autoRenew, endDate } = body;
 
-    if (!id) {
+    const updateId = membershipId || id;
+
+    if (!updateId) {
       return NextResponse.json({ error: "缺少会员ID" }, { status: 400 });
     }
 
@@ -304,7 +406,7 @@ export async function PUT(request: NextRequest) {
     if (endDate !== undefined) updateData.endDate = new Date(endDate);
 
     await prisma.vipMembership.update({
-      where: { id },
+      where: { id: updateId },
       data: updateData,
     });
 
@@ -320,7 +422,7 @@ export async function PUT(request: NextRequest) {
 
 export async function PATCH(request: NextRequest) {
   try {
-    const user = await getAuthUser();
+    const user = await getAuthUser(request);
     if (!user) {
       return NextResponse.json({ error: "未授权" }, { status: 401 });
     }
@@ -334,23 +436,65 @@ export async function PATCH(request: NextRequest) {
     }
 
     const body = await request.json();
-    const { id, ...updateData } = body;
+    const { id, membershipIds, action, data, ...updateData } = body;
 
-    if (!id) {
+    // 处理批量操作
+    if (membershipIds && action) {
+      if (action === "renew" && data?.duration) {
+        for (const membershipId of membershipIds) {
+          const membership = await prisma.vipMembership.findUnique({
+            where: { id: membershipId },
+          });
+
+          if (membership) {
+            const newEndDate = new Date(membership.endDate);
+            newEndDate.setDate(newEndDate.getDate() + data.duration);
+
+            await prisma.vipMembership.update({
+              where: { id: membershipId },
+              data: {
+                endDate: newEndDate,
+                autoRenew: data.autoRenew !== undefined ? data.autoRenew : membership.autoRenew,
+                status: "active",
+              },
+            });
+          }
+        }
+      } else if (action === "changeLevel" && data?.levelId) {
+        await prisma.vipMembership.updateMany({
+          where: { id: { in: membershipIds } },
+          data: { levelId: data.levelId },
+        });
+      } else if (action === "toggleAutoRenew") {
+        await prisma.vipMembership.updateMany({
+          where: { id: { in: membershipIds } },
+          data: { autoRenew: data?.autoRenew !== undefined ? data.autoRenew : true },
+        });
+      }
+
+      return NextResponse.json({
+        success: true,
+        message: "批量操作成功",
+      });
+    }
+
+    const updateId = id || (body as any).membershipId;
+
+    if (!updateId) {
       return NextResponse.json({ error: "缺少会员ID" }, { status: 400 });
     }
 
-    const data: any = {};
-    if (updateData.status !== undefined) data.status = updateData.status;
+    const updateDataObj: any = {};
+    if (updateData.status !== undefined) updateDataObj.status = updateData.status;
     if (updateData.autoRenew !== undefined)
-      data.autoRenew = updateData.autoRenew;
-    if (updateData.levelId !== undefined) data.levelId = updateData.levelId;
+      updateDataObj.autoRenew = updateData.autoRenew;
+    if (updateData.levelId !== undefined) updateDataObj.levelId = updateData.levelId;
     if (updateData.endDate !== undefined)
-      data.endDate = new Date(updateData.endDate);
+      updateDataObj.endDate = new Date(updateData.endDate);
 
     // 首先获取会员信息
     const membership = await prisma.vipMembership.findUnique({
-      where: { id },
+      where: { id: updateId },
       include: { user: true },
     });
 
@@ -362,8 +506,8 @@ export async function PATCH(request: NextRequest) {
     await prisma.$transaction(async (tx) => {
       // 更新会员状态
       const updatedMembership = await tx.vipMembership.update({
-        where: { id },
-        data: data,
+        where: { id: updateId },
+        data: updateDataObj,
       });
 
       // 如果是取消会员，同时更新用户角色，移除 VIP 角色

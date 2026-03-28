@@ -1,22 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 
-function getRoleName(role: string): string {
-  switch (role) {
-    case "super_admin":
-      return "超级管理员";
-    case "admin":
-      return "管理员";
-    case "creator":
-      return "创作者";
-    case "vip":
-      return "VIP会员";
-    case "user":
-      return "普通用户";
-    default:
-      return "普通用户";
-  }
-}
+// 角色名称现在从数据库中获取，不再使用硬编码映射
 
 function formatDate(date: Date | string): string {
   const d = typeof date === "string" ? new Date(date) : date;
@@ -55,7 +40,12 @@ export async function GET(
     // 获取用户详情
     const user = await db.user.findUnique({
       where: { id },
-      include: {
+      select: {
+        id: true,
+        username: true,
+        role: true,
+        status: true,
+        createdAt: true,
         userProfile: {
           select: {
             nickname: true,
@@ -69,16 +59,8 @@ export async function GET(
             bio: true,
             gender: true,
             tags: true,
-          },
-        },
-        userRoles: {
-          select: {
-            roleId: true,
-          },
-          where: {
-            role: {
-              isActive: true,
-            },
+            ageRange: true,
+            location: true,
           },
         },
         riskScore: {
@@ -115,31 +97,36 @@ export async function GET(
       );
     }
 
-    // 获取所有启用的角色名称映射
-    const activeRoles = await db.roleConfig.findMany({
+    // 获取所有启用的角色配置，包括名称和优先级
+    const roleConfigs = await db.roleConfig.findMany({
       where: { isActive: true },
       select: { roleId: true, name: true },
-    });
-    const roleNameMap: Record<string, string> = {};
-    activeRoles.forEach((r) => {
-      roleNameMap[r.roleId] = r.name;
+      orderBy: { roleId: "asc" },
     });
 
-    // 计算用户角色
-    let userRole = "user";
-    if (user.userRoles && user.userRoles.length > 0) {
-      const roleIds = user.userRoles.map((ur) => ur.roleId);
-      if (roleIds.includes("super_admin")) {
-        userRole = "super_admin";
-      } else if (roleIds.includes("admin")) {
-        userRole = "admin";
-      } else if (roleIds.includes("creator")) {
-        userRole = "creator";
-      } else if (roleIds.includes("vip")) {
-        userRole = "vip";
-      } else {
-        // 对于其他角色，使用第一个角色
-        userRole = roleIds[0];
+    // 创建角色ID到名称的映射
+    const roleNameMap: Record<string, string> = {};
+    roleConfigs.forEach((config) => {
+      roleNameMap[config.roleId] = config.name;
+    });
+
+    // 计算用户角色（从user.role字段获取）
+    const userRole = user.role || "user";
+
+    // 从 UserProfile.tags 字段获取用户标签
+    let userTags: string[] = [];
+    if (user.userProfile?.tags) {
+      try {
+        // 尝试解析 tags 字段为数组
+        const tags = JSON.parse(user.userProfile.tags);
+        if (Array.isArray(tags)) {
+          userTags = tags;
+        } else {
+          userTags = [user.userProfile.tags];
+        }
+      } catch (error) {
+        // 如果解析失败，将其作为单个标签处理
+        userTags = [user.userProfile.tags];
       }
     }
 
@@ -164,7 +151,9 @@ export async function GET(
             : user.userProfile?.gender === 3
               ? "other"
               : undefined,
-      tags: user.userProfile?.tags ? user.userProfile.tags.split(",") : [],
+      ageRange: user.userProfile?.ageRange,
+      location: user.userProfile?.location,
+      tags: userTags,
       lastActive: user.loginLogs?.[0]?.createdAt
         ? formatDateTime(user.loginLogs[0].createdAt)
         : formatDateTime(user.createdAt),
@@ -186,10 +175,15 @@ export async function GET(
       },
     };
 
-    return NextResponse.json({
+    const response = NextResponse.json({
       success: true,
       data: formattedUser,
     });
+
+    // 设置正确的 Content-Type 头，解决乱码问题
+    response.headers.set("Content-Type", "application/json; charset=utf-8");
+
+    return response;
   } catch (error) {
     console.error("获取用户详情失败:", error);
     return NextResponse.json(
@@ -325,7 +319,12 @@ export async function PATCH(
                 : null;
       }
       if (body.bio !== undefined) profileUpdates.bio = body.bio;
-      if (body.tags !== undefined) profileUpdates.tags = body.tags.join(",");
+      if (body.tags !== undefined) {
+        // 更新 UserProfile.tags 字段
+        profileUpdates.tags = JSON.stringify(body.tags);
+      }
+      if (body.ageRange !== undefined) profileUpdates.ageRange = body.ageRange;
+      if (body.location !== undefined) profileUpdates.location = body.location;
 
       if (Object.keys(profileUpdates).length > 0) {
         if (user.userProfile) {

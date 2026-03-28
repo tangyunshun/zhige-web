@@ -138,6 +138,8 @@ export default function AdminDashboardPage() {
   const [revenueTrend, setRevenueTrend] = useState<any[]>([]);
   const [userDistribution, setUserDistribution] = useState<any[]>([]);
   const [totalUserDistribution, setTotalUserDistribution] = useState<any[]>([]);
+  const [ageRangeDistribution, setAgeRangeDistribution] = useState<any[]>([]);
+  const [genderDistribution, setGenderDistribution] = useState<any[]>([]);
   const [totalUsersCount, setTotalUsersCount] = useState(0);
   const [monthUsersCount, setMonthUsersCount] = useState(0);
 
@@ -208,6 +210,8 @@ export default function AdminDashboardPage() {
         setRevenueTrend(data.data.revenueTrend || []);
         setUserDistribution(data.data.userDistribution || []);
         setTotalUserDistribution(data.data.totalUserDistribution || []);
+        setAgeRangeDistribution(data.data.ageRangeDistribution || []);
+        setGenderDistribution(data.data.genderDistribution || []);
         setTotalUsersCount(data.data.totalUsersCount || 0);
         setMonthUsersCount(data.data.monthUsersCount || 0);
       } else {
@@ -600,7 +604,7 @@ export default function AdminDashboardPage() {
                 ))}
               </div>
               <button
-                onClick={() => router.push("/admin/users/list")}
+                onClick={() => router.push("/admin/users")}
                 className="mt-5 flex w-full items-center justify-center gap-2 rounded-lg bg-slate-50 px-4 py-3 text-sm font-semibold text-indigo-600 transition-all hover:bg-slate-100 hover:text-indigo-700"
               >
                 查看更多动态
@@ -706,7 +710,7 @@ export default function AdminDashboardPage() {
               <p className="text-xs text-slate-500">平台用户类型占比</p>
             </div>
             <button
-              onClick={() => router.push("/admin/users/list")}
+              onClick={() => router.push("/admin/users")}
               className="rounded-md bg-slate-50 p-2 transition-colors hover:bg-slate-100 hover:shadow-sm"
             >
               <ChevronRight size={18} className="text-slate-600" />
@@ -731,42 +735,155 @@ export default function AdminDashboardPage() {
             </div>
           </div>
 
-          <div className="flex h-48 items-center justify-center rounded-md bg-gradient-to-br from-slate-50 to-slate-100">
-            {userDistribution && userDistribution.length > 0 ? (
-              <div className="w-full px-6">
-                <div className="space-y-4">
-                  {userDistribution.map((item, index) => (
-                    <div key={index} className="flex items-center gap-3">
-                      <div
-                        className="h-3 w-3 rounded-full"
-                        style={{ backgroundColor: item.color }}
-                      />
-                      <span className="flex-1 text-sm text-slate-600">
-                        {item.name}
-                      </span>
-                      <span className="text-sm font-medium text-slate-800">
-                        {item.value}人
-                      </span>
-                      <div className="h-2 w-24 rounded-full bg-slate-200">
+          {/* 角色分布 */}
+          <div className="mb-6">
+            <h3 className="mb-3 text-sm font-semibold text-slate-700">
+              角色分布
+            </h3>
+            <div className="h-48 items-center justify-center rounded-md bg-gradient-to-br from-slate-50 to-slate-100 p-4">
+              {userDistribution && userDistribution.length > 0 ? (
+                <div className="w-full">
+                  <div className="space-y-3">
+                    {userDistribution.map((item, index) => (
+                      <div key={index} className="flex items-center gap-3">
                         <div
-                          className="h-2 rounded-full transition-all"
-                          style={{
-                            backgroundColor: item.color,
-                            width: `${Math.max(5, (item.value / Math.max(1, ...userDistribution.map((u) => u.value))) * 100)}%`,
-                          }}
+                          className="h-3 w-3 rounded-full"
+                          style={{ backgroundColor: item.color }}
                         />
+                        <span className="flex-1 text-sm text-slate-600">
+                          {item.name}
+                        </span>
+                        <span className="text-sm font-medium text-slate-800">
+                          {item.value}人
+                        </span>
+                        <div className="h-2 w-24 rounded-full bg-slate-200">
+                          <div
+                            className="h-2 rounded-full transition-all"
+                            style={{
+                              backgroundColor: item.color,
+                              width: `${Math.max(5, (item.value / Math.max(1, ...userDistribution.map((u) => u.value))) * 100)}%`,
+                            }}
+                          />
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    ))}
+                  </div>
                 </div>
-              </div>
-            ) : (
-              <div className="text-center">
-                <PieChart size={48} className="mx-auto mb-3 text-slate-300" />
-                <p className="text-sm text-slate-400">暂无数据</p>
-                <p className="mt-2 text-xs text-slate-300">本月暂无新增用户</p>
-              </div>
-            )}
+              ) : (
+                <div className="flex h-full items-center justify-center">
+                  <div className="text-center">
+                    <PieChart
+                      size={48}
+                      className="mx-auto mb-3 text-slate-300"
+                    />
+                    <p className="text-sm text-slate-400">暂无数据</p>
+                    <p className="mt-2 text-xs text-slate-300">
+                      本月暂无新增用户
+                    </p>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* 年龄段分布 */}
+          <div className="mb-6">
+            <h3 className="mb-3 text-sm font-semibold text-slate-700">
+              年龄段分布
+            </h3>
+            <div className="h-48 items-center justify-center rounded-md bg-gradient-to-br from-slate-50 to-slate-100 p-4">
+              {ageRangeDistribution && ageRangeDistribution.length > 0 ? (
+                <div className="w-full">
+                  <div className="space-y-3">
+                    {ageRangeDistribution.map((item, index) => (
+                      <div key={index} className="flex items-center gap-3">
+                        <div
+                          className="h-3 w-3 rounded-full"
+                          style={{ backgroundColor: item.color }}
+                        />
+                        <span className="flex-1 text-sm text-slate-600">
+                          {item.name}
+                        </span>
+                        <span className="text-sm font-medium text-slate-800">
+                          {item.value}人
+                        </span>
+                        <div className="h-2 w-24 rounded-full bg-slate-200">
+                          <div
+                            className="h-2 rounded-full transition-all"
+                            style={{
+                              backgroundColor: item.color,
+                              width: `${Math.max(5, (item.value / Math.max(1, ...ageRangeDistribution.map((u) => u.value))) * 100)}%`,
+                            }}
+                          />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                <div className="flex h-full items-center justify-center">
+                  <div className="text-center">
+                    <PieChart
+                      size={48}
+                      className="mx-auto mb-3 text-slate-300"
+                    />
+                    <p className="text-sm text-slate-400">暂无数据</p>
+                    <p className="mt-2 text-xs text-slate-300">
+                      暂无年龄段数据
+                    </p>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* 性别分布 */}
+          <div>
+            <h3 className="mb-3 text-sm font-semibold text-slate-700">
+              性别分布
+            </h3>
+            <div className="h-48 items-center justify-center rounded-md bg-gradient-to-br from-slate-50 to-slate-100 p-4">
+              {genderDistribution && genderDistribution.length > 0 ? (
+                <div className="w-full">
+                  <div className="space-y-3">
+                    {genderDistribution.map((item, index) => (
+                      <div key={index} className="flex items-center gap-3">
+                        <div
+                          className="h-3 w-3 rounded-full"
+                          style={{ backgroundColor: item.color }}
+                        />
+                        <span className="flex-1 text-sm text-slate-600">
+                          {item.name}
+                        </span>
+                        <span className="text-sm font-medium text-slate-800">
+                          {item.value}人
+                        </span>
+                        <div className="h-2 w-24 rounded-full bg-slate-200">
+                          <div
+                            className="h-2 rounded-full transition-all"
+                            style={{
+                              backgroundColor: item.color,
+                              width: `${Math.max(5, (item.value / Math.max(1, ...genderDistribution.map((u) => u.value))) * 100)}%`,
+                            }}
+                          />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                <div className="flex h-full items-center justify-center">
+                  <div className="text-center">
+                    <PieChart
+                      size={48}
+                      className="mx-auto mb-3 text-slate-300"
+                    />
+                    <p className="text-sm text-slate-400">暂无数据</p>
+                    <p className="mt-2 text-xs text-slate-300">暂无性别数据</p>
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
         </div>
       </div>

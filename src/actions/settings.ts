@@ -8,17 +8,12 @@ import { parseUserIdFromCookie } from "@/lib/auth-utils";
 
 // 辅助函数：获取用户角色
 async function getUserRole(userId: string): Promise<string> {
-  const userRoles = await prisma.userRole.findMany({
-    where: { userId },
-    include: { role: true },
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { role: true },
   });
-
-  if (userRoles.length === 0) return "user";
-
-  const roleIds = userRoles.map((ur) => ur.role.roleId);
-  if (roleIds.includes("super_admin")) return "super_admin";
-  if (roleIds.includes("admin")) return "admin";
-  return "user";
+  
+  return user?.role || "user";
 }
 
 // 获取安全设置

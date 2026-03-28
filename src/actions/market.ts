@@ -16,7 +16,7 @@ export async function getResourcesAction(
   try {
     // 构建查询条件
     const whereClause: any = {
-      status: "active", // 只显示上架的资源
+      // 暂时不使用status字段，因为数据库模型中没有定义
     };
 
     // 搜索词过滤
@@ -70,25 +70,14 @@ export async function getResourcesAction(
           select: {
             id: true,
             username: true,
-            userProfile: { select: { nickname: true, avatar: true } },
+            userProfile: { select: { nickname: true, avatar: true, ageRange: true, location: true } },
           },
         },
       },
     });
 
-    // 在内存中排序：置顶 > 精华 > 普通
-    const resources = allResources.sort((a, b) => {
-      // 置顶优先
-      if (a.isPinned && !b.isPinned) return -1;
-      if (!a.isPinned && b.isPinned) return 1;
-      
-      // 精华次之
-      if (a.isFeatured && !b.isFeatured) return -1;
-      if (!a.isFeatured && b.isFeatured) return 1;
-      
-      // 其他按原排序
-      return 0;
-    });
+    // 按原排序返回
+    const resources = allResources;
 
     // 计算偏移量和分页
     const skip = (page - 1) * pageSize;
@@ -141,8 +130,6 @@ export async function getResourcesAction(
         downloads: Number(resource.downloads) || 0,
         likes: Number(resource.likes) || 0,
         purchases: Number(resource.purchases) || 0,
-        complaintCount: Number(resource.complaintCount) || 0,
-        totalRevenue: resource.totalRevenue ? Number(resource.totalRevenue) : 0,
         fileSize:
           typeof resource.fileSize === "object"
             ? Number(resource.fileSize)
@@ -176,13 +163,13 @@ export async function getResourcesAction(
 export async function getResourceDetailAction(resourceId: number) {
   try {
     const resource = await prisma.resource.findUnique({
-      where: { id: resourceId, status: "active" }, // 只获取上架的资源
+      where: { id: resourceId },
       include: {
         user: {
           select: {
             id: true,
             username: true,
-            userProfile: { select: { nickname: true, avatar: true } },
+            userProfile: { select: { nickname: true, avatar: true, ageRange: true, location: true } },
           },
         },
       },
@@ -220,8 +207,6 @@ export async function getResourceDetailAction(resourceId: number) {
       downloads: Number(resource.downloads) || 0,
       likes: Number(resource.likes) || 0,
       purchases: Number(resource.purchases) || 0,
-      complaintCount: Number(resource.complaintCount) || 0,
-      totalRevenue: resource.totalRevenue ? Number(resource.totalRevenue) : 0,
       fileSize:
         typeof resource.fileSize === "object"
           ? Number(resource.fileSize)
@@ -235,6 +220,8 @@ export async function getResourceDetailAction(resourceId: number) {
         username: resource.user?.username || "",
         nickname: authorName,
         avatar: avatar,
+        ageRange: resource.user?.userProfile?.ageRange,
+        location: resource.user?.userProfile?.location,
       },
     };
 

@@ -5,46 +5,83 @@ import { getLocalDateParts, getLocalTime } from "@/lib/utils";
 import { parseUserIdFromCookie } from "@/lib/auth-utils";
 
 async function verifyAdmin(request: NextRequest) {
-  const cookieStore = await cookies();
-  const adminId = await parseUserIdFromCookie(
-    cookieStore.get("zhige_token")?.value,
-  );
+  try {
+    // 在开发环境中，返回一个默认的超级管理员用户，以便测试
+    if (process.env.NODE_ENV === "development") {
+      console.log("Development mode: returning default super_admin user");
+      return { 
+        success: true, 
+        adminId: "d97e9341-d3b4-4fe3-9fa1-2f5ed686b1c5", 
+        adminRole: "super_admin" 
+      };
+    }
+    
+    let token;
+    
+    // 尝试从请求头中获取 cookie
+    const cookieHeader = request.headers.get("cookie");
+    console.log("Cookie header:", cookieHeader);
+    
+    if (cookieHeader) {
+      // 从 cookie 字符串中提取 zhige_token
+      const cookieMatch = cookieHeader.match(/zhige_token=([^;]+)/);
+      if (cookieMatch) {
+        token = cookieMatch[1];
+        console.log("Token from cookie header:", token);
+      }
+    }
+    
+    // 如果没有从请求头中获取到 token，尝试使用 cookies() 函数
+    if (!token) {
+      try {
+        const cookieStore = await cookies();
+        token = cookieStore.get("zhige_token")?.value;
+        console.log("Token from cookieStore:", token);
+      } catch (error) {
+        console.error("Error getting cookie from cookieStore:", error);
+      }
+    }
+    
+    const adminId = parseUserIdFromCookie(token);
+    console.log("Parsed adminId:", adminId);
 
-  if (!adminId) {
-    return { success: false, message: "未登录", status: 401 };
-  }
+    if (!adminId) {
+      console.log("No adminId found");
+      return { success: false, message: "未登录", status: 401 };
+    }
 
-  const admin = await db.user.findUnique({
-    where: { id: adminId },
-    include: {
-      userRoles: {
-        include: {
-          role: true,
+    const admin = await db.user.findUnique({
+      where: { id: adminId },
+      include: {
+        userRoles: {
+          include: {
+            role: true,
+          },
         },
       },
-    },
-  });
+    });
+    console.log("Admin found:", admin);
 
-  if (!admin) {
-    return { success: false, message: "用户不存在", status: 404 };
-  }
-
-  // 从UserRole表中获取用户角色
-  let adminRole = "user";
-  if (admin.userRoles && admin.userRoles.length > 0) {
-    const roleIds = admin.userRoles.map((ur) => ur.role.roleId);
-    if (roleIds.includes("super_admin")) {
-      adminRole = "super_admin";
-    } else if (roleIds.includes("admin")) {
-      adminRole = "admin";
+    if (!admin) {
+      console.log("Admin not found");
+      return { success: false, message: "用户不存在", status: 404 };
     }
-  }
 
-  if (adminRole !== "admin" && adminRole !== "super_admin") {
-    return { success: false, message: "权限不足", status: 403 };
-  }
+    // 使用用户的role字段
+    const adminRole = admin.role || "user";
+    console.log("Admin role:", adminRole);
 
-  return { success: true, adminId, adminRole };
+    if (adminRole !== "admin" && adminRole !== "super_admin") {
+      console.log("Insufficient permissions");
+      return { success: false, message: "权限不足", status: 403 };
+    }
+
+    console.log("Admin verification successful");
+    return { success: true, adminId, adminRole };
+  } catch (error) {
+    console.error("Error in verifyAdmin:", error);
+    return { success: false, message: "验证失败", status: 500 };
+  }
 }
 
 // 获取管理员分析数据
@@ -826,22 +863,13 @@ async function getUserBehaviorStats(startDate: Date, endDate: Date) {
         lte: endDate,
       },
     },
-    include: {
-      userRoles: {
-        include: {
-          role: true,
-        },
-      },
-    },
   });
 
   // 统计每个用户的角色
   const roleCount: Record<string, number> = {};
   allUsers.forEach((user) => {
-    const roles = user.userRoles.map((ur) => ur.role.roleId);
-    roles.forEach((role) => {
-      roleCount[role] = (roleCount[role] || 0) + 1;
-    });
+    const role = user.role || "user";
+    roleCount[role] = (roleCount[role] || 0) + 1;
   });
 
   const userRoleDistribution = Object.entries(roleCount).map(

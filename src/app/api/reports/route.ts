@@ -73,6 +73,7 @@ export async function POST(request: NextRequest) {
       data: {
         reporterId,
         reportedUserId,
+        type,
         reason,
         evidence,
         status: "pending",
@@ -255,7 +256,7 @@ export async function PUT(request: NextRequest) {
       where: { id: reportId },
       data: {
         status: action === "resolve" ? "resolved" : "rejected",
-        handleResult: result,
+        result,
         handledBy: adminId,
         handledAt: new Date(),
       },
@@ -295,7 +296,7 @@ async function updateUserRiskScore(userId: string) {
   const recentAnomalies = await prisma.loginAnomaly.count({
     where: {
       userId,
-      status: "unresolved",
+      is_resolved: false,
       createdAt: { gte: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000) },
     },
   });
@@ -329,18 +330,23 @@ async function updateUserRiskScore(userId: string) {
     update: {
       score,
       level,
-      anomalyCount: recentAnomalies,
-      violationCount: violations,
-      reportCount: reports,
-      lastScoreUpdate: new Date(),
+      factors: JSON.stringify({
+        anomalyCount: recentAnomalies,
+        violationCount: violations,
+        reportCount: reports,
+      }),
+      last_calculated: new Date(),
     },
     create: {
+      id: userId,
       userId,
       score,
       level,
-      anomalyCount: recentAnomalies,
-      violationCount: violations,
-      reportCount: reports,
+      factors: JSON.stringify({
+        anomalyCount: recentAnomalies,
+        violationCount: violations,
+        reportCount: reports,
+      }),
     },
   });
 

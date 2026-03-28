@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { checkPermissionMiddleware } from "./lib/permission-middleware";
 
 const PUBLIC_PATHS = [
   "/",
@@ -88,12 +87,6 @@ export async function middleware(request: NextRequest) {
       homeUrl.searchParams.set("redirect", pathname);
       return NextResponse.redirect(homeUrl);
     }
-  }
-
-  // 执行权限检查
-  const permissionResponse = checkPermissionMiddleware(request);
-  if (permissionResponse) {
-    return permissionResponse;
   }
 
   return NextResponse.next();

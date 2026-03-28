@@ -43,6 +43,8 @@ interface UserDetail {
   phone: string;
   bio: string;
   gender: string;
+  ageRange: string;
+  location: string;
   tags: string[];
   lastActive: string;
   joined: string;
@@ -903,15 +905,7 @@ export default function UserDetailPage() {
                   {getStatusText(userDetail.status)}
                 </span>
                 <span
-                  className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-medium ${
-                    userDetail.role === "super_admin"
-                      ? "bg-purple-100 text-purple-700"
-                      : userDetail.role === "admin"
-                        ? "bg-blue-100 text-blue-700"
-                        : userDetail.role === "creator"
-                          ? "bg-amber-100 text-amber-700"
-                          : "bg-slate-100 text-slate-700"
-                  } whitespace-nowrap`}
+                  className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-medium bg-indigo-100 text-indigo-700 whitespace-nowrap`}
                 >
                   {userDetail.roleName}
                 </span>
@@ -969,6 +963,40 @@ export default function UserDetailPage() {
                   最后活跃: {userDetail.lastActive}
                 </span>
               </div>
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+            <h3 className="mb-3 text-sm font-bold text-slate-900">个人信息</h3>
+            <div className="space-y-2.5">
+              {userDetail.ageRange && (
+                <div className="flex items-center gap-2.5 rounded-lg bg-slate-50 px-3 py-2">
+                  <span className="text-xs text-slate-400">年龄段</span>
+                  <span className="text-sm text-slate-600">
+                    {userDetail.ageRange}
+                  </span>
+                </div>
+              )}
+              {userDetail.location && (
+                <div className="flex items-center gap-2.5 rounded-lg bg-slate-50 px-3 py-2">
+                  <span className="text-xs text-slate-400">所属地区</span>
+                  <span className="text-sm text-slate-600">
+                    {userDetail.location}
+                  </span>
+                </div>
+              )}
+              {userDetail.gender && (
+                <div className="flex items-center gap-2.5 rounded-lg bg-slate-50 px-3 py-2">
+                  <span className="text-xs text-slate-400">性别</span>
+                  <span className="text-sm text-slate-600">
+                    {userDetail.gender === "male"
+                      ? "男"
+                      : userDetail.gender === "female"
+                        ? "女"
+                        : "保密"}
+                  </span>
+                </div>
+              )}
             </div>
           </div>
         </div>
@@ -1149,23 +1177,7 @@ export default function UserDetailPage() {
               </div>
             )}
 
-            {userDetail.tags && userDetail.tags.length > 0 && (
-              <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-                <h3 className="mb-3 text-sm font-bold text-slate-900">
-                  用户标签
-                </h3>
-                <div className="flex flex-wrap gap-2">
-                  {userDetail.tags.map((tag, index) => (
-                    <span
-                      key={index}
-                      className="rounded-full bg-indigo-50 px-3 py-1 text-xs font-medium text-indigo-700"
-                    >
-                      {tag}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            )}
+
           </div>
         </div>
       </div>

@@ -22,11 +22,16 @@ export function PermissionGuard({
   fallback = null,
   children,
 }: PermissionGuardProps) {
-  const { hasPermission, hasAnyPermission, hasAllPermissions, hasRole, isLoading } =
-    usePermission();
+  const {
+    hasPermission,
+    hasAnyPermission,
+    hasAllPermissions,
+    hasRole,
+    isLoading,
+  } = usePermission();
 
   if (isLoading) {
-    return null;
+    return <>{fallback}</>;
   }
 
   if (permission) {
@@ -69,21 +74,18 @@ interface AdminGuardProps {
 
 export function AdminGuard({ fallback = null, children }: AdminGuardProps) {
   return (
-    <PermissionGuard
-      roles={["admin", "super_admin"]}
-      fallback={fallback}
-    >
+    <PermissionGuard roles={["admin", "super_admin"]} fallback={fallback}>
       {children}
     </PermissionGuard>
   );
 }
 
-export function SuperAdminGuard({ fallback = null, children }: AdminGuardProps) {
+export function SuperAdminGuard({
+  fallback = null,
+  children,
+}: AdminGuardProps) {
   return (
-    <PermissionGuard
-      role="super_admin"
-      fallback={fallback}
-    >
+    <PermissionGuard role="super_admin" fallback={fallback}>
       {children}
     </PermissionGuard>
   );

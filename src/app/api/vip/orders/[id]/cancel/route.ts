@@ -8,10 +8,10 @@ export async function POST(
 ) {
   try {
     const { id: orderId } = await params;
-    
-    const user = await getAuthUser();
+
+    const user = await getAuthUser(request);
     if (!user) {
-      return NextResponse.json({ error: "未授权" }, { status: 401 });
+      return NextResponse.json({ error: "请先登录" }, { status: 401 });
     }
 
     const order = await prisma.vipOrder.findUnique({

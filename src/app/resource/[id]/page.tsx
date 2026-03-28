@@ -204,7 +204,6 @@ export default function ResourceDetailPage({
   // 评论相关状态
   const [comments, setComments] = useState<any[]>([]);
   const [currentPage, setCurrentPage] = useState(1);
-  const [totalPages, setTotalPages] = useState(1);
   const [commentsLoading, setCommentsLoading] = useState(false);
 
   // 资源数据
@@ -375,11 +374,7 @@ export default function ResourceDetailPage({
   };
 
   const handleFollow = () => {
-    setResource((prev: any) => ({
-      ...prev,
-      author: { ...prev.author, isFollowing: !prev.author.isFollowing },
-    }));
-    toast.success(resource.author.isFollowing ? "已取消关注" : "关注成功");
+    toast.success("关注成功");
   };
 
   // 获取评论数据
@@ -403,7 +398,6 @@ export default function ResourceDetailPage({
       }));
 
       setComments(mockComments);
-      setTotalPages(3); // 模拟总页数
       setCurrentPage(page);
     } catch (error) {
       console.error("获取评论失败:", error);
@@ -533,7 +527,7 @@ export default function ResourceDetailPage({
               灵感文库
             </Link>
             <ChevronRight size={14} className="text-slate-300" />
-            <span className="text-slate-700">{resource.category}</span>
+            <span className="text-slate-700">资源详情</span>
           </div>
 
           <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
@@ -560,7 +554,7 @@ export default function ResourceDetailPage({
                       onClick={() => setActiveTab("comments")}
                       className={`flex items-center gap-2 text-sm font-bold transition-colors ${activeTab === "comments" ? "text-indigo-600" : "text-slate-500 hover:text-slate-800"}`}
                     >
-                      <MessageSquare size={16} /> 评论({resource.reviewsCount})
+                      <MessageSquare size={16} /> 评论
                     </button>
                   </div>
 
@@ -689,7 +683,7 @@ export default function ResourceDetailPage({
                   {activeTab === "comments" && (
                     <div className="w-full max-w-3xl rounded-xl border border-slate-100 bg-white p-6 shadow-sm">
                       <h3 className="mb-6 text-lg font-bold text-slate-800">
-                        评论 ({resource.reviewsCount})
+                        评论
                       </h3>
 
                       {commentsLoading ? (
@@ -746,33 +740,30 @@ export default function ResourceDetailPage({
                           </div>
 
                           {/* 分页控件 */}
-                          <div className="mt-8 flex items-center justify-center gap-2">
-                            <button
-                              onClick={() =>
-                                fetchComments(Math.max(1, currentPage - 1))
-                              }
-                              disabled={currentPage === 1}
-                              className={`rounded-lg px-4 py-2 text-sm font-bold transition-colors ${currentPage === 1 ? "cursor-not-allowed bg-slate-100 text-slate-400" : "bg-indigo-50 text-indigo-600 hover:bg-indigo-100"}`}
-                            >
-                              上一页
-                            </button>
+                      <div className="mt-8 flex items-center justify-center gap-2">
+                        <button
+                          onClick={() =>
+                            fetchComments(Math.max(1, currentPage - 1))
+                          }
+                          disabled={currentPage === 1}
+                          className={`rounded-lg px-4 py-2 text-sm font-bold transition-colors ${currentPage === 1 ? "cursor-not-allowed bg-slate-100 text-slate-400" : "bg-indigo-50 text-indigo-600 hover:bg-indigo-100"}`}
+                        >
+                          上一页
+                        </button>
 
-                            <span className="text-sm font-bold text-slate-600">
-                              {currentPage} / {totalPages}
-                            </span>
+                        <span className="text-sm font-bold text-slate-600">
+                          {currentPage}
+                        </span>
 
-                            <button
-                              onClick={() =>
-                                fetchComments(
-                                  Math.min(totalPages, currentPage + 1),
-                                )
-                              }
-                              disabled={currentPage === totalPages}
-                              className={`rounded-lg px-4 py-2 text-sm font-bold transition-colors ${currentPage === totalPages ? "cursor-not-allowed bg-slate-100 text-slate-400" : "bg-indigo-50 text-indigo-600 hover:bg-indigo-100"}`}
-                            >
-                              下一页
-                            </button>
-                          </div>
+                        <button
+                          onClick={() =>
+                            fetchComments(currentPage + 1)
+                          }
+                          className={`rounded-lg px-4 py-2 text-sm font-bold transition-colors bg-indigo-50 text-indigo-600 hover:bg-indigo-100`}
+                        >
+                          下一页
+                        </button>
+                      </div>
                         </>
                       ) : (
                         <div className="flex flex-col items-center justify-center py-10 text-slate-400">
@@ -833,20 +824,24 @@ export default function ResourceDetailPage({
                         {resource.fileType}
                       </span>
                       <span>{resource.fileSize}</span>
-                      <span>{resource.totalPages}页</span>
                     </div>
                   </div>
                 </div>
 
-                {/* 评分区 */}
-                <div className="mb-6 flex items-center gap-2">
-                  <Star className="h-5 w-5 fill-amber-400 text-amber-400" />
-                  <span className="text-lg font-black text-slate-800">
-                    {resource.rating || 0}
-                  </span>
-                  <span className="text-xs text-slate-400">
-                    {resource.reviewsCount || 0}条评价
-                  </span>
+                {/* 资源统计 */}
+                <div className="mb-6 flex items-center gap-4">
+                  <div className="flex items-center gap-1">
+                    <Eye size={16} className="text-slate-400" />
+                    <span className="text-xs text-slate-400">{resource.views || 0} 浏览</span>
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <Download size={16} className="text-slate-400" />
+                    <span className="text-xs text-slate-400">{resource.downloads || 0} 下载</span>
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <Heart size={16} className="text-slate-400" />
+                    <span className="text-xs text-slate-400">{resource.likes || 0} 点赞</span>
+                  </div>
                 </div>
 
                 {/* 下载按钮 */}
@@ -910,49 +905,35 @@ export default function ResourceDetailPage({
                   <div className="min-w-0 flex-1">
                     <h4 className="flex items-center gap-1 text-sm font-black text-slate-800">
                       {resource.author.nickname}
-                      <Sparkles size={12} className="text-amber-500" />
                     </h4>
-                    <p className="mt-0.5 truncate text-[11px] text-slate-500">
-                      {resource.author.title}
-                    </p>
                   </div>
                 </div>
 
                 <div className="mb-5 flex justify-around rounded-xl bg-slate-50 p-3">
                   <div className="text-center">
                     <div className="text-sm font-black text-slate-800">
-                      {resource.author.resourcesCount}
+                      {resource.clipCount || 0}
                     </div>
                     <div className="mt-0.5 text-[10px] text-slate-500">
-                      资源
+                      剪藏
                     </div>
                   </div>
                   <div className="w-px bg-slate-200"></div>
                   <div className="text-center">
                     <div className="text-sm font-black text-slate-800">
-                      {resource.author.followersCount}
+                      {resource.purchases || 0}
                     </div>
                     <div className="mt-0.5 text-[10px] text-slate-500">
-                      粉丝
+                      购买
                     </div>
                   </div>
                 </div>
 
                 <button
                   onClick={handleFollow}
-                  className={`flex w-full items-center justify-center gap-1.5 rounded-xl py-2.5 text-sm font-bold transition-all ${
-                    resource.author.isFollowing
-                      ? "bg-slate-100 text-slate-500 hover:bg-slate-200"
-                      : "bg-indigo-50 text-indigo-600 hover:bg-indigo-100"
-                  }`}
+                  className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-indigo-50 py-2.5 text-sm font-bold text-indigo-600 transition-all hover:bg-indigo-100"
                 >
-                  {resource.author.isFollowing ? (
-                    "已关注"
-                  ) : (
-                    <>
-                      <UserPlus size={16} /> 关注
-                    </>
-                  )}
+                  <UserPlus size={16} /> 关注
                 </button>
               </div>
 

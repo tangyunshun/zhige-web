@@ -40,9 +40,7 @@ export async function GET(request: NextRequest) {
     }
 
     if (role) {
-      where.userRoles = {
-        some: { roleId: role },
-      };
+      where.role = role;
     }
 
     if (status) {
@@ -73,6 +71,7 @@ export async function GET(request: NextRequest) {
       select: {
         id: true,
         username: true,
+        role: true,
         status: true,
         createdAt: true,
         userProfile: {
@@ -84,16 +83,8 @@ export async function GET(request: NextRequest) {
             updatedAt: true,
             email: true,
             phone: true,
-          },
-        },
-        userRoles: {
-          include: {
-            role: true,
-          },
-          where: {
-            role: {
-              isActive: true,
-            },
+            ageRange: true,
+            location: true,
           },
         },
         _count: {
@@ -115,6 +106,8 @@ export async function GET(request: NextRequest) {
       "角色",
       "等级",
       "积分",
+      "年龄段",
+      "所属地区",
       "邮箱",
       "手机",
       "状态",
@@ -128,19 +121,7 @@ export async function GET(request: NextRequest) {
     ];
 
     const csvRows = users.map((user) => {
-      let userRole = "user";
-      if (user.userRoles && user.userRoles.length > 0) {
-        const roleIds = user.userRoles.map((ur) => ur.role.roleId);
-        if (roleIds.includes("super_admin")) {
-          userRole = "super_admin";
-        } else if (roleIds.includes("admin")) {
-          userRole = "admin";
-        } else if (roleIds.includes("creator")) {
-          userRole = "creator";
-        } else if (roleIds.includes("vip")) {
-          userRole = "vip";
-        }
-      }
+      const userRole = user.role || "user";
 
       return [
         user.username,
@@ -148,6 +129,8 @@ export async function GET(request: NextRequest) {
         getRoleName(userRole),
         user.userProfile?.level || 0,
         user.userProfile?.points || 0,
+        user.userProfile?.ageRange || "",
+        user.userProfile?.location || "",
         user.userProfile?.email || "",
         user.userProfile?.phone || "",
         getUserStatus(user.status),

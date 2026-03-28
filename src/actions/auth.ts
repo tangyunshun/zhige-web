@@ -15,17 +15,12 @@ interface AuthResult {
 
 // 辅助函数：获取用户角色
 async function getUserRole(userId: string): Promise<string> {
-  const userRoles = await prisma.userRole.findMany({
-    where: { userId },
-    include: { role: true },
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { role: true },
   });
 
-  if (userRoles.length === 0) return "user";
-
-  const roleIds = userRoles.map((ur) => ur.role.roleId);
-  if (roleIds.includes("super_admin")) return "super_admin";
-  if (roleIds.includes("admin")) return "admin";
-  return "user";
+  return user?.role || "user";
 }
 
 // 默认头像列表
@@ -107,7 +102,7 @@ export async function registerAction(formData: FormData): Promise<AuthResult> {
     return {
       success: true,
       message: "注册成功，欢迎加入知阁",
-      user: { ...newUser, role: userRole },
+      user: { ...newUser, role: userRole, sessionToken },
     };
   } catch (error: any) {
     console.error("注册事务失败:", error);
@@ -199,7 +194,7 @@ export async function loginAction(formData: FormData): Promise<AuthResult> {
     if (isPasswordReset && user.userProfile) {
       await prisma.userProfile.update({
         where: { userId: user.id },
-        data: { passwordReset: false },
+        data: { passwordReset: null },
       });
     }
 
@@ -224,14 +219,19 @@ export async function loginAction(formData: FormData): Promise<AuthResult> {
         id: user.id,
         username: user.username,
         role: userRole,
+        sessionToken,
         avatar: user.userProfile?.avatar,
         nickname: user.userProfile?.nickname || "",
         level: user.userProfile?.level || 1,
         passwordReset: isPasswordReset,
+        ageRange: user.userProfile?.ageRange,
+        location: user.userProfile?.location,
       },
     };
   } catch (error) {
     console.error("登录失败:", error);
+    console.error("错误堆栈:", (error as Error).stack);
+    console.error("错误详情:", JSON.stringify(error, null, 2));
     return { success: false, message: "登录鉴权服务异常" };
   }
 }
@@ -666,7 +666,7 @@ export async function changePasswordAction(
     if (user.userProfile) {
       await prisma.userProfile.update({
         where: { userId: userId },
-        data: { passwordReset: false },
+        data: { passwordReset: null },
       });
     }
 
@@ -752,6 +752,7 @@ export async function socialLoginAction(params: SocialLoginParams) {
           id: existingUser.id,
           username: existingUser.username,
           role: userRole,
+          sessionToken,
           ...existingUser.userProfile,
         },
         isNewUser: false,
@@ -827,6 +828,7 @@ export async function socialLoginAction(params: SocialLoginParams) {
           id: newUser.id,
           username: newUser.username,
           role: normalizedRole,
+          sessionToken,
           ...newUser.userProfile,
         },
         isNewUser: true,

@@ -41,10 +41,10 @@ export async function POST(
     try {
       await db.userProfile.upsert({
         where: { userId: id },
-        update: { passwordReset: true },
+        update: { passwordReset: "true" },
         create: {
           userId: id,
-          passwordReset: true,
+          passwordReset: "true",
           level: 1,
           experience: 0,
           points: 0,

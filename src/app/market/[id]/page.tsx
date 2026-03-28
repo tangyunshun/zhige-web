@@ -188,8 +188,6 @@ export default function ResourceDetailPage({
           price: 0,
           views: 0,
           downloads: 0,
-          rating: 0,
-          reviewsCount: 0,
           createdAt: new Date().toISOString(),
           author: { nickname: "未知作者" },
           related: [],
@@ -552,60 +550,24 @@ export default function ResourceDetailPage({
       return;
     }
 
-    const isCurrentlyFollowing = resource.author.isFollowing;
-    const toastId = toast.loading(
-      isCurrentlyFollowing ? "取消关注中..." : "关注中...",
-    );
+    const toastId = toast.loading("关注中...");
 
     try {
-      if (isCurrentlyFollowing) {
-        // 取消关注
-        const response = await fetch(
-          `/api/follow?followerId=${user.id}&followingId=${resource.author.id}`,
-          {
-            method: "DELETE",
-          },
-        );
-        const data = await response.json();
+      // 关注
+      const response = await fetch("/api/follow", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          followerId: user.id,
+          followingId: resource.author.id,
+        }),
+      });
+      const data = await response.json();
 
-        if (data.success) {
-          setResource((prev: any) => ({
-            ...prev,
-            author: {
-              ...prev.author,
-              isFollowing: false,
-              followersCount: data.followersCount,
-            },
-          }));
-          toast.success("已取消关注", { id: toastId });
-        } else {
-          toast.error(data.error || "取消关注失败", { id: toastId });
-        }
+      if (data.success) {
+        toast.success("关注成功", { id: toastId });
       } else {
-        // 关注
-        const response = await fetch("/api/follow", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            followerId: user.id,
-            followingId: resource.author.id,
-          }),
-        });
-        const data = await response.json();
-
-        if (data.success) {
-          setResource((prev: any) => ({
-            ...prev,
-            author: {
-              ...prev.author,
-              isFollowing: true,
-              followersCount: data.followersCount,
-            },
-          }));
-          toast.success("关注成功", { id: toastId });
-        } else {
-          toast.error(data.error || "关注失败", { id: toastId });
-        }
+        toast.error(data.error || "关注失败", { id: toastId });
       }
     } catch (error) {
       console.error("关注操作失败:", error);
@@ -1539,40 +1501,28 @@ export default function ResourceDetailPage({
                 <div className="mb-4 grid grid-cols-3 gap-2 rounded-lg bg-slate-50 py-3">
                   <div className="text-center">
                     <div className="text-base font-bold text-slate-800">
-                      {resource.author?.resourcesCount || 0}
+                      {resource.clipCount || 0}
                     </div>
-                    <div className="text-[10px] text-slate-400">资源</div>
+                    <div className="text-[10px] text-slate-400">剪藏</div>
                   </div>
                   <div className="border-l border-slate-200 text-center">
                     <div className="text-base font-bold text-slate-800">
-                      {resource.author?.followersCount || 0}
+                      {resource.downloads || 0}
                     </div>
-                    <div className="text-[10px] text-slate-400">粉丝</div>
+                    <div className="text-[10px] text-slate-400">下载</div>
                   </div>
                   <div className="border-l border-slate-200 text-center">
                     <div className="text-base font-bold text-emerald-500">
-                      {resource.author?.totalDownloads || 0}
+                      {resource.purchases || 0}
                     </div>
-                    <div className="text-[10px] text-slate-400">被下载</div>
+                    <div className="text-[10px] text-slate-400">购买</div>
                   </div>
                 </div>
                 <button
                   onClick={handleFollow}
-                  className={`flex w-full items-center justify-center gap-1.5 rounded-xl py-2.5 text-sm font-bold transition-all ${
-                    resource.author?.isFollowing
-                      ? "bg-slate-100 text-slate-600 hover:bg-slate-200"
-                      : "bg-indigo-600 text-white shadow-md hover:bg-indigo-700"
-                  }`}
+                  className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-indigo-600 py-2.5 text-sm font-bold text-white shadow-md transition-all hover:bg-indigo-700"
                 >
-                  {resource.author?.isFollowing ? (
-                    <>
-                      <Check size={16} /> 已关注
-                    </>
-                  ) : (
-                    <>
-                      <UserPlus size={16} /> 关注作者
-                    </>
-                  )}
+                  <UserPlus size={16} /> 关注作者
                 </button>
               </div>
 

@@ -44,45 +44,25 @@ export async function GET(request: NextRequest) {
     // 获取指定时间范围的风险用户数据
     const riskScores = await db.userRiskScore.findMany({
       where: {
-        lastScoreUpdate: {
+        last_calculated: {
           gte: startDate,
           lte: endDate,
         },
       },
       orderBy: {
-        lastScoreUpdate: "asc",
-      },
-    });
-
-    // 获取指定时间范围的操作记录（用于计算处置数量）
-    const operations = await db.adminOperationLog.findMany({
-      where: {
-        createdAt: {
-          gte: startDate,
-          lte: endDate,
-        },
-        operationType: {
-          in: ["ban_user", "warn_user", "unban_user"],
-        },
-      },
-      orderBy: {
-        createdAt: "asc",
+        last_calculated: "asc",
       },
     });
 
     // 统计每天新增的风险用户
     const dailyNewCounts = new Map<string, number>();
     riskScores.forEach((risk) => {
-      const date = risk.lastScoreUpdate.toISOString().split("T")[0];
+      const date = risk.last_calculated.toISOString().split("T")[0];
       dailyNewCounts.set(date, (dailyNewCounts.get(date) || 0) + 1);
     });
 
-    // 统计每天处置的用户
+    // 统计每天处置的用户（暂时设为0，因为adminOperationLog模型不存在）
     const dailyResolvedCounts = new Map<string, number>();
-    operations.forEach((op) => {
-      const date = op.createdAt.toISOString().split("T")[0];
-      dailyResolvedCounts.set(date, (dailyResolvedCounts.get(date) || 0) + 1);
-    });
 
     // 生成趋势数据
     const trend = [];
@@ -97,7 +77,7 @@ export async function GET(request: NextRequest) {
         newCount: dailyNewCounts.get(dateStr) || 0,
         resolvedCount: dailyResolvedCounts.get(dateStr) || 0,
         totalCount: riskScores.filter(
-          (r) => r.lastScoreUpdate.toISOString().split("T")[0] <= dateStr,
+          (r) => r.last_calculated.toISOString().split("T")[0] <= dateStr,
         ).length,
       });
     }
@@ -105,7 +85,7 @@ export async function GET(request: NextRequest) {
     // 获取统计数据
     const totalRiskUsers = await db.userRiskScore.count({
       where: {
-        lastScoreUpdate: {
+        last_calculated: {
           gte: startDate,
           lte: endDate,
         },
@@ -115,7 +95,7 @@ export async function GET(request: NextRequest) {
     const criticalRiskUsers = await db.userRiskScore.count({
       where: { 
         level: "critical",
-        lastScoreUpdate: {
+        last_calculated: {
           gte: startDate,
           lte: endDate,
         },
@@ -125,7 +105,7 @@ export async function GET(request: NextRequest) {
     const highRiskUsers = await db.userRiskScore.count({
       where: { 
         level: "high",
-        lastScoreUpdate: {
+        last_calculated: {
           gte: startDate,
           lte: endDate,
         },
@@ -135,7 +115,7 @@ export async function GET(request: NextRequest) {
     const mediumRiskUsers = await db.userRiskScore.count({
       where: { 
         level: "medium",
-        lastScoreUpdate: {
+        last_calculated: {
           gte: startDate,
           lte: endDate,
         },
@@ -145,7 +125,7 @@ export async function GET(request: NextRequest) {
     const lowRiskUsers = await db.userRiskScore.count({
       where: { 
         level: "low",
-        lastScoreUpdate: {
+        last_calculated: {
           gte: startDate,
           lte: endDate,
         },

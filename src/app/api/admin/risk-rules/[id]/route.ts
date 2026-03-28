@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from "next/server";
-import { db } from "@/lib/db";
 import { getAuthUser } from "@/lib/auth-utils";
 
 // 获取单个风险规则
@@ -24,26 +23,11 @@ export async function GET(
       );
     }
 
-    const { id } = await params;
-
-    const rule = await db.riskRule.findUnique({
-      where: { id },
-    });
-
-    if (!rule) {
-      return NextResponse.json(
-        { success: false, message: "规则不存在" },
-        { status: 404 },
-      );
-    }
-
-    return NextResponse.json({
-      success: true,
-      rule: {
-        ...rule,
-        condition: JSON.parse(rule.condition),
-      },
-    });
+    // 风险规则模型不存在
+    return NextResponse.json(
+      { success: false, message: "功能暂未实现" },
+      { status: 501 },
+    );
   } catch (error: any) {
     console.error("获取风险规则失败:", error);
     return NextResponse.json(
@@ -75,55 +59,11 @@ export async function PUT(
       );
     }
 
-    const { id } = await params;
-    const body = await request.json();
-    const {
-      name,
-      description,
-      type,
-      condition,
-      scoreImpact,
-      level,
-      isActive,
-      priority,
-    } = body;
-
-    const existingRule = await db.riskRule.findUnique({
-      where: { id },
-    });
-
-    if (!existingRule) {
-      return NextResponse.json(
-        { success: false, message: "规则不存在" },
-        { status: 404 },
-      );
-    }
-
-    const updateData: any = {
-      updatedBy: user.id,
-    };
-
-    if (name !== undefined) updateData.name = name;
-    if (description !== undefined) updateData.description = description;
-    if (type !== undefined) updateData.type = type;
-    if (condition !== undefined)
-      updateData.condition = JSON.stringify(condition);
-    if (scoreImpact !== undefined)
-      updateData.scoreImpact = parseInt(scoreImpact);
-    if (level !== undefined) updateData.level = level;
-    if (isActive !== undefined) updateData.isActive = isActive;
-    if (priority !== undefined) updateData.priority = priority;
-
-    const rule = await db.riskRule.update({
-      where: { id },
-      data: updateData,
-    });
-
-    return NextResponse.json({
-      success: true,
-      message: "规则更新成功",
-      rule,
-    });
+    // 风险规则模型不存在
+    return NextResponse.json(
+      { success: false, message: "功能暂未实现" },
+      { status: 501 },
+    );
   } catch (error: any) {
     console.error("更新风险规则失败:", error);
     return NextResponse.json(
@@ -155,27 +95,11 @@ export async function DELETE(
       );
     }
 
-    const { id } = await params;
-
-    const existingRule = await db.riskRule.findUnique({
-      where: { id },
-    });
-
-    if (!existingRule) {
-      return NextResponse.json(
-        { success: false, message: "规则不存在" },
-        { status: 404 },
-      );
-    }
-
-    await db.riskRule.delete({
-      where: { id },
-    });
-
-    return NextResponse.json({
-      success: true,
-      message: "规则删除成功",
-    });
+    // 风险规则模型不存在
+    return NextResponse.json(
+      { success: false, message: "功能暂未实现" },
+      { status: 501 },
+    );
   } catch (error: any) {
     console.error("删除风险规则失败:", error);
     return NextResponse.json(

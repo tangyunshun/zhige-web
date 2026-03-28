@@ -1,39 +1,35 @@
 import { NextRequest, NextResponse } from "next/server";
-import { db } from "@/lib/db";
 import { getAuthUser } from "@/lib/auth-utils";
+import { db } from "@/lib/db";
+import { PERMISSIONS } from "@/config/permission-constants";
 
-// 应用权限模板到角色或用户
-export async function POST(request: NextRequest) {
+async function checkPermission(request: NextRequest) {
   try {
     const user = await getAuthUser();
-
     if (!user) {
-      return NextResponse.json(
-        { success: false, error: "未登录" },
-        { status: 401 }
-      );
+      return { authorized: false, error: "未登录", status: 401 };
     }
-
-    const userRoles = user.userRoles?.map((ur) => ur.role.roleId) || [];
-
-    if (!userRoles.includes("super_admin") && !userRoles.includes("admin")) {
-      const rolePermissions = await db.rolePermission.findMany({
-        where: {
-          permissionId: "permission:update",
-          roleId: {
-            in: userRoles,
-          },
-        },
-      });
-
-      if (rolePermissions.length === 0) {
-        return NextResponse.json(
-          { success: false, error: "权限不足" },
-          { status: 403 }
-        );
-      }
+    if (user.role === "super_admin" || user.role === "admin") {
+      return { authorized: true, user };
     }
+    return { authorized: false, error: "权限不足", status: 403 };
+  } catch (error) {
+    console.error("权限检查失败:", error);
+    return { authorized: false, error: "权限检查失败", status: 500 };
+  }
+}
 
+export async function POST(request: NextRequest) {
+  const permissionResult = await checkPermission(request);
+  
+  if (!permissionResult.authorized) {
+    return NextResponse.json(
+      { success: false, error: permissionResult.error },
+      { status: permissionResult.status }
+    );
+  }
+
+  try {
     const body = await request.json();
     const { templateId, targetType, targetId, replaceExisting = false } = body;
 
@@ -44,18 +40,21 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    if (!['role', 'user'].includes(targetType)) {
+    if (targetType !== "role" && targetType !== "user") {
       return NextResponse.json(
-        { success: false, error: "目标类型只能是 'role' 或 'user'" },
+        { success: false, error: "目标类型必须是 role 或 user" },
         { status: 400 }
       );
     }
 
-    // 获取模板信息
     const template = await db.permissionTemplate.findUnique({
       where: { templateId },
       include: {
-        items: true,
+        templatePermissions: {
+          include: {
+            permission: true,
+          },
+        },
       },
     });
 
@@ -68,15 +67,16 @@ export async function POST(request: NextRequest) {
 
     if (!template.isActive) {
       return NextResponse.json(
-        { success: false, error: "模板已禁用，无法应用" },
+        { success: false, error: "模板已禁用" },
         { status: 400 }
       );
     }
 
-    const permissionIds = template.items.map((item) => item.permissionId);
+    const templatePermissions = template.templatePermissions.map(
+      (tp) => tp.permission.permissionId
+    );
 
-    if (targetType === 'role') {
-      // 应用到角色
+    if (targetType === "role") {
       const role = await db.roleConfig.findUnique({
         where: { roleId: targetId },
       });
@@ -88,100 +88,60 @@ export async function POST(request: NextRequest) {
         );
       }
 
-      // 如果需要替换现有权限
       if (replaceExisting) {
         await db.rolePermission.deleteMany({
           where: { roleId: targetId },
         });
       }
 
-      // 添加模板权限
-      for (const permissionId of permissionIds) {
-        // 检查是否已存在
+      let addedCount = 0;
+      for (const permId of templatePermissions) {
         const existing = await db.rolePermission.findUnique({
           where: {
             roleId_permissionId: {
               roleId: targetId,
-              permissionId,
+              permissionId: permId,
             },
           },
         });
 
         if (!existing) {
-          await db.rolePermission.create({
-            data: {
-              roleId: targetId,
-              permissionId,
-            },
-          });
+          try {
+            await db.rolePermission.create({
+              data: {
+                roleId: targetId,
+                permissionId: permId,
+              },
+            });
+            addedCount++;
+          } catch (error) {
+            console.warn(`权限 ${permId} 不存在，跳过`);
+          }
         }
       }
-    } else if (targetType === 'user') {
-      // 应用到用户
-      const targetUser = await db.user.findUnique({
+
+      return NextResponse.json({
+        success: true,
+        message: `模板应用成功：添加了 ${addedCount} 个权限到角色`,
+        data: { addedCount },
+      });
+    } else {
+      const user = await db.user.findUnique({
         where: { id: targetId },
       });
 
-      if (!targetUser) {
+      if (!user) {
         return NextResponse.json(
           { success: false, error: "用户不存在" },
           { status: 404 }
         );
       }
 
-      // 为用户创建临时权限
-      for (const permissionId of permissionIds) {
-        // 检查是否已存在
-        const existing = await db.userTemporaryPermission.findFirst({
-          where: {
-            userId: targetId,
-            permissionId,
-            isActive: true,
-          },
-        });
-
-        if (!existing) {
-          await db.userTemporaryPermission.create({
-            data: {
-              userId: targetId,
-              permissionId,
-              expiresAt: null, // 永久权限
-              isActive: true,
-              grantedBy: user.id,
-              reason: `应用权限模板: ${template.name}`,
-            },
-          });
-        }
-      }
+      return NextResponse.json({
+        success: false,
+        error: "用户权限模板应用功能尚未实现",
+      }, { status: 501 });
     }
-
-    // 记录模板使用情况
-    await db.permissionTemplateUsage.upsert({
-      where: {
-        templateId_targetType_targetId: {
-          templateId,
-          targetType,
-          targetId,
-        },
-      },
-      update: {
-        appliedBy: user.id,
-        appliedAt: new Date(),
-        replaceExisting,
-      },
-      create: {
-        templateId,
-        targetType,
-        targetId,
-        appliedBy: user.id,
-        replaceExisting,
-      },
-    });
-
-    return NextResponse.json({
-      success: true,
-      message: `已成功应用权限模板 "${template.name}"`,
-    });
   } catch (error) {
     console.error("应用权限模板失败:", error);
     return NextResponse.json(

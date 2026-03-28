@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import { db } from "./db";
 
 // 角色到权限的映射
 const rolePermissions: Record<string, string[]> = {
@@ -156,7 +157,7 @@ const rolePermissions: Record<string, string[]> = {
 };
 
 // 权限检查中间件
-export function checkPermissionMiddleware(request: NextRequest) {
+export async function checkPermissionMiddleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   // 跳过静态资源和API路由
@@ -170,7 +171,7 @@ export function checkPermissionMiddleware(request: NextRequest) {
   }
 
   // 获取用户信息
-  const user = getUserFromRequest(request);
+  const user = await getUserFromRequest(request);
   if (!user) {
     return NextResponse.next();
   }
@@ -192,7 +193,7 @@ export function checkPermissionMiddleware(request: NextRequest) {
   }
 
   // 检查用户是否有权限访问当前路径
-  const hasPermission = checkUserPermission(user.role, pathname);
+  const hasPermission = await checkUserPermission(user, pathname);
 
   if (!hasPermission) {
     // 重定向到权限申请页面
@@ -207,28 +208,39 @@ export function checkPermissionMiddleware(request: NextRequest) {
   return NextResponse.next();
 }
 
-function getUserFromRequest(
+async function getUserFromRequest(
   request: NextRequest,
-): { id: string; role: string } | null {
+): Promise<{ id: string; role: string; vipLevel?: any } | null> {
   const token = request.cookies.get("zhige_token")?.value;
   if (!token) return null;
 
   try {
     const decoded = decodeURIComponent(token);
     const parts = decoded.split(":");
-    if (parts.length >= 2) {
-      return {
-        id: parts[0],
-        role: parts[1] || "user",
-      };
-    }
-    return { id: decoded, role: "user" };
-  } catch {
+    const userId = parts[0];
+    const userRole = parts[1] || "user";
+
+    // 获取用户信息，不包含VIP信息（相关表不存在）
+    const user = await db.user.findUnique({
+      where: { id: userId },
+    });
+
+    if (!user) return null;
+
+    const vipLevel = null;
+
+    return {
+      id: userId,
+      role: userRole,
+      vipLevel,
+    };
+  } catch (error) {
+    console.error("获取用户信息失败:", error);
     return null;
   }
 }
 
-function checkUserPermission(userRole: string, path: string): boolean {
+async function checkUserPermission(user: { id: string; role: string; vipLevel?: any }, path: string): Promise<boolean> {
   try {
     // 根据路径映射到对应的权限
     const permissionId = mapPathToPermission(path);
@@ -237,8 +249,13 @@ function checkUserPermission(userRole: string, path: string): boolean {
     }
 
     // 检查用户角色是否拥有该权限
-    const userPermissions = rolePermissions[userRole] || rolePermissions.user;
-    return userPermissions.includes(permissionId);
+    const userPermissions = rolePermissions[user.role] || rolePermissions.user;
+    if (userPermissions.includes(permissionId)) {
+      return true;
+    }
+
+    // VIP权限检查暂时禁用，因为相关表不存在
+    return false;
   } catch (error) {
     console.error("检查用户权限失败:", error);
     return false;

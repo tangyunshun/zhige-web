@@ -16,7 +16,7 @@ export async function getAgreement(type: string) {
 
 export async function getAgreements() {
   const agreements = await db.agreement.findMany({
-    orderBy: { createdAt: "desc" },
+    orderBy: { created_at: "desc" },
   });
 
   return agreements;
@@ -48,7 +48,7 @@ export async function updateAgreement(
     where: { type },
     data: {
       ...data,
-      updatedAt: new Date(),
+      updated_at: new Date(),
     },
   });
 

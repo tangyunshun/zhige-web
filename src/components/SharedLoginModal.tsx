@@ -21,8 +21,9 @@ import {
   ArrowUpRight,
 } from "lucide-react";
 
-// 引入后端逻辑 (使用动态导入避免服务器端解析错误)
-// import { registerAction, loginAction, socialLoginAction } from "@/actions/auth";
+// 引入后端逻辑
+import { registerAction, loginAction, socialLoginAction } from "@/actions/auth";
+import { completeOnboarding } from "@/actions/profile";
 import { useAuth } from "@/components/auth/AuthProvider";
 
 // 定义用户类型
@@ -144,7 +145,11 @@ export function SharedLoginModal() {
     // 直接监听事件，不依赖 user 状态
     const handleOpenLoginModal = (e: CustomEvent) => {
       console.log("SharedLoginModal - 收到 openGlobalLoginModal 事件");
-      // 直接打开弹窗，不检查用户状态
+      // 检查用户是否已登录，已登录则不打开弹窗
+      if (user) {
+        console.log("SharedLoginModal - 用户已登录，不打开弹窗");
+        return;
+      }
       setIsLoginOpen(true);
       setAuthType("login");
       setAuthStep("form");
@@ -172,7 +177,7 @@ export function SharedLoginModal() {
         handleUserLogout as EventListener,
       );
     };
-  }, []);
+  }, [user]);
 
   // 从URL参数读取登录状态和账号
   useEffect(() => {
@@ -238,7 +243,10 @@ export function SharedLoginModal() {
 
   // 用户登录后关闭弹窗
   useEffect(() => {
-    console.log("SharedLoginModal - 检查用户状态和弹窗状态:", { user, isLoginOpen });
+    console.log("SharedLoginModal - 检查用户状态和弹窗状态:", {
+      user,
+      isLoginOpen,
+    });
     if (user && isLoginOpen) {
       console.log("SharedLoginModal - 用户已登录，关闭弹窗");
       setIsLoginOpen(false);
@@ -536,8 +544,7 @@ export function SharedLoginModal() {
       }
 
       let result;
-      // 动态导入 Server Actions
-      const { registerAction, loginAction } = await import("@/actions/auth");
+      // 调用 Server Actions
       if (authType === "login") {
         result = await loginAction(authFormData);
       } else {
@@ -552,8 +559,8 @@ export function SharedLoginModal() {
           setAuthStep("onboarding");
         } else {
           if (result.user) {
-            // 使用正确的 token 格式：userId:role
-            const tokenValue = `${result.user.id}:${result.user.role}`;
+            // 使用正确的 token 格式：userId:role:sessionToken
+            const tokenValue = `${result.user.id}:${result.user.role}:${result.user.sessionToken}`;
             const userData: UserType = {
               username: result.user.username,
               role: result.user.role as any,
@@ -565,8 +572,6 @@ export function SharedLoginModal() {
               level: result.user.level,
             };
             safeSetUserToStorage(userData);
-            localStorage.setItem("zhige_token", tokenValue);
-            document.cookie = `zhige_token=${tokenValue}; path=/; max-age=604800;`;
             // 调用 AuthProvider 的 login 方法，更新全局用户状态
             login(userData);
             setIsLoginOpen(false);
@@ -648,12 +653,9 @@ export function SharedLoginModal() {
   const handleCompleteProfile = async () => {
     setIsLoading(true);
     try {
-      const { completeOnboarding } = await import("@/actions/profile");
-
       const result = await completeOnboarding(onboardingData);
 
       if (result.success) {
-        const { loginAction } = await import("@/actions/auth");
         const loginFormData = new FormData();
         loginFormData.append("account", formData.account);
         loginFormData.append("password", formData.password);
@@ -663,8 +665,8 @@ export function SharedLoginModal() {
         const loginResult = await loginAction(loginFormData);
 
         if (loginResult.success && loginResult.user) {
-          // 使用正确的 token 格式：userId:role
-          const tokenValue = `${loginResult.user.id}:${loginResult.user.role}`;
+          // 使用正确的 token 格式：userId:role:sessionToken
+          const tokenValue = `${loginResult.user.id}:${loginResult.user.role}:${loginResult.user.sessionToken}`;
           const userData: UserType = {
             username: loginResult.user.username,
             role: loginResult.user.role as any,
@@ -676,8 +678,6 @@ export function SharedLoginModal() {
             level: loginResult.user.level,
           };
           safeSetUserToStorage(userData);
-          localStorage.setItem("zhige_token", tokenValue);
-          document.cookie = `zhige_token=${tokenValue}; path=/; max-age=604800;`;
           login(userData);
           setIsLoginOpen(false);
           toast.success(loginResult.message);
@@ -712,7 +712,6 @@ export function SharedLoginModal() {
   const handleSkipOnboarding = async () => {
     setIsLoading(true);
     try {
-      const { loginAction } = await import("@/actions/auth");
       const loginFormData = new FormData();
       loginFormData.append("account", formData.account);
       loginFormData.append("password", formData.password);
@@ -722,8 +721,8 @@ export function SharedLoginModal() {
       const loginResult = await loginAction(loginFormData);
 
       if (loginResult.success && loginResult.user) {
-        // 使用正确的 token 格式：userId:role
-        const tokenValue = `${loginResult.user.id}:${loginResult.user.role}`;
+        // 使用正确的 token 格式：userId:role:sessionToken
+        const tokenValue = `${loginResult.user.id}:${loginResult.user.role}:${loginResult.user.sessionToken}`;
         const userData: UserType = {
           username: loginResult.user.username,
           role: loginResult.user.role as any,
@@ -735,8 +734,6 @@ export function SharedLoginModal() {
           level: loginResult.user.level,
         };
         safeSetUserToStorage(userData);
-        localStorage.setItem("zhige_token", tokenValue);
-        document.cookie = `zhige_token=${tokenValue}; path=/; max-age=604800;`;
         login(userData);
         setIsLoginOpen(false);
         toast.success(loginResult.message);
@@ -770,8 +767,7 @@ export function SharedLoginModal() {
     try {
       const socialId = `${platform}_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
 
-      // 动态导入 Server Actions
-      const { socialLoginAction } = await import("@/actions/auth");
+      // 调用第三方登录 Server Action
       const result = await socialLoginAction({
         platform,
         socialId,
@@ -793,7 +789,6 @@ export function SharedLoginModal() {
             nickname: result.data.nickname || undefined,
           };
           safeSetUserToStorage(userWithToken);
-          localStorage.setItem("zhige_token", result.data.id || "");
           login(userWithToken);
           window.dispatchEvent(new Event("userLogin"));
         }

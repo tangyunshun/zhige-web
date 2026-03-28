@@ -305,7 +305,7 @@ export default function PermissionTemplateManager({
       setLoading(true);
       try {
         const response = await fetch("/api/admin/permissions/templates", {
-          method: "PUT",
+          method: "PATCH",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             templateId: template.templateId,
@@ -338,7 +338,7 @@ export default function PermissionTemplateManager({
       setLoading(true);
       try {
         const response = await fetch("/api/admin/permissions/templates", {
-          method: "PUT",
+          method: "PATCH",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             templateId: template.templateId,

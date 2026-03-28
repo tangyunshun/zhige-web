@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from "next/server";
-import { db } from "@/lib/db";
 import { requireAnyPermission } from "@/lib/permission-check";
 import { PERMISSIONS } from "@/config/permission-constants";
 
@@ -17,19 +16,26 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const rolePermissions = await db.rolePermission.groupBy({
-      by: ['roleId'],
+    // 导入数据库连接
+    const { db } = await import("@/lib/db");
+
+    // 计算每个角色的权限数量
+    const rolePermissionsCount = await db.rolePermission.groupBy({
+      by: ["roleId"],
       _count: {
-        roleId: true,
+        permissionId: true,
       },
     });
 
+    // 转换为期望的格式
+    const data = rolePermissionsCount.map((item) => ({
+      roleId: item.roleId,
+      count: item._count.permissionId,
+    }));
+
     return NextResponse.json({
       success: true,
-      data: rolePermissions.map(rp => ({
-        roleId: rp.roleId,
-        count: rp._count.roleId,
-      })),
+      data,
     });
   } catch (error) {
     console.error("获取角色权限数量失败:", error);

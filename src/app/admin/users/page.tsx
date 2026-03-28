@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import React, { useState, useEffect, useMemo } from "react";
 import {
@@ -169,6 +169,7 @@ interface User {
   avatar: string;
   role: string;
   roleName: string;
+  roleColor: string;
   level: number;
   points: number;
   email?: string;
@@ -206,11 +207,12 @@ interface User {
   vipLevel?: number;
   name?: string;
   gender?: "male" | "female" | "other";
+  ageRange?: string;
   bio?: string;
 }
 
 export default function UsersPage() {
-  console.log("UsersPage组件渲染...");
+  console.log("UsersPage 组件渲染...");
   const { checkPermission, hasRole, user: adminUser } = useAdmin();
   const [users, setUsers] = useState<User[]>([]);
   const [originalUsers, setOriginalUsers] = useState<User[]>([]);
@@ -289,6 +291,8 @@ export default function UsersPage() {
     status: "active" as "active" | "warning" | "banned" | "inactive",
     avatar: "",
     gender: "" as "male" | "female" | "other" | "",
+    ageRange: "",
+    location: "",
     bio: "",
     tags: [] as string[],
   });
@@ -319,11 +323,6 @@ export default function UsersPage() {
     warning: 0,
     banned: 0,
     inactive: 0,
-    super_admin: 0,
-    admin: 0,
-    creator: 0,
-    user: 0,
-    vip: 0,
     riskLevels: {
       low: 0,
       medium: 0,
@@ -360,14 +359,14 @@ export default function UsersPage() {
     }
   }, [adminUser, roles]);
 
-  // 当组件加载时，获取当前用户信息、用户列表和角色列表
+  // 当组件加载时，获取当前用户信息、角色列表和用户列表
   useEffect(() => {
-    console.log("组件加载，获取当前用户信息、用户列表和角色列表...");
+    console.log("组件加载，获取当前用户信息、角色列表和用户列表...");
     const fetchData = async () => {
       try {
         await fetchCurrentUser();
-        await fetchUsers();
-        await fetchRoles();
+        await fetchRoles(); // 先获取角色数据
+        await fetchUsers(); // 再获取用户数据
         console.log("获取数据成功");
       } catch (error) {
         console.error("获取数据失败:", error);
@@ -485,25 +484,80 @@ export default function UsersPage() {
 
       // 处理角色配置
       console.log("角色API响应状态:", rolesRes.status);
-      const rolesData = await rolesRes.json();
-      console.log("角色API返回:", rolesData);
-      if (rolesData.success) {
-        // 只显示启用的角色
-        const activeRoles = rolesData.data.filter((role: any) => role.isActive);
-        console.log("启用的角色:", activeRoles);
-        setRoles(activeRoles);
-      } else {
-        console.error("获取角色列表失败:", rolesData.message);
+
+      // 检查响应是否成功
+      if (!rolesRes.ok) {
+        console.error("角色API请求失败，状态码:", rolesRes.status);
+        const errorText = await rolesRes.text();
+        console.error("错误响应内容:", errorText);
         setRoles([]);
+      } else {
+        // 检查响应内容类型
+        const rolesContentType = rolesRes.headers.get("content-type");
+        if (
+          !rolesContentType ||
+          !rolesContentType.includes("application/json")
+        ) {
+          console.error("角色API响应不是JSON格式:", rolesContentType);
+          const errorText = await rolesRes.text();
+          console.error("错误响应内容:", errorText);
+          setRoles([]);
+        } else {
+          const rolesData = await rolesRes.json();
+          console.log("角色API返回:", rolesData);
+          if (rolesData.success) {
+            // 只显示启用的角色，并确保每个角色都有颜色
+            const activeRoles = rolesData.data
+              .filter((role: any) => role.is_active || role.isActive)
+              .map((role: any) => {
+                const roleObj = {
+                  ...role,
+                  color: role.color || "from-gray-500 to-gray-600",
+                  roleId: role.roleId || role.role_id || role.id,
+                  isActive: role.is_active || role.isActive,
+                };
+                console.log(
+                  `角色 ${roleObj.name} (${roleObj.roleId}) 颜色：`,
+                  roleObj.color,
+                );
+                return roleObj;
+              });
+            console.log("启用的角色:", activeRoles);
+            setRoles(activeRoles);
+          } else {
+            console.error("获取角色列表失败:", rolesData.message);
+            setRoles([]);
+          }
+        }
       }
 
       // 处理状态配置
-      const statusesData = await statusesRes.json();
-      if (statusesData.success && Array.isArray(statusesData.data)) {
-        setStatusConfigs(statusesData.data);
-      } else {
-        console.error("获取状态配置失败", statusesData.message);
+      console.log("状态API响应状态:", statusesRes.status);
+      if (!statusesRes.ok) {
+        console.error("状态API请求失败，状态码:", statusesRes.status);
+        const errorText = await statusesRes.text();
+        console.error("错误响应内容:", errorText);
         setStatusConfigs([]);
+      } else {
+        // 检查响应内容类型
+        const statusesContentType = statusesRes.headers.get("content-type");
+        if (
+          !statusesContentType ||
+          !statusesContentType.includes("application/json")
+        ) {
+          console.error("状态API响应不是JSON格式:", statusesContentType);
+          const errorText = await statusesRes.text();
+          console.error("错误响应内容:", errorText);
+          setStatusConfigs([]);
+        } else {
+          const statusesData = await statusesRes.json();
+          if (statusesData.success && Array.isArray(statusesData.data)) {
+            setStatusConfigs(statusesData.data);
+          } else {
+            console.error("获取状态配置失败", statusesData.message);
+            setStatusConfigs([]);
+          }
+        }
       }
     } catch (error) {
       console.error("获取配置失败:", error);
@@ -562,6 +616,34 @@ export default function UsersPage() {
         credentials: "include",
       });
       console.log("API响应状态", response.status);
+
+      // 检查响应是否成功
+      if (!response.ok) {
+        console.error("API请求失败，状态码:", response.status);
+        const errorText = await response.text();
+        console.error("错误响应内容:", errorText);
+        setToast({
+          show: true,
+          msg: `API请求失败: ${response.status}`,
+          type: "error",
+        });
+        return;
+      }
+
+      // 检查响应内容类型
+      const contentType = response.headers.get("content-type");
+      if (!contentType || !contentType.includes("application/json")) {
+        console.error("响应不是JSON格式:", contentType);
+        const errorText = await response.text();
+        console.error("错误响应内容:", errorText);
+        setToast({
+          show: true,
+          msg: "API返回了非JSON响应",
+          type: "error",
+        });
+        return;
+      }
+
       const data = await response.json();
       console.log("API响应数据:", JSON.stringify(data, null, 2));
 
@@ -688,17 +770,8 @@ export default function UsersPage() {
     return currentUser?.id === userId;
   };
 
-  // 为了开发测试，提供默认的currentUser
+  // 获取当前用户
   const getCurrentUser = () => {
-    // 如果currentUser为null，返回一个默认的超级管理员用户
-    if (!currentUser) {
-      return {
-        id: "1",
-        username: "admin",
-        role: "super_admin",
-        roles: [{ roleId: "super_admin" }],
-      };
-    }
     return currentUser;
   };
 
@@ -930,9 +1003,9 @@ export default function UsersPage() {
     const canModifyPoints = canModifyUserPoints(user);
     // 检查是否有踢出权限（不考虑在线状态态）
     const currentUser = getCurrentUser();
+    const highestRole = roles[0];
     let hasKickPermission = false;
     if (currentUser) {
-      const highestRole = roles[0];
       if (highestRole && user.role === highestRole.roleId) {
         hasKickPermission = false;
       } else if (user.id === currentUser.id) {
@@ -968,7 +1041,7 @@ export default function UsersPage() {
       canModifyLevel,
       canModifyPoints,
       canView: true,
-      canSelect: !isSelf && user.role !== "super_admin",
+      canSelect: !isSelf && highestRole && user.role !== highestRole.roleId,
       canBatchBan: !isSelf && canBan,
       canBatchDelete: !isSelf && canDelete,
     };
@@ -990,6 +1063,8 @@ export default function UsersPage() {
       status: user.status,
       avatar: user.avatar || "",
       gender: (user.gender as "male" | "female" | "other") || "",
+      ageRange: user.ageRange || "",
+      location: user.location || "",
       bio: user.bio || "",
       tags: user.tags || [],
     });
@@ -1100,6 +1175,8 @@ export default function UsersPage() {
                   status: editForm.status,
                   avatar: editForm.avatar,
                   gender: editForm.gender || undefined,
+                  ageRange: editForm.ageRange || undefined,
+                  location: editForm.location || undefined,
                   bio: editForm.bio,
                   tags: editForm.tags,
                   roleName:
@@ -1121,6 +1198,8 @@ export default function UsersPage() {
                 status: editForm.status,
                 avatar: editForm.avatar,
                 gender: editForm.gender || undefined,
+                ageRange: editForm.ageRange || undefined,
+                location: editForm.location || undefined,
                 bio: editForm.bio,
                 tags: editForm.tags,
                 roleName:
@@ -1624,22 +1703,23 @@ export default function UsersPage() {
     }
   };
 
-  const getRoleBadgeStyle = (roleId: string) => {
-    // 如果 roles 还没有加载完成，使用户默认样式
-    if (!roles || roles.length === 0) {
-      return {
-        bg: "bg-indigo-100",
-        text: "text-indigo-700",
-      };
-    }
-
-    const role = roles.find((r: any) => r.roleId === roleId);
-    if (role && role.color) {
-      const colorClasses = role.color.split(" ");
-      return {
-        bg: `bg-gradient-to-r ${colorClasses[0]} ${colorClasses[1]}`,
-        text: "text-white",
-      };
+  const getRoleBadgeStyle = (roleColor: string) => {
+    if (roleColor) {
+      // 检查roleColor是否已经包含bg-gradient前缀
+      if (roleColor.includes("bg-gradient")) {
+        return {
+          bg: roleColor,
+          text: "text-white",
+        };
+      }
+      // 否则，将其视为颜色名称，添加渐变前缀
+      const colorClasses = roleColor.split(" ");
+      if (colorClasses.length >= 2) {
+        return {
+          bg: `bg-gradient-to-r ${colorClasses[0]} ${colorClasses[1]}`,
+          text: "text-white",
+        };
+      }
     }
     return {
       bg: "bg-slate-100",
@@ -2262,7 +2342,7 @@ export default function UsersPage() {
                     >
                       {/* 顶部背景 */}
                       <div
-                        className={`relative h-12 ${getRoleBadgeStyle(user.role).bg}`}
+                        className={`relative h-12 ${getRoleBadgeStyle(user.roleColor).bg}`}
                       >
                         {/* 复选框 */}
                         {ops.canSelect && (
@@ -2340,20 +2420,13 @@ export default function UsersPage() {
                               </span>
                             </div>
                             <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                              {(() => {
-                                const style = getRoleBadgeStyle(user.role);
-                                console.log(
-                                  `用户 ${user.username} 角色 ${user.role} 样式:`,
-                                  style,
-                                );
-                                return (
-                                  <span
-                                    className={`shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-medium ${style.bg} ${style.text}`}
-                                  >
-                                    {user.roleName || user.role || "未知角色"}
-                                  </span>
-                                );
-                              })()}
+                              {/* 角色标签 */}
+                              <span
+                                className={`shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-medium ${getRoleBadgeStyle(user.roleColor).bg} ${getRoleBadgeStyle(user.roleColor).text}`}
+                              >
+                                {user.roleName}
+                              </span>
+                              {/* 风险等级标签 */}
                               {getRiskBadge(user.riskLevel, user.riskScore)}
                             </div>
                           </div>
@@ -2554,11 +2627,6 @@ export default function UsersPage() {
                                   )}
                                   {user.status === "active" ? "封禁" : "解封"}
                                 </button>
-                              )}
-                              {ops.isSelf && (
-                                <span className="text-xs text-slate-400">
-                                  无法操作自己
-                                </span>
                               )}
                             </div>
 
@@ -2762,22 +2830,22 @@ export default function UsersPage() {
                         />
                       </th>
                       <th className="w-48 px-2 py-3 text-sm">用户信息</th>
-                      <th className="w-16 whitespace-nowrap px-1 py-3 text-center text-sm">
+                      <th className="w-23 whitespace-nowrap px-1 py-3 text-center text-sm">
                         积分
                       </th>
                       <th className="w-16 whitespace-nowrap px-1 py-3 text-center text-sm">
-                        资源
+                        发布资源
                       </th>
                       <th className="w-20 whitespace-nowrap px-1 py-3 text-center text-sm">
-                        活跃
+                        最后活跃
                       </th>
                       <th className="w-20 whitespace-nowrap px-1 py-3 text-center text-sm">
-                        注册
+                        注册时间
                       </th>
                       <th className="w-12 whitespace-nowrap px-1 py-3 text-center text-sm">
                         等级
                       </th>
-                      <th className="w-32 px-1 py-3 text-right text-sm">
+                      <th className="w-32 px-5 py-3 text-right text-sm">
                         操作
                       </th>
                     </tr>
@@ -2813,13 +2881,8 @@ export default function UsersPage() {
                                 className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
                               />
                             )}
-                            {ops.isSelf && (
-                              <span className="text-[10px] text-slate-400">
-                                自己
-                              </span>
-                            )}
                           </td>
-                          <td className="w-[500px] px-2 py-2">
+                          <td className="w-[150px] px-2 py-2">
                             <div
                               className="flex items-center gap-1.5"
                               onClick={() => handleUserClick(user)}
@@ -2849,43 +2912,45 @@ export default function UsersPage() {
                                 <span className="truncate text-xs text-slate-400">
                                   @{user.username}
                                 </span>
-                                <div className="mt-1.5 flex items-center gap-1.5">
+                                <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                                  {/* 角色标签 */}
                                   <span
-                                    className={`whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-medium ${getRoleBadgeStyle(user.role).bg} ${getRoleBadgeStyle(user.role).text}`}
+                                    className={`shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-medium ${getRoleBadgeStyle(user.roleColor).bg} ${getRoleBadgeStyle(user.roleColor).text}`}
                                   >
-                                    {user.roleName || user.role || "未知角色"}
+                                    {user.roleName}
                                   </span>
+                                  {/* 风险等级标签 */}
                                   {getRiskBadge(user.riskLevel, user.riskScore)}
                                 </div>
                               </div>
                             </div>
                           </td>
-                          <td className="px-0.5 py-2">
-                            <div className="flex items-center justify-center whitespace-nowrap">
+                          <td className="px-1 py-2">
+                            <div className="flex items-center justify-start whitespace-nowrap">
                               <span className="text-sm font-semibold text-indigo-700">
                                 {user.points}
                               </span>
                             </div>
                           </td>
-                          <td className="px-0.5 py-2">
-                            <div className="flex items-center justify-center whitespace-nowrap">
+                          <td className="px-1 py-2">
+                            <div className="flex items-center justify-start whitespace-nowrap">
                               <span className="flex items-center gap-1">
                                 {user.stats?.posts || 0} 份/个
                               </span>
                             </div>
                           </td>
-                          <td className="px-0.5 py-2">
-                            <div className="whitespace-nowrap text-center text-sm text-slate-600">
+                          <td className="px-1 py-2">
+                            <div className="whitespace-nowrap text-left text-sm text-slate-600">
                               {formatRelativeTime(user.lastActive)}
                             </div>
                           </td>
-                          <td className="px-0.5 py-2">
-                            <div className="whitespace-nowrap text-center text-sm text-slate-600">
+                          <td className="px-1 py-2">
+                            <div className="whitespace-nowrap text-left text-sm text-slate-600">
                               {formatLocalDate(user.joined)}
                             </div>
                           </td>
-                          <td className="px-0.5 py-2">
-                            <div className="whitespace-nowrap text-center text-xs font-semibold text-indigo-600">
+                          <td className="px-3 py-2">
+                            <div className="whitespace-nowrap text-left text-xs font-semibold text-indigo-600">
                               LV.{user.level}
                             </div>
                           </td>
@@ -3220,9 +3285,9 @@ export default function UsersPage() {
           <div className="mb-4 mt-4 flex items-center justify-between border-t border-slate-200 px-4 py-4">
             <div className="flex items-center gap-2">
               <span className="text-xs text-slate-500">
-                显示 {(currentPage - 1) * pageSize + 1} - {""}
-                {Math.min(currentPage * pageSize, totalUsers)} 条，?{""}
-                {totalUsers} ?
+                显示 {(currentPage - 1) * pageSize + 1} -{" "}
+                {Math.min(currentPage * pageSize, totalUsers)} 条，共{" "}
+                {totalUsers} 条
               </span>
               <select
                 value={pageSize}
@@ -3372,7 +3437,7 @@ export default function UsersPage() {
                   </h5>
                   <div className="mb-3 flex items-center justify-center gap-2">
                     <span
-                      className={`rounded-lg px-3 py-1 text-sm font-medium ${selectedUser.role === "super_admin" ? "bg-purple-100 text-purple-700" : selectedUser.role === "admin" ? "bg-blue-100 text-blue-700" : selectedUser.role === "creator" ? "bg-amber-100 text-amber-700" : selectedUser.role === "vip" ? "bg-pink-100 text-pink-700" : "bg-slate-100 text-slate-700"}`}
+                      className={`rounded-lg px-3 py-1 text-sm font-medium ${getRoleBadgeStyle(selectedUser.roleColor).bg} ${getRoleBadgeStyle(selectedUser.roleColor).text}`}
                     >
                       {selectedUser.roleName}
                     </span>
@@ -3422,7 +3487,7 @@ export default function UsersPage() {
                   基本信息
                 </h4>
 
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                   <div className="space-y-3">
                     <div className="flex flex-col">
                       <span className="mb-1 text-xs font-medium text-slate-500">
@@ -3466,16 +3531,6 @@ export default function UsersPage() {
                         </span>
                       </div>
                     )}
-                  </div>
-                  <div className="space-y-3">
-                    <div className="flex flex-col">
-                      <span className="mb-1 text-xs font-medium text-slate-500">
-                        注册时间
-                      </span>
-                      <span className="text-sm font-medium text-slate-800">
-                        {formatLocalTime(selectedUser.joined)}
-                      </span>
-                    </div>
                     {selectedUser.phone && (
                       <div className="flex flex-col">
                         <span className="mb-1 text-xs font-medium text-slate-500">
@@ -3486,6 +3541,44 @@ export default function UsersPage() {
                         </span>
                       </div>
                     )}
+                  </div>
+                  <div className="space-y-3">
+                    {selectedUser.gender && (
+                      <div className="flex flex-col">
+                        <span className="mb-1 text-xs font-medium text-slate-500">
+                          性别
+                        </span>
+                        <span className="text-sm font-medium text-slate-800">
+                          {selectedUser.gender === "male"
+                            ? "男"
+                            : selectedUser.gender === "female"
+                              ? "女"
+                              : "保密"}
+                        </span>
+                      </div>
+                    )}
+                    {selectedUser.ageRange && (
+                      <div className="flex flex-col">
+                        <span className="mb-1 text-xs font-medium text-slate-500">
+                          年龄段
+                        </span>
+                        <span className="text-sm font-medium text-slate-800">
+                          {selectedUser.ageRange}
+                        </span>
+                      </div>
+                    )}
+                    {selectedUser.location && (
+                      <div className="flex flex-col">
+                        <span className="mb-1 text-xs font-medium text-slate-500">
+                          所属地区
+                        </span>
+                        <span className="text-sm font-medium text-slate-800">
+                          {selectedUser.location}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                  <div className="space-y-3">
                     <div className="flex flex-col">
                       <span className="mb-1 text-xs font-medium text-slate-500">
                         风险等级
@@ -3508,6 +3601,14 @@ export default function UsersPage() {
                       </span>
                       <span className="text-sm font-medium text-slate-800">
                         {selectedUser.riskScore}
+                      </span>
+                    </div>
+                    <div className="flex flex-col">
+                      <span className="mb-1 text-xs font-medium text-slate-500">
+                        注册时间
+                      </span>
+                      <span className="text-sm font-medium text-slate-800">
+                        {formatLocalTime(selectedUser.joined)}
                       </span>
                     </div>
                   </div>
@@ -3946,7 +4047,7 @@ export default function UsersPage() {
                             }
                             className="h-4 w-4 border-slate-300 text-indigo-600 focus:ring-indigo-500"
                           />
-                          ?
+                          男
                         </label>
                         <label className="flex cursor-pointer items-center gap-1 text-xs text-slate-700">
                           <input
@@ -3962,7 +4063,7 @@ export default function UsersPage() {
                             }
                             className="h-4 w-4 border-slate-300 text-indigo-600 focus:ring-indigo-500"
                           />
-                          ?
+                          女
                         </label>
                         <label className="flex cursor-pointer items-center gap-1 text-xs text-slate-700">
                           <input
@@ -3978,9 +4079,49 @@ export default function UsersPage() {
                             }
                             className="h-4 w-4 border-slate-300 text-indigo-600 focus:ring-indigo-500"
                           />
-                          其他
+                          保密
                         </label>
                       </div>
+                    </div>
+                    <div>
+                      <label className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-slate-600">
+                        <span className="h-1.5 w-1.5 rounded-full bg-orange-400"></span>
+                        年龄段
+                      </label>
+                      <select
+                        value={editForm.ageRange}
+                        onChange={(e) =>
+                          setEditForm({ ...editForm, ageRange: e.target.value })
+                        }
+                        className="w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 outline-none transition-all focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
+                      >
+                        <option value="">请选择年龄段</option>
+                        <option value="18-20岁">18-20岁</option>
+                        <option value="21-30岁">21-30岁</option>
+                        <option value="31-40岁">31-40岁</option>
+                        <option value="41-50岁">41-50岁</option>
+                        <option value="51-59岁">51-59岁</option>
+                        <option value="60岁及以上">60岁及以上</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-slate-600">
+                        <span className="h-1.5 w-1.5 rounded-full bg-pink-400"></span>
+                        所属地区
+                      </label>
+                      <input
+                        type="text"
+                        value={editForm.location}
+                        onChange={(e) =>
+                          setEditForm({ ...editForm, location: e.target.value })
+                        }
+                        className="w-full rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700 outline-none transition-all focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
+                        placeholder="所属地区自动获取"
+                        disabled
+                      />
+                      <p className="mt-1 whitespace-nowrap text-xs text-slate-400">
+                        所属地区通过注册IP自动获取，不可修改
+                      </p>
                     </div>
                     <div className="sm:col-span-2">
                       <label className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-slate-600">
@@ -5052,15 +5193,7 @@ export default function UsersPage() {
                     {roleUser.nickname}
                   </p>
                   <span
-                    className={`mt-1 inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-medium ${
-                      roleUser.role === "super_admin"
-                        ? "bg-purple-100 text-purple-700"
-                        : roleUser.role === "admin"
-                          ? "bg-blue-100 text-blue-700"
-                          : roleUser.role === "creator"
-                            ? "bg-amber-100 text-amber-700"
-                            : "bg-slate-100 text-slate-700"
-                    }`}
+                    className={`mt-1 inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-medium ${getRoleBadgeStyle(roleUser.roleColor).bg} ${getRoleBadgeStyle(roleUser.roleColor).text}`}
                   >
                     {roleUser.roleName}
                   </span>
@@ -5082,43 +5215,74 @@ export default function UsersPage() {
                         <div className="h-8 w-8 animate-spin rounded-full border-b-2 border-cyan-500"></div>
                       </div>
                     ) : roles.length > 0 ? (
-                      roles.map((role) => {
-                        const color = getRoleColor(role.roleId, roles);
-
-                        return (
-                          <label
-                            key={role.roleId}
-                            className={`flex cursor-pointer items-center gap-3 rounded-lg border p-3 transition-all ${
-                              roleForm.role === role.roleId
-                                ? `border-${color}-400 bg-${color}-50`
-                                : "border-slate-200 hover:border-slate-300 hover:bg-slate-50"
-                            }`}
-                          >
-                            <input
-                              type="radio"
-                              name="role"
-                              value={role.roleId}
-                              checked={roleForm.role === role.roleId}
-                              onChange={(e) =>
-                                setRoleForm({ role: e.target.value })
-                              }
-                              className="h-4 w-4 text-cyan-600 focus:ring-cyan-500"
-                            />
-                            <div className="flex-1">
-                              <div className="flex items-center gap-2">
-                                <span
-                                  className={`rounded-full px-2 py-0.5 text-xs font-medium ${getRoleBadgeStyle(role.roleId).bg} ${getRoleBadgeStyle(role.roleId).text}`}
-                                >
-                                  {role.name}
-                                </span>
-                              </div>
-                              <p className="mt-1 text-xs text-slate-500">
-                                {role.description || "无描述"}
-                              </p>
-                            </div>
-                          </label>
-                        );
-                      })
+                      <>
+                        {roles
+                          .filter(
+                            (role) => (role.roleId || role.role_id) !== "guest",
+                          )
+                          .map((role) => {
+                            // 确保角色有 roleId 属性
+                            const roleId =
+                              role.roleId || role.role_id || role.id;
+                            // 确保角色有颜色属性
+                            const roleColor =
+                              role.color || "from-gray-500 to-gray-600";
+                            console.log(
+                              `模态框角色 ${role.name} (${roleId}) 颜色:`,
+                              roleColor,
+                            );
+                            // 提取颜色前缀用于边框和背景
+                            const colorPrefix = roleColor
+                              .split(" ")[0]
+                              .replace("from-", "");
+                            // 只调用一次 getRoleBadgeStyle 函数
+                            const badgeStyle = getRoleBadgeStyle(roleColor);
+                            console.log(
+                              `模态框角色 ${role.name} (${roleId}) 颜色:`,
+                              roleColor,
+                            );
+                            console.log(
+                              `模态框角色 ${role.name} (${roleId}) badgeStyle:`,
+                              badgeStyle,
+                            );
+                            // 调试：直接输出完整的 class 字符串
+                            const fullClassName = `shrink-0 whitespace-nowrap rounded-full px-4 py-2 text-base font-bold ${badgeStyle.bg} ${badgeStyle.text} shadow-lg ring-2 ring-white/30 transition-all hover:scale-105`;
+                            console.log(`完整 class 名:`, fullClassName);
+                            return (
+                              <label
+                                key={roleId}
+                                className={`flex cursor-pointer items-center gap-3 rounded-lg border p-3 transition-all ${
+                                  roleForm.role === roleId
+                                    ? `border-${colorPrefix}-400 bg-${colorPrefix}-50`
+                                    : "border-slate-200 hover:border-slate-300 hover:bg-slate-50"
+                                }`}
+                              >
+                                <input
+                                  type="radio"
+                                  name="role"
+                                  value={roleId}
+                                  checked={roleForm.role === roleId}
+                                  onChange={(e) =>
+                                    setRoleForm({ role: e.target.value })
+                                  }
+                                  className="h-4 w-4 text-cyan-600 focus:ring-cyan-500"
+                                />
+                                <div className="flex-1">
+                                  <div className="flex items-center gap-2">
+                                    <span
+                                      className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-sm font-bold ${badgeStyle.bg} ${badgeStyle.text} shadow-md ring-2 ring-white/30 transition-all hover:scale-105`}
+                                    >
+                                      {role.name}
+                                    </span>
+                                  </div>
+                                  <p className="mt-1 text-xs text-slate-500">
+                                    {role.description || "无描述"}
+                                  </p>
+                                </div>
+                              </label>
+                            );
+                          })}
+                      </>
                     ) : (
                       <div className="py-4 text-center text-sm text-slate-500">
                         暂无可用户角色
@@ -5142,24 +5306,89 @@ export default function UsersPage() {
                     );
                     if (!selectedRole) return null;
 
-                    const color = getRoleColor(roleForm.role, roles);
+                    // 为每个角色提供详细的权限说明
+                    const getRolePermissions = (roleId: string) => {
+                      switch (roleId) {
+                        case "super_admin":
+                          return [
+                            "拥有系统所有权限",
+                            "可以管理所有用户和角色",
+                            "可以修改系统配置",
+                            "可以查看所有数据和日志",
+                            "可以执行所有管理操作",
+                          ];
+                        case "admin":
+                          return [
+                            "拥有后台管理权限",
+                            "可以管理普通用户",
+                            "可以查看系统统计数据",
+                            "可以执行大部分管理操作",
+                            "无法修改系统核心配置",
+                          ];
+                        case "creator":
+                          return [
+                            "内容创作者角色",
+                            "可以上传和管理自己的资源",
+                            "可以参与内容创作活动",
+                            "可以获取创作收益",
+                            "无法管理其他用户",
+                          ];
+                        case "vip":
+                          return [
+                            "VIP会员角色",
+                            "享受下载资源优惠",
+                            "可以访问VIP专属内容",
+                            "拥有更高的下载限额",
+                            "享受优先客服服务",
+                          ];
+                        case "user":
+                          return [
+                            "注册用户默认角色",
+                            "可以浏览和下载资源",
+                            "可以参与社区互动",
+                            "可以积累积分和等级",
+                            "基础用户权限",
+                          ];
+                        default:
+                          return [
+                            "该角色拥有相应的系统权限",
+                            "具体权限根据角色配置而定",
+                          ];
+                      }
+                    };
+
+                    const permissions = getRolePermissions(selectedRole.roleId);
 
                     return (
                       <div className="space-y-3">
-                        <div
-                          className={`rounded-lg bg-${color}-50 border p-3 border-${color}-100`}
-                        >
+                        <div className="rounded-lg border border-slate-100 bg-slate-50 p-3">
                           <div className="mb-2 flex items-center gap-2">
                             <span
-                              className={`rounded-full px-2 py-0.5 text-xs font-medium bg-${color}-100 text-${color}-700`}
+                              className={`rounded-full bg-gradient-to-r px-3 py-1.5 text-sm font-bold ${selectedRole.color || "from-gray-500 to-gray-600"} transform text-white shadow-md transition-all hover:scale-105`}
                             >
                               {selectedRole.name}
                             </span>
                           </div>
-                          <p className="text-xs text-slate-600">
+                          <p className="mb-3 text-xs text-slate-600">
                             {selectedRole.description ||
                               "该角色拥有相应的系统权限"}
                           </p>
+                          <div className="space-y-1">
+                            <h5 className="text-xs font-semibold text-slate-700">
+                              权限范围：
+                            </h5>
+                            <ul className="space-y-1 text-xs text-slate-600">
+                              {permissions.map((permission, index) => (
+                                <li
+                                  key={index}
+                                  className="flex items-start gap-1.5"
+                                >
+                                  <span className="mt-0.5 h-1 w-1 shrink-0 rounded-full bg-indigo-500"></span>
+                                  {permission}
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
                         </div>
                       </div>
                     );

@@ -105,8 +105,8 @@ export function ConfirmDialog({
               type === "danger"
                 ? "bg-red-600 hover:bg-red-700"
                 : type === "warning"
-                ? "bg-amber-600 hover:bg-amber-700"
-                : "bg-indigo-600 hover:bg-indigo-700"
+                ? "bg-primary hover:bg-primary/90"
+                : "bg-primary hover:bg-primary/90"
             }`}
           >
             {confirmText}

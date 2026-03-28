@@ -80,7 +80,7 @@ export async function checkUserHasPrivilege(
     }
 
     // 查找用户的会员信息
-    const membership = await prisma.vipMembership.findUnique({
+    const membership = await prisma.vipMembership.findFirst({
       where: { userId },
       include: {
         level: true,
@@ -137,7 +137,7 @@ export async function getUserPrivileges(userId: string): Promise<string[]> {
       }
     }
 
-    const membership = await prisma.vipMembership.findUnique({
+    const membership = await prisma.vipMembership.findFirst({
       where: { userId },
       include: {
         level: true,
@@ -189,7 +189,7 @@ export async function isVipUser(userId: string): Promise<boolean> {
       }
     }
 
-    const membership = await prisma.vipMembership.findUnique({
+    const membership = await prisma.vipMembership.findFirst({
       where: { userId },
     });
 
@@ -255,7 +255,7 @@ export async function getUserMembership(userId: string) {
       }
     }
 
-    const membership = await prisma.vipMembership.findUnique({
+    const membership = await prisma.vipMembership.findFirst({
       where: { userId },
       include: {
         level: true,

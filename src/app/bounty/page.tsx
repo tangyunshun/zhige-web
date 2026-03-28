@@ -4,7 +4,10 @@ import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Navbar from "@/components/Navbar";
 import PermissionGuard from "@/components/PermissionGuard";
+import PermissionRequestModal from "@/components/PermissionRequestModal";
 import { getCurrentUser } from "@/actions/user";
+import { useAuth } from "@/components/auth/AuthProvider";
+import { checkPermission } from "@/hooks/usePermission";
 import {
   getBountiesAction,
   createBountyAction,
@@ -209,6 +212,7 @@ const suggestedTags = [
 
 export default function BountyHallPage() {
   const router = useRouter();
+  const { requireAuth } = useAuth();
   const [user, setUser] = useState<any>(null);
   const [userPoints, setUserPoints] = useState(0);
   const [bounties, setBounties] = useState<Bounty[]>(mockBounties);
@@ -218,6 +222,7 @@ export default function BountyHallPage() {
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const [showPermissionModal, setShowPermissionModal] = useState(false);
 
   // 创建悬赏表单
   const [newBounty, setNewBounty] = useState({
@@ -227,10 +232,20 @@ export default function BountyHallPage() {
     type: "help",
     tags: [] as string[],
     deadline: "7" as string, // 默认7天
+    customDeadline: "",
     urgency: "normal", // 紧急程度: urgent, normal, low
     contact: "", // 联系方式
     isPublic: true, // 是否公开
     attachmentRequired: false, // 是否需要附件
+    // 类型特定字段
+    techField: "",
+    techStack: "",
+    resourceType: "",
+    formatRequirement: "",
+    industry: "",
+    experienceYears: "",
+    difficulty: "",
+    completionRequirement: "",
   });
 
   // 管理悬赏相关状态
@@ -250,6 +265,11 @@ export default function BountyHallPage() {
   const [validation, setValidation] = useState({
     title: { valid: true, message: "" },
     content: { valid: true, message: "" },
+    tags: { valid: true, message: "" },
+    deadline: { valid: true, message: "" },
+    urgency: { valid: true, message: "" },
+    contact: { valid: true, message: "" },
+    bountyAmount: { valid: true, message: "" },
   });
 
   useEffect(() => {
@@ -312,9 +332,29 @@ export default function BountyHallPage() {
         message:
           newBounty.content.trim().length < 10 ? "描述至少需要10个字符" : "",
       },
+      tags: {
+        valid: newBounty.tags.length > 0,
+        message: newBounty.tags.length === 0 ? "请至少选择一个标签" : "",
+      },
+      deadline: {
+        valid: newBounty.deadline !== "" || newBounty.customDeadline !== "",
+        message: "请设置悬赏有效期",
+      },
+      urgency: {
+        valid: newBounty.urgency !== "",
+        message: "请选择紧急程度",
+      },
+      contact: {
+        valid: newBounty.contact.trim().length > 0,
+        message: "请填写联系方式",
+      },
+      bountyAmount: {
+        valid: newBounty.bountyAmount >= 0,
+        message: "请设置合理的悬赏金额",
+      },
     };
     setValidation(newValidation);
-    return newValidation.title.valid && newValidation.content.valid;
+    return Object.values(newValidation).every((v) => v.valid);
   };
 
   const handleCreateBounty = async () => {
@@ -338,7 +378,10 @@ export default function BountyHallPage() {
     try {
       // 计算截止时间
       const deadline = new Date();
-      deadline.setDate(deadline.getDate() + parseInt(newBounty.deadline));
+      const days = newBounty.customDeadline
+        ? parseInt(newBounty.customDeadline)
+        : parseInt(newBounty.deadline);
+      deadline.setDate(deadline.getDate() + days);
 
       const res = await createBountyAction(
         user.id,
@@ -359,10 +402,19 @@ export default function BountyHallPage() {
           type: "help",
           tags: [],
           deadline: "7",
+          customDeadline: "",
           urgency: "normal",
           contact: "",
           isPublic: true,
           attachmentRequired: false,
+          techField: "",
+          techStack: "",
+          resourceType: "",
+          formatRequirement: "",
+          industry: "",
+          experienceYears: "",
+          difficulty: "",
+          completionRequirement: "",
         });
         // 更新用户积分
         if (newBounty.bountyAmount > 0) {
@@ -564,6 +616,18 @@ export default function BountyHallPage() {
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-amber-50/20 to-orange-50/10">
       <Navbar />
 
+      {/* 权限申请弹窗 */}
+      <PermissionRequestModal
+        isOpen={showPermissionModal}
+        onClose={() => setShowPermissionModal(false)}
+        permissionId="bounty:create"
+        permissionName="发布悬赏"
+        onSuccess={() => {
+          setShowPermissionModal(false);
+          window.open("/bounty/create", "_blank");
+        }}
+      />
+
       {/* Hero 区域 */}
       <div className="relative overflow-hidden bg-gradient-to-r from-amber-500 via-orange-500 to-red-500 pt-[72px]">
         <div className="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/cubes.png')] opacity-10" />
@@ -603,23 +667,28 @@ export default function BountyHallPage() {
               </div>
 
               {/* 发布按钮 */}
-              <PermissionGuard
-                permission="bounty:create"
-                fallback={
-                  <div className="flex cursor-not-allowed items-center gap-2 rounded-xl bg-gray-200 px-5 py-4 text-sm font-bold text-gray-400">
-                    <Plus className="h-5 w-5" />
-                    发布悬赏
-                  </div>
-                }
+              <div
+                onClick={async () => {
+                  const hasAuth = requireAuth(() => {}, "请先登录后发布悬赏");
+                  if (!hasAuth) return;
+
+                  // 检查权限
+                  const permissionResult =
+                    await checkPermission("bounty:create");
+                  if (!permissionResult.hasPermission) {
+                    // 没有权限，显示权限申请弹窗
+                    setShowPermissionModal(true);
+                    return;
+                  }
+
+                  // 有权限，在新页签打开创建页面
+                  window.open("/bounty/create", "_blank");
+                }}
+                className="flex cursor-pointer items-center gap-2 rounded-xl bg-white px-5 py-4 text-sm font-bold text-amber-600 shadow-lg transition-all hover:scale-105 hover:shadow-xl"
               >
-                <div
-                  onClick={() => setShowCreateModal(true)}
-                  className="flex cursor-pointer items-center gap-2 rounded-xl bg-white px-5 py-4 text-sm font-bold text-amber-600 shadow-lg transition-all hover:scale-105 hover:shadow-xl"
-                >
-                  <Plus className="h-5 w-5" />
-                  发布悬赏
-                </div>
-              </PermissionGuard>
+                <Plus className="h-5 w-5" />
+                发布悬赏
+              </div>
             </div>
           </div>
         </div>
@@ -698,7 +767,7 @@ export default function BountyHallPage() {
               }
             >
               <div
-                onClick={() => setShowCreateModal(true)}
+                onClick={() => window.open("/bounty/create", "_blank")}
                 className="flex cursor-pointer items-center gap-1.5 rounded-lg bg-amber-500 px-4 py-2 text-sm font-bold text-white"
               >
                 <Plus size={16} />
@@ -855,10 +924,19 @@ export default function BountyHallPage() {
               type: "help",
               tags: [],
               deadline: "7",
+              customDeadline: "",
               urgency: "normal",
               contact: "",
               isPublic: true,
               attachmentRequired: false,
+              techField: "",
+              techStack: "",
+              resourceType: "",
+              formatRequirement: "",
+              industry: "",
+              experienceYears: "",
+              difficulty: "",
+              completionRequirement: "",
             });
           }}
         >
@@ -878,10 +956,19 @@ export default function BountyHallPage() {
                     type: "help",
                     tags: [],
                     deadline: "7",
+                    customDeadline: "",
                     urgency: "normal",
                     contact: "",
                     isPublic: true,
                     attachmentRequired: false,
+                    techField: "",
+                    techStack: "",
+                    resourceType: "",
+                    formatRequirement: "",
+                    industry: "",
+                    experienceYears: "",
+                    difficulty: "",
+                    completionRequirement: "",
                   });
                 }}
                 className="absolute right-4 top-4 rounded-full bg-slate-50 p-1.5 text-slate-400 transition-colors hover:text-slate-600"
@@ -944,6 +1031,163 @@ export default function BountyHallPage() {
                   </div>
                 </div>
 
+                {/* 类型特定字段 */}
+                {newBounty.type === "help" && (
+                  <div className="space-y-3 border-t border-slate-100 pt-3">
+                    <div className="space-y-1.5">
+                      <label className="text-[11px] font-bold text-slate-700">
+                        技术领域 <span className="text-red-500">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        value={newBounty.techField}
+                        onChange={(e) =>
+                          setNewBounty({
+                            ...newBounty,
+                            techField: e.target.value,
+                          })
+                        }
+                        placeholder="例：前端、后端、移动端等"
+                        className="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs font-medium outline-none transition-all focus:border-amber-500 focus:bg-white focus:ring-2 focus:ring-amber-100"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <label className="text-[11px] font-bold text-slate-700">
+                        技术栈 <span className="text-red-500">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        value={newBounty.techStack}
+                        onChange={(e) =>
+                          setNewBounty({
+                            ...newBounty,
+                            techStack: e.target.value,
+                          })
+                        }
+                        placeholder="例：React、Node.js、Python等"
+                        className="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs font-medium outline-none transition-all focus:border-amber-500 focus:bg-white focus:ring-2 focus:ring-amber-100"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {newBounty.type === "resource" && (
+                  <div className="space-y-3 border-t border-slate-100 pt-3">
+                    <div className="space-y-1.5">
+                      <label className="text-[11px] font-bold text-slate-700">
+                        资源类型 <span className="text-red-500">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        value={newBounty.resourceType}
+                        onChange={(e) =>
+                          setNewBounty({
+                            ...newBounty,
+                            resourceType: e.target.value,
+                          })
+                        }
+                        placeholder="例：文档、代码、模板、数据集等"
+                        className="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs font-medium outline-none transition-all focus:border-amber-500 focus:bg-white focus:ring-2 focus:ring-amber-100"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <label className="text-[11px] font-bold text-slate-700">
+                        格式要求 <span className="text-red-500">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        value={newBounty.formatRequirement}
+                        onChange={(e) =>
+                          setNewBounty({
+                            ...newBounty,
+                            formatRequirement: e.target.value,
+                          })
+                        }
+                        placeholder="例：PDF、Word、Excel、代码文件等"
+                        className="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs font-medium outline-none transition-all focus:border-amber-500 focus:bg-white focus:ring-2 focus:ring-amber-100"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {newBounty.type === "question" && (
+                  <div className="space-y-3 border-t border-slate-100 pt-3">
+                    <div className="space-y-1.5">
+                      <label className="text-[11px] font-bold text-slate-700">
+                        行业领域 <span className="text-red-500">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        value={newBounty.industry}
+                        onChange={(e) =>
+                          setNewBounty({
+                            ...newBounty,
+                            industry: e.target.value,
+                          })
+                        }
+                        placeholder="例：互联网、金融、教育、医疗等"
+                        className="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs font-medium outline-none transition-all focus:border-amber-500 focus:bg-white focus:ring-2 focus:ring-amber-100"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <label className="text-[11px] font-bold text-slate-700">
+                        经验年限 <span className="text-red-500">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        value={newBounty.experienceYears}
+                        onChange={(e) =>
+                          setNewBounty({
+                            ...newBounty,
+                            experienceYears: e.target.value,
+                          })
+                        }
+                        placeholder="例：3年以上、5年以上等"
+                        className="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs font-medium outline-none transition-all focus:border-amber-500 focus:bg-white focus:ring-2 focus:ring-amber-100"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {newBounty.type === "challenge" && (
+                  <div className="space-y-3 border-t border-slate-100 pt-3">
+                    <div className="space-y-1.5">
+                      <label className="text-[11px] font-bold text-slate-700">
+                        难度等级 <span className="text-red-500">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        value={newBounty.difficulty}
+                        onChange={(e) =>
+                          setNewBounty({
+                            ...newBounty,
+                            difficulty: e.target.value,
+                          })
+                        }
+                        placeholder="例：初级、中级、高级、专家级"
+                        className="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs font-medium outline-none transition-all focus:border-amber-500 focus:bg-white focus:ring-2 focus:ring-amber-100"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <label className="text-[11px] font-bold text-slate-700">
+                        完成要求 <span className="text-red-500">*</span>
+                      </label>
+                      <textarea
+                        value={newBounty.completionRequirement}
+                        onChange={(e) =>
+                          setNewBounty({
+                            ...newBounty,
+                            completionRequirement: e.target.value,
+                          })
+                        }
+                        placeholder="详细描述任务完成的具体要求和验收标准..."
+                        rows={2}
+                        className="w-full resize-none rounded-lg border border-slate-200 bg-slate-50 p-2 text-xs font-medium outline-none transition-all focus:border-amber-500 focus:bg-white focus:ring-2 focus:ring-amber-100"
+                      />
+                    </div>
+                  </div>
+                )}
+
                 {/* 标题 */}
                 <div className="space-y-1.5">
                   <label className="text-[11px] font-bold text-slate-700">
@@ -979,29 +1223,50 @@ export default function BountyHallPage() {
                 {/* 详细描述 */}
                 <div className="space-y-1.5">
                   <label className="text-[11px] font-bold text-slate-700">
-                    详细描述补充
+                    详细描述补充 <span className="text-red-500">*</span>
                   </label>
                   <textarea
                     value={newBounty.content}
-                    onChange={(e) =>
-                      setNewBounty({ ...newBounty, content: e.target.value })
-                    }
+                    onChange={(e) => {
+                      setNewBounty({ ...newBounty, content: e.target.value });
+                      if (e.target.value.trim().length >= 10) {
+                        setValidation({
+                          ...validation,
+                          content: { valid: true, message: "" },
+                        });
+                      }
+                    }}
                     placeholder="请详细描述您需要的资料格式、特定年份或解答要求..."
                     rows={3}
-                    className="w-full resize-none rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs font-medium outline-none transition-all focus:border-amber-500 focus:bg-white focus:ring-2 focus:ring-amber-100"
+                    className={`w-full resize-none rounded-lg border px-3 py-2 text-xs font-medium outline-none transition-all focus:ring-2 focus:ring-amber-100 ${
+                      validation.content.valid
+                        ? "border-slate-200 bg-slate-50 focus:border-amber-500 focus:bg-white"
+                        : "border-red-300 bg-red-50 focus:border-red-500"
+                    }`}
                   />
+                  {!validation.content.valid && (
+                    <p className="text-[10px] text-red-500">
+                      {validation.content.message}
+                    </p>
+                  )}
                 </div>
 
                 {/* 标签选择 */}
                 <div className="space-y-2">
                   <label className="text-[11px] font-bold text-slate-700">
-                    添加标签（最多5个）
+                    添加标签（最多5个） <span className="text-red-500">*</span>
                   </label>
                   <div className="flex flex-wrap gap-1.5">
                     {suggestedTags.map((tag) => (
                       <button
                         key={tag}
-                        onClick={() => toggleTag(tag)}
+                        onClick={() => {
+                          toggleTag(tag);
+                          setValidation({
+                            ...validation,
+                            tags: { valid: true, message: "" },
+                          });
+                        }}
                         className={`rounded-full px-2.5 py-1 text-[10px] font-medium transition-all ${
                           newBounty.tags.includes(tag)
                             ? "bg-amber-500 text-white"
@@ -1030,12 +1295,17 @@ export default function BountyHallPage() {
                       ))}
                     </div>
                   )}
+                  {!validation.tags.valid && (
+                    <p className="text-[10px] text-red-500">
+                      {validation.tags.message}
+                    </p>
+                  )}
                 </div>
 
                 {/* 紧急程度 */}
                 <div className="space-y-2">
                   <label className="text-[11px] font-bold text-slate-700">
-                    紧急程度
+                    紧急程度 <span className="text-red-500">*</span>
                   </label>
                   <div className="grid grid-cols-3 gap-2">
                     {[
@@ -1060,9 +1330,13 @@ export default function BountyHallPage() {
                     ].map((option) => (
                       <button
                         key={option.value}
-                        onClick={() =>
-                          setNewBounty({ ...newBounty, urgency: option.value })
-                        }
+                        onClick={() => {
+                          setNewBounty({ ...newBounty, urgency: option.value });
+                          setValidation({
+                            ...validation,
+                            urgency: { valid: true, message: "" },
+                          });
+                        }}
                         className={`flex flex-col items-center gap-1 rounded-lg border p-2 transition-all ${
                           newBounty.urgency === option.value
                             ? `border-amber-500 bg-amber-50 ${option.color}`
@@ -1076,25 +1350,45 @@ export default function BountyHallPage() {
                       </button>
                     ))}
                   </div>
+                  {!validation.urgency.valid && (
+                    <p className="text-[10px] text-red-500">
+                      {validation.urgency.message}
+                    </p>
+                  )}
                 </div>
 
                 {/* 联系方式 */}
                 <div className="space-y-1.5">
                   <label className="text-[11px] font-bold text-slate-700">
-                    联系方式（可选）
+                    联系方式 <span className="text-red-500">*</span>
                   </label>
                   <input
                     type="text"
                     value={newBounty.contact}
-                    onChange={(e) =>
-                      setNewBounty({ ...newBounty, contact: e.target.value })
-                    }
+                    onChange={(e) => {
+                      setNewBounty({ ...newBounty, contact: e.target.value });
+                      if (e.target.value.trim().length > 0) {
+                        setValidation({
+                          ...validation,
+                          contact: { valid: true, message: "" },
+                        });
+                      }
+                    }}
                     placeholder="微信/邮箱/电话等"
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 text-[10px] font-medium outline-none transition-all focus:border-amber-500 focus:bg-white focus:ring-2 focus:ring-amber-100"
+                    className={`h-9 w-full rounded-lg border px-3 text-xs font-medium outline-none transition-all focus:ring-2 focus:ring-amber-100 ${
+                      validation.contact.valid
+                        ? "border-slate-200 bg-slate-50 focus:border-amber-500 focus:bg-white"
+                        : "border-red-300 bg-red-50 focus:border-red-500"
+                    }`}
                   />
-                  <p className="text-[9px] text-slate-400">
+                  <p className="text-[10px] text-slate-400">
                     仅接受者可见，方便后续沟通
                   </p>
+                  {!validation.contact.valid && (
+                    <p className="text-[10px] text-red-500">
+                      {validation.contact.message}
+                    </p>
+                  )}
                 </div>
 
                 {/* 附加选项 */}
@@ -1142,7 +1436,7 @@ export default function BountyHallPage() {
                 <div className="space-y-2">
                   <label className="flex items-center gap-1 text-[11px] font-bold text-slate-700">
                     <Calendar className="h-3.5 w-3.5 text-slate-400" />
-                    悬赏有效期
+                    悬赏有效期 <span className="text-red-500">*</span>
                   </label>
                   <div className="grid grid-cols-4 gap-2">
                     {[
@@ -1153,11 +1447,20 @@ export default function BountyHallPage() {
                     ].map((option) => (
                       <button
                         key={option.value}
-                        onClick={() =>
-                          setNewBounty({ ...newBounty, deadline: option.value })
-                        }
+                        onClick={() => {
+                          setNewBounty({
+                            ...newBounty,
+                            deadline: option.value,
+                            customDeadline: "",
+                          });
+                          setValidation({
+                            ...validation,
+                            deadline: { valid: true, message: "" },
+                          });
+                        }}
                         className={`rounded-lg py-1.5 text-[10px] font-bold transition-all ${
-                          newBounty.deadline === option.value
+                          newBounty.deadline === option.value &&
+                          newBounty.customDeadline === ""
                             ? "bg-amber-500 text-white shadow-sm"
                             : "border border-slate-200 bg-white text-slate-600 hover:border-amber-300"
                         }`}
@@ -1166,7 +1469,50 @@ export default function BountyHallPage() {
                       </button>
                     ))}
                   </div>
-                  <p className="text-[9px] text-slate-400">
+                  <div className="space-y-1.5">
+                    <label className="text-[11px] font-bold text-slate-700">
+                      自定义有效期（天）
+                    </label>
+                    <input
+                      type="number"
+                      value={newBounty.customDeadline}
+                      onChange={(e) => {
+                        const value = e.target.value;
+                        setNewBounty({
+                          ...newBounty,
+                          customDeadline: value,
+                          deadline: value ? "" : newBounty.deadline,
+                        });
+                        if (
+                          value &&
+                          parseInt(value) > 0 &&
+                          parseInt(value) <= 30
+                        ) {
+                          setValidation({
+                            ...validation,
+                            deadline: { valid: true, message: "" },
+                          });
+                        }
+                      }}
+                      min="1"
+                      max="30"
+                      placeholder="1-30天"
+                      className={`h-9 w-full rounded-lg border px-3 text-xs font-medium outline-none transition-all focus:ring-2 focus:ring-amber-100 ${
+                        validation.deadline.valid
+                          ? "border-slate-200 bg-slate-50 focus:border-amber-500 focus:bg-white"
+                          : "border-red-300 bg-red-50 focus:border-red-500"
+                      }`}
+                    />
+                    <p className="text-[10px] text-slate-400">
+                      自定义有效期不能超过30天
+                    </p>
+                    {!validation.deadline.valid && (
+                      <p className="text-[10px] text-red-500">
+                        {validation.deadline.message}
+                      </p>
+                    )}
+                  </div>
+                  <p className="text-[10px] text-slate-400">
                     超过有效期后悬赏将自动关闭，积分将退还给您
                   </p>
                 </div>
@@ -1174,7 +1520,10 @@ export default function BountyHallPage() {
                 {/* 赏金设置 */}
                 <div className="space-y-2 border-t border-slate-100 pt-3">
                   <label className="flex items-center justify-between text-[11px] font-bold text-slate-700">
-                    <span>诚意悬赏（知阁积分）</span>
+                    <span>
+                      诚意悬赏（知阁积分）{" "}
+                      <span className="text-red-500">*</span>
+                    </span>
                     <span className="text-[10px] font-normal text-slate-400">
                       可用余额: {userPoints}
                     </span>
@@ -1185,9 +1534,13 @@ export default function BountyHallPage() {
                     {[0, 10, 50, 100, 200].map((amount) => (
                       <button
                         key={amount}
-                        onClick={() =>
-                          setNewBounty({ ...newBounty, bountyAmount: amount })
-                        }
+                        onClick={() => {
+                          setNewBounty({ ...newBounty, bountyAmount: amount });
+                          setValidation({
+                            ...validation,
+                            bountyAmount: { valid: true, message: "" },
+                          });
+                        }}
                         className={`rounded-lg py-2 text-[10px] font-bold transition-all ${
                           newBounty.bountyAmount === amount
                             ? "bg-amber-500 text-white shadow-sm"
@@ -1210,21 +1563,37 @@ export default function BountyHallPage() {
                       <input
                         type="number"
                         value={newBounty.bountyAmount || ""}
-                        onChange={(e) =>
+                        onChange={(e) => {
+                          const value = Number(e.target.value || 0);
                           setNewBounty({
                             ...newBounty,
-                            bountyAmount: Number(e.target.value || 0),
-                          })
-                        }
+                            bountyAmount: value,
+                          });
+                          if (value >= 0) {
+                            setValidation({
+                              ...validation,
+                              bountyAmount: { valid: true, message: "" },
+                            });
+                          }
+                        }}
                         min={0}
                         placeholder="输入积分数量"
-                        className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-[10px] font-medium outline-none transition-all focus:border-amber-500 focus:bg-white focus:ring-2 focus:ring-amber-100"
+                        className={`w-full rounded-lg border px-3 py-2 text-[10px] font-medium outline-none transition-all focus:ring-2 focus:ring-amber-100 ${
+                          validation.bountyAmount.valid
+                            ? "border-slate-200 bg-slate-50 focus:border-amber-500 focus:bg-white"
+                            : "border-red-300 bg-red-50 focus:border-red-500"
+                        }`}
                       />
                       <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] text-slate-400">
                         积分
                       </span>
                     </div>
                   </div>
+                  {!validation.bountyAmount.valid && (
+                    <p className="text-[10px] text-red-500">
+                      {validation.bountyAmount.message}
+                    </p>
+                  )}
 
                   {/* 积分不足提示 */}
                   {newBounty.bountyAmount > userPoints && (
@@ -1259,11 +1628,7 @@ export default function BountyHallPage() {
             <div className="shrink-0 border-t border-slate-100 p-5">
               <button
                 onClick={handleCreateBounty}
-                disabled={
-                  isSubmitting ||
-                  newBounty.bountyAmount > userPoints ||
-                  !newBounty.title.trim()
-                }
+                disabled={isSubmitting || newBounty.bountyAmount > userPoints}
                 className="flex h-10 w-full items-center justify-center rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-xs font-black text-white shadow-lg shadow-orange-500/20 transition-all hover:scale-[1.02] hover:shadow-orange-500/40 disabled:scale-100 disabled:opacity-70"
               >
                 {isSubmitting ? (

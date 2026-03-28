@@ -56,8 +56,8 @@ export async function GET(request: NextRequest) {
 
     // 获取所有审核人ID
     const reviewerIds = applications
-      .filter((app) => app.reviewedBy)
-      .map((app) => app.reviewedBy as string);
+      .filter((app) => app.reviewer_id)
+      .map((app) => app.reviewer_id as string);
 
     // 查询审核人信息
     const reviewers = await db.user.findMany({
@@ -88,19 +88,20 @@ export async function GET(request: NextRequest) {
     // 格式化数据
     const formattedApplications = applications.map((app) => ({
       id: app.id,
-      userId: app.userId,
+      userId: app.user_id,
       username: app.user.username,
       nickname: app.user.userProfile?.nickname || app.user.username,
       avatar: app.user.userProfile?.avatar,
       realName: app.realName,
-      idCard: app.idCard,
-      phone: app.phone,
-      email: app.email,
-      introduction: app.introduction,
-      portfolio: app.portfolio,
+      id_number: app.id_number,
+      industry: app.industry,
+      expertise: app.expertise,
+      experience: app.experience,
+      sample_work: app.sample_work,
+      motivation: app.motivation,
       status: app.status,
-      reviewedBy: app.reviewedBy,
-      reviewerName: app.reviewedBy ? reviewerMap.get(app.reviewedBy) || app.reviewedBy : null,
+      reviewedBy: app.reviewer_id,
+      reviewerName: app.reviewer_id ? reviewerMap.get(app.reviewer_id) || app.reviewer_id : null,
       reviewNote: app.reviewNote,
       reviewedAt: app.reviewedAt,
       createdAt: app.createdAt,
@@ -194,7 +195,7 @@ export async function POST(request: NextRequest) {
       where: { id: applicationId },
       data: {
         status: newStatus,
-        reviewedBy: admin.id,
+        reviewer_id: admin.id,
         reviewNote: reviewNote || null,
         reviewedAt: new Date(),
       },
@@ -204,7 +205,7 @@ export async function POST(request: NextRequest) {
     if (action === "approve") {
       // 获取用户当前角色
       const userWithRoles = await db.user.findUnique({
-        where: { id: application.userId },
+        where: { id: application.user_id },
         include: {
           userRoles: {
             include: {
@@ -231,7 +232,7 @@ export async function POST(request: NextRequest) {
         // 记录角色变更历史
         await db.userRoleHistory.create({
           data: {
-            userId: application.userId,
+            userId: application.user_id,
             oldRole: currentRole,
             newRole: "creator",
             reason: "创作者申请审核通过",
@@ -247,13 +248,13 @@ export async function POST(request: NextRequest) {
         if (creatorRole) {
           // 移除其他角色，只保留 creator
           await db.userRole.deleteMany({
-            where: { userId: application.userId },
+            where: { userId: application.user_id },
           });
 
           // 分配 creator 角色
           await db.userRole.create({
             data: {
-              userId: application.userId,
+              userId: application.user_id,
               roleId: "creator",
             },
           });
@@ -262,7 +263,7 @@ export async function POST(request: NextRequest) {
         // 发送普通通知给用户
         await db.notification.create({
           data: {
-            userId: application.userId,
+            userId: application.user_id,
             type: "system",
             title: "创作者申请已通过",
             content: `恭喜！您的创作者申请已通过审核，您现在可以发布资源了。`,
@@ -273,13 +274,14 @@ export async function POST(request: NextRequest) {
         // 创建弹窗通知（用户登录时显示）
         await db.popupNotification.create({
           data: {
-            userId: application.userId,
+            userId: application.user_id,
             type: "creator_approved",
             title: "🎉 恭喜您成为创作者！",
             content: `您的创作者申请已通过审核，现在您可以：\n• 发布资源文件\n• 参与悬赏任务\n• 获得收益分成\n\n期待您的优质内容！`,
-            actionUrl: "/creator/upload",
-            actionText: "立即发布资源",
-            isRead: false,
+            link: "/creator/upload",
+            link_text: "立即发布资源",
+            is_shown: false,
+            is_dismissed: false,
           },
         });
       }
@@ -287,7 +289,7 @@ export async function POST(request: NextRequest) {
       // 发送拒绝通知
       await db.notification.create({
         data: {
-          userId: application.userId,
+          userId: application.user_id,
           type: "system",
           title: "创作者申请未通过",
           content: `很遗憾，您的创作者申请未通过审核。${reviewNote ? `原因：${reviewNote}` : ""}`,

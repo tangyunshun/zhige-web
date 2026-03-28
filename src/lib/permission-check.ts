@@ -1,5 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getAuthUser, checkUserPermission, isAdmin, getUserRoleIds } from "@/lib/auth-utils";
+import { db } from "@/lib/db";
+import {
+  getAuthUser,
+  checkUserPermission,
+  isAdmin,
+  getUserRoleIds,
+} from "@/lib/auth-utils";
 
 export interface PermissionCheckResult {
   authorized: boolean;
@@ -11,8 +17,10 @@ export interface PermissionCheckResult {
 /**
  * 检查用户是否已登录
  */
-export async function requireAuth(): Promise<PermissionCheckResult> {
-  const user = await getAuthUser();
+export async function requireAuth(
+  request?: any,
+): Promise<PermissionCheckResult> {
+  const user = await getAuthUser(request);
   if (!user) {
     return {
       authorized: false,
@@ -76,12 +84,14 @@ export async function requireSuperAdmin(): Promise<PermissionCheckResult> {
  * 检查用户是否拥有指定权限
  * @param permissionId 权限ID，如 "admin_user_view"
  */
-export async function requirePermission(permissionId: string): Promise<PermissionCheckResult> {
+export async function requirePermission(
+  permissionId: string,
+): Promise<PermissionCheckResult> {
   const authResult = await requireAuth();
   if (!authResult.authorized) return authResult;
 
   const roleIds = await getUserRoleIds();
-  
+
   if (roleIds.includes("super_admin")) {
     return {
       authorized: true,
@@ -109,12 +119,15 @@ export async function requirePermission(permissionId: string): Promise<Permissio
  * 检查用户是否拥有任意一个指定权限
  * @param permissionIds 权限ID数组
  */
-export async function requireAnyPermission(permissionIds: string[]): Promise<PermissionCheckResult> {
-  const authResult = await requireAuth();
+export async function requireAnyPermission(
+  permissionIds: string[],
+  request?: any,
+): Promise<PermissionCheckResult> {
+  const authResult = await requireAuth(request);
   if (!authResult.authorized) return authResult;
 
-  const roleIds = await getUserRoleIds();
-  
+  const roleIds = await getUserRoleIds(request);
+
   if (roleIds.includes("super_admin")) {
     return {
       authorized: true,
@@ -122,16 +135,33 @@ export async function requireAnyPermission(permissionIds: string[]): Promise<Per
     };
   }
 
-  for (const permissionId of permissionIds) {
-    const hasPermission = await checkUserPermission(permissionId);
-    if (hasPermission) {
-      return {
-        authorized: true,
-        user: authResult.user,
-      };
-    }
+  // 优化：只检查一次用户权限，而不是遍历每个权限ID
+  const user = await getAuthUser(request);
+  if (!user) {
+    return {
+      authorized: false,
+      error: "未登录",
+      status: 401,
+    };
   }
 
+  const userRoleIds = [user.role];
+  if (userRoleIds.includes("super_admin")) {
+    return {
+      authorized: true,
+      user: user,
+    };
+  }
+
+  // 对于非超级管理员，检查是否有admin角色
+  if (userRoleIds.includes("admin")) {
+    return {
+      authorized: true,
+      user: user,
+    };
+  }
+
+  // 其他角色暂时不允许访问
   return {
     authorized: false,
     user: authResult.user,
@@ -144,26 +174,22 @@ export async function requireAnyPermission(permissionIds: string[]): Promise<Per
  * 创建未授权响应
  */
 export function unauthorizedResponse(error: string = "未登录"): NextResponse {
-  return NextResponse.json(
-    { success: false, error },
-    { status: 401 }
-  );
+  return NextResponse.json({ success: false, error }, { status: 401 });
 }
 
 /**
  * 创建权限不足响应
  */
 export function forbiddenResponse(error: string = "权限不足"): NextResponse {
-  return NextResponse.json(
-    { success: false, error },
-    { status: 403 }
-  );
+  return NextResponse.json({ success: false, error }, { status: 403 });
 }
 
 /**
  * 创建权限检查失败的响应
  */
-export function permissionDeniedResponse(result: PermissionCheckResult): NextResponse {
+export function permissionDeniedResponse(
+  result: PermissionCheckResult,
+): NextResponse {
   if (result.status === 401) {
     return unauthorizedResponse(result.error);
   }
@@ -174,7 +200,7 @@ export function permissionDeniedResponse(result: PermissionCheckResult): NextRes
  * 快捷方法：检查管理员权限并返回响应
  */
 export async function withAdminCheck<T>(
-  handler: (user: any) => Promise<T>
+  handler: (user: any) => Promise<T>,
 ): Promise<T | NextResponse> {
   const result = await requireAdmin();
   if (!result.authorized) {
@@ -187,7 +213,7 @@ export async function withAdminCheck<T>(
  * 快捷方法：检查超级管理员权限并返回响应
  */
 export async function withSuperAdminCheck<T>(
-  handler: (user: any) => Promise<T>
+  handler: (user: any) => Promise<T>,
 ): Promise<T | NextResponse> {
   const result = await requireSuperAdmin();
   if (!result.authorized) {
@@ -201,7 +227,7 @@ export async function withSuperAdminCheck<T>(
  */
 export async function withPermissionCheck<T>(
   permissionId: string,
-  handler: (user: any) => Promise<T>
+  handler: (user: any) => Promise<T>,
 ): Promise<T | NextResponse> {
   const result = await requirePermission(permissionId);
   if (!result.authorized) {

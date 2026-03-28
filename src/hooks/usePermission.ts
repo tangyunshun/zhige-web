@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+import { useAuth } from "@/components/auth/AuthProvider";
 
 interface UsePermissionReturn {
   hasPermission: (permissionId: string) => boolean;
@@ -48,10 +49,11 @@ let cachedPermissions: PermissionData | null = null;
 let fetchPromise: Promise<PermissionData | null> | null = null;
 
 export function usePermission(): UsePermissionReturn {
+  const { user } = useAuth();
   const [permissionData, setPermissionData] = useState<PermissionData | null>(
-    cachedPermissions,
+    null,
   );
-  const [isLoading, setIsLoading] = useState(!cachedPermissions);
+  const [isLoading, setIsLoading] = useState(true);
 
   const fetchPermissions = useCallback(async () => {
     if (fetchPromise) {
@@ -61,12 +63,27 @@ export function usePermission(): UsePermissionReturn {
     fetchPromise = fetch("/api/auth/permissions", {
       credentials: "include",
     })
-      .then((res) => res.json())
+      .then((res) => {
+        // 检查响应状态
+        if (!res.ok) {
+          // 未登录或其他错误，清空缓存
+          cachedPermissions = null;
+          return null;
+        }
+        // 尝试解析 JSON
+        return res.json().catch(() => {
+          // JSON 解析失败，清空缓存
+          cachedPermissions = null;
+          return null;
+        });
+      })
       .then((result) => {
-        if (result.success && result.data) {
+        if (result && result.success && result.data) {
           cachedPermissions = result.data;
           return result.data;
         }
+        // 未登录或获取失败时，清空缓存
+        cachedPermissions = null;
         return null;
       })
       .finally(() => {
@@ -77,14 +94,14 @@ export function usePermission(): UsePermissionReturn {
   }, []);
 
   useEffect(() => {
-    if (!cachedPermissions) {
-      setIsLoading(true);
-      fetchPermissions().then((data) => {
-        setPermissionData(data);
-        setIsLoading(false);
-      });
-    }
-  }, [fetchPermissions]);
+    setIsLoading(true);
+    // 先清空权限数据，确保未登录时显示灰色按钮
+    setPermissionData(null);
+    fetchPermissions().then((data) => {
+      setPermissionData(data);
+      setIsLoading(false);
+    });
+  }, [fetchPermissions, user]);
 
   const hasPermission = useCallback(
     (permissionId: string): boolean => {
@@ -165,26 +182,28 @@ export function useRoleCheck(roleId: string): {
   };
 }
 
+import { adminApi, clientApi } from "@/lib/api";
+
 export async function checkPermission(
   permissionId: string,
 ): Promise<PermissionCheckResult> {
   try {
-    const response = await fetch("/api/auth/check-permission", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      credentials: "include",
-      body: JSON.stringify({ permissionId }),
-    });
+    // 使用API客户端发送请求，确保使用相同的token来源
+    const api =
+      typeof window !== "undefined" &&
+      window.location.pathname.startsWith("/admin")
+        ? adminApi
+        : clientApi;
+    const response = await api.post("/auth/check-permission", { permissionId });
 
-    const result = await response.json();
-
-    if (result.success) {
+    // 检查响应数据
+    if (response.data && response.data.success) {
       return {
-        hasPermission: result.hasPermission || false,
-        status: result.status || (result.hasPermission ? "granted" : "denied"),
-        request: result.request,
+        hasPermission: response.data.hasPermission || false,
+        status:
+          response.data.status ||
+          (response.data.hasPermission ? "granted" : "denied"),
+        request: response.data.request,
       };
     }
 

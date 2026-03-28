@@ -44,12 +44,10 @@ export async function GET(
     const serializedResource = {
       ...resource,
       price: Number(resource.price),
-      totalRevenue: resource.totalRevenue ? Number(resource.totalRevenue) : 0,
       views: Number(resource.views) || 0,
       downloads: Number(resource.downloads) || 0,
       likes: Number(resource.likes) || 0,
       purchases: Number(resource.purchases) || 0,
-      complaintCount: Number(resource.complaintCount) || 0,
       fileSize:
         typeof resource.fileSize === "object"
           ? Number(resource.fileSize)

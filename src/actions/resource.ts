@@ -19,8 +19,6 @@ export async function getUserResources(userId: string) {
       downloads: Number(resource.downloads) || 0,
       likes: Number(resource.likes) || 0,
       purchases: Number(resource.purchases) || 0,
-      complaintCount: Number(resource.complaintCount) || 0,
-      totalRevenue: resource.totalRevenue ? Number(resource.totalRevenue) : 0,
       fileSize:
         typeof resource.fileSize === "object"
           ? Number(resource.fileSize)
@@ -80,10 +78,6 @@ export async function createResource(data: any) {
       downloads: Number(newResource.downloads) || 0,
       likes: Number(newResource.likes) || 0,
       purchases: Number(newResource.purchases) || 0,
-      complaintCount: Number(newResource.complaintCount) || 0,
-      totalRevenue: newResource.totalRevenue
-        ? Number(newResource.totalRevenue)
-        : 0,
       createdAt:
         newResource.createdAt?.toISOString() || new Date().toISOString(),
     };

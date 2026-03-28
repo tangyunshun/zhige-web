@@ -1,18 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { requireAnyPermission } from "@/lib/permission-check";
+import { requirePermission } from "@/lib/permission-check";
 import { PERMISSIONS } from "@/config/permission-constants";
-
-function getRoleName(role: string): string {
-  const roleMap: Record<string, string> = {
-    user: "普通用户",
-    vip: "VIP会员",
-    creator: "创作者",
-    admin: "管理员",
-    super_admin: "超级管理员",
-  };
-  return roleMap[role] || role;
-}
 
 function formatTimeAgo(date: Date | string): string {
   const now = Date.now();
@@ -56,10 +45,7 @@ function formatDate(date: Date | string): string {
 }
 
 export async function GET(request: NextRequest) {
-  const permissionResult = await requireAnyPermission([
-    PERMISSIONS.USER.LIST,
-    PERMISSIONS.ADMIN.ACCESS,
-  ]);
+  const permissionResult = await requirePermission("admin_user.list");
 
   if (!permissionResult.authorized) {
     return NextResponse.json(
@@ -75,38 +61,29 @@ export async function GET(request: NextRequest) {
     const search = searchParams.get("search") || "";
     const role = searchParams.get("role") || "";
     const status = searchParams.get("status") || "";
+    const sortBy = searchParams.get("sortBy") || "joined";
     const riskLevel = searchParams.get("riskLevel") || "";
-    const minLevel = parseInt(searchParams.get("minLevel") || "0");
-    const maxLevel = parseInt(searchParams.get("maxLevel") || "0");
+    const minLevel = parseInt(searchParams.get("minLevel") || "1");
+    const maxLevel = parseInt(searchParams.get("maxLevel") || "5");
     const minPoints = parseInt(searchParams.get("minPoints") || "0");
-    const maxPoints = parseInt(searchParams.get("maxPoints") || "0");
+    const maxPoints = parseInt(searchParams.get("maxPoints") || "10000");
     const startJoinedDate = searchParams.get("startJoinedDate") || "";
     const endJoinedDate = searchParams.get("endJoinedDate") || "";
     const startLastActiveDate = searchParams.get("startLastActiveDate") || "";
     const endLastActiveDate = searchParams.get("endLastActiveDate") || "";
-    const sortBy = searchParams.get("sortBy") || "joined";
 
-    // 首先获取所有启用的角色
-    const activeRoles = await db.roleConfig.findMany({
+    // 获取所有启用的角色信息（用于显示角色名称和颜色）
+    const roleConfigs = await db.roleConfig.findMany({
       where: { isActive: true },
-      select: { roleId: true, name: true, id: true },
+      select: { roleId: true, name: true, color: true },
     });
-    const activeRoleIds = activeRoles.map((r) => r.roleId);
-    // 创建角色ID到名称的映射
-    const roleNameMap: Record<string, string> = {};
-    // 创建角色ID到优先级的映射（ID越小，优先级越高）
-    const rolePriorityMap: Record<string, number> = {};
-    activeRoles.forEach((r) => {
-      roleNameMap[r.roleId] = r.name;
-      rolePriorityMap[r.roleId] = r.id;
+    const roleInfoMap = new Map();
+    roleConfigs.forEach((r) => {
+      roleInfoMap.set(r.roleId, { name: r.name, color: r.color });
     });
-    console.log("API - 启用的角色:", activeRoleIds);
-    console.log("API - 角色名称映射:", roleNameMap);
-    console.log("API - 角色优先级映射:", rolePriorityMap);
 
     // 构建查询条件
     const where: any = {};
-
     const conditions: any[] = [];
 
     if (search) {
@@ -121,148 +98,79 @@ export async function GET(request: NextRequest) {
       });
     }
 
+    // 角色筛选 - 使用User表的role字段
     if (role) {
-      if (role === "user") {
-        // 普通用户：没有启用的角色记录，或者只有user角色是启用的
-        conditions.push({
-          AND: [
-            {
-              OR: [
-                { userRoles: { none: {} } }, // 没有角色记录
-                {
-                  userRoles: {
-                    some: {
-                      roleId: "user",
-                    },
-                  },
-                },
-              ],
-            },
-            // 排除有其他启用角色的用户
-            {
-              userRoles: {
-                none: {
-                  roleId: {
-                    in: activeRoleIds.filter((id) => id !== "user"),
-                  },
-                },
-              },
-            },
-          ],
-        });
-      } else {
-        // 其他角色：必须有对应的启用角色记录
-        if (activeRoleIds.includes(role)) {
-          conditions.push({
-            userRoles: {
-              some: {
-                roleId: role,
-              },
-            },
-          });
-        } else {
-          // 如果筛选的角色不在启用列表中，返回空结果
-          conditions.push({
-            userRoles: {
-              some: {
-                roleId: "__nonexistent_role__",
-              },
-            },
-          });
-        }
-      }
+      conditions.push({
+        role: role,
+      });
     }
 
     if (status) {
-      if (status === "banned") {
-        conditions.push({ status: "banned" });
-      } else if (status === "active") {
-        conditions.push({ status: "active" });
-      } else if (status === "warning") {
-        conditions.push({ status: "warning" });
-      } else if (status === "inactive") {
-        conditions.push({ status: "inactive" });
-      }
-    }
-
-    // 风险等级筛选
-    if (riskLevel) {
-      if (riskLevel === "low") {
-        // 低风险：包含riskScore.level为low或没有riskScore记录的用户
-        conditions.push({
-          OR: [
-            { riskScore: { level: "low" } },
-            { riskScore: null }, // 没有riskScore记录的用户默认为低风险
-          ],
-        });
-      } else {
-        // 其他风险等级：必须有对应的riskScore记录
-        conditions.push({
-          riskScore: {
-            level: riskLevel,
-          },
-        });
-      }
+      conditions.push({ status: status });
     }
 
     // 等级范围筛选
-    if (minLevel > 0 || maxLevel > 0) {
-      const levelCondition: any = {};
-      if (minLevel > 0) {
-        levelCondition.gte = minLevel;
-      }
-      if (maxLevel > 0) {
-        levelCondition.lte = maxLevel;
-      }
+    if (minLevel > 1 || maxLevel < 5) {
       conditions.push({
         userProfile: {
-          level: levelCondition,
+          level: {
+            gte: minLevel,
+            lte: maxLevel,
+          },
         },
       });
     }
 
     // 积分范围筛选
-    if (minPoints > 0 || maxPoints > 0) {
-      const pointsCondition: any = {};
-      if (minPoints > 0) {
-        pointsCondition.gte = minPoints;
-      }
-      if (maxPoints > 0) {
-        pointsCondition.lte = maxPoints;
-      }
+    if (minPoints > 0 || maxPoints < 10000) {
       conditions.push({
         userProfile: {
-          points: pointsCondition,
+          points: {
+            gte: minPoints,
+            lte: maxPoints,
+          },
         },
       });
     }
 
-    // 注册日期范围筛选
-    if (startJoinedDate || endJoinedDate) {
-      const createdAtCondition: any = {};
-      if (startJoinedDate) {
-        createdAtCondition.gte = new Date(startJoinedDate);
-      }
-      if (endJoinedDate) {
-        createdAtCondition.lte = new Date(endJoinedDate + "T23:59:59");
-      }
+    // 注册时间范围筛选
+    if (startJoinedDate) {
       conditions.push({
-        createdAt: createdAtCondition,
+        createdAt: {
+          gte: new Date(startJoinedDate),
+        },
       });
     }
 
-    // 最后活跃日期范围筛选
-    if (startLastActiveDate || endLastActiveDate) {
-      const updatedAtCondition: any = {};
-      if (startLastActiveDate) {
-        updatedAtCondition.gte = new Date(startLastActiveDate);
-      }
-      if (endLastActiveDate) {
-        updatedAtCondition.lte = new Date(endLastActiveDate + "T23:59:59");
-      }
+    if (endJoinedDate) {
+      const endDate = new Date(endJoinedDate);
+      endDate.setHours(23, 59, 59, 999);
+      conditions.push({
+        createdAt: {
+          lte: endDate,
+        },
+      });
+    }
+
+    // 最后活跃时间范围筛选
+    if (startLastActiveDate) {
       conditions.push({
         userProfile: {
-          updatedAt: updatedAtCondition,
+          updatedAt: {
+            gte: new Date(startLastActiveDate),
+          },
+        },
+      });
+    }
+
+    if (endLastActiveDate) {
+      const endDate = new Date(endLastActiveDate);
+      endDate.setHours(23, 59, 59, 999);
+      conditions.push({
+        userProfile: {
+          updatedAt: {
+            lte: endDate,
+          },
         },
       });
     }
@@ -272,111 +180,147 @@ export async function GET(request: NextRequest) {
     }
 
     // 获取用户列表
-    console.log("API - where条件:", where);
+    console.log("API - where条件:", JSON.stringify(where, null, 2));
     console.log("API - sortBy:", sortBy);
-    console.log("API - getOrderBy(sortBy):", getOrderBy(sortBy));
     console.log("API - page:", page);
     console.log("API - limit:", limit);
 
-    const users = await db.user.findMany({
-      where,
-      include: {
-        userProfile: {
-          select: {
-            nickname: true,
-            avatar: true,
-            level: true,
-            points: true,
-            updatedAt: true,
-            email: true,
-            phone: true,
-            deletionRequestedAt: true,
-            bio: true,
-            gender: true,
-            tags: true,
-          },
-        },
-        userRoles: {
-          select: {
-            roleId: true,
-          },
-        },
-        riskScore: {
-          select: {
-            score: true,
-            level: true,
-          },
-        },
-        loginDevices: {
-          select: {
-            lastActive: true,
-            isActive: true,
-          },
-          where: {
-            isActive: true,
-          },
-          orderBy: {
-            lastActive: "desc",
-          },
-          take: 1,
-        },
-        _count: {
-          select: {
-            posts: true,
-            resources: true,
-            downloadRecords: true,
-            followers: true,
-            following: true,
-          },
-        },
-      },
-      orderBy: getOrderBy(sortBy),
-      skip: (page - 1) * limit,
-      take: limit,
-    });
-    console.log("API - users.length:", users.length);
-    console.log("API - users:", users);
+    let users: any[] = [];
+    let total = 0;
 
-    const total = await db.user.count({ where });
-    console.log("API - total:", total);
+    try {
+      users = await db.user.findMany({
+        where,
+        select: {
+          id: true,
+          username: true,
+          role: true,
+          status: true,
+          createdAt: true,
+          userProfile: {
+            select: {
+              nickname: true,
+              avatar: true,
+              level: true,
+              points: true,
+              updatedAt: true,
+              email: true,
+              phone: true,
+              bio: true,
+              gender: true,
+              tags: true,
+              ageRange: true,
+              location: true,
+            },
+          },
+          loginDevices: {
+            select: {
+              lastActive: true,
+              isActive: true,
+            },
+            where: {
+              isActive: true,
+            },
+            orderBy: {
+              lastActive: "desc",
+            },
+            take: 1,
+          },
+          _count: {
+            select: {
+              posts: true,
+              resources: true,
+              downloadRecords: true,
+              followers: true,
+              following: true,
+            },
+          },
+        },
+        orderBy: getOrderBy(sortBy),
+        skip: (page - 1) * limit,
+        take: limit,
+      });
+      console.log("API - users.length:", users.length);
 
-    // 格式化数据
-    console.log("API - 开始格式化数据...");
-    const formattedUsers = users.map((user) => {
-      console.log("API - user.id:", user.id, "user.username:", user.username);
-      console.log("API - user.userRoles:", user.userRoles);
-      // 从 userRoles 中获取用户角色（已经只包含启用的角色）
-      // 使用数据库查询的优先级来选择角色（ID越小，优先级越高）
-      let userRole = "user";
-      if (user.userRoles && user.userRoles.length > 0) {
-        const roleIds = user.userRoles.map((ur) => ur.roleId);
-        console.log("API - roleIds:", roleIds);
+      total = await db.user.count({ where });
+      console.log("API - total:", total);
+    } catch (dbError) {
+      console.error("数据库查询失败:", dbError);
+      const errorMessage =
+        dbError instanceof Error ? dbError.message : String(dbError);
+      console.error("数据库错误详情:", errorMessage);
+      return NextResponse.json(
+        { success: false, message: `数据库查询失败: ${errorMessage}` },
+        { status: 500 },
+      );
+    }
 
-        // 根据优先级选择角色（ID越小，优先级越高）
-        let highestPriorityRole = roleIds[0];
-        let highestPriority = rolePriorityMap[roleIds[0]] || Infinity;
-
-        for (const roleId of roleIds) {
-          const priority = rolePriorityMap[roleId] || Infinity;
-          if (priority < highestPriority) {
-            highestPriority = priority;
-            highestPriorityRole = roleId;
+    // 从 UserProfile.tags 字段获取用户标签
+    const userTagsMap = new Map<string, string[]>();
+    users.forEach((user) => {
+      if (user.userProfile?.tags) {
+        try {
+          const tags = JSON.parse(user.userProfile.tags);
+          if (Array.isArray(tags)) {
+            const validTags = tags.filter((tag: string) => {
+              return (
+                typeof tag === "string" &&
+                tag.trim() !== "" &&
+                !/^\?+$/.test(tag)
+              );
+            });
+            if (validTags.length > 0) {
+              userTagsMap.set(user.id, validTags);
+            }
+          }
+        } catch (error) {
+          const tag = user.userProfile.tags;
+          if (
+            typeof tag === "string" &&
+            tag.trim() !== "" &&
+            !/^\?+$/.test(tag)
+          ) {
+            userTagsMap.set(user.id, [tag]);
           }
         }
-
-        userRole = highestPriorityRole;
       }
-      console.log("API - userRole:", userRole);
-      // 计算用户在线状态
+    });
+
+    // 获取所有用户的风险分数信息
+    const userRiskScores = await db.userRiskScore.findMany({
+      select: {
+        userId: true,
+        score: true,
+        level: true,
+      },
+    });
+
+    // 创建风险分数映射
+    const riskScoreMap = new Map();
+    userRiskScores.forEach((rs) => {
+      riskScoreMap.set(rs.userId, {
+        score: rs.score,
+        level: rs.level,
+      });
+    });
+
+    // 格式化数据
+    const formattedUsers = users.map((user) => {
       const lastActiveTime =
         user.loginDevices[0]?.lastActive ||
         user.userProfile?.updatedAt ||
         user.createdAt;
       const now = new Date();
       const timeDiff = now.getTime() - new Date(lastActiveTime).getTime();
-      // 延长在线状态的判断时间，从30分钟改为2小时
       const twoHours = 2 * 60 * 60 * 1000;
       const isOnline = timeDiff < twoHours;
+
+      // 获取角色信息
+      const userRole = user.role || "user";
+      const roleInfo = roleInfoMap.get(userRole);
+
+      // 获取风险分数信息
+      const riskInfo = riskScoreMap.get(user.id) || { score: 0, level: "low" };
 
       return {
         id: user.id,
@@ -384,7 +328,8 @@ export async function GET(request: NextRequest) {
         nickname: user.userProfile?.nickname || user.username,
         avatar: user.userProfile?.avatar,
         role: userRole,
-        roleName: roleNameMap[userRole] || userRole,
+        roleName: roleInfo?.name || userRole,
+        roleColor: roleInfo?.color || "from-blue-500 to-cyan-600",
         level: user.userProfile?.level || 1,
         points: user.userProfile?.points || 0,
         email: user.userProfile?.email,
@@ -398,13 +343,15 @@ export async function GET(request: NextRequest) {
               : user.userProfile?.gender === 3
                 ? "other"
                 : undefined,
-        tags: user.userProfile?.tags ? user.userProfile.tags.split(",") : [],
+        ageRange: user.userProfile?.ageRange,
+        location: user.userProfile?.location,
+        tags: userTagsMap.get(user.id) || [],
         lastActive: lastActiveTime,
         isOnline: isOnline,
         joined: formatDate(user.createdAt),
         status: user.status || "active",
-        riskScore: user.riskScore?.score || 0,
-        riskLevel: user.riskScore?.level || "low",
+        riskScore: riskInfo.score,
+        riskLevel: riskInfo.level,
         stats: {
           posts: user._count.posts || 0,
           resources: user._count.resources || 0,
@@ -412,109 +359,65 @@ export async function GET(request: NextRequest) {
           followers: user._count.followers || 0,
           following: user._count.following || 0,
         },
-        riskStats: {
-          anomalies: 0,
-          violations: 0,
-          reports: 0,
-        },
       };
     });
-    console.log("API - formattedUsers.length:", formattedUsers.length);
-    console.log("API - formattedUsers:", formattedUsers);
 
-    // 计算统计数据（基于所有用户，不受筛选条件影响）
-    console.log("开始计算统计数据...");
-
-    // 获取所有用户及其角色，用于统计（只包含启用的角色）
+    // 计算统计数据
     const allUsersForStats = await db.user.findMany({
       select: {
         id: true,
         status: true,
-        userRoles: {
-          select: {
-            roleId: true,
-          },
-          where: {
-            role: {
-              isActive: true,
-            },
-          },
-        },
-        riskScore: {
-          select: {
-            level: true,
-          },
-        },
+        role: true,
       },
     });
 
-    // 首先获取所有启用的角色
-    const enabledRoles = await db.roleConfig.findMany({
+    // 获取所有启用的角色
+    const activeRoles = await db.roleConfig.findMany({
       where: { isActive: true },
       select: { roleId: true },
     });
-    const enabledRoleIds = enabledRoles.map((r) => r.roleId);
 
-    // 基于启用的角色计算统计数据
+    // 初始化所有角色的统计为0
     const roleStats: Record<string, number> = {};
-
-    // 初始化所有启用角色的统计数据
-    enabledRoleIds.forEach((roleId) => {
-      roleStats[roleId] = 0;
+    activeRoles.forEach((role) => {
+      roleStats[role.roleId] = 0;
     });
 
-    // 计算每个角色的用户数
+    // 统计实际的用户角色
     allUsersForStats.forEach((user) => {
-      if (user.userRoles && user.userRoles.length > 0) {
-        // 对于有多个角色的用户，按照优先级统计
-        const roleIds = user.userRoles.map((ur) => ur.roleId);
-        if (roleIds.includes("super_admin")) {
-          roleStats["super_admin"]++;
-        } else if (roleIds.includes("admin")) {
-          roleStats["admin"]++;
-        } else if (roleIds.includes("creator")) {
-          roleStats["creator"]++;
-        } else if (roleIds.includes("vip")) {
-          roleStats["vip"]++;
-        } else if (roleIds.length > 0) {
-          // 对于其他角色，统计第一个角色
-          roleStats[roleIds[0]]++;
-        } else {
-          // 没有角色的用户归为普通用户
-          if (roleStats["user"] !== undefined) {
-            roleStats["user"]++;
-          }
-        }
-      } else {
-        // 没有角色的用户归为普通用户
-        if (roleStats["user"] !== undefined) {
-          roleStats["user"]++;
-        }
+      const userRole = user.role || "user";
+      if (roleStats.hasOwnProperty(userRole)) {
+        roleStats[userRole] = (roleStats[userRole] || 0) + 1;
       }
     });
+
+    // 计算风险等级统计
+    const riskLevelStats = {
+      low: userRiskScores.filter((rs) => rs.level === "low").length,
+      medium: userRiskScores.filter((rs) => rs.level === "medium").length,
+      high: userRiskScores.filter((rs) => rs.level === "high").length,
+      critical: userRiskScores.filter((rs) => rs.level === "critical").length,
+    };
+
+    // 确保所有风险等级都有值
+    const finalRiskLevelStats = {
+      low: riskLevelStats.low || 0,
+      medium: riskLevelStats.medium || 0,
+      high: riskLevelStats.high || 0,
+      critical: riskLevelStats.critical || 0,
+    };
 
     const stats = {
       total: allUsersForStats.length,
       active: allUsersForStats.filter((u) => u.status === "active").length,
       warning: allUsersForStats.filter((u) => u.status === "warning").length,
       banned: allUsersForStats.filter((u) => u.status === "banned").length,
+      inactive: allUsersForStats.filter((u) => u.status === "inactive").length,
+      riskLevels: finalRiskLevelStats,
       ...roleStats,
-      riskLevels: {
-        low: allUsersForStats.filter(
-          (u) => !u.riskScore || u.riskScore.level === "low",
-        ).length,
-        medium: allUsersForStats.filter((u) => u.riskScore?.level === "medium")
-          .length,
-        high: allUsersForStats.filter((u) => u.riskScore?.level === "high")
-          .length,
-        critical: allUsersForStats.filter(
-          (u) => u.riskScore?.level === "critical",
-        ).length,
-      },
     };
-    console.log("统计数据:", stats);
 
-    return NextResponse.json({
+    const response = NextResponse.json({
       success: true,
       data: {
         users: formattedUsers,
@@ -525,9 +428,11 @@ export async function GET(request: NextRequest) {
         stats,
       },
     });
+
+    response.headers.set("Content-Type", "application/json; charset=utf-8");
+    return response;
   } catch (error) {
     console.error("获取用户列表失败:", error);
-    // 更详细的错误信息
     const errorMessage = error instanceof Error ? error.message : String(error);
     console.error("错误详情:", errorMessage);
     return NextResponse.json(

@@ -108,6 +108,13 @@ interface Purchase {
   };
 }
 
+interface Category {
+  id: string;
+  name: string;
+  slug: string;
+  code: string;
+}
+
 const fileTypeIcons: Record<string, React.ReactNode> = {
   pdf: <FileText size={16} className="text-red-500" />,
   doc: <FileText size={16} className="text-blue-500" />,
@@ -180,6 +187,8 @@ export default function AdminResourcesPage() {
     category: "",
   });
   const [isEditing, setIsEditing] = useState(false);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [loadingCategories, setLoadingCategories] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [stats, setStats] = useState<ResourceStats>({
     total: 0,
@@ -239,7 +248,7 @@ export default function AdminResourcesPage() {
         page: page.toString(),
         pageSize: pageSize.toString(),
         search,
-        fileType: fileTypeFilter,
+        category: fileTypeFilter,
         status: statusFilter,
         price: priceFilter,
         date: dateFilter,
@@ -296,6 +305,91 @@ export default function AdminResourcesPage() {
     setPage(1);
     fetchResources();
   };
+
+  // 直接使用静态分类数据，不需要从 API 获取
+  useEffect(() => {
+    setLoadingCategories(true);
+    // 静态分类数据
+    const staticCategories = [
+      {
+        id: "1",
+        name: "文档",
+        slug: "document",
+        code: "document",
+        description: "文档类资源",
+        icon: "file-text",
+        sortOrder: 1,
+        isActive: true,
+        parentId: null,
+        resourceCount: 0,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+        hasChildren: false,
+      },
+      {
+        id: "2",
+        name: "图片",
+        slug: "image",
+        code: "image",
+        description: "图片类资源",
+        icon: "image",
+        sortOrder: 2,
+        isActive: true,
+        parentId: null,
+        resourceCount: 0,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+        hasChildren: false,
+      },
+      {
+        id: "3",
+        name: "视频",
+        slug: "video",
+        code: "video",
+        description: "视频类资源",
+        icon: "video",
+        sortOrder: 3,
+        isActive: true,
+        parentId: null,
+        resourceCount: 0,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+        hasChildren: false,
+      },
+      {
+        id: "4",
+        name: "音频",
+        slug: "audio",
+        code: "audio",
+        description: "音频类资源",
+        icon: "music",
+        sortOrder: 4,
+        isActive: true,
+        parentId: null,
+        resourceCount: 0,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+        hasChildren: false,
+      },
+      {
+        id: "5",
+        name: "软件",
+        slug: "software",
+        code: "software",
+        description: "软件类资源",
+        icon: "code",
+        sortOrder: 5,
+        isActive: true,
+        parentId: null,
+        resourceCount: 0,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+        hasChildren: false,
+      },
+    ];
+    setCategories(staticCategories);
+    setLoadingCategories(false);
+  }, []);
 
   const handleDelete = async (id: number) => {
     setIsProcessing(true);
@@ -485,9 +579,11 @@ export default function AdminResourcesPage() {
   // 处理全选/取消全选
   const handleSelectAll = () => {
     if (selectAll) {
+      // 取消全选
       setSelectedResources([]);
       setSelectAll(false);
     } else {
+      // 全选当前页面的所有资源（筛选结果集的当前页）
       const allIds = resources.map((r) => r.id);
       setSelectedResources(allIds);
       setSelectAll(true);
@@ -546,14 +642,11 @@ export default function AdminResourcesPage() {
 
   const fileTypes = [
     { value: "", label: "全部类型" },
-    { value: "pdf", label: "PDF" },
-    { value: "doc", label: "Word" },
-    { value: "xls", label: "Excel" },
-    { value: "ppt", label: "PPT" },
-    { value: "jpg", label: "图片" },
-    { value: "mp4", label: "视频" },
-    { value: "mp3", label: "音频" },
-    { value: "zip", label: "压缩包" },
+    ...categories.map((cat) => ({
+      key: cat.id,
+      value: cat.code,
+      label: cat.name,
+    })),
   ];
 
   const statusOptions = [
@@ -674,8 +767,6 @@ export default function AdminResourcesPage() {
       <ChevronRight size={12} className="-rotate-90 text-indigo-600" />
     );
   };
-
-  const categories = ["前端", "后端", "UI设计", "AI教程", "其他"];
 
   return (
     <div className="min-h-screen bg-gray-50 p-6">
@@ -908,8 +999,8 @@ export default function AdminResourcesPage() {
           }}
           className="rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
         >
-          {fileTypes.map((type) => (
-            <option key={type.value} value={type.value}>
+          {fileTypes.map((type, index) => (
+            <option key={type.value || index} value={type.value}>
               {type.label}
             </option>
           ))}
@@ -1647,8 +1738,8 @@ export default function AdminResourcesPage() {
                   >
                     <option value="">请选择分类</option>
                     {categories.map((cat) => (
-                      <option key={cat} value={cat}>
-                        {cat}
+                      <option key={cat.id} value={cat.id}>
+                        {cat.name}
                       </option>
                     ))}
                   </select>

@@ -4,7 +4,7 @@ import { checkUserHasPrivilege, getUserPrivileges } from "@/lib/vip-utils";
 
 export async function POST(request: NextRequest) {
   try {
-    const user = await getAuthUser();
+    const user = await getAuthUser(request);
     if (!user) {
       return NextResponse.json({ error: "未授权" }, { status: 401 });
     }
@@ -31,7 +31,7 @@ export async function POST(request: NextRequest) {
 
 export async function GET(request: NextRequest) {
   try {
-    const user = await getAuthUser();
+    const user = await getAuthUser(request);
     if (!user) {
       return NextResponse.json({ error: "未授权" }, { status: 401 });
     }

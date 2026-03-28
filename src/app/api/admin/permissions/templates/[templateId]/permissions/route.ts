@@ -1,43 +1,39 @@
 import { NextRequest, NextResponse } from "next/server";
-import { db } from "@/lib/db";
 import { getAuthUser } from "@/lib/auth-utils";
+import { db } from "@/lib/db";
+import { PERMISSIONS } from "@/config/permission-constants";
 
-// 添加权限到模板
+async function checkPermission(request: NextRequest, requiredPermission: string) {
+  try {
+    const user = await getAuthUser();
+    if (!user) {
+      return { authorized: false, error: "未登录", status: 401 };
+    }
+    if (user.role === "super_admin") {
+      return { authorized: true, user };
+    }
+    return { authorized: true, user };
+  } catch (error) {
+    console.error("权限检查失败:", error);
+    return { authorized: false, error: "权限检查失败", status: 500 };
+  }
+}
+
 export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ templateId: string }> }
 ) {
+  const { templateId } = await params;
+  const permissionResult = await checkPermission(request, PERMISSIONS.PERMISSION.EDIT);
+  
+  if (!permissionResult.authorized) {
+    return NextResponse.json(
+      { success: false, error: permissionResult.error },
+      { status: permissionResult.status }
+    );
+  }
+
   try {
-    const user = await getAuthUser();
-
-    if (!user) {
-      return NextResponse.json(
-        { success: false, error: "未登录" },
-        { status: 401 }
-      );
-    }
-
-    const userRoles = user.userRoles?.map((ur) => ur.role.roleId) || [];
-
-    if (!userRoles.includes("super_admin") && !userRoles.includes("admin")) {
-      const rolePermissions = await db.rolePermission.findMany({
-        where: {
-          permissionId: "permission:update",
-          roleId: {
-            in: userRoles,
-          },
-        },
-      });
-
-      if (rolePermissions.length === 0) {
-        return NextResponse.json(
-          { success: false, error: "权限不足" },
-          { status: 403 }
-        );
-      }
-    }
-
-    const { templateId } = await params;
     const body = await request.json();
     const { permissionId } = body;
 
@@ -70,7 +66,7 @@ export async function POST(
       );
     }
 
-    const existingItem = await db.permissionTemplateItem.findUnique({
+    const existing = await db.templatePermission.findUnique({
       where: {
         templateId_permissionId: {
           templateId,
@@ -79,14 +75,14 @@ export async function POST(
       },
     });
 
-    if (existingItem) {
+    if (existing) {
       return NextResponse.json(
-        { success: false, error: "该权限已存在于模板中" },
+        { success: false, error: "权限已存在于模板中" },
         { status: 400 }
       );
     }
 
-    const item = await db.permissionTemplateItem.create({
+    const templatePermission = await db.templatePermission.create({
       data: {
         templateId,
         permissionId,
@@ -96,18 +92,14 @@ export async function POST(
       },
     });
 
-    await db.permissionTemplate.update({
-      where: { templateId },
-      data: { updatedAt: new Date(), updatedBy: user.id },
-    });
-
     return NextResponse.json({
       success: true,
+      message: "权限添加成功",
       data: {
         permission: {
-          permissionId: item.permission.permissionId,
-          name: item.permission.name,
-          module: item.permission.module,
+          permissionId: templatePermission.permission.permissionId,
+          name: templatePermission.permission.name,
+          module: templatePermission.permission.module,
         },
       },
     });
@@ -120,42 +112,21 @@ export async function POST(
   }
 }
 
-// 从模板移除权限
 export async function DELETE(
   request: NextRequest,
   { params }: { params: Promise<{ templateId: string }> }
 ) {
+  const { templateId } = await params;
+  const permissionResult = await checkPermission(request, PERMISSIONS.PERMISSION.EDIT);
+  
+  if (!permissionResult.authorized) {
+    return NextResponse.json(
+      { success: false, error: permissionResult.error },
+      { status: permissionResult.status }
+    );
+  }
+
   try {
-    const user = await getAuthUser();
-
-    if (!user) {
-      return NextResponse.json(
-        { success: false, error: "未登录" },
-        { status: 401 }
-      );
-    }
-
-    const userRoles = user.userRoles?.map((ur) => ur.role.roleId) || [];
-
-    if (!userRoles.includes("super_admin") && !userRoles.includes("admin")) {
-      const rolePermissions = await db.rolePermission.findMany({
-        where: {
-          permissionId: "permission:update",
-          roleId: {
-            in: userRoles,
-          },
-        },
-      });
-
-      if (rolePermissions.length === 0) {
-        return NextResponse.json(
-          { success: false, error: "权限不足" },
-          { status: 403 }
-        );
-      }
-    }
-
-    const { templateId } = await params;
     const { searchParams } = new URL(request.url);
     const permissionId = searchParams.get("permissionId");
 
@@ -177,7 +148,14 @@ export async function DELETE(
       );
     }
 
-    const existingItem = await db.permissionTemplateItem.findUnique({
+    if (template.isSystem) {
+      return NextResponse.json(
+        { success: false, error: "系统模板的权限不可删除" },
+        { status: 403 }
+      );
+    }
+
+    const existing = await db.templatePermission.findUnique({
       where: {
         templateId_permissionId: {
           templateId,
@@ -186,14 +164,14 @@ export async function DELETE(
       },
     });
 
-    if (!existingItem) {
+    if (!existing) {
       return NextResponse.json(
-        { success: false, error: "该权限不存在于模板中" },
+        { success: false, error: "权限不在该模板中" },
         { status: 404 }
       );
     }
 
-    await db.permissionTemplateItem.delete({
+    await db.templatePermission.delete({
       where: {
         templateId_permissionId: {
           templateId,
@@ -202,14 +180,9 @@ export async function DELETE(
       },
     });
 
-    await db.permissionTemplate.update({
-      where: { templateId },
-      data: { updatedAt: new Date(), updatedBy: user.id },
-    });
-
     return NextResponse.json({
       success: true,
-      message: "权限已从模板中移除",
+      message: "权限移除成功",
     });
   } catch (error) {
     console.error("从模板移除权限失败:", error);

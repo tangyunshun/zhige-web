@@ -19,6 +19,7 @@ interface AuthContextType {
   logout: () => void;
   requireAuth: (action: () => void, message?: string) => boolean;
   openLoginModal: (message?: string) => void;
+  refreshUser: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -190,6 +191,29 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setError(null);
   };
 
+  // 刷新用户信息（用于支付成功后更新角色等）
+  const refreshUser = async () => {
+    try {
+      const response = await fetch("/api/auth/me", {
+        credentials: "include",
+      });
+      if (response.ok) {
+        const data = await response.json();
+        console.log("[AuthProvider] refreshUser 响应:", data);
+        // /api/auth/me 返回格式是 { success: true, data: { id, role, username } }
+        if (data.success && data.data) {
+          const userData = data.data;
+          setUser(userData);
+          // 同时更新localStorage
+          localStorage.setItem("zhige_user", JSON.stringify(userData));
+          console.log("[AuthProvider] 用户角色已更新为:", userData.role);
+        }
+      }
+    } catch (error) {
+      console.error("刷新用户信息失败:", error);
+    }
+  };
+
   // 触发全局登录弹窗事件
   const openLoginModal = useCallback((message?: string) => {
     console.log("AuthProvider - openLoginModal 被调用");
@@ -238,6 +262,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         logout,
         requireAuth,
         openLoginModal,
+        refreshUser,
       }}
     >
       {children}

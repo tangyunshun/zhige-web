@@ -47,9 +47,6 @@ export async function POST(
           purchases: {
             decrement: 1,
           },
-          totalRevenue: {
-            decrement: purchase.cost,
-          },
         },
       });
     });

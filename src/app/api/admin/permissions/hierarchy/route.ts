@@ -25,9 +25,8 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    const userRoles = user.userRoles?.map((ur) => ur.role.roleId) || [];
-
-    if (!userRoles.includes("super_admin") && !userRoles.includes("admin")) {
+    // 简化权限检查，直接检查用户角色
+    if (user.role !== "super_admin" && user.role !== "admin") {
       return NextResponse.json(
         { success: false, error: "权限不足" },
         { status: 403 }
@@ -126,9 +125,8 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const userRoles = user.userRoles?.map((ur) => ur.role.roleId) || [];
-
-    if (!userRoles.includes("super_admin") && !userRoles.includes("admin")) {
+    // 简化权限检查，直接检查用户角色
+    if (user.role !== "super_admin" && user.role !== "admin") {
       return NextResponse.json(
         { success: false, error: "权限不足" },
         { status: 403 }

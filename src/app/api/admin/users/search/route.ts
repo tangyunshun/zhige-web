@@ -42,6 +42,8 @@ export async function GET(request: NextRequest) {
           select: {
             nickname: true,
             email: true,
+            ageRange: true,
+            location: true,
           },
         },
       },
@@ -53,6 +55,8 @@ export async function GET(request: NextRequest) {
       id: u.id,
       name: u.userProfile?.nickname || u.username,
       email: u.userProfile?.email || null,
+      ageRange: u.userProfile?.ageRange,
+      location: u.userProfile?.location,
     }));
 
     return NextResponse.json({

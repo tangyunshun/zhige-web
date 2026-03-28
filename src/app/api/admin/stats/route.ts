@@ -25,11 +25,6 @@ export async function GET(request: NextRequest) {
 
     const admin = await db.user.findUnique({
       where: { id: userId },
-      include: {
-        userRoles: {
-          include: { role: true },
-        },
-      },
     });
 
     if (!admin) {
@@ -39,7 +34,8 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    const adminRoles = admin.userRoles.map((ur) => ur.role.roleId);
+    // 从 role 字段读取用户角色
+    const adminRoles = [admin.role];
     if (!adminRoles.includes("admin") && !adminRoles.includes("super_admin")) {
       return NextResponse.json(
         { success: false, message: "权限不足" },
@@ -162,18 +158,12 @@ export async function GET(request: NextRequest) {
       currentVipUsers, // 现有VIP用户数
       lastMonthCurrentVipUsers, // 上月现有VIP用户数（暂不可用）
       totalVipOrders, // 历史开通会员数
+      monthVipUsers, // 本月开通会员数
     ] = await Promise.all([
       db.user.count(),
       db.user.count({
         where: {
-          userRoles: {
-            some: {
-              roleId: "creator",
-              role: {
-                isActive: true,
-              },
-            },
-          },
+          role: "creator",
         },
       }),
       db.resource.count(),
@@ -182,43 +172,29 @@ export async function GET(request: NextRequest) {
       db.purchase.aggregate({ _sum: { cost: true } }),
       db.post.aggregate({ _sum: { bountyAmount: true } }),
       db.user.count({
-        where: { createdAt: { gte: startOfMonth, lt: endOfMonth } },
+        where: { createdAt: { gte: startOfMonth, lte: endOfMonth } },
       }),
       db.user.count({
         where: {
-          userRoles: {
-            some: {
-              roleId: "creator",
-              role: {
-                isActive: true,
-              },
-            },
-          },
-          createdAt: { gte: startOfMonth, lt: endOfMonth },
+          role: "creator",
+          createdAt: { gte: startOfMonth, lte: endOfMonth },
         },
       }),
       db.user.count({
         where: {
-          userRoles: {
-            some: {
-              roleId: "creator",
-              role: {
-                isActive: true,
-              },
-            },
-          },
+          role: "creator",
           OR: [
             {
               resources: {
                 some: {
-                  createdAt: { gte: startOfMonth, lt: endOfMonth },
+                  createdAt: { gte: startOfMonth, lte: endOfMonth },
                 },
               },
             },
             {
               posts: {
                 some: {
-                  createdAt: { gte: startOfMonth, lt: endOfMonth },
+                  createdAt: { gte: startOfMonth, lte: endOfMonth },
                 },
               },
             },
@@ -226,7 +202,7 @@ export async function GET(request: NextRequest) {
         },
       }),
       db.resource.count({
-        where: { createdAt: { gte: startOfMonth, lt: endOfMonth } },
+        where: { createdAt: { gte: startOfMonth, lte: endOfMonth } },
       }),
       db.resource.count({
         where: {
@@ -241,84 +217,93 @@ export async function GET(request: NextRequest) {
         },
       }),
       db.post.count({
-        where: { createdAt: { gte: startOfMonth, lt: endOfMonth } },
+        where: { createdAt: { gte: startOfMonth, lte: endOfMonth } },
       }),
       db.downloadRecord.count({
-        where: { createdAt: { gte: startOfMonth, lt: endOfMonth } },
+        where: { createdAt: { gte: startOfMonth, lte: endOfMonth } },
       }),
       db.purchase.aggregate({
-        where: { createdAt: { gte: startOfMonth, lt: endOfMonth } },
+        where: { createdAt: { gte: startOfMonth, lte: endOfMonth } },
         _sum: { cost: true },
       }),
       db.post.aggregate({
-        where: { createdAt: { gte: startOfMonth, lt: endOfMonth } },
+        where: { createdAt: { gte: startOfMonth, lte: endOfMonth } },
         _sum: { bountyAmount: true },
       }),
       db.post.count({
         where: {
           status: "open",
-          createdAt: { gte: startOfMonth, lt: endOfMonth },
+          createdAt: { gte: startOfMonth, lte: endOfMonth },
         },
       }),
       db.creatorApplication.count({
         where: {
           status: "pending",
-          createdAt: { gte: startOfMonth, lt: endOfMonth },
+          createdAt: { gte: startOfMonth, lte: endOfMonth },
         },
       }),
       db.report.count({
         where: {
           status: "pending",
-          createdAt: { gte: startOfMonth, lt: endOfMonth },
+          createdAt: { gte: startOfMonth, lte: endOfMonth },
         },
       }),
       db.appeal.count({
         where: {
           status: "pending",
-          createdAt: { gte: startOfMonth, lt: endOfMonth },
+          createdAt: { gte: startOfMonth, lte: endOfMonth },
         },
       }),
       db.comment.count({
-        where: { createdAt: { gte: startOfMonth, lt: endOfMonth } },
+        where: { createdAt: { gte: startOfMonth, lte: endOfMonth } },
       }),
       db.resourceLike.count({
-        where: { createdAt: { gte: startOfMonth, lt: endOfMonth } },
+        where: { createdAt: { gte: startOfMonth, lte: endOfMonth } },
       }),
       db.favorite.count({
-        where: { createdAt: { gte: startOfMonth, lt: endOfMonth } },
+        where: { createdAt: { gte: startOfMonth, lte: endOfMonth } },
       }),
       Promise.resolve(0),
-      // 现有VIP用户数（当前拥有VIP角色的用户）
+      // 现有 VIP 用户数（当前拥有 VIP 角色的用户）
       db.user.count({
         where: {
-          userRoles: {
-            some: {
-              roleId: "vip",
-              role: {
-                isActive: true,
-              },
-            },
-          },
+          role: "vip",
         },
       }),
-      // 上月现有VIP用户数
-      Promise.resolve(0), // 暂时无法获取历史数据，使用0
-      // 历史开通会员数（从VipOrder表中统计不同用户的数量）
-      db.vipOrder.findMany({
+      // 上月现有 VIP 用户数（统计上月月底的 VIP 会员数）
+      db.vipMembership.count({
         where: {
-          status: "paid",
+          status: { not: "cancelled" },
+          endDate: { gte: lastMonthEnd },
         },
-        select: {
-          userId: true,
-        },
-        distinct: ["userId"],
-      }).then((orders) => orders.length),
+      }),
+      // 历史开通会员数（统计所有曾经开通会员的去重用户数）
+      (async () => {
+        const orders = await db.vipOrder.findMany({
+          where: { status: { in: ["completed", "paid"] } },
+          select: { userId: true },
+        });
+        const uniqueUserIds = new Set(orders.map((order) => order.userId));
+        return uniqueUserIds.size;
+      })(),
+      // 本月开通会员数（统计本月内新开通的会员数）
+      (async () => {
+        const orders = await db.vipOrder.findMany({
+          where: {
+            status: { in: ["completed", "paid"] },
+            createdAt: { gte: startOfMonth, lte: endOfMonth },
+          },
+          select: { userId: true },
+        });
+        const uniqueUserIds = new Set(orders.map((order) => order.userId));
+        return uniqueUserIds.size;
+      })(),
     ]);
 
     const recentActiveUsers = await db.user.count({
       where: {
         userProfile: {
-          updatedAt: { gte: startOfMonth, lt: endOfMonth },
+          updatedAt: { gte: startOfMonth, lte: endOfMonth },
         },
       },
     });
@@ -329,31 +314,31 @@ export async function GET(request: NextRequest) {
         OR: [
           {
             resources: {
-              some: { createdAt: { gte: startOfMonth, lt: endOfMonth } },
+              some: { createdAt: { gte: startOfMonth, lte: endOfMonth } },
             },
           },
           {
             resourceLikes: {
-              some: { createdAt: { gte: startOfMonth, lt: endOfMonth } },
+              some: { createdAt: { gte: startOfMonth, lte: endOfMonth } },
             },
           },
           {
             downloadRecords: {
-              some: { createdAt: { gte: startOfMonth, lt: endOfMonth } },
+              some: { createdAt: { gte: startOfMonth, lte: endOfMonth } },
             },
           },
           {
             comments: {
-              some: { createdAt: { gte: startOfMonth, lt: endOfMonth } },
+              some: { createdAt: { gte: startOfMonth, lte: endOfMonth } },
             },
           },
           {
             posts: {
-              some: { createdAt: { gte: startOfMonth, lt: endOfMonth } },
+              some: { createdAt: { gte: startOfMonth, lte: endOfMonth } },
             },
           },
           {
-            createdAt: { gte: startOfMonth, lt: endOfMonth },
+            createdAt: { gte: startOfMonth, lte: endOfMonth },
           },
         ],
       },
@@ -364,31 +349,31 @@ export async function GET(request: NextRequest) {
         },
         resources: {
           select: { createdAt: true },
-          where: { createdAt: { gte: startOfMonth, lt: endOfMonth } },
+          where: { createdAt: { gte: startOfMonth, lte: endOfMonth } },
           orderBy: { createdAt: "desc" },
           take: 1,
         },
         resourceLikes: {
           select: { createdAt: true },
-          where: { createdAt: { gte: startOfMonth, lt: endOfMonth } },
+          where: { createdAt: { gte: startOfMonth, lte: endOfMonth } },
           orderBy: { createdAt: "desc" },
           take: 1,
         },
         downloadRecords: {
           select: { createdAt: true },
-          where: { createdAt: { gte: startOfMonth, lt: endOfMonth } },
+          where: { createdAt: { gte: startOfMonth, lte: endOfMonth } },
           orderBy: { createdAt: "desc" },
           take: 1,
         },
         comments: {
           select: { createdAt: true },
-          where: { createdAt: { gte: startOfMonth, lt: endOfMonth } },
+          where: { createdAt: { gte: startOfMonth, lte: endOfMonth } },
           orderBy: { createdAt: "desc" },
           take: 1,
         },
         posts: {
           select: { createdAt: true, updatedAt: true },
-          where: { createdAt: { gte: startOfMonth, lt: endOfMonth } },
+          where: { createdAt: { gte: startOfMonth, lte: endOfMonth } },
           orderBy: { updatedAt: "desc" },
           take: 1,
         },
@@ -495,10 +480,10 @@ export async function GET(request: NextRequest) {
       lastMonthComments,
     ] = await Promise.all([
       db.resourceLike.count({
-        where: { createdAt: { gte: startOfMonth, lt: endOfMonth } },
+        where: { createdAt: { gte: startOfMonth, lte: endOfMonth } },
       }),
       db.favorite.count({
-        where: { createdAt: { gte: startOfMonth, lt: endOfMonth } },
+        where: { createdAt: { gte: startOfMonth, lte: endOfMonth } },
       }),
       Promise.resolve(0),
       db.resourceLike.count({
@@ -527,14 +512,7 @@ export async function GET(request: NextRequest) {
       }),
       db.user.count({
         where: {
-          userRoles: {
-            some: {
-              roleId: "creator",
-              role: {
-                isActive: true,
-              },
-            },
-          },
+          role: "creator",
           createdAt: { gte: lastMonthStart, lt: lastMonthEnd },
         },
       }),
@@ -550,14 +528,7 @@ export async function GET(request: NextRequest) {
       }),
       db.user.count({
         where: {
-          userRoles: {
-            some: {
-              roleId: "creator",
-              role: {
-                isActive: true,
-              },
-            },
-          },
+          role: "creator",
           OR: [
             {
               resources: {
@@ -620,8 +591,11 @@ export async function GET(request: NextRequest) {
       lastMonthPosts + lastMonthResources,
     );
 
-    // 暂时不计算VIP趋势，因为历史数据获取较复杂
-    const vipTrendValue = "0%";
+    // 计算VIP趋势
+    const vipTrendValue = calculateTrend(
+      currentVipUsers,
+      lastMonthCurrentVipUsers,
+    );
 
     let revenueTrend: any[] = [];
 
@@ -699,11 +673,7 @@ export async function GET(request: NextRequest) {
     // 获取所有用户及其角色
     const allUsers = await db.user.findMany({
       include: {
-        userRoles: {
-          include: {
-            role: true,
-          },
-        },
+        userProfile: true,
       },
     });
 
@@ -722,23 +692,28 @@ export async function GET(request: NextRequest) {
 
         // 按角色优先级判断用户类型
         let userType = "普通用户";
+        const role = user.role;
 
-        // 检查用户是否有角色
-        if (user.userRoles && user.userRoles.length > 0) {
-          const roleIds = user.userRoles.map((ur: any) => ur.role.roleId);
-
-          if (roleIds.includes("super_admin")) {
-            userType = "超级管理员";
-          } else if (roleIds.includes("admin")) {
-            userType = "管理员";
-          } else if (roleIds.includes("vip")) {
-            userType = "VIP";
-          } else if (roleIds.includes("creator")) {
-            userType = "创作者";
-          }
+        if (role === "super_admin") {
+          userType = "超级管理员";
+        } else if (role === "admin") {
+          userType = "管理员";
+        } else if (role === "vip") {
+          userType = "VIP";
+        } else if (role === "creator") {
+          userType = "创作者";
         }
 
-        userMap.set(user.id, userType);
+        userMap.set(user.id, {
+          type: userType,
+          ageRange: user.userProfile?.ageRange || "未知",
+          gender:
+            user.userProfile?.gender === 1
+              ? "男"
+              : user.userProfile?.gender === 2
+                ? "女"
+                : "保密",
+        });
       });
 
       // 统计各类型用户数量
@@ -750,15 +725,36 @@ export async function GET(request: NextRequest) {
         超级管理员: 0,
       };
 
-      userMap.forEach((type) => {
-        counts[type]++;
+      // 统计年龄段分布
+      const ageRangeCounts: Record<string, number> = {};
+      // 统计性别分布
+      const genderCounts: Record<string, number> = {
+        男: 0,
+        女: 0,
+        保密: 0,
+      };
+
+      userMap.forEach((userInfo) => {
+        counts[userInfo.type]++;
+
+        // 统计年龄段
+        if (!ageRangeCounts[userInfo.ageRange]) {
+          ageRangeCounts[userInfo.ageRange] = 0;
+        }
+        ageRangeCounts[userInfo.ageRange]++;
+
+        // 统计性别
+        genderCounts[userInfo.gender]++;
       });
 
-      return counts;
+      return { counts, ageRangeCounts, genderCounts };
     };
 
     // 本月用户分布
-    const monthCounts = countUsers(allUsers, true);
+    const monthDistribution = countUsers(allUsers, true);
+    const monthCounts = monthDistribution.counts;
+    const monthAgeRangeCounts = monthDistribution.ageRangeCounts;
+    const monthGenderCounts = monthDistribution.genderCounts;
     const normalUsers = monthCounts["普通用户"];
     const creatorUsers = monthCounts["创作者"];
     const vipUsers = monthCounts["VIP"];
@@ -766,7 +762,10 @@ export async function GET(request: NextRequest) {
     const superAdminUsers = monthCounts["超级管理员"];
 
     // 总用户分布
-    const totalCounts = countUsers(allUsers, false);
+    const totalDistribution = countUsers(allUsers, false);
+    const totalCounts = totalDistribution.counts;
+    const totalAgeRangeCounts = totalDistribution.ageRangeCounts;
+    const totalGenderCounts = totalDistribution.genderCounts;
     const totalNormalUsers = totalCounts["普通用户"];
     const totalCreatorsCount = totalCounts["创作者"];
     const totalVipUsers = totalCounts["VIP"];
@@ -797,6 +796,25 @@ export async function GET(request: NextRequest) {
       { name: "超级管理员", value: totalSuperAdminUsers, color: "#ef4444" },
     ];
 
+    // 年龄段分布数据
+    const ageRangeDistribution = Object.entries(totalAgeRangeCounts).map(
+      ([name, value]) => ({
+        name,
+        value,
+        color: "#6366f1",
+      }),
+    );
+
+    // 性别分布数据
+    const genderDistribution = Object.entries(totalGenderCounts).map(
+      ([name, value]) => ({
+        name,
+        value,
+        color:
+          name === "男" ? "#3b82f6" : name === "女" ? "#ec4899" : "#94a3b8",
+      }),
+    );
+
     // 判断各个模块是否有数据
     const hasRevenueData = Number(monthRevenue._sum.cost || 0) > 0;
     const hasCreatorsData = monthNewCreators > 0;
@@ -809,6 +827,8 @@ export async function GET(request: NextRequest) {
     const hasMonthData =
       hasRevenueData ||
       hasCreatorsData ||
+      monthActiveCreators > 0 ||
+      monthVipUsers > 0 ||
       hasBountiesData ||
       hasDownloadsData ||
       hasPostsData ||
@@ -866,16 +886,16 @@ export async function GET(request: NextRequest) {
           {
             id: "vips",
             title: "开通会员数",
-            value: currentVipUsers.toString(),
+            value: monthVipUsers.toString(),
             unit: "人",
             subValue: totalVipOrders.toString(),
             subLabel: "历史开通",
-            trend: "0%",
-            isUp: true,
+            trend: vipTrendValue,
+            isUp: vipTrendValue.includes("+"),
             icon: "Award",
             color: "text-rose-500",
             bgColor: "bg-rose-50",
-            tooltip: "现有会员数 / 历史开通会员数",
+            tooltip: "本月开通会员数 / 历史开通会员数",
           },
           {
             id: "posts",
@@ -970,10 +990,13 @@ export async function GET(request: NextRequest) {
           resources: totalResources,
           posts: totalPostsAll,
           trends: {
-            revenue: "0.0%",
-            creators: "0.0%",
-            downloads: "0.0%",
-            resources: "0.0%",
+            revenue: calculateTrend(
+              Number(totalRevenueAll._sum.cost || 0),
+              Number(lastMonthRevenue._sum.cost || 0),
+            ),
+            creators: calculateTrend(totalCreators, lastMonthCreators),
+            downloads: calculateTrend(totalDownloadsAll, lastMonthDownloads),
+            resources: calculateTrend(totalResources, lastMonthResources),
           },
         },
         stats: {
@@ -988,6 +1011,8 @@ export async function GET(request: NextRequest) {
         revenueTrend,
         userDistribution,
         totalUserDistribution,
+        ageRangeDistribution,
+        genderDistribution,
         totalUsersCount:
           totalNormalUsers +
           totalCreatorsCount +

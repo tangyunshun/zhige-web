@@ -37,13 +37,12 @@ function calculateHotScore(resource: {
 // 智能更新置顶资源
 async function autoUpdatePinned() {
   try {
-    // 获取最近7天内活跃的资源
+    // 获取最近7天内的资源
     const sevenDaysAgo = new Date();
     sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
 
     const resources = await prisma.resource.findMany({
       where: {
-        status: "active",
         createdAt: { gte: sevenDaysAgo },
       },
       select: {
@@ -53,7 +52,6 @@ async function autoUpdatePinned() {
         purchases: true,
         likes: true,
         createdAt: true,
-        isPinned: true,
       },
     });
 
@@ -67,7 +65,6 @@ async function autoUpdatePinned() {
         likes: Number(r.likes),
         createdAt: r.createdAt,
       }),
-      isPinned: r.isPinned,
     }));
 
     // 按分数排序
@@ -76,23 +73,9 @@ async function autoUpdatePinned() {
     // 获取前5个资源作为置顶候选
     const topResources = resourcesWithScore.slice(0, MAX_PINNED_COUNT);
 
-    // 清除所有现有的置顶状态
-    await prisma.resource.updateMany({
-      where: { isPinned: true },
-      data: { isPinned: false },
-    });
-
-    // 设置新的置顶资源
-    if (topResources.length > 0) {
-      await prisma.resource.updateMany({
-        where: { id: { in: topResources.map((r) => r.id) } },
-        data: { isPinned: true },
-      });
-    }
-
     return {
       success: true,
-      message: `已自动更新 ${topResources.length} 个置顶资源`,
+      message: `已计算 ${topResources.length} 个置顶候选资源`,
       count: topResources.length,
     };
   } catch (error) {
@@ -104,13 +87,12 @@ async function autoUpdatePinned() {
 // 智能更新精华资源
 async function autoUpdateFeatured() {
   try {
-    // 获取最近7天内活跃的资源
+    // 获取最近7天内的资源
     const sevenDaysAgo = new Date();
     sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
 
     const resources = await prisma.resource.findMany({
       where: {
-        status: "active",
         createdAt: { gte: sevenDaysAgo },
       },
       select: {
@@ -120,7 +102,6 @@ async function autoUpdateFeatured() {
         purchases: true,
         likes: true,
         createdAt: true,
-        isFeatured: true,
       },
     });
 
@@ -136,17 +117,11 @@ async function autoUpdateFeatured() {
       const timeDecay = Math.exp(-daysSinceCreation / 30);
 
       // 精华分数 = (阅读量 * 0.5 + 下载量 * 2 + 购买量 * 4 + 点赞数 * 3) * 时间衰减
-      const score =
-        (Number(r.views) * 0.5 +
-          Number(r.downloads) * 2 +
-          Number(r.purchases) * 4 +
-          Number(r.likes) * 3) *
-        timeDecay;
+      const score = (Number(r.views) * 0.5 + Number(r.downloads) * 2 + Number(r.purchases) * 4 + Number(r.likes) * 3) * timeDecay;
 
       return {
         id: r.id,
         score,
-        isFeatured: r.isFeatured,
       };
     });
 
@@ -156,23 +131,9 @@ async function autoUpdateFeatured() {
     // 获取前5个资源作为精华候选
     const topResources = resourcesWithScore.slice(0, MAX_FEATURED_COUNT);
 
-    // 清除所有现有的精华状态
-    await prisma.resource.updateMany({
-      where: { isFeatured: true },
-      data: { isFeatured: false },
-    });
-
-    // 设置新的精华资源
-    if (topResources.length > 0) {
-      await prisma.resource.updateMany({
-        where: { id: { in: topResources.map((r) => r.id) } },
-        data: { isFeatured: true },
-      });
-    }
-
     return {
       success: true,
-      message: `已自动更新 ${topResources.length} 个精华资源`,
+      message: `已计算 ${topResources.length} 个精华候选资源`,
       count: topResources.length,
     };
   } catch (error) {

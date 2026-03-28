@@ -2,13 +2,29 @@ import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { db } from "@/lib/db";
 
+// 使用 Node.js 运行时以支持 Prisma
+export const runtime = "nodejs";
+
 export async function GET(request: NextRequest) {
   try {
+    let token = null;
+
+    // 首先从 cookie 中获取 token
     const cookieStore = await cookies();
-    const token = cookieStore.get("zhige_token")?.value;
+    token = cookieStore.get("zhige_token")?.value;
+
+    // 如果 cookie 中没有 token，尝试从 Authorization header 中获取
+    if (!token) {
+      const authHeader = request.headers.get("authorization");
+      if (authHeader && authHeader.startsWith("Bearer ")) {
+        token = authHeader.substring(7);
+      }
+    }
 
     if (!token) {
-      return NextResponse.json({ success: false, message: "未登录" });
+      const response = NextResponse.json({ success: false, message: "未登录" });
+      response.headers.set("Content-Type", "application/json; charset=utf-8");
+      return response;
     }
 
     // token格式: userId:role:sessionToken
@@ -18,22 +34,23 @@ export async function GET(request: NextRequest) {
     const cookieSessionToken = tokenParts[2];
 
     if (!userId) {
-      return NextResponse.json({ success: false, message: "未登录" });
+      const response = NextResponse.json({ success: false, message: "未登录" });
+      response.headers.set("Content-Type", "application/json; charset=utf-8");
+      return response;
     }
 
     const user = await db.user.findUnique({
       where: { id: userId },
-      include: {
-        userRoles: {
-          include: {
-            role: true,
-          },
-        },
-      },
+      include: { userProfile: true },
     });
 
     if (!user) {
-      return NextResponse.json({ success: false, message: "用户不存在" });
+      const response = NextResponse.json({
+        success: false,
+        message: "用户不存在",
+      });
+      response.headers.set("Content-Type", "application/json; charset=utf-8");
+      return response;
     }
 
     // 检查sessionToken是否匹配，实现单点登录控制
@@ -41,36 +58,39 @@ export async function GET(request: NextRequest) {
       // sessionToken不匹配，说明账号在其他设备登录，当前会话被踢出
       // 清除当前cookie
       cookieStore.delete("zhige_token");
-      return NextResponse.json({
+      const response = NextResponse.json({
         success: false,
         message: "您的账号已在其他设备登录，当前会话已失效",
         kicked: true,
       });
+      response.headers.set("Content-Type", "application/json; charset=utf-8");
+      return response;
     }
 
-    let userRole = cookieRole || "user";
+    // 使用用户的role字段
+    let userRole = user.role || "user"; // 默认角色
 
-    if (!cookieRole && user.userRoles && user.userRoles.length > 0) {
-      const roleIds = user.userRoles.map((ur) => ur.role.roleId);
-      if (roleIds.includes("super_admin")) {
-        userRole = "super_admin";
-      } else if (roleIds.includes("admin")) {
-        userRole = "admin";
-      } else if (roleIds.includes("creator")) {
-        userRole = "creator";
-      }
-    }
+    console.log(`用户 ${user.username} 的角色：${userRole}`);
 
-    return NextResponse.json({
+    const response = NextResponse.json({
       success: true,
       data: {
         id: user.id,
         role: userRole,
         username: user.username,
+        ...user.userProfile,
       },
     });
+    response.headers.set("Content-Type", "application/json; charset=utf-8");
+    return response;
   } catch (error) {
     console.error("获取用户信息失败:", error);
-    return NextResponse.json({ success: false, message: "获取用户信息失败" });
+    const response = NextResponse.json({
+      success: false,
+      message: "获取用户信息失败",
+      error: error instanceof Error ? error.message : "未知错误",
+    });
+    response.headers.set("Content-Type", "application/json; charset=utf-8");
+    return response;
   }
 }

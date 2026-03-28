@@ -52,8 +52,7 @@ export async function GET(request: NextRequest) {
         duration: level?.duration || 0,
         amount: Number(order.amount),
         status: order.status,
-        paymentType: order.paymentType,
-        transactionId: order.transactionId,
+        paymentMethod: order.paymentType || "balance",
         paidAt: order.paidAt?.toISOString() || null,
         createdAt: order.createdAt.toISOString(),
       };

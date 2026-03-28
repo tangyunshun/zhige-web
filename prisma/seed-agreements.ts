@@ -127,7 +127,7 @@ async function seedAgreements() {
       await db.agreement.create({
         data: {
           ...agreement,
-          updatedBy: "system",
+          updated_by: "system",
         },
       });
     }

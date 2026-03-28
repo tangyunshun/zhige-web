@@ -73,6 +73,7 @@ interface Permission {
   module: string;
   isActive: boolean;
   isSystem: boolean;
+  hasConfigValue?: boolean;
   roles?: string[];
   isBasic?: boolean;
   isCreator?: boolean;
@@ -209,7 +210,15 @@ export default function PermissionsPage() {
     description: "",
     module: "",
     isSystem: false,
+    hasConfigValue: false,
   });
+  // 字段验证错误状态
+  const [formErrors, setFormErrors] = useState<{
+    permissionId?: string;
+    name?: string;
+    category?: string;
+    module?: string;
+  }>({});
   const [selectedCategory, setSelectedCategory] = useState<string>("main");
   const [selectedSubCategory, setSelectedSubCategory] = useState<string>("");
   const [isAddingPermission, setIsAddingPermission] = useState(false);
@@ -351,6 +360,15 @@ export default function PermissionsPage() {
     }
   }, [activeTab]);
 
+  // 当筛选条件变更时，重置选中状态
+  useEffect(() => {
+    setManageSelectedPermissions(new Set());
+  }, [
+    permissionSearchKeyword,
+    permissionCategoryFilter,
+    permissionStatusFilter,
+  ]);
+
   const handleRoleSelect = (role: Role) => {
     setSelectedRole(role);
     fetchRolePermissions(role.roleId);
@@ -369,7 +387,17 @@ export default function PermissionsPage() {
   };
 
   const handleModuleToggle = (moduleConfig: ModuleConfig) => {
-    const modulePermissions = moduleConfig.permissions;
+    // 获取当前筛选条件下的模块权限（只包含可见的权限）
+    const modulePermissions = getModulePermissions(moduleConfig.moduleKey).map(
+      (p) => p.permissionId,
+    );
+
+    // 如果筛选后没有权限，直接返回
+    if (modulePermissions.length === 0) {
+      toast.warning("当前筛选条件下没有可选择的权限");
+      return;
+    }
+
     const allSelected = modulePermissions.every((p) =>
       selectedPermissions.has(p),
     );
@@ -377,8 +405,10 @@ export default function PermissionsPage() {
     setSelectedPermissions((prev) => {
       const newSet = new Set(prev);
       if (allSelected) {
+        // 取消全选：只移除当前筛选结果集中的权限
         modulePermissions.forEach((p) => newSet.delete(p));
       } else {
+        // 全选：只添加当前筛选结果集中的权限
         modulePermissions.forEach((p) => newSet.add(p));
       }
       return newSet;
@@ -428,9 +458,11 @@ export default function PermissionsPage() {
       description: "",
       module: "",
       isSystem: false,
+      hasConfigValue: false,
     });
     setSelectedCategory("main");
     setSelectedSubCategory("");
+    setFormErrors({}); // 清除验证错误
     setShowAddPermissionModal(true);
   };
 
@@ -442,17 +474,38 @@ export default function PermissionsPage() {
       description: permission.description || "",
       module: permission.module,
       isSystem: permission.isSystem,
+      hasConfigValue: permission.hasConfigValue || false,
     });
+    setFormErrors({}); // 清除验证错误
     setShowEditPermissionModal(true);
   };
 
   const handleAddPermission = async () => {
-    if (
-      !permissionFormData.permissionId ||
-      !permissionFormData.name ||
-      !permissionFormData.module
-    ) {
-      toast.error("权限ID、名称和模块不能为空");
+    // 字段级别验证
+    const errors: {
+      permissionId?: string;
+      name?: string;
+      category?: string;
+      module?: string;
+    } = {};
+
+    if (!permissionFormData.permissionId.trim()) {
+      errors.permissionId = "请输入权限ID";
+    }
+    if (!permissionFormData.name.trim()) {
+      errors.name = "请输入权限名称";
+    }
+    if (!selectedCategory) {
+      errors.category = "请选择所属系统";
+    }
+    if (!permissionFormData.module) {
+      errors.module = "请选择功能模块";
+    }
+
+    setFormErrors(errors);
+
+    // 如果有错误，不提交
+    if (Object.keys(errors).length > 0) {
       return;
     }
 
@@ -484,16 +537,38 @@ export default function PermissionsPage() {
   const handleEditPermission = async () => {
     if (!currentPermission) return;
 
+    // 字段级别验证
+    const errors: { permissionId?: string; name?: string; module?: string } =
+      {};
+
+    if (!permissionFormData.name.trim()) {
+      errors.name = "请输入权限名称";
+    }
+    if (!permissionFormData.module) {
+      errors.module = "请选择功能模块";
+    }
+
+    setFormErrors(errors);
+
+    // 如果有错误，不提交
+    if (Object.keys(errors).length > 0) {
+      return;
+    }
+
     setIsEditingPermission(true);
     try {
-      const response = await fetch(
-        `/api/admin/permissions/${currentPermission.permissionId}`,
-        {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(permissionFormData),
-        },
-      );
+      const response = await fetch(`/api/admin/permissions`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          permissionId: currentPermission.permissionId,
+          name: permissionFormData.name,
+          description: permissionFormData.description,
+          module: permissionFormData.module,
+          isSystem: permissionFormData.isSystem,
+          hasConfigValue: permissionFormData.hasConfigValue,
+        }),
+      });
 
       const data = await response.json();
       if (data.success) {
@@ -503,6 +578,7 @@ export default function PermissionsPage() {
         await fetchAllRolePermissions();
       } else {
         toast.error(data.error || "更新权限失败");
+        console.error("更新权限失败:", data);
       }
     } catch (error) {
       console.error("更新权限失败:", error);
@@ -523,7 +599,7 @@ export default function PermissionsPage() {
     setIsDeletingPermission(true);
     try {
       const response = await fetch(
-        `/api/admin/permissions?permissionId=${permissionToDelete}`,
+        `/api/admin/permissions?permissionId=${encodeURIComponent(permissionToDelete)}`,
         {
           method: "DELETE",
         },
@@ -615,29 +691,54 @@ export default function PermissionsPage() {
           toast.error("批量操作失败");
         }
       }
-      // 对于批量删除，逐个调用API
+      // 对于批量删除，逐个调用 API
       else if (action === "delete") {
+        console.log(
+          `开始批量删除 ${permissionIds.length} 个权限，permissionUsageMap 大小：${permissionUsageMap.size}`,
+        );
         let successCount = 0;
+        let skippedCount = 0;
+        const skippedPermissions: string[] = [];
+
         for (const permissionId of permissionIds) {
+          // 检查权限是否正在被使用
+          const usageCount = permissionUsageMap.get(permissionId) || 0;
+          console.log(`权限 ${permissionId} 的使用次数：${usageCount}`);
+          if (usageCount > 0) {
+            skippedCount++;
+            skippedPermissions.push(permissionId);
+            continue; // 跳过正在使用的权限
+          }
+
           const response = await fetch(
-            `/api/admin/permissions?permissionId=${permissionId}`,
+            `/api/admin/permissions?permissionId=${encodeURIComponent(permissionId)}`,
             {
               method: "DELETE",
             },
           );
           const data = await response.json();
+          console.log(
+            `删除权限 ${permissionId} 的结果：${JSON.stringify(data)}`,
+          );
           if (data.success) {
             successCount++;
           }
         }
 
+        console.log(`删除完成：成功 ${successCount}，跳过 ${skippedCount}`);
         if (successCount > 0) {
-          toast.success(
-            `批量删除权限成功：${successCount}/${permissionIds.length}`,
-          );
+          let message = `批量删除权限成功：${successCount}/${permissionIds.length}`;
+          if (skippedCount > 0) {
+            message += `，跳过 ${skippedCount} 个正在使用的权限`;
+          }
+          toast.success(message);
           setManageSelectedPermissions(new Set());
           await fetchPermissions();
           await fetchAllRolePermissions();
+        } else if (skippedCount > 0) {
+          toast.warning(
+            `无法删除权限：这 ${skippedCount} 个权限正在被角色使用`,
+          );
         } else {
           toast.error("批量删除失败");
         }
@@ -666,6 +767,41 @@ export default function PermissionsPage() {
     searchQuery,
     showSystemPermissions,
     showInactivePermissions,
+  ]);
+
+  // 权限管理 Tab 的筛选结果（使用权限管理相关的筛选条件）
+  const manageFilteredPermissions = useMemo(() => {
+    return permissions.filter((permission) => {
+      // 搜索过滤
+      if (permissionSearchKeyword) {
+        const keyword = permissionSearchKeyword.toLowerCase();
+        if (
+          !permission.name.toLowerCase().includes(keyword) &&
+          !permission.permissionId.toLowerCase().includes(keyword)
+        ) {
+          return false;
+        }
+      }
+      // 分类过滤
+      if (permissionCategoryFilter !== "all") {
+        if (!permission.module.startsWith(permissionCategoryFilter + "_")) {
+          return false;
+        }
+      }
+      // 状态过滤
+      if (permissionStatusFilter === "active" && !permission.isActive) {
+        return false;
+      }
+      if (permissionStatusFilter === "inactive" && permission.isActive) {
+        return false;
+      }
+      return true;
+    });
+  }, [
+    permissions,
+    permissionSearchKeyword,
+    permissionCategoryFilter,
+    permissionStatusFilter,
   ]);
 
   const filteredRoles = useMemo(() => {
@@ -740,15 +876,31 @@ export default function PermissionsPage() {
                   <input
                     type="text"
                     value={permissionFormData.permissionId}
-                    onChange={(e) =>
+                    onChange={(e) => {
                       setPermissionFormData({
                         ...permissionFormData,
                         permissionId: e.target.value,
-                      })
-                    }
-                    className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                      });
+                      // 清除该字段的错误
+                      if (formErrors.permissionId) {
+                        setFormErrors({
+                          ...formErrors,
+                          permissionId: undefined,
+                        });
+                      }
+                    }}
+                    className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${
+                      formErrors.permissionId
+                        ? "border-red-500 focus:border-red-500 focus:ring-red-500"
+                        : "border-slate-200 focus:border-blue-500 focus:ring-blue-500"
+                    }`}
                     placeholder="例如：admin_user_view"
                   />
+                  {formErrors.permissionId && (
+                    <p className="mt-1 text-xs text-red-500">
+                      {formErrors.permissionId}
+                    </p>
+                  )}
                 </div>
                 <div>
                   <label className="mb-2 flex items-center gap-1 text-sm font-medium text-slate-700">
@@ -758,15 +910,28 @@ export default function PermissionsPage() {
                   <input
                     type="text"
                     value={permissionFormData.name}
-                    onChange={(e) =>
+                    onChange={(e) => {
                       setPermissionFormData({
                         ...permissionFormData,
                         name: e.target.value,
-                      })
-                    }
-                    className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                      });
+                      // 清除该字段的错误
+                      if (formErrors.name) {
+                        setFormErrors({ ...formErrors, name: undefined });
+                      }
+                    }}
+                    className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${
+                      formErrors.name
+                        ? "border-red-500 focus:border-red-500 focus:ring-red-500"
+                        : "border-slate-200 focus:border-blue-500 focus:ring-blue-500"
+                    }`}
                     placeholder="例如：查看用户"
                   />
+                  {formErrors.name && (
+                    <p className="mt-1 text-xs text-red-500">
+                      {formErrors.name}
+                    </p>
+                  )}
                 </div>
                 <div>
                   <label className="mb-2 flex items-center gap-1 text-sm font-medium text-slate-700">
@@ -783,8 +948,16 @@ export default function PermissionsPage() {
                         ...permissionFormData,
                         module: "",
                       });
+                      // 清除该字段的错误
+                      if (formErrors.category) {
+                        setFormErrors({ ...formErrors, category: undefined });
+                      }
                     }}
-                    className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                    className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${
+                      formErrors.category
+                        ? "border-red-500 focus:border-red-500 focus:ring-red-500"
+                        : "border-slate-200 focus:border-blue-500 focus:ring-blue-500"
+                    }`}
                   >
                     {Object.entries(moduleMapping.categoryMap).map(
                       ([key, value]) => (
@@ -794,6 +967,11 @@ export default function PermissionsPage() {
                       ),
                     )}
                   </select>
+                  {formErrors.category && (
+                    <p className="mt-1 text-xs text-red-500">
+                      {formErrors.category}
+                    </p>
+                  )}
                 </div>
                 <div>
                   <label className="mb-2 flex items-center gap-1 text-sm font-medium text-slate-700">
@@ -803,14 +981,22 @@ export default function PermissionsPage() {
                   <select
                     value={selectedSubCategory}
                     onChange={(e) => {
-                      const newSubCategory = e.target.value;
-                      setSelectedSubCategory(newSubCategory);
+                      const newModuleKey = e.target.value;
+                      setSelectedSubCategory(newModuleKey);
                       setPermissionFormData({
                         ...permissionFormData,
-                        module: `${selectedCategory}_${newSubCategory}`,
+                        module: newModuleKey,
                       });
+                      // 清除该字段的错误
+                      if (formErrors.module) {
+                        setFormErrors({ ...formErrors, module: undefined });
+                      }
                     }}
-                    className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                    className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${
+                      formErrors.module
+                        ? "border-red-500 focus:border-red-500 focus:ring-red-500"
+                        : "border-slate-200 focus:border-blue-500 focus:ring-blue-500"
+                    }`}
                   >
                     <option value="">请选择功能模块</option>
                     {selectedCategory &&
@@ -822,6 +1008,11 @@ export default function PermissionsPage() {
                         </option>
                       ))}
                   </select>
+                  {formErrors.module && (
+                    <p className="mt-1 text-xs text-red-500">
+                      {formErrors.module}
+                    </p>
+                  )}
                 </div>
                 <div>
                   <label className="mb-2 block text-sm font-medium text-slate-700">
@@ -854,6 +1045,28 @@ export default function PermissionsPage() {
                   />
                   <label className="text-sm text-slate-700">系统权限</label>
                 </div>
+                {selectedCategory === "vip" &&
+                  selectedSubCategory === "vip_privilege" && (
+                    <div className="flex items-center gap-2 whitespace-nowrap">
+                      <input
+                        type="checkbox"
+                        checked={permissionFormData.hasConfigValue || false}
+                        onChange={(e) =>
+                          setPermissionFormData({
+                            ...permissionFormData,
+                            hasConfigValue: e.target.checked,
+                          })
+                        }
+                        className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                      />
+                      <label className="text-sm text-slate-700">
+                        是否配置数值
+                      </label>
+                      <span className="ml-2 whitespace-nowrap text-xs text-slate-500">
+                        （用于需要配置具体数值的权限，如每月下载次数）
+                      </span>
+                    </div>
+                  )}
               </div>
             </div>
             {/* 底部按钮区 */}
@@ -884,7 +1097,7 @@ export default function PermissionsPage() {
       {/* 编辑权限弹窗 */}
       {showEditPermissionModal && currentPermission && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50">
-          <div className="w-full max-w-md rounded-lg border border-slate-200 bg-white p-6">
+          <div className="max-h-[80vh] w-full max-w-md overflow-y-auto rounded-lg border border-slate-200 bg-white p-6">
             <div className="mb-4 flex items-center justify-between">
               <h3 className="text-lg font-semibold text-slate-900">编辑权限</h3>
               <button
@@ -902,46 +1115,62 @@ export default function PermissionsPage() {
                 <input
                   type="text"
                   value={permissionFormData.permissionId}
-                  onChange={(e) =>
-                    setPermissionFormData({
-                      ...permissionFormData,
-                      permissionId: e.target.value,
-                    })
-                  }
-                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                  disabled
+                  className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
                   placeholder="例如：admin_user_view"
                 />
               </div>
               <div>
                 <label className="mb-2 block text-sm font-medium text-slate-700">
                   权限名称
+                  <span className="text-red-500">*</span>
                 </label>
                 <input
                   type="text"
                   value={permissionFormData.name}
-                  onChange={(e) =>
+                  onChange={(e) => {
                     setPermissionFormData({
                       ...permissionFormData,
                       name: e.target.value,
-                    })
-                  }
-                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                    });
+                    // 清除该字段的错误
+                    if (formErrors.name) {
+                      setFormErrors({ ...formErrors, name: undefined });
+                    }
+                  }}
+                  className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${
+                    formErrors.name
+                      ? "border-red-500 focus:border-red-500 focus:ring-red-500"
+                      : "border-slate-200 focus:border-blue-500 focus:ring-blue-500"
+                  }`}
                   placeholder="例如：查看用户"
                 />
+                {formErrors.name && (
+                  <p className="mt-1 text-xs text-red-500">{formErrors.name}</p>
+                )}
               </div>
               <div>
                 <label className="mb-2 block text-sm font-medium text-slate-700">
                   模块
+                  <span className="text-red-500">*</span>
                 </label>
                 <select
                   value={permissionFormData.module}
-                  onChange={(e) =>
+                  onChange={(e) => {
                     setPermissionFormData({
                       ...permissionFormData,
                       module: e.target.value,
-                    })
-                  }
-                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                    });
+                    // 清除该字段的错误
+                    if (formErrors.module) {
+                      setFormErrors({ ...formErrors, module: undefined });
+                    }
+                  }}
+                  className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${
+                    formErrors.module
+                      ? "border-red-500 focus:border-red-500 focus:ring-red-500"
+                      : "border-slate-200 focus:border-blue-500 focus:ring-blue-500"
+                  }`}
                 >
                   {Object.entries(moduleMapping.moduleMap).map(
                     ([key, value]) => (
@@ -951,6 +1180,11 @@ export default function PermissionsPage() {
                     ),
                   )}
                 </select>
+                {formErrors.module && (
+                  <p className="mt-1 text-xs text-red-500">
+                    {formErrors.module}
+                  </p>
+                )}
               </div>
               <div>
                 <label className="mb-2 block text-sm font-medium text-slate-700">
@@ -983,6 +1217,25 @@ export default function PermissionsPage() {
                 />
                 <label className="text-sm text-slate-700">系统权限</label>
               </div>
+              {permissionFormData.module === "vip_privilege" && (
+                <div className="flex items-center gap-2 whitespace-nowrap">
+                  <input
+                    type="checkbox"
+                    checked={permissionFormData.hasConfigValue || false}
+                    onChange={(e) =>
+                      setPermissionFormData({
+                        ...permissionFormData,
+                        hasConfigValue: e.target.checked,
+                      })
+                    }
+                    className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                  />
+                  <label className="text-sm text-slate-700">是否配置数值</label>
+                  <span className="ml-2 whitespace-nowrap text-xs text-slate-500">
+                    （用于需要配置具体数值的权限，如每月下载次数）
+                  </span>
+                </div>
+              )}
             </div>
             <div className="mt-6 flex gap-3">
               <button
@@ -1149,7 +1402,20 @@ export default function PermissionsPage() {
                               </p>
                               <p className="text-xs text-blue-600">
                                 {rolePermissionsCount.get(role.roleId) || 0} /{" "}
-                                {permissions.length} 权限
+                                {(() => {
+                                  // 对于VIP相关角色，只计算VIP分类的权限数量
+                                  if (
+                                    role.roleId.includes("vip") ||
+                                    role.name.includes("VIP")
+                                  ) {
+                                    return permissions.filter((p) =>
+                                      p.module.startsWith("vip_"),
+                                    ).length;
+                                  }
+                                  // 其他角色显示所有权限数量
+                                  return permissions.length;
+                                })()}{" "}
+                                权限
                               </p>
                             </div>
                             {!isActive && (
@@ -1264,8 +1530,18 @@ export default function PermissionsPage() {
 
                                   const progress =
                                     getModuleProgress(moduleConfig);
+                                  // 计算当前筛选结果集中的选中数量
+                                  const filteredPermissionIds =
+                                    modulePermissions.map(
+                                      (p) => p.permissionId,
+                                    );
+                                  const filteredSelectedCount =
+                                    filteredPermissionIds.filter((p) =>
+                                      selectedPermissions.has(p),
+                                    ).length;
                                   const allSelected =
-                                    moduleConfig.permissions.every((p) =>
+                                    filteredPermissionIds.length > 0 &&
+                                    filteredPermissionIds.every((p) =>
                                       selectedPermissions.has(p),
                                     );
                                   const isCollapsed = collapsedModules.has(
@@ -1312,14 +1588,8 @@ export default function PermissionsPage() {
                                             {moduleConfig.name}
                                           </h4>
                                           <span className="text-xs text-slate-500">
-                                            (
-                                            {selectedPermissions.size > 0
-                                              ? moduleConfig.permissions.filter(
-                                                  (p) =>
-                                                    selectedPermissions.has(p),
-                                                ).length
-                                              : 0}
-                                            /{moduleConfig.permissions.length})
+                                            ({filteredSelectedCount}/
+                                            {modulePermissions.length})
                                           </span>
                                         </div>
                                         <div className="flex items-center gap-2">
@@ -1337,7 +1607,8 @@ export default function PermissionsPage() {
                                             ) : (
                                               <>
                                                 <CheckSquare size={14} />
-                                                全选
+                                                全选 ({modulePermissions.length}
+                                                个)
                                               </>
                                             )}
                                           </button>
@@ -1842,13 +2113,16 @@ export default function PermissionsPage() {
                             type="checkbox"
                             checked={
                               manageSelectedPermissions.size ===
-                                permissions.length && permissions.length > 0
+                                manageFilteredPermissions.length &&
+                              manageFilteredPermissions.length > 0
                             }
                             onChange={(e) => {
                               if (e.target.checked) {
                                 setManageSelectedPermissions(
                                   new Set(
-                                    permissions.map((p) => p.permissionId),
+                                    manageFilteredPermissions.map(
+                                      (p) => p.permissionId,
+                                    ),
                                   ),
                                 );
                               } else {

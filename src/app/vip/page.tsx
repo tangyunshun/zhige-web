@@ -60,13 +60,20 @@ interface VipPlan {
   badge?: string;
 }
 
+interface VipPrivilege {
+  name: string;
+  value?: any;
+  description?: string;
+  category?: string;
+}
+
 interface VipLevelData {
   id: number;
   name: string;
   level: number;
   price: number;
   duration: number;
-  privileges: string[];
+  privileges: (string | VipPrivilege)[];
   discount: number;
   isActive: boolean;
 }
@@ -108,7 +115,7 @@ interface VipOrder {
 
 export default function VipPage() {
   const router = useRouter();
-  const { requireAuth, user } = useAuth();
+  const { requireAuth, user, refreshUser } = useAuth();
   const [openFaq, setOpenFaq] = useState<number | null>(null);
 
   // 从数据库获取的数据状态
@@ -307,6 +314,7 @@ export default function VipPage() {
         if (levelsRes.ok) {
           try {
             const levelsData = await levelsRes.json();
+            console.log("VIP等级数据:", levelsData);
             if (levelsData.success) {
               setVipLevels(levelsData.levels);
             }
@@ -331,6 +339,7 @@ export default function VipPage() {
         if (membershipRes?.ok) {
           try {
             const membershipData = await membershipRes.json();
+            console.log("会员信息数据:", membershipData);
             if (membershipData.success) {
               setIsVip(membershipData.isVip);
               setMembership(membershipData.membership);
@@ -344,6 +353,7 @@ export default function VipPage() {
         if (userRes?.ok) {
           try {
             const userData = await userRes.json();
+            console.log("用户信息数据:", userData);
             if (userData.success) {
               setUserBalance(userData.user?.points || 0);
               setUserRole(userData.user?.role || "user");
@@ -418,47 +428,108 @@ export default function VipPage() {
     fetchData();
   }, [user]);
 
+  // 刷新订单记录
+  const refreshOrders = async () => {
+    if (!user) {
+      console.log("[refreshOrders] 用户未登录，跳过加载");
+      return;
+    }
+    try {
+      setIsLoadingOrders(true);
+      console.log("[refreshOrders] 开始加载订单...");
+      const res = await fetch("/api/user/vip-orders", {
+        credentials: "include",
+      });
+      console.log("[refreshOrders] API响应状态:", res.status);
+      if (res.ok) {
+        const data = await res.json();
+        console.log("[refreshOrders] API返回数据:", data);
+        if (data.success) {
+          console.log("[refreshOrders] 订单数量:", data.orders?.length || 0);
+          setOrders(data.orders || []);
+        } else {
+          console.log("[refreshOrders] API返回失败:", data.error);
+        }
+      } else {
+        console.log("[refreshOrders] API请求失败，状态码:", res.status);
+      }
+    } catch (error) {
+      console.error("[refreshOrders] 获取订单失败:", error);
+    } finally {
+      setIsLoadingOrders(false);
+    }
+  };
+
   // 获取订单记录
   useEffect(() => {
-    const fetchOrders = async () => {
-      if (!user) return;
-      try {
-        setIsLoadingOrders(true);
-        const res = await fetch("/api/user/vip-orders", {
-          credentials: "include",
-        });
-        if (res.ok) {
-          const data = await res.json();
-          if (data.success) {
-            setOrders(data.orders || []);
-          }
-        }
-      } catch (error) {
-        console.error("获取订单失败:", error);
-      } finally {
-        setIsLoadingOrders(false);
-      }
-    };
-
-    fetchOrders();
+    refreshOrders();
   }, [user]);
+
+  // 当订单记录弹窗打开时，如果orders为空才刷新数据
+  useEffect(() => {
+    if (showOrderModal && orders.length === 0) {
+      // 使用setTimeout让弹窗先渲染，避免闪烁
+      const timer = setTimeout(() => {
+        refreshOrders();
+      }, 100);
+      return () => clearTimeout(timer);
+    }
+  }, [showOrderModal]);
 
   // 根据数据库数据生成特权对比数据
   const generateComparisonFeatures = () => {
     // 获取所有唯一的特权名称
     const allPrivileges = new Set<string>();
     vipLevels.forEach((level) => {
-      level.privileges?.forEach((p) => allPrivileges.add(p));
+      level.privileges?.forEach((p) => {
+        const privilegeName = typeof p === "string" ? p : p.name;
+        allPrivileges.add(privilegeName);
+      });
     });
 
     // 为每个特权生成对比数据
-    return Array.from(allPrivileges).map((privilege) => {
-      const feature: any = { name: privilege };
+    return Array.from(allPrivileges).map((privilegeName) => {
+      const feature: any = { name: privilegeName };
       vipLevels.forEach((level) => {
-        const hasPrivilege = level.privileges?.includes(privilege) || false;
-        if (level.level === 1) feature.basic = hasPrivilege;
-        if (level.level === 2) feature.pro = hasPrivilege;
-        if (level.level === 3) feature.enterprise = hasPrivilege;
+        const privilege = level.privileges?.find(
+          (p) => (typeof p === "string" ? p : p.name) === privilegeName,
+        );
+        if (level.level === 1) {
+          if (privilege) {
+            feature.basic =
+              typeof privilege === "string"
+                ? true
+                : privilege.value !== undefined && privilege.value !== null
+                  ? privilege.value
+                  : true;
+          } else {
+            feature.basic = false;
+          }
+        }
+        if (level.level === 2) {
+          if (privilege) {
+            feature.pro =
+              typeof privilege === "string"
+                ? true
+                : privilege.value !== undefined && privilege.value !== null
+                  ? privilege.value
+                  : true;
+          } else {
+            feature.pro = false;
+          }
+        }
+        if (level.level === 3) {
+          if (privilege) {
+            feature.enterprise =
+              typeof privilege === "string"
+                ? true
+                : privilege.value !== undefined && privilege.value !== null
+                  ? privilege.value
+                  : true;
+          } else {
+            feature.enterprise = false;
+          }
+        }
       });
       return feature;
     });
@@ -548,6 +619,8 @@ export default function VipPage() {
       if (data.success) {
         const orderId = data.orderId;
         setCurrentOrderId(orderId);
+        // 刷新订单列表，让新创建的订单立即显示
+        await refreshOrders();
         // 订单创建成功，进入支付流程
         await startPayProcess(orderId);
       } else {
@@ -568,19 +641,20 @@ export default function VipPage() {
     setIsProcessing(false);
     isCancelledRef.current = false;
 
+    let count = 10;
     // 启动倒计时
     payTimerRef.current = setInterval(() => {
-      setPayCountdown((prev) => {
-        if (prev <= 1) {
-          // 倒计时结束，自动完成支付
-          if (payTimerRef.current) {
-            clearInterval(payTimerRef.current);
-            payTimerRef.current = null;
-          }
-          return 0;
+      count--;
+      if (count <= 0) {
+        // 倒计时结束，清除定时器
+        if (payTimerRef.current) {
+          clearInterval(payTimerRef.current);
+          payTimerRef.current = null;
         }
-        return prev - 1;
-      });
+        setPayCountdown(0);
+      } else {
+        setPayCountdown(count);
+      }
     }, 1000);
 
     // 模拟10秒支付过程
@@ -630,7 +704,7 @@ export default function VipPage() {
               setMembership(membershipData.membership);
             }
           }
-          // 刷新用户余额
+          // 刷新用户余额和角色
           const userRes = await fetch("/api/user/profile", {
             credentials: "include",
           });
@@ -638,18 +712,19 @@ export default function VipPage() {
             const userData = await userRes.json();
             if (userData.success) {
               setUserBalance(userData.user?.points || 0);
+              // 刷新用户角色
+              setUserRole(userData.user?.role || "user");
+              if (userData.user?.roles) {
+                setUserRoles(userData.user.roles);
+              } else if (userData.user?.role) {
+                setUserRoles([userData.user.role]);
+              }
             }
           }
           // 刷新订单列表
-          const ordersRes = await fetch("/api/user/vip-orders", {
-            credentials: "include",
-          });
-          if (ordersRes.ok) {
-            const ordersData = await ordersRes.json();
-            if (ordersData.success) {
-              setOrders(ordersData.orders || []);
-            }
-          }
+          await refreshOrders();
+          // 刷新全局用户信息（更新角色）
+          await refreshUser();
         } else {
           console.error(
             "支付失败，错误信息:",
@@ -704,47 +779,20 @@ export default function VipPage() {
 
     setIsPaying(false);
     setShowCancelConfirm(false);
-
-    // 取消订单
-    if (currentOrderId) {
-      try {
-        const response = await fetch(
-          `/api/vip/orders/${currentOrderId}/cancel`,
-          {
-            method: "POST",
-            credentials: "include",
-          },
-        );
-
-        const data = await response.json();
-
-        if (data.success) {
-          toast.success("取消支付成功");
-          setCurrentOrderId(null);
-          // 刷新订单列表
-          const res = await fetch("/api/user/vip-orders", {
-            credentials: "include",
-          });
-          if (res.ok) {
-            const ordersData = await res.json();
-            if (ordersData.success) {
-              setOrders(ordersData.orders || []);
-            }
-          }
-        } else {
-          toast.error(data.error || "取消失败");
-        }
-      } catch (error) {
-        console.error("取消订单失败:", error);
-        toast.error("取消失败，请重试");
-      }
-    } else {
-      toast.error("订单信息丢失，请重试");
-    }
-
-    // 关闭支付弹窗
     setShowPaymentModal(false);
     setIsProcessing(false);
+
+    // 只是关闭支付弹窗，不取消订单，保持pending状态让用户可以继续支付
+    toast.success("已取消支付，您可以在订单记录中继续完成支付", {
+      style: {
+        color: "#dc2626",
+        border: "1px solid #fecaca",
+        background: "#fef2f2",
+      },
+    });
+
+    // 刷新订单列表，显示pending状态的订单
+    await refreshOrders();
   };
 
   // 切换自动续费
@@ -788,17 +836,15 @@ export default function VipPage() {
       const data = await response.json();
 
       if (data.success) {
-        toast.success("订单已取消");
-        // 刷新订单列表
-        const res = await fetch("/api/user/vip-orders", {
-          credentials: "include",
+        toast.success("订单已取消", {
+          style: {
+            color: "#dc2626",
+            border: "1px solid #fecaca",
+            background: "#fef2f2",
+          },
         });
-        if (res.ok) {
-          const ordersData = await res.json();
-          if (ordersData.success) {
-            setOrders(ordersData.orders || []);
-          }
-        }
+        // 刷新订单列表
+        await refreshOrders();
       } else {
         toast.error(data.error || "取消失败");
       }
@@ -810,13 +856,21 @@ export default function VipPage() {
 
   // 继续支付订单
   const handleContinueOrderPay = async (order: VipOrder) => {
+    console.log("继续支付订单:", order);
     // 找到对应的会员等级
     const level = vipLevels.find((l) => l.name === order.levelName);
+    console.log("找到的等级:", level);
     if (level) {
       setSelectedPlan(level);
       setSelectedPaymentMethod(order.paymentMethod || "balance");
       setAutoRenew(false);
+      setCurrentOrderId(order.id);
       setShowPaymentModal(true);
+      console.log("支付弹窗应该显示，订单ID:", order.id);
+      // 启动支付流程
+      setTimeout(() => {
+        startPayProcess(order.id);
+      }, 100);
     } else {
       toast.error("无法找到对应的会员等级");
     }
@@ -830,7 +884,7 @@ export default function VipPage() {
       case "paid":
         return { text: "已支付", className: "text-emerald-600 bg-emerald-50" };
       case "cancelled":
-        return { text: "已取消", className: "text-slate-500 bg-slate-100" };
+        return { text: "已取消", className: "text-red-600 bg-red-50" };
       case "failed":
         return { text: "支付失败", className: "text-red-600 bg-red-50" };
       default:
@@ -1008,20 +1062,51 @@ export default function VipPage() {
                   )}
 
                 {/* 按钮区域 */}
+                {/* DEBUG: orders数量: {orders.length}, membership: {membership ? '有' : '无'} */}
                 <div className="flex flex-wrap justify-center gap-4">
-                  {/* 新用户（无会员记录）- 只显示立即开通 */}
-                  {!isLoading && !membership && (
-                    <button
-                      onClick={() =>
-                        document
-                          .getElementById("plans")
-                          ?.scrollIntoView({ behavior: "smooth" })
-                      }
-                      className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 px-8 py-4 text-base font-bold text-white shadow-lg shadow-amber-500/25 transition-all hover:-translate-y-1 hover:shadow-xl hover:shadow-amber-500/30"
-                    >
-                      <Rocket size={20} /> 立即开通会员
-                    </button>
-                  )}
+                  {/* 新用户（无会员记录）- 显示立即开通 + 订单记录（有订单时） */}
+                  {!isLoading &&
+                    !membership &&
+                    !(
+                      userRoles.includes("super_admin") ||
+                      userRoles.includes("admin") ||
+                      userRole === "super_admin" ||
+                      userRole === "admin"
+                    ) && (
+                      <>
+                        <button
+                          onClick={() =>
+                            document
+                              .getElementById("plans")
+                              ?.scrollIntoView({ behavior: "smooth" })
+                          }
+                          className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 px-8 py-4 text-base font-bold text-white shadow-lg shadow-amber-500/25 transition-all hover:-translate-y-1 hover:shadow-xl hover:shadow-amber-500/30"
+                        >
+                          <Rocket size={20} /> 立即开通会员
+                        </button>
+                        {orders.length > 0 && (
+                          <button
+                            onClick={() => setShowOrderModal(true)}
+                            className="flex items-center gap-2 rounded-xl border-2 border-blue-200 bg-blue-50 px-6 py-4 text-base font-bold text-blue-600 transition-all hover:-translate-y-1 hover:border-blue-300 hover:bg-blue-100"
+                          >
+                            <svg
+                              className="h-5 w-5"
+                              fill="none"
+                              viewBox="0 0 24 24"
+                              stroke="currentColor"
+                            >
+                              <path
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                strokeWidth={2}
+                                d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"
+                              />
+                            </svg>
+                            订单记录
+                          </button>
+                        )}
+                      </>
+                    )}
 
                   {/* 加载中状态 */}
                   {isLoading && (
@@ -1031,42 +1116,50 @@ export default function VipPage() {
                     </div>
                   )}
 
-                  {/* 已取消会员 - 显示立即开通 + 订单记录 */}
-                  {membership?.status === "cancelled" && (
-                    <>
-                      <button
-                        onClick={() =>
-                          document
-                            .getElementById("plans")
-                            ?.scrollIntoView({ behavior: "smooth" })
-                        }
-                        className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 px-8 py-4 text-base font-bold text-white shadow-lg shadow-amber-500/25 transition-all hover:-translate-y-1 hover:shadow-xl hover:shadow-amber-500/30"
-                      >
-                        <Rocket size={20} /> 立即开通会员
-                      </button>
-                      <button
-                        onClick={() => setShowOrderModal(true)}
-                        className="flex items-center gap-2 rounded-xl border-2 border-blue-200 bg-blue-50 px-6 py-4 text-base font-bold text-blue-600 transition-all hover:-translate-y-1 hover:border-blue-300 hover:bg-blue-100"
-                      >
-                        <svg
-                          className="h-5 w-5"
-                          fill="none"
-                          viewBox="0 0 24 24"
-                          stroke="currentColor"
+                  {/* 已取消会员 - 显示立即开通 + 订单记录（有订单时） */}
+                  {membership?.status === "cancelled" &&
+                    !(
+                      userRoles.includes("super_admin") ||
+                      userRoles.includes("admin") ||
+                      userRole === "super_admin" ||
+                      userRole === "admin"
+                    ) && (
+                      <>
+                        <button
+                          onClick={() =>
+                            document
+                              .getElementById("plans")
+                              ?.scrollIntoView({ behavior: "smooth" })
+                          }
+                          className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 px-8 py-4 text-base font-bold text-white shadow-lg shadow-amber-500/25 transition-all hover:-translate-y-1 hover:shadow-xl hover:shadow-amber-500/30"
                         >
-                          <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            strokeWidth={2}
-                            d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"
-                          />
-                        </svg>
-                        订单记录
-                      </button>
-                    </>
-                  )}
+                          <Rocket size={20} /> 立即开通会员
+                        </button>
+                        {orders.length > 0 && (
+                          <button
+                            onClick={() => setShowOrderModal(true)}
+                            className="flex items-center gap-2 rounded-xl border-2 border-blue-200 bg-blue-50 px-6 py-4 text-base font-bold text-blue-600 transition-all hover:-translate-y-1 hover:border-blue-300 hover:bg-blue-100"
+                          >
+                            <svg
+                              className="h-5 w-5"
+                              fill="none"
+                              viewBox="0 0 24 24"
+                              stroke="currentColor"
+                            >
+                              <path
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                strokeWidth={2}
+                                d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"
+                              />
+                            </svg>
+                            订单记录
+                          </button>
+                        )}
+                      </>
+                    )}
 
-                  {/* 当前是活跃会员 - 显示续费 + 自动续费 + 订单记录 */}
+                  {/* 当前是活跃会员 - 显示续费 + 自动续费 + 订单记录（有订单时） */}
                   {!(
                     userRoles.includes("super_admin") ||
                     userRoles.includes("admin") ||
@@ -1100,62 +1193,72 @@ export default function VipPage() {
                             </>
                           )}
                         </button>
-                        <button
-                          onClick={() => setShowOrderModal(true)}
-                          className="flex items-center gap-2 rounded-xl border-2 border-blue-200 bg-blue-50 px-6 py-4 text-base font-bold text-blue-600 transition-all hover:-translate-y-1 hover:border-blue-300 hover:bg-blue-100"
-                        >
-                          <svg
-                            className="h-5 w-5"
-                            fill="none"
-                            viewBox="0 0 24 24"
-                            stroke="currentColor"
+                        {orders.length > 0 && (
+                          <button
+                            onClick={() => setShowOrderModal(true)}
+                            className="flex items-center gap-2 rounded-xl border-2 border-blue-200 bg-blue-50 px-6 py-4 text-base font-bold text-blue-600 transition-all hover:-translate-y-1 hover:border-blue-300 hover:bg-blue-100"
                           >
-                            <path
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                              strokeWidth={2}
-                              d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"
-                            />
-                          </svg>
-                          订单记录
-                        </button>
+                            <svg
+                              className="h-5 w-5"
+                              fill="none"
+                              viewBox="0 0 24 24"
+                              stroke="currentColor"
+                            >
+                              <path
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                strokeWidth={2}
+                                d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"
+                              />
+                            </svg>
+                            订单记录
+                          </button>
+                        )}
                       </>
                     )}
 
-                  {/* 会员已过期 - 显示立即开通 + 订单记录 */}
-                  {membership?.status === "expired" && (
-                    <>
-                      <button
-                        onClick={() =>
-                          document
-                            .getElementById("plans")
-                            ?.scrollIntoView({ behavior: "smooth" })
-                        }
-                        className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 px-8 py-4 text-base font-bold text-white shadow-lg shadow-amber-500/25 transition-all hover:-translate-y-1 hover:shadow-xl hover:shadow-amber-500/30"
-                      >
-                        <Rocket size={20} /> 立即开通会员
-                      </button>
-                      <button
-                        onClick={() => setShowOrderModal(true)}
-                        className="flex items-center gap-2 rounded-xl border-2 border-blue-200 bg-blue-50 px-6 py-4 text-base font-bold text-blue-600 transition-all hover:-translate-y-1 hover:border-blue-300 hover:bg-blue-100"
-                      >
-                        <svg
-                          className="h-5 w-5"
-                          fill="none"
-                          viewBox="0 0 24 24"
-                          stroke="currentColor"
+                  {/* 会员已过期 - 显示立即开通 + 订单记录（有订单时） */}
+                  {membership?.status === "expired" &&
+                    !(
+                      userRoles.includes("super_admin") ||
+                      userRoles.includes("admin") ||
+                      userRole === "super_admin" ||
+                      userRole === "admin"
+                    ) && (
+                      <>
+                        <button
+                          onClick={() =>
+                            document
+                              .getElementById("plans")
+                              ?.scrollIntoView({ behavior: "smooth" })
+                          }
+                          className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 px-8 py-4 text-base font-bold text-white shadow-lg shadow-amber-500/25 transition-all hover:-translate-y-1 hover:shadow-xl hover:shadow-amber-500/30"
                         >
-                          <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            strokeWidth={2}
-                            d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"
-                          />
-                        </svg>
-                        订单记录
-                      </button>
-                    </>
-                  )}
+                          <Rocket size={20} /> 立即开通会员
+                        </button>
+                        {orders.length > 0 && (
+                          <button
+                            onClick={() => setShowOrderModal(true)}
+                            className="flex items-center gap-2 rounded-xl border-2 border-blue-200 bg-blue-50 px-6 py-4 text-base font-bold text-blue-600 transition-all hover:-translate-y-1 hover:border-blue-300 hover:bg-blue-100"
+                          >
+                            <svg
+                              className="h-5 w-5"
+                              fill="none"
+                              viewBox="0 0 24 24"
+                              stroke="currentColor"
+                            >
+                              <path
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                strokeWidth={2}
+                                d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"
+                              />
+                            </svg>
+                            订单记录
+                          </button>
+                        )}
+                      </>
+                    )}
                 </div>
               </div>
             </div>
@@ -1240,9 +1343,13 @@ export default function VipPage() {
                   <div
                     key={level.id}
                     className={`relative overflow-hidden rounded-2xl border-2 bg-white transition-all duration-300 hover:-translate-y-1 hover:shadow-xl ${
-                      level.level === 2
-                        ? "border-indigo-500 shadow-lg shadow-indigo-500/15"
-                        : "border-slate-100 hover:border-amber-200"
+                      level.level === 1
+                        ? "border-amber-500 shadow-lg shadow-amber-500/15"
+                        : level.level === 2
+                          ? "border-indigo-500 shadow-lg shadow-indigo-500/15"
+                          : level.level === 3
+                            ? "border-emerald-500 shadow-lg shadow-emerald-500/15"
+                            : "border-slate-100 hover:border-amber-200"
                     }`}
                   >
                     {level.level === 2 && (
@@ -1257,9 +1364,16 @@ export default function VipPage() {
                         特惠
                       </div>
                     )}
+                    {level.level === 3 && (
+                      <div className="absolute left-0 right-0 top-0 z-10 flex justify-center">
+                        <div className="rounded-b-2xl bg-gradient-to-r from-emerald-500 to-teal-500 px-6 py-2 text-sm font-bold text-white shadow-lg">
+                          至尊
+                        </div>
+                      </div>
+                    )}
 
                     <div
-                      className={`p-6 ${level.level === 2 ? "pt-14" : "pt-6"}`}
+                      className={`p-6 ${level.level === 2 || level.level === 3 ? "pt-14" : "pt-6"}`}
                     >
                       <div
                         className={`mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br ${
@@ -1306,17 +1420,90 @@ export default function VipPage() {
                       </div>
 
                       <ul className="mb-6 space-y-3">
-                        {level.privileges?.map((privilege, index) => (
-                          <li key={index} className="flex items-start gap-3">
-                            <CheckCircle2
-                              size={18}
-                              className="mt-0.5 flex-shrink-0 text-emerald-500"
-                            />
-                            <span className="text-sm text-slate-600">
-                              {privilege}
+                        {level.privileges?.length ? (
+                          level.privileges.length <= 4 ? (
+                            // 权益数量小于等于4个，全部显示
+                            level.privileges.map((privilege, index) => (
+                              <li
+                                key={index}
+                                className="flex items-start gap-3"
+                              >
+                                <CheckCircle2
+                                  size={18}
+                                  className="mt-0.5 flex-shrink-0 text-emerald-500"
+                                />
+                                <span className="text-sm text-slate-600">
+                                  {typeof privilege === "string" ? (
+                                    privilege
+                                  ) : (
+                                    <>
+                                      {privilege.name}
+                                      {privilege.value !== undefined &&
+                                        privilege.value !== null &&
+                                        Number(privilege.value) !== 0 && (
+                                          <span className="ml-2 inline-flex items-center rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">
+                                            {privilege.value === -1
+                                              ? "无限"
+                                              : privilege.value}
+                                          </span>
+                                        )}
+                                    </>
+                                  )}
+                                </span>
+                              </li>
+                            ))
+                          ) : (
+                            // 权益数量超过4个，显示前4个，其余显示为"更多权益"
+                            <>
+                              {level.privileges
+                                .slice(0, 4)
+                                .map((privilege, index) => (
+                                  <li
+                                    key={index}
+                                    className="flex items-start gap-3"
+                                  >
+                                    <CheckCircle2
+                                      size={18}
+                                      className="mt-0.5 flex-shrink-0 text-emerald-500"
+                                    />
+                                    <span className="text-sm text-slate-600">
+                                      {typeof privilege === "string" ? (
+                                        privilege
+                                      ) : (
+                                        <>
+                                          {privilege.name}
+                                          {privilege.value !== undefined &&
+                                            privilege.value !== null &&
+                                            Number(privilege.value) !== 0 && (
+                                              <span className="ml-2 inline-flex items-center rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">
+                                                {privilege.value === -1
+                                                  ? "无限"
+                                                  : privilege.value}
+                                              </span>
+                                            )}
+                                        </>
+                                      )}
+                                    </span>
+                                  </li>
+                                ))}
+                              <li className="flex items-center gap-3">
+                                <CheckCircle2
+                                  size={18}
+                                  className="mt-0.5 flex-shrink-0 text-emerald-500"
+                                />
+                                <span className="text-sm text-slate-600">
+                                  +{level.privileges.length - 4} 更多权益
+                                </span>
+                              </li>
+                            </>
+                          )
+                        ) : (
+                          <li className="flex items-start gap-3">
+                            <span className="text-sm text-slate-400">
+                              暂无权益
                             </span>
                           </li>
-                        ))}
+                        )}
                       </ul>
 
                       {/* 超级管理员和管理员不显示开通按钮 */}
@@ -1484,6 +1671,13 @@ export default function VipPage() {
                               className="mx-auto text-slate-300"
                             />
                           )
+                        ) : Number(feature.basic) === 0 ? (
+                          <CheckCircle2
+                            size={20}
+                            className="mx-auto text-emerald-500"
+                          />
+                        ) : Number(feature.basic) === -1 ? (
+                          <span className="text-sm text-slate-600">无限</span>
                         ) : (
                           <span className="text-sm text-slate-600">
                             {feature.basic}
@@ -1503,6 +1697,15 @@ export default function VipPage() {
                               className="mx-auto text-slate-300"
                             />
                           )
+                        ) : Number(feature.pro) === 0 ? (
+                          <CheckCircle2
+                            size={20}
+                            className="mx-auto text-indigo-500"
+                          />
+                        ) : Number(feature.pro) === -1 ? (
+                          <span className="text-sm font-bold text-indigo-600">
+                            无限
+                          </span>
                         ) : (
                           <span className="text-sm font-bold text-indigo-600">
                             {feature.pro}
@@ -1522,6 +1725,13 @@ export default function VipPage() {
                               className="mx-auto text-slate-300"
                             />
                           )
+                        ) : Number(feature.enterprise) === 0 ? (
+                          <CheckCircle2
+                            size={20}
+                            className="mx-auto text-emerald-500"
+                          />
+                        ) : Number(feature.enterprise) === -1 ? (
+                          <span className="text-sm text-slate-600">无限</span>
                         ) : (
                           <span className="text-sm text-slate-600">
                             {feature.enterprise}
@@ -1693,7 +1903,7 @@ export default function VipPage() {
                     : "开通会员"}
               </h3>
               <button
-                onClick={() => {
+                onClick={async () => {
                   // 设置取消标志
                   isCancelledRef.current = true;
                   // 清除定时器
@@ -1708,6 +1918,20 @@ export default function VipPage() {
                   setShowPaymentModal(false);
                   setIsPaying(false);
                   setCurrentOrderId(null);
+                  // 刷新订单列表
+                  try {
+                    const res = await fetch("/api/user/vip-orders", {
+                      credentials: "include",
+                    });
+                    if (res.ok) {
+                      const data = await res.json();
+                      if (data.success) {
+                        setOrders(data.orders || []);
+                      }
+                    }
+                  } catch (error) {
+                    console.error("获取订单失败:", error);
+                  }
                 }}
                 className="rounded-full p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
               >
@@ -1800,7 +2024,8 @@ export default function VipPage() {
                             <div className="text-xs text-slate-500">
                               <span
                                 className={
-                                  userBalance < selectedPlan.price
+                                  selectedPaymentMethod === "balance" &&
+                                  userBalance < selectedPlan.price * 10
                                     ? "text-red-500"
                                     : "text-emerald-600"
                                 }
@@ -1865,7 +2090,7 @@ export default function VipPage() {
               ) : (
                 <div className="flex gap-2">
                   <button
-                    onClick={() => {
+                    onClick={async () => {
                       // 设置取消标志
                       isCancelledRef.current = true;
                       // 清除定时器
@@ -1880,6 +2105,20 @@ export default function VipPage() {
                       setShowPaymentModal(false);
                       setIsPaying(false);
                       setCurrentOrderId(null);
+                      // 刷新订单列表
+                      try {
+                        const res = await fetch("/api/user/vip-orders", {
+                          credentials: "include",
+                        });
+                        if (res.ok) {
+                          const data = await res.json();
+                          if (data.success) {
+                            setOrders(data.orders || []);
+                          }
+                        }
+                      } catch (error) {
+                        console.error("获取订单失败:", error);
+                      }
                     }}
                     disabled={isProcessing}
                     className="flex flex-1 items-center justify-center rounded-lg border border-slate-200 bg-white py-2.5 text-sm font-bold text-slate-600 transition-all hover:bg-slate-50 disabled:opacity-50"
@@ -1891,7 +2130,7 @@ export default function VipPage() {
                     disabled={
                       isProcessing ||
                       (selectedPaymentMethod === "balance" &&
-                        userBalance < selectedPlan.price)
+                        userBalance < selectedPlan.price * 10)
                     }
                     className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-gradient-to-r from-amber-500 to-orange-500 py-2.5 text-sm font-bold text-white shadow-md shadow-amber-500/20 transition-all hover:shadow-lg hover:shadow-amber-500/30 disabled:cursor-not-allowed disabled:opacity-50"
                   >
@@ -1909,7 +2148,7 @@ export default function VipPage() {
 
               {!isPaying &&
                 selectedPaymentMethod === "balance" &&
-                userBalance < selectedPlan.price && (
+                userBalance < selectedPlan.price * 10 && (
                   <div className="mt-2 space-y-2">
                     <p className="text-center text-xs text-red-500">
                       当前余额不足，请充值或更换其他支付方式
@@ -2094,7 +2333,16 @@ export default function VipPage() {
           <div className="flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl bg-white shadow-2xl">
             {/* 头部 */}
             <div className="flex shrink-0 items-center justify-between border-b border-slate-100 px-4 py-3">
-              <h3 className="text-lg font-bold text-slate-800">我的订单</h3>
+              <div className="flex items-center gap-3">
+                <h3 className="text-lg font-bold text-slate-800">我的订单</h3>
+                <button
+                  onClick={refreshOrders}
+                  disabled={isLoadingOrders}
+                  className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-50"
+                >
+                  {isLoadingOrders ? "刷新中..." : "刷新"}
+                </button>
+              </div>
               <button
                 onClick={() => setShowOrderModal(false)}
                 className="rounded-full p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
@@ -2188,6 +2436,12 @@ export default function VipPage() {
                 <div className="space-y-3">
                   {filteredOrders.map((order) => {
                     const statusDisplay = getStatusDisplay(order.status);
+                    console.log(
+                      "订单状态:",
+                      order.id,
+                      order.status,
+                      statusDisplay,
+                    );
                     return (
                       <div
                         key={order.id}
@@ -2201,6 +2455,7 @@ export default function VipPage() {
                               </span>
                               <span
                                 className={`rounded-full px-2 py-0.5 text-xs font-medium ${statusDisplay.className}`}
+                                title={`原始状态: ${order.status}`}
                               >
                                 {statusDisplay.text}
                               </span>
@@ -2232,7 +2487,10 @@ export default function VipPage() {
                                 <button
                                   onClick={() => {
                                     setShowOrderModal(false);
-                                    handleContinueOrderPay(order);
+                                    // 使用setTimeout确保订单弹窗关闭后再打开支付弹窗
+                                    setTimeout(() => {
+                                      handleContinueOrderPay(order);
+                                    }, 100);
                                   }}
                                   className="rounded-lg bg-amber-500 px-3 py-1.5 text-xs font-bold text-white transition-all hover:bg-amber-600"
                                 >

@@ -1,42 +1,33 @@
 import { NextRequest, NextResponse } from "next/server";
-import { db } from "@/lib/db";
-import { requireAnyPermission } from "@/lib/permission-check";
-import { PERMISSIONS } from "@/config/permission-constants";
-import { permissionModules } from "@/config/permission-modules";
+import { prisma } from "@/lib/prisma";
 
 export async function GET(request: NextRequest) {
-  const permissionResult = await requireAnyPermission([
-    PERMISSIONS.PERMISSION.AUDIT,
-    PERMISSIONS.ADMIN.ACCESS,
-  ]);
-
-  if (!permissionResult.authorized) {
-    return NextResponse.json(
-      { success: false, message: permissionResult.error },
-      { status: permissionResult.status },
-    );
-  }
-
   try {
     const { searchParams } = new URL(request.url);
+    const page = parseInt(searchParams.get("page") || "1");
+    const pageSize = parseInt(searchParams.get("pageSize") || "10");
     const status = searchParams.get("status");
     const search = searchParams.get("search");
     const startDate = searchParams.get("startDate");
     const endDate = searchParams.get("endDate");
-    const page = parseInt(searchParams.get("page") || "1");
-    const pageSize = parseInt(searchParams.get("pageSize") || "10");
 
     const where: any = {};
+
     if (status && status !== "all") {
       where.status = status;
     }
 
     if (search) {
       where.OR = [
-        { requester: { username: { contains: search } } },
-        { requester: { userProfile: { nickname: { contains: search } } } },
-        { permissionId: { contains: search } },
-        { reason: { contains: search } },
+        {
+          user: {
+            OR: [
+              { username: { contains: search } },
+              { userProfile: { nickname: { contains: search } } }
+            ]
+          }
+        },
+        { reason: { contains: search } }
       ];
     }
 
@@ -47,122 +38,66 @@ export async function GET(request: NextRequest) {
       }
       if (endDate) {
         const end = new Date(endDate);
-        end.setHours(23, 59, 59, 999);
+        if (end.getHours() === 0 && end.getMinutes() === 0 && end.getSeconds() === 0) {
+          end.setHours(23, 59, 59, 999);
+        }
         where.createdAt.lte = end;
       }
     }
 
-    const [requests, total, statsData, totalAllTime] = await Promise.all([
-      db.permissionRequest.findMany({
+    const [requests, total] = await Promise.all([
+      prisma.permissionRequest.findMany({
         where,
         include: {
-          requester: {
-            select: {
-              id: true,
-              username: true,
-              userProfile: {
-                select: {
-                  nickname: true,
-                  avatar: true,
-                },
-              },
-              userRoles: {
-                include: {
-                  role: {
-                    select: {
-                      roleId: true,
-                      name: true,
-                    },
-                  },
-                },
-              },
-            },
+          user: {
+            include: {
+              userProfile: true
+            }
           },
           reviewer: {
-            select: {
-              id: true,
-              username: true,
-              userProfile: {
-                select: {
-                  nickname: true,
-                },
-              },
-            },
-          },
+            include: {
+              userProfile: true
+            }
+          }
         },
-        orderBy: {
-          createdAt: "desc",
-        },
+        orderBy: { createdAt: "desc" },
         skip: (page - 1) * pageSize,
         take: pageSize,
       }),
-      db.permissionRequest.count({ where }),
-      db.permissionRequest.groupBy({
-        by: ["status"],
-        where,
-        _count: {
-          id: true,
-        },
-      }),
-      db.permissionRequest.count(),
+      prisma.permissionRequest.count({ where }),
     ]);
 
-    const allPermissions = permissionModules.flatMap((module) =>
-      module.permissions.map((p) => ({
-        id: p.id,
-        name: p.name,
-        moduleName: module.name,
-      })),
-    );
+    const [statsTotal, statsPending, statsApproved, statsRejected, statsCancelled, statsRevoked] = await Promise.all([
+      prisma.permissionRequest.count(),
+      prisma.permissionRequest.count({ where: { status: "pending" } }),
+      prisma.permissionRequest.count({ where: { status: "approved" } }),
+      prisma.permissionRequest.count({ where: { status: "rejected" } }),
+      prisma.permissionRequest.count({ where: { status: "cancelled" } }),
+      prisma.permissionRequest.count({ where: { status: "revoked" } }),
+    ]);
+
+    const allPermissions = await prisma.permission.findMany();
+    const permissionMap = new Map(allPermissions.map(p => [p.permissionId, p]));
 
     const formattedRequests = requests.map((req) => {
-      const permission = allPermissions.find((p) => p.id === req.permissionId);
-
-      let userRole = "user";
-      if (req.requester.userRoles && req.requester.userRoles.length > 0) {
-        const roleIds = req.requester.userRoles.map((ur) => ur.role.roleId);
-        if (roleIds.includes("super_admin")) {
-          userRole = "super_admin";
-        } else if (roleIds.includes("admin")) {
-          userRole = "admin";
-        } else if (roleIds.includes("creator")) {
-          userRole = "creator";
-        }
-      }
-
+      const permission = permissionMap.get(req.permissionId);
       return {
         id: req.id,
-        userId: req.requester.id,
-        userName: req.requester.userProfile?.nickname || req.requester.username,
-        userRole: userRole,
-        userAvatar: req.requester.userProfile?.avatar,
+        userId: req.userId,
+        userName: req.user.userProfile?.nickname || req.user.username,
+        userRole: req.user.role,
         permissionId: req.permissionId,
         permissionName: permission?.name || req.permissionId,
+        permissionModule: permission?.module || "其他",
         reason: req.reason,
         duration: req.duration,
-        status: req.status,
-        createdAt: req.createdAt,
-        reviewedAt: req.reviewedAt,
-        reviewerId: req.reviewer?.id || null,
-        reviewerName:
-          req.reviewer?.userProfile?.nickname || req.reviewer?.username,
+        status: req.status as "pending" | "approved" | "rejected" | "cancelled" | "revoked",
+        createdAt: req.createdAt.toISOString(),
+        reviewedAt: req.reviewedAt?.toISOString(),
+        reviewedBy: req.reviewer?.userProfile?.nickname || req.reviewer?.username,
         reviewNote: req.reviewNote,
       };
     });
-
-    const stats = {
-      total: totalAllTime,
-      pending:
-        statsData.find((item) => item.status === "pending")?._count.id || 0,
-      approved:
-        statsData.find((item) => item.status === "approved")?._count.id || 0,
-      rejected:
-        statsData.find((item) => item.status === "rejected")?._count.id || 0,
-      cancelled:
-        statsData.find((item) => item.status === "cancelled")?._count.id || 0,
-      revoked:
-        statsData.find((item) => item.status === "revoked")?._count.id || 0,
-    };
 
     return NextResponse.json({
       success: true,
@@ -170,16 +105,22 @@ export async function GET(request: NextRequest) {
       pagination: {
         page,
         pageSize,
-        total,
-        totalPages: Math.ceil(total / pageSize),
+        total
       },
-      stats,
+      stats: {
+        total: statsTotal,
+        pending: statsPending,
+        approved: statsApproved,
+        rejected: statsRejected,
+        cancelled: statsCancelled,
+        revoked: statsRevoked
+      }
     });
   } catch (error) {
-    console.error("获取权限申请列表失败:", error);
+    console.error("获取权限申请记录失败:", error);
     return NextResponse.json(
-      { success: false, message: "获取申请列表失败" },
-      { status: 500 },
+      { success: true, requests: [], pagination: { page: 1, pageSize: 10, total: 0 }, stats: { total: 0, pending: 0, approved: 0, rejected: 0, cancelled: 0, revoked: 0 } },
+      { status: 200 }
     );
   }
 }

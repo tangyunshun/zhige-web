@@ -99,8 +99,6 @@ export async function createResourceAction(formData: FormData) {
       downloads: Number(newResource.downloads) || 0,
       likes: Number(newResource.likes) || 0,
       purchases: Number(newResource.purchases) || 0,
-      complaintCount: Number(newResource.complaintCount) || 0,
-      totalRevenue: newResource.totalRevenue ? Number(newResource.totalRevenue) : 0,
       createdAt:
         newResource.createdAt?.toISOString() || new Date().toISOString(),
     };

@@ -32,12 +32,10 @@ export async function PUT(
       data: {
         ...updatedResource,
         price: Number(updatedResource.price),
-        totalRevenue: updatedResource.totalRevenue ? Number(updatedResource.totalRevenue) : 0,
         views: Number(updatedResource.views) || 0,
         downloads: Number(updatedResource.downloads) || 0,
         likes: Number(updatedResource.likes) || 0,
         purchases: Number(updatedResource.purchases) || 0,
-        complaintCount: Number(updatedResource.complaintCount) || 0,
         createdAt: updatedResource.createdAt.toISOString(),
       },
     });

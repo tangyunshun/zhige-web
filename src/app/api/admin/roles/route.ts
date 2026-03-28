@@ -24,10 +24,15 @@ export async function GET(request: NextRequest) {
     if (keyword) {
       roles = await db.roleConfig.findMany({
         where: {
-          OR: [
-            { name: { contains: keyword } },
-            { roleId: { contains: keyword } },
-            { description: { contains: keyword } },
+          AND: [
+            { isActive: true },
+            {
+              OR: [
+                { name: { contains: keyword } },
+                { roleId: { contains: keyword } },
+                { description: { contains: keyword } },
+              ],
+            },
           ],
         },
         orderBy: { createdAt: "asc" },
@@ -35,15 +40,21 @@ export async function GET(request: NextRequest) {
       });
     } else {
       roles = await db.roleConfig.findMany({
+        where: { isActive: true },
         orderBy: { createdAt: "asc" },
       });
     }
 
-    return NextResponse.json({ success: true, data: roles });
+    const response = NextResponse.json({ success: true, data: roles });
+    response.headers.set("Content-Type", "application/json; charset=utf-8");
+    return response;
   } catch (error: any) {
     console.error("获取角色列表失败:", error);
     return NextResponse.json(
-      { success: false, error: "获取角色列表失败: " + (error.message || error) },
+      {
+        success: false,
+        error: "获取角色列表失败: " + (error.message || error),
+      },
       { status: 500 },
     );
   }
@@ -88,6 +99,7 @@ export async function POST(request: NextRequest) {
         roleId,
         name,
         description,
+        permissions: "[]",
         color: "from-indigo-500 to-purple-600",
         icon: "User",
         isActive: true,

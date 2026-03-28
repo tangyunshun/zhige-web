@@ -72,7 +72,7 @@ import {
   socialLoginAction,
 } from "@/actions/auth";
 // 引入后端数据获取函数
-import { getHomeData } from "@/actions/fetch";
+// import { getHomeData } from "@/actions/fetch";
 // 引入个人资料获取函数
 import { getUserProfile } from "@/actions/profile";
 // 引入内容处理 Action
@@ -439,11 +439,13 @@ function HomeContent() {
   const searchParams = useSearchParams();
   // --- 弹窗状态管理 ---
   // 检查 URL 参数是否包含 login=true，如果是则自动打开登录模态框
-  const [isLoginOpen, setIsLoginOpen] = useState(searchParams.get('login') === 'true');
-  
+  const [isLoginOpen, setIsLoginOpen] = useState(
+    searchParams.get("login") === "true",
+  );
+
   // 监听 searchParams 变化，当 login 参数变化时更新登录模态框状态
   useEffect(() => {
-    if (searchParams.get('login') === 'true') {
+    if (searchParams.get("login") === "true") {
       setIsLoginOpen(true);
     }
   }, [searchParams]);
@@ -865,8 +867,6 @@ function HomeContent() {
     return () => window.removeEventListener("storage", handleStorageChange);
   }, []);
 
-
-
   // --- 初始化: 获取首页数据 (完全保留您的后端拉取逻辑) ---
   useEffect(() => {
     const fetchHomeData = async () => {
@@ -875,11 +875,17 @@ function HomeContent() {
         setDataError(null);
 
         console.log("=== 开始获取首页数据 ===");
+        console.log("准备调用 API...");
 
-        // 调用后端 API 获取真实数据
-        const result = await getHomeData();
+        // 调用 API 获取真实数据
+        const response = await fetch("/api/home");
+        const result = await response.json();
 
-        if (result.success && result.data) {
+        console.log("API 返回结果:", result);
+        console.log("result.success:", result?.success);
+        console.log("result.data:", result?.data);
+
+        if (result && result.success && result.data) {
           console.log("后端数据获取成功，准备更新状态");
           console.log("热门文件数据:", result.data.hotFiles);
           console.log("最新帖子数据:", result.data.latestPosts);
@@ -898,6 +904,8 @@ function HomeContent() {
           }, 100);
         } else {
           console.error("后端返回失败:", result);
+          console.error("result 类型:", typeof result);
+          console.error("result 键值:", Object.keys(result || {}));
           setDataError("获取数据失败，显示空数据");
           setHotFiles([]);
           setLatestPosts([]);
@@ -1290,12 +1298,14 @@ function HomeContent() {
               level: result.user.level,
             };
             safeSetUserToStorage(userData);
-            localStorage.setItem("zhige_token", result.user.id);
+            // 存储完整的token格式：userId:role:sessionToken
+            const tokenValue = `${result.user.id}:${result.user.role}:${result.user.sessionToken}`;
+            localStorage.setItem("zhige_token", tokenValue);
             // 同时设置 zhige_token cookie
-            document.cookie = `zhige_token=${result.user.id}; path=/; max-age=604800;`;
+            document.cookie = `zhige_token=${tokenValue}; path=/; max-age=604800;`;
             setUser(userData);
             setIsLoginOpen(false);
-            
+
             // 检查是否是密码重置用户
             if (result.user.passwordReset) {
               // 密码重置用户，显示特殊提示
@@ -1312,7 +1322,7 @@ function HomeContent() {
             } else {
               toast.success(result.message);
             }
-            
+
             // 触发自定义事件通知 Navbar 更新
             window.dispatchEvent(new Event("userLogin"));
             router.refresh();
@@ -1360,9 +1370,11 @@ function HomeContent() {
             level: loginResult.user.level,
           };
           safeSetUserToStorage(userData);
-          localStorage.setItem("zhige_token", loginResult.user.id);
+          // 存储完整的token格式：userId:role:sessionToken
+          const tokenValue = `${loginResult.user.id}:${loginResult.user.role}:${loginResult.user.sessionToken}`;
+          localStorage.setItem("zhige_token", tokenValue);
           // 同时设置 zhige_token cookie
-          document.cookie = `zhige_token=${loginResult.user.id}; path=/; max-age=604800;`;
+          document.cookie = `zhige_token=${tokenValue}; path=/; max-age=604800;`;
           setUser(userData);
           setIsLoginOpen(false);
           toast.success(loginResult.message);
@@ -1779,8 +1791,7 @@ function HomeContent() {
         <div className="relative z-10 mx-auto max-w-4xl px-4 text-center text-white">
           <div className="mb-6 inline-flex cursor-pointer items-center gap-2 rounded-full border border-white/20 bg-white/10 px-4 py-1.5 text-xs font-bold backdrop-blur-md transition-all hover:bg-white/20">
             <span className="h-2 w-2 animate-pulse rounded-full bg-green-400 shadow-[0_0_10px_rgba(74,222,128,0.8)]"></span>
-            <span>知阁 V2.0：不仅是下载，更是智能阅读</span>
-            <ChevronRight size={14} />
+            <span> 知阁 V2.0：不仅是下载，更是智能阅读</span>
           </div>
           <h1 className="mb-6 text-4xl font-black leading-tight tracking-tight drop-shadow-lg md:text-5xl">
             全网干货 · 一搜即得 · 一键拆解
@@ -1958,7 +1969,7 @@ function HomeContent() {
             <button
               onClick={() =>
                 handleAuthCheck(
-                  () => setIsRequestOpen(true),
+                  () => window.open("/bounty/create", "_blank"),
                   "登录即可发布悬赏拿资料",
                 )
               }
@@ -2502,7 +2513,9 @@ function HomeContent() {
                                 : "手机号 / 邮箱"
                             }
                             value={formData.account}
-                            onChange={(e) => handleInputChange("account", e.target.value)}
+                            onChange={(e) =>
+                              handleInputChange("account", e.target.value)
+                            }
                             onBlur={async (e) => {
                               if (authType === "login") {
                                 const account = e.target.value;
@@ -2510,15 +2523,22 @@ function HomeContent() {
                                   setShowPasswordResetTip(false);
                                   return;
                                 }
-                                
+
                                 try {
-                                  const response = await fetch("/api/auth/check-password-reset", {
-                                    method: "POST",
-                                    headers: { "Content-Type": "application/json" },
-                                    body: JSON.stringify({ account }),
-                                  });
+                                  const response = await fetch(
+                                    "/api/auth/check-password-reset",
+                                    {
+                                      method: "POST",
+                                      headers: {
+                                        "Content-Type": "application/json",
+                                      },
+                                      body: JSON.stringify({ account }),
+                                    },
+                                  );
                                   const data = await response.json();
-                                  setShowPasswordResetTip(data.success && data.passwordReset);
+                                  setShowPasswordResetTip(
+                                    data.success && data.passwordReset,
+                                  );
                                 } catch (error) {
                                   console.error("检查密码重置状态失败:", error);
                                   setShowPasswordResetTip(false);
@@ -2554,19 +2574,22 @@ function HomeContent() {
                               </div>
                             )}
                         </div>
-                        
+
                         {/* 密码重置提示 - 只在登录页面显示 */}
                         {showPasswordResetTip && (
-                          <div className="mt-3 flex items-start gap-2 rounded-xl bg-gradient-to-r from-amber-50 to-orange-50 p-4 border-2 border-amber-200 shadow-sm">
-                            <AlertCircle size={20} className="text-amber-600 shrink-0 mt-0.5" />
+                          <div className="mt-3 flex items-start gap-2 rounded-xl border-2 border-amber-200 bg-gradient-to-r from-amber-50 to-orange-50 p-4 shadow-sm">
+                            <AlertCircle
+                              size={20}
+                              className="mt-0.5 shrink-0 text-amber-600"
+                            />
                             <div className="flex-1 text-left">
-                              <p className="text-sm font-bold text-amber-800 mb-1">
+                              <p className="mb-1 text-sm font-bold text-amber-800">
                                 ⚠️ 您的密码已被管理员重置
                               </p>
                               <p className="text-xs text-amber-700">
                                 请使用管理员提供的临时密码登录
                               </p>
-                              <p className="text-[11px] text-amber-600 mt-1">
+                              <p className="mt-1 text-[11px] text-amber-600">
                                 登录成功后请立即修改密码
                               </p>
                             </div>

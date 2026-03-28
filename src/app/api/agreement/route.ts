@@ -107,7 +107,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({
       content: agreement.content,
       title: agreement.title,
-      updatedAt: agreement.updatedAt,
+      updatedAt: agreement.updated_at,
     });
   } catch (error) {
     console.error("获取协议内容失败:", error);
@@ -171,14 +171,14 @@ export async function PUT(request: NextRequest) {
       update: {
         title: title || DEFAULT_AGREEMENTS[type]?.title || "协议",
         content,
-        updatedBy: userId,
-        updatedAt: new Date(),
+        updated_by: userId,
+        updated_at: new Date(),
       },
       create: {
         type,
         title: title || DEFAULT_AGREEMENTS[type]?.title || "协议",
         content,
-        updatedBy: userId,
+        updated_by: userId,
       },
     });
 
@@ -186,7 +186,7 @@ export async function PUT(request: NextRequest) {
       success: true,
       content: updatedAgreement.content,
       title: updatedAgreement.title,
-      updatedAt: updatedAgreement.updatedAt,
+      updatedAt: updatedAgreement.updated_at,
     });
   } catch (error) {
     console.error("更新协议内容失败:", error);
