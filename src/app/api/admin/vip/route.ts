@@ -2,6 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { getAuthUser } from "@/lib/auth-utils";
 import { prisma } from "@/lib/prisma";
 
+
+// 使用 Node.js 运行时以支持 Prisma 和 cookies
+export const runtime = "nodejs";
 async function checkVipPermission(user: any): Promise<boolean> {
   const userRoles = user.userRoles?.map((ur: any) => ur.role.roleId) || [];
   return userRoles.includes("super_admin") || userRoles.includes("admin") || user.role === "super_admin" || user.role === "admin";
@@ -181,16 +184,16 @@ export async function GET(request: NextRequest) {
       }),
     ]);
 
-    // 先获取所有VIP等级的权限关联
+    // 先获取所有 VIP 等级的特权关联
     const vipLevelPrivileges = await prisma.vipLevelPrivilege.findMany();
     
-    // 获取所有权限数据
-    const allPermissions = await prisma.permission.findMany({
-      where: { module: "vip_privilege" },
+    // 获取所有 VIP 特权数据
+    const allVipPrivileges = await prisma.vipPrivilege.findMany({
+      where: { isActive: true },
     });
-    const permissionById = new Map(allPermissions.map((p) => [p.id, p]));
+    const privilegeById = new Map(allVipPrivileges.map((p) => [p.id, p]));
     
-    // 构建等级ID到权限的映射（包含名称和数值）
+    // 构建等级 ID 到特权的映射（包含名称和数值）
     const levelPrivilegesMap = new Map<number, { name: string; value: number; unit: string }[]>();
     vipLevelPrivileges.forEach((p) => {
       if (!levelPrivilegesMap.has(p.vipLevelId)) {
@@ -198,13 +201,13 @@ export async function GET(request: NextRequest) {
       }
       const privileges = levelPrivilegesMap.get(p.vipLevelId)!;
       
-      // 处理permission_id关联的权限
-      if (p.permissionId && permissionById.has(p.permissionId)) {
-        const permission = permissionById.get(p.permissionId)!;
-        // 从权限名称中去掉括号内的单位，提取纯名称
-        const nameWithoutUnit = permission.name.replace(/\([^)]+\)/g, "").trim();
-        // 从权限名称中提取单位（括号内的内容）
-        const unitMatch = permission.name.match(/\(([^)]+)\)/);
+      // 处理 privilege_id 关联的特权
+      if (p.privilegeId && privilegeById.has(p.privilegeId)) {
+        const privilege = privilegeById.get(p.privilegeId)!;
+        // 从特权名称中去掉括号内的单位，提取纯名称
+        const nameWithoutUnit = privilege.name.replace(/\([^)]+\)/g, "").trim();
+        // 从特权名称中提取单位（括号内的内容）
+        const unitMatch = privilege.name.match(/\(([^)]+)\)/);
         const unit = unitMatch ? unitMatch[1] : "次";
         privileges.push({
           name: nameWithoutUnit,

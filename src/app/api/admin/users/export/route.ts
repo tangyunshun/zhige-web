@@ -2,6 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getAuthUser } from "@/lib/auth-utils";
 
+
+// 使用 Node.js 运行时以支持 Prisma 和 cookies
+export const runtime = "nodejs";
 export async function GET(request: NextRequest) {
   try {
     const admin = await getAuthUser();

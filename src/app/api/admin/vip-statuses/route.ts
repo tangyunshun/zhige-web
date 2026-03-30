@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAuthUser } from "@/lib/auth-utils";
 
+
+// 使用 Node.js 运行时以支持 Prisma 和 cookies
+export const runtime = "nodejs";
 const DEFAULT_VIP_STATUSES = [
   {
     key: "active",

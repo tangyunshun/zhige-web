@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 
+
+// 使用 Node.js 运行时以支持 Prisma 和 cookies
+export const runtime = "nodejs";
 export async function GET() {
   try {
     const systemRoles = ["super_admin", "admin", "creator", "vip", "user"];

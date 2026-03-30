@@ -26,6 +26,7 @@ interface AdminHeaderProps {
   backButtonHref?: string;
   isLoading?: boolean;
   showDatePicker?: boolean;
+  showExportButton?: boolean;
   // 可选的日期筛选状态 - 如果传入则使用传入的状态，否则使用 context
   selectedYear?: number;
   selectedMonth?: number;
@@ -48,6 +49,7 @@ export default function AdminHeader({
   backButtonHref = "/admin",
   isLoading: propIsLoading = false,
   showDatePicker = true,
+  showExportButton = true,
   // 可选的日期筛选状态
   selectedYear: propSelectedYear,
   selectedMonth: propSelectedMonth,
@@ -70,11 +72,14 @@ export default function AdminHeader({
   const selectedYear = propSelectedYear ?? adminContext.selectedYear;
   const selectedMonth = propSelectedMonth ?? adminContext.selectedMonth;
   const setSelectedYear = propSetSelectedYear ?? adminContext.setSelectedYear;
-  const setSelectedMonth = propSetSelectedMonth ?? adminContext.setSelectedMonth;
+  const setSelectedMonth =
+    propSetSelectedMonth ?? adminContext.setSelectedMonth;
   const dateRange = propDateRange ?? adminContext.dateRange;
   const setDateRange = propSetDateRange ?? adminContext.setDateRange;
-  const isCustomDateRange = propIsCustomDateRange ?? adminContext.isCustomDateRange;
-  const setIsCustomDateRange = propSetIsCustomDateRange ?? adminContext.setIsCustomDateRange;
+  const isCustomDateRange =
+    propIsCustomDateRange ?? adminContext.isCustomDateRange;
+  const setIsCustomDateRange =
+    propSetIsCustomDateRange ?? adminContext.setIsCustomDateRange;
   const { timeRangeType, setTimeRangeType } = adminContext;
   const triggerRefresh = propTriggerRefresh ?? adminContext.triggerRefresh;
   const triggerExport = propTriggerExport ?? adminContext.triggerExport;
@@ -132,25 +137,28 @@ export default function AdminHeader({
           <h1 className="text-xl font-bold text-slate-900">{title}</h1>
           <p className="text-sm text-slate-500">{subtitle}</p>
         </div>
-        <div className="flex flex-1 justify-end flex-wrap items-center gap-3">
+        <div className="flex flex-1 flex-wrap items-center justify-end gap-3">
           {/* 子元素（功能按钮） */}
           {children}
-          
+
           {/* 日期选择器 - 支持月份选择和自定义区间 */}
           {showDatePicker && (
             <div className="relative">
               <div className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 shadow-sm">
                 <Calendar size={16} className="text-slate-400" />
-                
+
                 {/* 切换模式按钮 */}
                 <button
                   onClick={() => setShowDateRangePicker(!showDateRangePicker)}
                   className="flex items-center gap-1 text-xs font-medium text-indigo-600 hover:text-indigo-700"
                 >
                   {isCustomDateRange ? "自定义区间" : "月份选择"}
-                  <ChevronDown size={12} className={`transition-transform ${showDateRangePicker ? "rotate-180" : ""}`} />
+                  <ChevronDown
+                    size={12}
+                    className={`transition-transform ${showDateRangePicker ? "rotate-180" : ""}`}
+                  />
                 </button>
-                
+
                 <div className="border-l border-slate-200 pl-2">
                   {!isCustomDateRange ? (
                     // 月份选择模式
@@ -174,7 +182,8 @@ export default function AdminHeader({
                         </svg>
                       </button>
                       <span className="min-w-[100px] text-center text-sm font-medium text-slate-800">
-                        {selectedYear}年{String(selectedMonth).padStart(2, "0")}月
+                        {selectedYear}年{String(selectedMonth).padStart(2, "0")}
+                        月
                       </span>
                       <button
                         onClick={handleNextMonth}
@@ -202,7 +211,7 @@ export default function AdminHeader({
                     </span>
                   )}
                 </div>
-                
+
                 {!isCustomDateRange && (
                   <div className="flex flex-col gap-1 border-l border-slate-200 pl-2">
                     <button
@@ -220,12 +229,14 @@ export default function AdminHeader({
                   </div>
                 )}
               </div>
-              
+
               {/* 日期选择器下拉面板 */}
               {showDateRangePicker && (
                 <div className="absolute right-0 top-full z-50 mt-2 w-80 rounded-lg border border-slate-200 bg-white p-4 shadow-lg">
                   <div className="mb-4 flex items-center justify-between">
-                    <h3 className="text-sm font-medium text-slate-800">选择日期范围</h3>
+                    <h3 className="text-sm font-medium text-slate-800">
+                      选择日期范围
+                    </h3>
                     <button
                       onClick={() => setShowDateRangePicker(false)}
                       className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
@@ -233,7 +244,7 @@ export default function AdminHeader({
                       <X size={16} />
                     </button>
                   </div>
-                  
+
                   {/* 模式切换 */}
                   <div className="mb-4 flex rounded-lg border border-slate-200 p-1">
                     <button
@@ -257,38 +268,51 @@ export default function AdminHeader({
                       自定义区间
                     </button>
                   </div>
-                  
+
                   {!isCustomDateRange ? (
                     // 月份选择器
                     <div className="space-y-3">
                       <div>
-                        <label className="mb-1 block text-xs font-medium text-slate-600">年份</label>
+                        <label className="mb-1 block text-xs font-medium text-slate-600">
+                          年份
+                        </label>
                         <select
                           value={selectedYear}
-                          onChange={(e) => setSelectedYear(Number(e.target.value))}
+                          onChange={(e) =>
+                            setSelectedYear(Number(e.target.value))
+                          }
                           className="w-full rounded-md border border-slate-200 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
                         >
-                          {Array.from({ length: 5 }, (_, i) => selectedYear - 2 + i).map((year) => (
-                            <option key={year} value={year}>{year}年</option>
+                          {Array.from(
+                            { length: 5 },
+                            (_, i) => selectedYear - 2 + i,
+                          ).map((year) => (
+                            <option key={year} value={year}>
+                              {year}年
+                            </option>
                           ))}
                         </select>
                       </div>
                       <div>
-                        <label className="mb-1 block text-xs font-medium text-slate-600">月份</label>
+                        <label className="mb-1 block text-xs font-medium text-slate-600">
+                          月份
+                        </label>
                         <div className="grid grid-cols-4 gap-2">
-                          {Array.from({ length: 12 }, (_, i) => i + 1).map((month) => (
-                            <button
-                              key={month}
-                              onClick={() => setSelectedMonth(month)}
-                              className={`rounded-md px-2 py-1.5 text-xs font-medium transition-all ${
-                                selectedMonth === month
-                                  ? "bg-indigo-600 text-white"
-                                  : "bg-slate-50 text-slate-600 hover:bg-slate-100"
-                              }`}
-                            >
-                              {month}月
-                            </button>
-                          ))}
+                          {Array.from({ length: 12 }, (_, i) => i + 1).map(
+                            (month) => (
+                              <button
+                                key={month}
+                                onClick={() => setSelectedMonth(month)}
+                                className={`rounded-md px-2 py-1.5 text-xs font-medium transition-all ${
+                                  selectedMonth === month
+                                    ? "bg-indigo-600 text-white"
+                                    : "bg-slate-50 text-slate-600 hover:bg-slate-100"
+                                }`}
+                              >
+                                {month}月
+                              </button>
+                            ),
+                          )}
                         </div>
                       </div>
                     </div>
@@ -296,55 +320,67 @@ export default function AdminHeader({
                     // 自定义日期区间选择器
                     <div className="space-y-3">
                       <div>
-                        <label className="mb-1 block text-xs font-medium text-slate-600">开始日期</label>
+                        <label className="mb-1 block text-xs font-medium text-slate-600">
+                          开始日期
+                        </label>
                         <input
                           type="date"
                           value={dateRange.startDate}
-                          onChange={(e) => setDateRange({ ...dateRange, startDate: e.target.value })}
+                          onChange={(e) =>
+                            setDateRange({
+                              ...dateRange,
+                              startDate: e.target.value,
+                            })
+                          }
                           className="w-full rounded-md border border-slate-200 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
                         />
                       </div>
                       <div>
-                        <label className="mb-1 block text-xs font-medium text-slate-600">结束日期</label>
+                        <label className="mb-1 block text-xs font-medium text-slate-600">
+                          结束日期
+                        </label>
                         <input
                           type="date"
                           value={dateRange.endDate}
-                          onChange={(e) => setDateRange({ ...dateRange, endDate: e.target.value })}
+                          onChange={(e) =>
+                            setDateRange({
+                              ...dateRange,
+                              endDate: e.target.value,
+                            })
+                          }
                           className="w-full rounded-md border border-slate-200 px-3 py-3 text-sm focus:border-indigo-500 focus:outline-none"
                         />
                       </div>
                       {/* 快捷选项 */}
-                      <div className="pt-2 border-t border-slate-100">
+                      <div className="border-t border-slate-100 pt-2">
                         <p className="mb-2 text-xs text-slate-500">快捷选项</p>
                         <div className="flex flex-wrap gap-2">
-                          {
-                            [
-                              { label: "最近7天", days: 7 },
-                              { label: "最近30天", days: 30 },
-                              { label: "最近90天", days: 90 },
-                            ].map((option) => (
-                              <button
-                                key={option.days}
-                                onClick={() => {
-                                  const end = new Date();
-                                  const start = new Date();
-                                  start.setDate(end.getDate() - option.days);
-                                  setDateRange({
-                                    startDate: start.toISOString().split('T')[0],
-                                    endDate: end.toISOString().split('T')[0],
-                                  });
-                                }}
-                                className="rounded-md bg-slate-50 px-2 py-1 text-xs text-slate-600 hover:bg-slate-100"
-                              >
-                                {option.label}
-                              </button>
-                            ))
-                          }
+                          {[
+                            { label: "最近7天", days: 7 },
+                            { label: "最近30天", days: 30 },
+                            { label: "最近90天", days: 90 },
+                          ].map((option) => (
+                            <button
+                              key={option.days}
+                              onClick={() => {
+                                const end = new Date();
+                                const start = new Date();
+                                start.setDate(end.getDate() - option.days);
+                                setDateRange({
+                                  startDate: start.toISOString().split("T")[0],
+                                  endDate: end.toISOString().split("T")[0],
+                                });
+                              }}
+                              className="rounded-md bg-slate-50 px-2 py-1 text-xs text-slate-600 hover:bg-slate-100"
+                            >
+                              {option.label}
+                            </button>
+                          ))}
                         </div>
                       </div>
                     </div>
                   )}
-                  
+
                   <button
                     onClick={() => setShowDateRangePicker(false)}
                     className="mt-4 w-full rounded-md bg-indigo-600 py-2 text-xs font-medium text-white hover:bg-indigo-700"
@@ -386,13 +422,15 @@ export default function AdminHeader({
           )}
 
           {/* 导出报表按钮 */}
-          <button
-            onClick={triggerExport}
-            className="flex items-center gap-1.5 rounded-md bg-indigo-500 px-3 py-1.5 text-xs font-medium text-white shadow-sm transition-all hover:bg-indigo-600"
-          >
-            <DownloadCloud size={14} />
-            导出报表
-          </button>
+          {showExportButton && (
+            <button
+              onClick={triggerExport}
+              className="flex items-center gap-1.5 rounded-md bg-indigo-500 px-3 py-1.5 text-xs font-medium text-white shadow-sm transition-all hover:bg-indigo-600"
+            >
+              <DownloadCloud size={14} />
+              导出报表
+            </button>
+          )}
 
           {/* 刷新数据按钮 */}
           <button

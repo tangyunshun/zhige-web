@@ -76,18 +76,6 @@ function AdminLayoutContent({ children }: AdminLayoutProps) {
           permissions: [PERMISSIONS.USER.LIST, PERMISSIONS.ADMIN.ACCESS],
         },
         {
-          label: "会员管理",
-          href: "/admin/vip",
-          icon: VipIcon,
-          permissions: [PERMISSIONS.VIP.LIST, PERMISSIONS.ADMIN.ACCESS],
-        },
-        {
-          label: "VIP订单",
-          href: "/admin/vip/orders",
-          icon: CreditCard,
-          permissions: [PERMISSIONS.VIP.ORDERS, PERMISSIONS.ADMIN.ACCESS],
-        },
-        {
           label: "创作者管理",
           href: "/admin/users/creators",
           icon: PenTool,
@@ -98,6 +86,31 @@ function AdminLayoutContent({ children }: AdminLayoutProps) {
           href: "/admin/users/risk",
           icon: AlertTriangle,
           permissions: [PERMISSIONS.RISK.VIEW, PERMISSIONS.ADMIN.ACCESS],
+        },
+      ],
+    },
+    {
+      label: "会员中心",
+      icon: VipIcon,
+      permissions: [PERMISSIONS.VIP.LIST, PERMISSIONS.ADMIN.ACCESS],
+      children: [
+        {
+          label: "VIP 特权",
+          href: "/admin/membership/vip/privileges",
+          icon: Crown,
+          permissions: [PERMISSIONS.VIP.LIST, PERMISSIONS.ADMIN.ACCESS],
+        },
+        {
+          label: "会员管理",
+          href: "/admin/membership/vip",
+          icon: Users,
+          permissions: [PERMISSIONS.VIP.LIST, PERMISSIONS.ADMIN.ACCESS],
+        },
+        {
+          label: "VIP 订单",
+          href: "/admin/membership/orders",
+          icon: CreditCard,
+          permissions: [PERMISSIONS.VIP.ORDERS, PERMISSIONS.ADMIN.ACCESS],
         },
       ],
     },
@@ -235,7 +248,11 @@ function AdminLayoutContent({ children }: AdminLayoutProps) {
     {
       label: "权限配置",
       icon: Shield,
-      permissions: [PERMISSIONS.ROLE.LIST, PERMISSIONS.PERMISSION.LIST, PERMISSIONS.ADMIN.ACCESS],
+      permissions: [
+        PERMISSIONS.ROLE.LIST,
+        PERMISSIONS.PERMISSION.LIST,
+        PERMISSIONS.ADMIN.ACCESS,
+      ],
       children: [
         {
           label: "角色管理",
@@ -253,7 +270,10 @@ function AdminLayoutContent({ children }: AdminLayoutProps) {
           label: "权限审核",
           href: "/admin/permissions/requests",
           icon: ClipboardList,
-          permissions: [PERMISSIONS.PERMISSION.REQUEST_MANAGE, PERMISSIONS.ADMIN.ACCESS],
+          permissions: [
+            PERMISSIONS.PERMISSION.REQUEST_MANAGE,
+            PERMISSIONS.ADMIN.ACCESS,
+          ],
         },
       ],
     },

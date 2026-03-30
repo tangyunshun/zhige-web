@@ -26,12 +26,12 @@ export async function GET(request: NextRequest) {
   const includeInactive = searchParams.get("includeInactive") === "true";
 
   const permissionResult = await requirePermission(PERMISSIONS.PERMISSION.LIST)(
-    request
+    request,
   );
   if (!permissionResult.authorized) {
     return NextResponse.json(
       { success: false, error: permissionResult.error },
-      { status: permissionResult.status }
+      { status: permissionResult.status },
     );
   }
 
@@ -50,10 +50,7 @@ export async function GET(request: NextRequest) {
           },
         },
       },
-      orderBy: [
-        { isSystem: "desc" },
-        { createdAt: "desc" },
-      ],
+      orderBy: [{ isSystem: "desc" }, { createdAt: "desc" }],
     });
 
     const formattedTemplates = templates.map((template) => ({
@@ -82,19 +79,19 @@ export async function GET(request: NextRequest) {
     console.error("获取权限模板列表失败:", error);
     return NextResponse.json(
       { success: false, error: `获取权限模板列表失败: ${error}` },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }
 
 export async function POST(request: NextRequest) {
-  const permissionResult = await requirePermission(PERMISSIONS.PERMISSION.CREATE)(
-    request
-  );
+  const permissionResult = await requirePermission(
+    PERMISSIONS.PERMISSION.CREATE,
+  )(request);
   if (!permissionResult.authorized) {
     return NextResponse.json(
       { success: false, error: permissionResult.error },
-      { status: permissionResult.status }
+      { status: permissionResult.status },
     );
   }
 
@@ -105,7 +102,7 @@ export async function POST(request: NextRequest) {
     if (!templateId || !name) {
       return NextResponse.json(
         { success: false, error: "模板ID和名称不能为空" },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
@@ -116,7 +113,7 @@ export async function POST(request: NextRequest) {
     if (existing) {
       return NextResponse.json(
         { success: false, error: "模板ID已存在" },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
@@ -127,8 +124,8 @@ export async function POST(request: NextRequest) {
         description,
         isSystem: false,
         isActive: true,
-        createdBy: permissionResult.user.id,
-        updatedBy: permissionResult.user.id,
+        createdBy: permissionResult.user?.id || "",
+        updatedBy: permissionResult.user?.id || "",
       },
     });
 
@@ -156,19 +153,19 @@ export async function POST(request: NextRequest) {
     console.error("创建权限模板失败:", error);
     return NextResponse.json(
       { success: false, error: "创建权限模板失败" },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }
 
 export async function PUT(request: NextRequest) {
   const permissionResult = await requirePermission(PERMISSIONS.PERMISSION.EDIT)(
-    request
+    request,
   );
   if (!permissionResult.authorized) {
     return NextResponse.json(
       { success: false, error: permissionResult.error },
-      { status: permissionResult.status }
+      { status: permissionResult.status },
     );
   }
 
@@ -179,7 +176,7 @@ export async function PUT(request: NextRequest) {
     if (!templateId) {
       return NextResponse.json(
         { success: false, error: "模板ID不能为空" },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
@@ -190,14 +187,14 @@ export async function PUT(request: NextRequest) {
     if (!existing) {
       return NextResponse.json(
         { success: false, error: "模板不存在" },
-        { status: 404 }
+        { status: 404 },
       );
     }
 
     if (existing.isSystem) {
       return NextResponse.json(
         { success: false, error: "系统模板不可修改" },
-        { status: 403 }
+        { status: 403 },
       );
     }
 
@@ -205,8 +202,9 @@ export async function PUT(request: NextRequest) {
       where: { templateId },
       data: {
         name: name || existing.name,
-        description: description !== undefined ? description : existing.description,
-        updatedBy: permissionResult.user.id,
+        description:
+          description !== undefined ? description : existing.description,
+        updatedBy: permissionResult.user?.id || "",
       },
     });
 
@@ -237,19 +235,19 @@ export async function PUT(request: NextRequest) {
     console.error("更新权限模板失败:", error);
     return NextResponse.json(
       { success: false, error: "更新权限模板失败" },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }
 
 export async function DELETE(request: NextRequest) {
-  const permissionResult = await requirePermission(PERMISSIONS.PERMISSION.DELETE)(
-    request
-  );
+  const permissionResult = await requirePermission(
+    PERMISSIONS.PERMISSION.DELETE,
+  )(request);
   if (!permissionResult.authorized) {
     return NextResponse.json(
       { success: false, error: permissionResult.error },
-      { status: permissionResult.status }
+      { status: permissionResult.status },
     );
   }
 
@@ -260,7 +258,7 @@ export async function DELETE(request: NextRequest) {
     if (!templateId) {
       return NextResponse.json(
         { success: false, error: "模板ID不能为空" },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
@@ -271,14 +269,14 @@ export async function DELETE(request: NextRequest) {
     if (!existing) {
       return NextResponse.json(
         { success: false, error: "模板不存在" },
-        { status: 404 }
+        { status: 404 },
       );
     }
 
     if (existing.isSystem) {
       return NextResponse.json(
         { success: false, error: "系统模板不可删除" },
-        { status: 403 }
+        { status: 403 },
       );
     }
 
@@ -294,19 +292,19 @@ export async function DELETE(request: NextRequest) {
     console.error("删除权限模板失败:", error);
     return NextResponse.json(
       { success: false, error: "删除权限模板失败" },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }
 
 export async function PATCH(request: NextRequest) {
   const permissionResult = await requirePermission(PERMISSIONS.PERMISSION.EDIT)(
-    request
+    request,
   );
   if (!permissionResult.authorized) {
     return NextResponse.json(
       { success: false, error: permissionResult.error },
-      { status: permissionResult.status }
+      { status: permissionResult.status },
     );
   }
 
@@ -317,7 +315,7 @@ export async function PATCH(request: NextRequest) {
     if (!templateId) {
       return NextResponse.json(
         { success: false, error: "模板ID不能为空" },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
@@ -328,7 +326,7 @@ export async function PATCH(request: NextRequest) {
     if (!existing) {
       return NextResponse.json(
         { success: false, error: "模板不存在" },
-        { status: 404 }
+        { status: 404 },
       );
     }
 
@@ -336,7 +334,7 @@ export async function PATCH(request: NextRequest) {
       where: { templateId },
       data: {
         isActive,
-        updatedBy: permissionResult.user.id,
+        updatedBy: permissionResult.user?.id || "",
       },
     });
 
@@ -348,7 +346,7 @@ export async function PATCH(request: NextRequest) {
     console.error("更新权限模板状态失败:", error);
     return NextResponse.json(
       { success: false, error: "更新权限模板状态失败" },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }

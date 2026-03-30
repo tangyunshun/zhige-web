@@ -620,7 +620,7 @@ async function handleUpgrade(
 
   return NextResponse.json({
     success: true,
-    message: "VIP升级成功",
+    message: "VIP 升级成功",
     membership: {
       id: updatedMembership.id,
       levelName: targetLevel.name,
@@ -630,7 +630,7 @@ async function handleUpgrade(
     },
     order: {
       id: order.id,
-      amount: priceDifference,
+      amount: priceDifferenceNumber,
       transactionId: paymentResult.transactionId,
     },
   });

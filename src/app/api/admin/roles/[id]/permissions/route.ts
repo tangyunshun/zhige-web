@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAuthUser } from "@/lib/auth-utils";
 
+
+// 使用 Node.js 运行时以支持 Prisma 和 cookies
+export const runtime = "nodejs";
 // 获取角色的权限
 export async function GET(
   request: NextRequest,

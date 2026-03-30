@@ -3,6 +3,9 @@ import { db } from "@/lib/db";
 import { requireAnyPermission } from "@/lib/permission-check";
 import { PERMISSIONS } from "@/config/permission-constants";
 
+
+// 使用 Node.js 运行时以支持 Prisma 和 cookies
+export const runtime = "nodejs";
 export async function GET(request: NextRequest) {
   const permissionResult = await requireAnyPermission([
     PERMISSIONS.USER.LIST,

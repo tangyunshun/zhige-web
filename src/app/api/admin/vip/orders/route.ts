@@ -2,6 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { getAuthUser } from "@/lib/auth-utils";
 import { prisma } from "@/lib/prisma";
 
+
+// 使用 Node.js 运行时以支持 Prisma 和 cookies
+export const runtime = "nodejs";
 async function checkAdminPermission(user: any): Promise<boolean> {
   // 暂时跳过权限检查，测试 API 是否能正常工作
   return true;

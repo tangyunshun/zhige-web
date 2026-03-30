@@ -3,6 +3,9 @@ import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/permission-check";
 import { PERMISSIONS } from "@/config/permission-constants";
 
+
+// 使用 Node.js 运行时以支持 Prisma 和 cookies
+export const runtime = "nodejs";
 function formatTimeAgo(date: Date | string): string {
   const now = Date.now();
   const time = new Date(date).getTime();

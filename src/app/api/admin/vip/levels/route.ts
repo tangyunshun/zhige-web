@@ -2,7 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { getAuthUser } from "@/lib/auth-utils";
 import { prisma } from "@/lib/prisma";
 
-// VIP等级管理API
+// 使用 Node.js 运行时以支持 Prisma 和 cookies
+export const runtime = "nodejs";
+
+// VIP 等级管理 API
 export async function GET(request: NextRequest) {
   try {
     const user = await getAuthUser(request);
@@ -22,16 +25,12 @@ export async function GET(request: NextRequest) {
     const { searchParams } = new URL(request.url);
     const levelId = searchParams.get("levelId");
 
-    // 如果指定了levelId，返回单个等级的详细信息
+    // 如果指定了 levelId，返回单个等级的详细信息
     if (levelId) {
       const level = await prisma.vipLevel.findUnique({
         where: { id: Number(levelId), isActive: true },
         include: {
-          levelPrivileges: {
-            include: {
-              permission: true,
-            },
-          },
+          levelPrivileges: true,
         },
       });
 
@@ -39,16 +38,16 @@ export async function GET(request: NextRequest) {
         return NextResponse.json({ error: "等级不存在" }, { status: 404 });
       }
 
-      // 构建权限ID数组
-      const permissions = level.levelPrivileges
-        .filter((privilege) => privilege.permission)
-        .map((privilege) => privilege.permission!.id);
+      // 构建权限 ID 数组
+      const permissions = level.levelPrivileges.map(
+        (privilege) => privilege.privilegeId,
+      );
 
       // 构建权限值对象
       const permissionValues: Record<number, number> = {};
       level.levelPrivileges.forEach((privilege) => {
-        if (privilege.permission) {
-          permissionValues[privilege.permission.id] = Number(privilege.value);
+        if (privilege.privilegeId) {
+          permissionValues[privilege.privilegeId] = Number(privilege.value);
         }
       });
 
@@ -66,16 +65,12 @@ export async function GET(request: NextRequest) {
       });
     }
 
-    // 从数据库查询VIP等级数据，包含权限信息
+    // 从数据库查询 VIP 等级数据，包含权限信息
     const levels = await prisma.vipLevel.findMany({
       where: { isActive: true },
       orderBy: { level: "asc" },
       include: {
-        levelPrivileges: {
-          include: {
-            permission: true,
-          },
-        },
+        levelPrivileges: true,
       },
     });
 
@@ -96,23 +91,43 @@ export async function GET(request: NextRequest) {
           unit: string;
         }> = [];
 
-        // 从 levelPrivileges 中获取权限详情
-        level.levelPrivileges.forEach((privilege) => {
-          if (privilege.permission) {
-            // 从权限名称中去掉括号内的单位，提取纯名称
-            const nameWithoutUnit = privilege.permission.name
-              .replace(/\([^)]+\)/g, "")
-              .trim();
-            // 从权限名称中提取单位（括号内的内容）
-            const unitMatch = privilege.permission.name.match(/\(([^)]+)\)/);
-            const unit = unitMatch ? unitMatch[1] : "次";
-            permissionDetails.push({
-              name: nameWithoutUnit,
-              value: Number(privilege.value) || -1,
-              unit: unit,
+        // 获取所有特权信息
+        if (level.levelPrivileges.length > 0) {
+          const privilegeIds = level.levelPrivileges
+            .map((p) => p.privilegeId)
+            .filter(Boolean) as number[];
+
+          if (privilegeIds.length > 0) {
+            const privileges = await prisma.vipPrivilege.findMany({
+              where: {
+                id: { in: privilegeIds },
+              },
+            });
+
+            // 构建 privilegeId 到 privilege 的映射
+            const privilegeMap = new Map(privileges.map((p) => [p.id, p]));
+
+            level.levelPrivileges.forEach((privilege) => {
+              if (privilege.privilegeId) {
+                const vipPrivilege = privilegeMap.get(privilege.privilegeId);
+                if (vipPrivilege) {
+                  // 从权限名称中去掉括号内的单位，提取纯名称
+                  const nameWithoutUnit = vipPrivilege.name
+                    .replace(/\([^)]+\)/g, "")
+                    .trim();
+                  // 从权限名称中提取单位（括号内的内容）
+                  const unitMatch = vipPrivilege.name.match(/\(([^)]+)\)/);
+                  const unit = unitMatch ? unitMatch[1] : "次";
+                  permissionDetails.push({
+                    name: nameWithoutUnit,
+                    value: Number(privilege.value) || -1,
+                    unit: unit,
+                  });
+                }
+              }
             });
           }
-        });
+        }
 
         return {
           id: level.id,
@@ -210,16 +225,16 @@ export async function POST(request: NextRequest) {
 
     // 处理权限关联 - 保存到 vip_level_privilege 表
     if (permissions && permissions.length > 0) {
-      const privilegeData = permissions.map((permissionId: string | number) => {
-        const permId = Number(permissionId);
+      const privilegeData = permissions.map((privilegeId: string | number) => {
+        const privId = Number(privilegeId);
         // 如果有数值配置则使用，否则使用默认值 0
         const value =
-          permissionValues && permissionValues[permId] !== undefined
-            ? Number(permissionValues[permId])
+          permissionValues && permissionValues[privId] !== undefined
+            ? Number(permissionValues[privId])
             : 0;
         return {
           vipLevelId: newLevel.id,
-          permissionId: permId,
+          privilegeId: privId,
           value,
         };
       });
@@ -338,16 +353,16 @@ export async function PUT(request: NextRequest) {
 
     // 重新创建权限关联
     if (permissions && permissions.length > 0) {
-      const privilegeData = permissions.map((permissionId: string | number) => {
-        const permId = Number(permissionId);
+      const privilegeData = permissions.map((privilegeId: string | number) => {
+        const privId = Number(privilegeId);
         // 如果有数值配置则使用，否则使用默认值 0
         const value =
-          permissionValues && permissionValues[permId] !== undefined
-            ? Number(permissionValues[permId])
+          permissionValues && permissionValues[privId] !== undefined
+            ? Number(permissionValues[privId])
             : 0;
         return {
           vipLevelId: Number(id),
-          permissionId: permId,
+          privilegeId: privId,
           value,
         };
       });

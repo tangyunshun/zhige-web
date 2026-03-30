@@ -37,12 +37,6 @@ export async function GET() {
         description: "普通用户",
         permissions: "[]",
       },
-      {
-        roleId: "vip",
-        name: "VIP 会员",
-        description: "VIP 会员",
-        permissions: "[]",
-      },
     ];
 
     for (const role of rolesToCreate) {

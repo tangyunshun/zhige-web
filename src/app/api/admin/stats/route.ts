@@ -3,6 +3,9 @@ import { cookies } from "next/headers";
 import { parseUserIdFromCookie } from "@/lib/auth-utils";
 import { getLocalDateParts, getLocalTime } from "@/lib/utils";
 
+
+// 使用 Node.js 运行时以支持 Prisma 和 cookies
+export const runtime = "nodejs";
 async function getDb() {
   const { db } = await import("@/lib/db");
   return db;

@@ -65,6 +65,7 @@ interface AdminContextType {
 const AdminContext = createContext<AdminContextType | undefined>(undefined);
 
 export function AdminProvider({ children }: { children: React.ReactNode }) {
+  console.log("=== AdminProvider 渲染开始 ===");
   const router = useRouter();
   const auth = useAuth();
 
@@ -137,11 +138,44 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
+    console.log(
+      "AdminContext useEffect 执行，auth.isLoading:",
+      auth.isLoading,
+      "auth.user:",
+      auth.user,
+    );
     const fetchUserInfo = async () => {
       try {
-        // 直接使用 AuthProvider 提供的用户信息
-        if (auth.user) {
-          console.log("Using user from AuthProvider:", auth.user);
+        // 等待 AuthProvider 加载完成
+        if (auth.isLoading) {
+          console.log("AuthProvider 还在加载中，等待...");
+          return;
+        }
+
+        // 如果 auth.user 存在，直接使用
+        let currentUser = auth.user;
+
+        // 如果 auth.user 不存在，尝试从 cookie 直接获取
+        if (!currentUser) {
+          console.log("AuthProvider 未提供用户，尝试从 API 获取");
+          try {
+            const meResponse = await fetch("/api/auth/me", {
+              credentials: "include",
+            });
+            if (meResponse.ok) {
+              const meData = await meResponse.json();
+              if (meData.success && meData.data) {
+                currentUser = meData.data;
+                console.log("从 API 获取到用户:", currentUser);
+              }
+            }
+          } catch (error) {
+            console.error("从 API 获取用户失败:", error);
+          }
+        }
+
+        if (currentUser) {
+          console.log("使用用户信息:", currentUser);
 
           let roles = [];
           let permissions = [];
@@ -170,37 +204,36 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
           }
 
           const hasAdminAccess =
-            auth.user.role === "super_admin" ||
-            auth.user.role === "admin" ||
-            auth.user.role === "administrator" ||
+            currentUser.role === "super_admin" ||
+            currentUser.role === "admin" ||
+            currentUser.role === "administrator" ||
             roles.some(
               (r: Role) => r.roleId === "super_admin" || r.roleId === "admin",
             ) ||
             permissions.includes("admin_access");
 
           if (!hasAdminAccess) {
-            // 添加alert来查看用户角色信息
+            // 添加 alert 来查看用户角色信息
             if (typeof window !== "undefined") {
               alert(
-                `您没有管理员权限，当前角色：${auth.user.role}\n\n请使用管理员账号登录`,
+                `您没有管理员权限，当前角色：${currentUser.role}\n\n请使用管理员账号登录`,
               );
             }
             router.push("/");
             return;
           }
 
-          console.log("Setting user:", auth.user);
+          console.log("设置管理员用户:", currentUser);
           setUser({
-            id: auth.user.id,
-            username: auth.user.username,
-            role: auth.user.role || "user",
+            id: currentUser.id,
+            username: currentUser.username,
+            role: currentUser.role || "user",
             roles,
           });
           setUserPermissions(permissions);
-        } else if (!auth.isLoading) {
-          // 只有当 AuthProvider 加载完成且用户为 null 时，才认为用户未登录
-          console.error("用户未登录");
-          // 重定向到登录页
+        } else {
+          // 确实未登录
+          console.error("用户未登录，重定向到登录页");
           router.push("/?login=true");
         }
       } catch (error) {

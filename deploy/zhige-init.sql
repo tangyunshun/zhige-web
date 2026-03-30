@@ -11,7 +11,7 @@
  Target Server Version : 80045 (8.0.45)
  File Encoding         : 65001
 
- Date: 29/03/2026 06:39:16
+ Date: 31/03/2026 03:15:06
 */
 
 SET NAMES utf8mb4;
@@ -31,7 +31,7 @@ CREATE TABLE `_prisma_migrations`  (
   `started_at` datetime(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   `applied_steps_count` int UNSIGNED NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`) USING BTREE
-) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = Dynamic;
+) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = DYNAMIC;
 
 -- ----------------------------
 -- Records of _prisma_migrations
@@ -74,7 +74,7 @@ CREATE TABLE `agreement`  (
   UNIQUE INDEX `agreement_type_key`(`type` ASC) USING BTREE,
   INDEX `agreement_updated_by_fkey`(`updated_by` ASC) USING BTREE,
   CONSTRAINT `agreement_updated_by_fkey` FOREIGN KEY (`updated_by`) REFERENCES `user` (`id`) ON DELETE SET NULL ON UPDATE CASCADE
-) ENGINE = InnoDB AUTO_INCREMENT = 1 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = Dynamic;
+) ENGINE = InnoDB AUTO_INCREMENT = 1 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = DYNAMIC;
 
 -- ----------------------------
 -- Records of agreement
@@ -95,7 +95,7 @@ CREATE TABLE `ai_chat_session`  (
   INDEX `ai_chat_session_resource_id_fkey`(`resource_id` ASC) USING BTREE,
   CONSTRAINT `ai_chat_session_resource_id_fkey` FOREIGN KEY (`resource_id`) REFERENCES `resource` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
   CONSTRAINT `ai_chat_session_user_id_fkey` FOREIGN KEY (`user_id`) REFERENCES `user` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
-) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = Dynamic;
+) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = DYNAMIC;
 
 -- ----------------------------
 -- Records of ai_chat_session
@@ -128,7 +128,7 @@ CREATE TABLE `appeal`  (
   CONSTRAINT `appeal_appellant_id_fkey` FOREIGN KEY (`appellant_id`) REFERENCES `user` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
   CONSTRAINT `appeal_post_id_fkey` FOREIGN KEY (`post_id`) REFERENCES `post` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
   CONSTRAINT `appeal_respondent_id_fkey` FOREIGN KEY (`respondent_id`) REFERENCES `user` (`id`) ON DELETE SET NULL ON UPDATE CASCADE
-) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = Dynamic;
+) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = DYNAMIC;
 
 -- ----------------------------
 -- Records of appeal
@@ -149,7 +149,7 @@ CREATE TABLE `asset_record`  (
   PRIMARY KEY (`id`) USING BTREE,
   INDEX `asset_record_user_id_idx`(`user_id` ASC) USING BTREE,
   CONSTRAINT `asset_record_user_id_fkey` FOREIGN KEY (`user_id`) REFERENCES `user` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
-) ENGINE = InnoDB AUTO_INCREMENT = 1 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = Dynamic;
+) ENGINE = InnoDB AUTO_INCREMENT = 1 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = DYNAMIC;
 
 -- ----------------------------
 -- Records of asset_record
@@ -170,7 +170,7 @@ CREATE TABLE `author_rating`  (
   UNIQUE INDEX `author_rating_author_id_user_id_key`(`author_id` ASC, `user_id` ASC) USING BTREE,
   INDEX `author_rating_author_id_idx`(`author_id` ASC) USING BTREE,
   INDEX `author_rating_user_id_idx`(`user_id` ASC) USING BTREE
-) ENGINE = InnoDB AUTO_INCREMENT = 1 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = Dynamic;
+) ENGINE = InnoDB AUTO_INCREMENT = 1 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = DYNAMIC;
 
 -- ----------------------------
 -- Records of author_rating
@@ -196,7 +196,7 @@ CREATE TABLE `bounty_submission`  (
   INDEX `bounty_submission_status_idx`(`status` ASC) USING BTREE,
   CONSTRAINT `bounty_submission_post_id_fkey` FOREIGN KEY (`post_id`) REFERENCES `post` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
   CONSTRAINT `bounty_submission_user_id_fkey` FOREIGN KEY (`user_id`) REFERENCES `user` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
-) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = Dynamic;
+) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = DYNAMIC;
 
 -- ----------------------------
 -- Records of bounty_submission
@@ -219,7 +219,7 @@ CREATE TABLE `comment`  (
   INDEX `comment_created_at_idx`(`created_at` ASC) USING BTREE,
   CONSTRAINT `comment_post_id_fkey` FOREIGN KEY (`post_id`) REFERENCES `post` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
   CONSTRAINT `comment_user_id_fkey` FOREIGN KEY (`user_id`) REFERENCES `user` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
-) ENGINE = InnoDB AUTO_INCREMENT = 1 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = Dynamic;
+) ENGINE = InnoDB AUTO_INCREMENT = 1 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = DYNAMIC;
 
 -- ----------------------------
 -- Records of comment
@@ -251,7 +251,7 @@ CREATE TABLE `creator_application`  (
   INDEX `creator_application_status_idx`(`status` ASC) USING BTREE,
   INDEX `creator_application_created_at_idx`(`created_at` ASC) USING BTREE,
   CONSTRAINT `creator_application_user_id_fkey` FOREIGN KEY (`user_id`) REFERENCES `user` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
-) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = Dynamic;
+) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = DYNAMIC;
 
 -- ----------------------------
 -- Records of creator_application
@@ -272,7 +272,7 @@ CREATE TABLE `download_record`  (
   INDEX `download_record_user_id_idx`(`user_id` ASC) USING BTREE,
   CONSTRAINT `download_record_resource_id_fkey` FOREIGN KEY (`resource_id`) REFERENCES `resource` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
   CONSTRAINT `download_record_user_id_fkey` FOREIGN KEY (`user_id`) REFERENCES `user` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
-) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = Dynamic;
+) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = DYNAMIC;
 
 -- ----------------------------
 -- Records of download_record
@@ -296,7 +296,7 @@ CREATE TABLE `favorite`  (
   CONSTRAINT `favorite_post_id_fkey` FOREIGN KEY (`post_id`) REFERENCES `post` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
   CONSTRAINT `favorite_resource_id_fkey` FOREIGN KEY (`resource_id`) REFERENCES `resource` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
   CONSTRAINT `favorite_user_id_fkey` FOREIGN KEY (`user_id`) REFERENCES `user` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
-) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = Dynamic;
+) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = DYNAMIC;
 
 -- ----------------------------
 -- Records of favorite
@@ -317,7 +317,7 @@ CREATE TABLE `follow`  (
   INDEX `follow_following_id_idx`(`following_id` ASC) USING BTREE,
   CONSTRAINT `follow_follower_id_fkey` FOREIGN KEY (`follower_id`) REFERENCES `user` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
   CONSTRAINT `follow_following_id_fkey` FOREIGN KEY (`following_id`) REFERENCES `user` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
-) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = Dynamic;
+) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = DYNAMIC;
 
 -- ----------------------------
 -- Records of follow
@@ -339,7 +339,7 @@ CREATE TABLE `help_article`  (
   PRIMARY KEY (`id`) USING BTREE,
   INDEX `help_article_updated_by_fkey`(`updated_by` ASC) USING BTREE,
   CONSTRAINT `help_article_updated_by_fkey` FOREIGN KEY (`updated_by`) REFERENCES `user` (`id`) ON DELETE SET NULL ON UPDATE CASCADE
-) ENGINE = InnoDB AUTO_INCREMENT = 1 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = Dynamic;
+) ENGINE = InnoDB AUTO_INCREMENT = 1 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = DYNAMIC;
 
 -- ----------------------------
 -- Records of help_article
@@ -361,7 +361,7 @@ CREATE TABLE `lego_clip`  (
   INDEX `lego_clip_resource_id_idx`(`resource_id` ASC) USING BTREE,
   CONSTRAINT `lego_clip_resource_id_fkey` FOREIGN KEY (`resource_id`) REFERENCES `resource` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
   CONSTRAINT `lego_clip_user_id_fkey` FOREIGN KEY (`user_id`) REFERENCES `user` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
-) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = Dynamic;
+) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = DYNAMIC;
 
 -- ----------------------------
 -- Records of lego_clip
@@ -389,7 +389,7 @@ CREATE TABLE `login_anomaly`  (
   INDEX `login_anomaly_risk_level_idx`(`risk_level` ASC) USING BTREE,
   INDEX `login_anomaly_created_at_idx`(`created_at` ASC) USING BTREE,
   CONSTRAINT `login_anomaly_user_id_fkey` FOREIGN KEY (`user_id`) REFERENCES `user` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
-) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = Dynamic;
+) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = DYNAMIC;
 
 -- ----------------------------
 -- Records of login_anomaly
@@ -415,13 +415,14 @@ CREATE TABLE `login_device`  (
   UNIQUE INDEX `login_device_user_id_device_id_key`(`user_id` ASC, `device_id` ASC) USING BTREE,
   INDEX `login_device_user_id_idx`(`user_id` ASC) USING BTREE,
   CONSTRAINT `login_device_user_id_fkey` FOREIGN KEY (`user_id`) REFERENCES `user` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
-) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = Dynamic;
+) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = DYNAMIC;
 
 -- ----------------------------
 -- Records of login_device
 -- ----------------------------
-INSERT INTO `login_device` VALUES ('15c6608e-ee7f-42fd-b31a-8a8f3ef9f640', '595f29eb-4026-4d1f-8914-384b479f72e9', 'chrome-windows-127.0.0.1', 'PC', 'Chrome', 'Windows', '127.0.0.1', '本地', '2026-03-28 22:36:14.899', 1, '2026-03-28 18:55:50.533');
+INSERT INTO `login_device` VALUES ('15c6608e-ee7f-42fd-b31a-8a8f3ef9f640', '595f29eb-4026-4d1f-8914-384b479f72e9', 'chrome-windows-127.0.0.1', 'PC', 'Chrome', 'Windows', '127.0.0.1', '本地', '2026-03-30 19:14:07.990', 1, '2026-03-28 18:55:50.533');
 INSERT INTO `login_device` VALUES ('52315988-1a8f-45c2-911f-3cb35764e8df', 'f789ac93-eae1-49b2-ba25-57dede3f1761', 'chrome-windows-127.0.0.1', 'PC', 'Chrome', 'Windows', '127.0.0.1', '本地', '2026-03-28 22:37:39.112', 1, '2026-03-28 22:22:08.070');
+INSERT INTO `login_device` VALUES ('6f19856f-7fb7-4288-90c4-08770a0ea6fe', 'e8505b92-8496-4fb4-bac3-551b874291c5', 'chrome-windows-127.0.0.1', 'PC', 'Chrome', 'Windows', '127.0.0.1', '本地', '2026-03-29 17:26:45.176', 1, '2026-03-29 16:25:09.807');
 
 -- ----------------------------
 -- Table structure for login_log
@@ -442,13 +443,17 @@ CREATE TABLE `login_log`  (
   INDEX `login_log_user_id_idx`(`user_id` ASC) USING BTREE,
   INDEX `login_log_created_at_idx`(`created_at` ASC) USING BTREE,
   CONSTRAINT `login_log_user_id_fkey` FOREIGN KEY (`user_id`) REFERENCES `user` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
-) ENGINE = InnoDB AUTO_INCREMENT = 4 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = Dynamic;
+) ENGINE = InnoDB AUTO_INCREMENT = 8 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = DYNAMIC;
 
 -- ----------------------------
 -- Records of login_log
 -- ----------------------------
 INSERT INTO `login_log` VALUES (2, '595f29eb-4026-4d1f-8914-384b479f72e9', '127.0.0.1', '本地', 'PC', 'Chrome', 'Windows', 'success', '登录成功', '2026-03-28 18:55:50.516');
 INSERT INTO `login_log` VALUES (3, 'f789ac93-eae1-49b2-ba25-57dede3f1761', '127.0.0.1', '本地', 'PC', 'Chrome', 'Windows', 'success', '登录成功', '2026-03-28 22:22:08.017');
+INSERT INTO `login_log` VALUES (4, '595f29eb-4026-4d1f-8914-384b479f72e9', '127.0.0.1', '本地', 'PC', 'Chrome', 'Windows', 'success', '登录成功', '2026-03-29 12:31:11.505');
+INSERT INTO `login_log` VALUES (5, '595f29eb-4026-4d1f-8914-384b479f72e9', '127.0.0.1', '本地', 'PC', 'Chrome', 'Windows', 'success', '登录成功', '2026-03-29 13:05:40.337');
+INSERT INTO `login_log` VALUES (6, 'e8505b92-8496-4fb4-bac3-551b874291c5', '127.0.0.1', '本地', 'PC', 'Chrome', 'Windows', 'success', '登录成功', '2026-03-29 16:25:09.667');
+INSERT INTO `login_log` VALUES (7, '595f29eb-4026-4d1f-8914-384b479f72e9', '127.0.0.1', '本地', 'PC', 'Chrome', 'Windows', 'success', '登录成功', '2026-03-30 18:57:24.410');
 
 -- ----------------------------
 -- Table structure for notification
@@ -472,7 +477,7 @@ CREATE TABLE `notification`  (
   INDEX `notification_is_read_idx`(`is_read` ASC) USING BTREE,
   INDEX `notification_created_at_idx`(`created_at` ASC) USING BTREE,
   CONSTRAINT `notification_user_id_fkey` FOREIGN KEY (`user_id`) REFERENCES `user` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
-) ENGINE = InnoDB AUTO_INCREMENT = 1 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = Dynamic;
+) ENGINE = InnoDB AUTO_INCREMENT = 1 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = DYNAMIC;
 
 -- ----------------------------
 -- Records of notification
@@ -493,7 +498,7 @@ CREATE TABLE `notification_template`  (
   `updated_at` datetime(3) NOT NULL,
   PRIMARY KEY (`id`) USING BTREE,
   UNIQUE INDEX `notification_template_code_key`(`code` ASC) USING BTREE
-) ENGINE = InnoDB AUTO_INCREMENT = 1 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = Dynamic;
+) ENGINE = InnoDB AUTO_INCREMENT = 1 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = DYNAMIC;
 
 -- ----------------------------
 -- Records of notification_template
@@ -514,7 +519,7 @@ CREATE TABLE `password_reset_token`  (
   UNIQUE INDEX `password_reset_token_token_key`(`token` ASC) USING BTREE,
   INDEX `password_reset_token_email_idx`(`email` ASC) USING BTREE,
   INDEX `password_reset_token_token_idx`(`token` ASC) USING BTREE
-) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = Dynamic;
+) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = DYNAMIC;
 
 -- ----------------------------
 -- Records of password_reset_token
@@ -538,7 +543,7 @@ CREATE TABLE `permission`  (
   UNIQUE INDEX `permission_permission_id_key`(`permission_id` ASC) USING BTREE,
   INDEX `permission_module_idx`(`module` ASC) USING BTREE,
   INDEX `permission_permission_id_idx`(`permission_id` ASC) USING BTREE
-) ENGINE = InnoDB AUTO_INCREMENT = 863 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = Dynamic;
+) ENGINE = InnoDB AUTO_INCREMENT = 866 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = DYNAMIC;
 
 -- ----------------------------
 -- Records of permission
@@ -755,17 +760,9 @@ INSERT INTO `permission` VALUES (796, 'admin_analytics.content', '内容分析',
 INSERT INTO `permission` VALUES (797, 'admin_analytics.finance', '财务分析', '分析财务数据', 'admin_analytics', '', '2026-03-29 04:17:18.000', '2026-03-29 04:17:18.000', 1);
 INSERT INTO `permission` VALUES (798, 'admin_analytics.dashboard', '数据看板', '查看数据看板', 'admin_analytics', '', '2026-03-29 04:17:18.000', '2026-03-29 04:17:18.000', 1);
 INSERT INTO `permission` VALUES (799, 'vip.manage', '管理会员', '管理 VIP 会员', 'vip', '', '2026-03-29 04:17:18.000', '2026-03-29 04:17:18.000', 1);
-INSERT INTO `permission` VALUES (852, 'vip.privilege.no_ads', '免广告', 'VIP 免广告体验，浏览页面无广告干扰', 'vip_privilege', '[]', '2026-03-28 21:05:05.583', '2026-03-28 21:05:05.583', 0);
-INSERT INTO `permission` VALUES (853, 'vip.privilege.exclusive_customer_service', '专属客服', 'VIP 专属客服，享受优先响应和一对一服务', 'vip_privilege', '[]', '2026-03-28 21:05:05.590', '2026-03-28 21:05:05.590', 0);
-INSERT INTO `permission` VALUES (854, 'vip.privilege.premium_resource_access', '付费/高级资源库免积分访问', 'VIP 可免积分访问付费和高级资源库', 'vip_privilege', '[]', '2026-03-28 21:05:05.595', '2026-03-28 21:05:05.595', 0);
-INSERT INTO `permission` VALUES (855, 'vip.privilege.vip_badge', 'VIP 尊贵标识', 'VIP 尊贵身份标识，在个人资料和评论中展示', 'vip_privilege', '[]', '2026-03-28 21:05:05.599', '2026-03-28 21:05:05.599', 0);
-INSERT INTO `permission` VALUES (856, 'vip.privilege.hd_preview', '高清预览', 'VIP 高清资源预览，支持更高分辨率的预览图', 'vip_privilege', '[]', '2026-03-28 21:05:05.604', '2026-03-28 21:05:05.604', 0);
-INSERT INTO `permission` VALUES (857, 'vip.privilege.priority_review', '优先审核', 'VIP 上传的资源享受优先审核，更快上架', 'vip_privilege', '[]', '2026-03-28 21:05:05.610', '2026-03-28 21:05:05.610', 0);
-INSERT INTO `permission` VALUES (858, 'vip.privilege.monthly_free_downloads', '每月免费下载额度(次)', 'VIP 每月免费下载额度，可下载指定次数的资源', 'vip_privilege', '[]', '2026-03-28 21:05:05.615', '2026-03-28 21:05:05.615', 1);
-INSERT INTO `permission` VALUES (859, 'vip.privilege.upload_size_limit', '单次上传体积上限(MB)', 'VIP 单次上传文件体积上限提升', 'vip_privilege', '[]', '2026-03-28 21:05:05.619', '2026-03-28 21:05:05.619', 1);
-INSERT INTO `permission` VALUES (860, 'vip.privilege.global_purchase_discount', '全局购买资源折扣(折)', 'VIP 购买资源享受全局折扣优惠', 'vip_privilege', '[]', '2026-03-28 21:05:05.623', '2026-03-28 21:05:05.623', 1);
-INSERT INTO `permission` VALUES (861, 'vip.privilege.creator_withdrawal_fee', '创作者提现手续费(%)', 'VIP 创作者享受更低的提现手续费', 'vip_privilege', '[]', '2026-03-28 21:05:05.627', '2026-03-28 21:05:05.627', 1);
-INSERT INTO `permission` VALUES (862, 'vip.privilege.daily_task_reward_multiplier', '每日任务奖励倍率(倍)', 'VIP 完成每日任务获得额外奖励倍率', 'vip_privilege', '[]', '2026-03-28 21:05:05.632', '2026-03-28 21:21:44.028', 1);
+INSERT INTO `permission` VALUES (863, 'admin_vip.view', '查看会员等级', '允许该角色进入会员管理页面查看数据', 'admin_vip', '[]', '2026-03-29 17:27:29.171', '2026-03-29 17:27:29.171', 0);
+INSERT INTO `permission` VALUES (864, 'admin_vip.edit_benefits', '编辑会员权益', '允许该角色修改青铜/白银/黄金的数值和开关', 'admin_vip', '[]', '2026-03-29 17:27:29.181', '2026-03-29 17:27:29.181', 0);
+INSERT INTO `permission` VALUES (865, 'admin_vip.configure_privileges', '配置特权字典', '允许该角色新增或删除像\'AI 对话\'这样的特权种类', 'admin_vip', '[]', '2026-03-29 17:27:29.187', '2026-03-29 17:27:29.187', 0);
 
 -- ----------------------------
 -- Table structure for permission_request
@@ -791,7 +788,7 @@ CREATE TABLE `permission_request`  (
   INDEX `permission_request_reviewed_by_fkey`(`reviewed_by` ASC) USING BTREE,
   CONSTRAINT `permission_request_reviewed_by_fkey` FOREIGN KEY (`reviewed_by`) REFERENCES `user` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
   CONSTRAINT `permission_request_user_id_fkey` FOREIGN KEY (`user_id`) REFERENCES `user` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
-) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = Dynamic;
+) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = DYNAMIC;
 
 -- ----------------------------
 -- Records of permission_request
@@ -817,7 +814,7 @@ CREATE TABLE `permission_template`  (
   INDEX `permission_template_template_id_idx`(`template_id` ASC) USING BTREE,
   INDEX `permission_template_is_active_idx`(`is_active` ASC) USING BTREE,
   INDEX `permission_template_is_system_idx`(`is_system` ASC) USING BTREE
-) ENGINE = InnoDB AUTO_INCREMENT = 11 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = Dynamic;
+) ENGINE = InnoDB AUTO_INCREMENT = 11 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = DYNAMIC;
 
 -- ----------------------------
 -- Records of permission_template
@@ -857,7 +854,7 @@ CREATE TABLE `popup_notification`  (
   INDEX `popup_notification_is_dismissed_idx`(`is_dismissed` ASC) USING BTREE,
   INDEX `popup_notification_created_at_idx`(`created_at` ASC) USING BTREE,
   CONSTRAINT `popup_notification_user_id_fkey` FOREIGN KEY (`user_id`) REFERENCES `user` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
-) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = Dynamic;
+) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = DYNAMIC;
 
 -- ----------------------------
 -- Records of popup_notification
@@ -892,7 +889,7 @@ CREATE TABLE `post`  (
   INDEX `post_deadline_idx`(`deadline` ASC) USING BTREE,
   INDEX `post_expire_at_idx`(`expire_at` ASC) USING BTREE,
   CONSTRAINT `post_user_id_fkey` FOREIGN KEY (`user_id`) REFERENCES `user` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
-) ENGINE = InnoDB AUTO_INCREMENT = 1 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = Dynamic;
+) ENGINE = InnoDB AUTO_INCREMENT = 1 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = DYNAMIC;
 
 -- ----------------------------
 -- Records of post
@@ -913,7 +910,7 @@ CREATE TABLE `purchase`  (
   INDEX `purchase_user_id_idx`(`user_id` ASC) USING BTREE,
   CONSTRAINT `purchase_resource_id_fkey` FOREIGN KEY (`resource_id`) REFERENCES `resource` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
   CONSTRAINT `purchase_user_id_fkey` FOREIGN KEY (`user_id`) REFERENCES `user` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
-) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = Dynamic;
+) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = DYNAMIC;
 
 -- ----------------------------
 -- Records of purchase
@@ -938,7 +935,7 @@ CREATE TABLE `report`  (
   INDEX `report_status_idx`(`status` ASC) USING BTREE,
   INDEX `report_created_at_idx`(`created_at` ASC) USING BTREE,
   CONSTRAINT `report_user_id_fkey` FOREIGN KEY (`user_id`) REFERENCES `user` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
-) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = Dynamic;
+) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = DYNAMIC;
 
 -- ----------------------------
 -- Records of report
@@ -971,7 +968,7 @@ CREATE TABLE `resource`  (
   PRIMARY KEY (`id`) USING BTREE,
   INDEX `resource_user_id_idx`(`user_id` ASC) USING BTREE,
   CONSTRAINT `resource_user_id_fkey` FOREIGN KEY (`user_id`) REFERENCES `user` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
-) ENGINE = InnoDB AUTO_INCREMENT = 1 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = Dynamic;
+) ENGINE = InnoDB AUTO_INCREMENT = 1 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = DYNAMIC;
 
 -- ----------------------------
 -- Records of resource
@@ -992,7 +989,7 @@ CREATE TABLE `resource_like`  (
   INDEX `resource_like_user_id_idx`(`user_id` ASC) USING BTREE,
   CONSTRAINT `resource_like_resource_id_fkey` FOREIGN KEY (`resource_id`) REFERENCES `resource` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
   CONSTRAINT `resource_like_user_id_fkey` FOREIGN KEY (`user_id`) REFERENCES `user` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
-) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = Dynamic;
+) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = DYNAMIC;
 
 -- ----------------------------
 -- Records of resource_like
@@ -1013,7 +1010,7 @@ CREATE TABLE `resource_rating`  (
   UNIQUE INDEX `resource_rating_resource_id_user_id_key`(`resource_id` ASC, `user_id` ASC) USING BTREE,
   INDEX `resource_rating_resource_id_idx`(`resource_id` ASC) USING BTREE,
   INDEX `resource_rating_user_id_idx`(`user_id` ASC) USING BTREE
-) ENGINE = InnoDB AUTO_INCREMENT = 1 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = Dynamic;
+) ENGINE = InnoDB AUTO_INCREMENT = 1 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = DYNAMIC;
 
 -- ----------------------------
 -- Records of resource_rating
@@ -1034,7 +1031,7 @@ CREATE TABLE `resource_tag`  (
   INDEX `idx_tag_id`(`tag_id` ASC) USING BTREE,
   CONSTRAINT `resource_tag_resource_id_fkey` FOREIGN KEY (`resource_id`) REFERENCES `resource` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
   CONSTRAINT `resource_tag_tag_id_fkey` FOREIGN KEY (`tag_id`) REFERENCES `tag` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
-) ENGINE = InnoDB AUTO_INCREMENT = 1 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT = '资源标签关联表' ROW_FORMAT = Dynamic;
+) ENGINE = InnoDB AUTO_INCREMENT = 1 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT = '资源标签关联表' ROW_FORMAT = DYNAMIC;
 
 -- ----------------------------
 -- Records of resource_tag
@@ -1058,7 +1055,7 @@ CREATE TABLE `role_config`  (
   PRIMARY KEY (`id`) USING BTREE,
   UNIQUE INDEX `role_config_role_id_key`(`role_id` ASC) USING BTREE,
   INDEX `role_config_role_id_idx`(`role_id` ASC) USING BTREE
-) ENGINE = InnoDB AUTO_INCREMENT = 6 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = Dynamic;
+) ENGINE = InnoDB AUTO_INCREMENT = 10 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = DYNAMIC;
 
 -- ----------------------------
 -- Records of role_config
@@ -1067,7 +1064,6 @@ INSERT INTO `role_config` VALUES (1, 'super_admin', '超级管理员', '系统�
 INSERT INTO `role_config` VALUES (2, 'admin', '管理员', '系统管理员', '[]', 1, '2026-03-28 17:59:39.665', '2026-03-28 19:00:29.097', 'from-orange-500 to-red-600', 'UserCog');
 INSERT INTO `role_config` VALUES (3, 'creator', '创作者', '内容创作者', '[]', 1, '2026-03-28 17:59:39.680', '2026-03-28 19:00:29.106', 'from-purple-500 to-indigo-600', 'Palette');
 INSERT INTO `role_config` VALUES (4, 'user', '普通用户', '普通用户', '[]', 1, '2026-03-28 17:59:39.690', '2026-03-28 19:00:29.114', 'from-blue-500 to-cyan-600', 'User');
-INSERT INTO `role_config` VALUES (5, 'vip', 'VIP 会员', 'VIP 会员', '[]', 1, '2026-03-28 17:59:39.712', '2026-03-28 19:00:29.122', 'from-yellow-500 to-orange-500', 'Crown');
 
 -- ----------------------------
 -- Table structure for role_permission
@@ -1084,175 +1080,77 @@ CREATE TABLE `role_permission`  (
   INDEX `role_permission_permission_id_idx`(`permission_id` ASC) USING BTREE,
   CONSTRAINT `role_permission_permission_id_fkey` FOREIGN KEY (`permission_id`) REFERENCES `permission` (`permission_id`) ON DELETE CASCADE ON UPDATE CASCADE,
   CONSTRAINT `role_permission_role_id_fkey` FOREIGN KEY (`role_id`) REFERENCES `role_config` (`role_id`) ON DELETE CASCADE ON UPDATE CASCADE
-) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = Dynamic;
+) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = DYNAMIC;
 
 -- ----------------------------
 -- Records of role_permission
 -- ----------------------------
 INSERT INTO `role_permission` VALUES ('005d47fc-0c70-4b39-afa2-a733e2bca991', 'creator', 'user.security.view', '2026-03-28 22:12:24.760');
 INSERT INTO `role_permission` VALUES ('00945b4a-b97f-47b6-a1aa-447eb8463c64', 'user', 'vip.purchase', '2026-03-28 22:13:30.524');
-INSERT INTO `role_permission` VALUES ('017adc5c-608c-43b8-a94d-56862354122c', 'super_admin', 'admin_system.security', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('019019d2-df97-40b7-b76c-5552de878c32', 'admin', 'workspace.content.view', '2026-03-28 22:10:46.251');
 INSERT INTO `role_permission` VALUES ('019c6020-947b-435d-a604-6ea3eb11938a', 'creator', 'workspace.lego.delete', '2026-03-28 22:12:24.760');
 INSERT INTO `role_permission` VALUES ('01b3732c-c379-4911-8572-9f51611e81f3', 'creator', 'workspace.messages.delete', '2026-03-28 22:12:24.760');
 INSERT INTO `role_permission` VALUES ('022a9649-7359-4819-8134-51f1148b6816', 'creator', 'bounty.submit', '2026-03-28 22:12:24.760');
-INSERT INTO `role_permission` VALUES ('023095ee-2734-44d1-a657-4b5a248192a3', 'admin', 'bounty.report', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('028eb48d-9f08-437e-a5cb-b8cab3806c81', 'super_admin', 'bounty.join', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('02cf78a8-197c-414f-b2cf-c85a2a802a96', 'super_admin', 'bounty.view', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('03923a47-5207-41c5-a5b5-18a5efe73825', 'super_admin', 'creator.edit_own', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('04cfc4d2-5c7e-4222-86fd-28caabcc2909', 'super_admin', 'admin_permission.list', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('04f2584a-e91d-4f0b-99f7-b2261b1d5c53', 'admin', 'market.preview_zoom', '2026-03-28 22:10:46.251');
 INSERT INTO `role_permission` VALUES ('05bda0af-7448-4846-b66c-31352bae274a', 'creator', 'creator.manage_own', '2026-03-28 22:12:24.760');
 INSERT INTO `role_permission` VALUES ('06d63f48-8840-47a0-9aa5-056664b4a61c', 'creator', 'user.favorite.view', '2026-03-28 22:12:24.760');
-INSERT INTO `role_permission` VALUES ('06fe4155-c1e4-4fce-a8da-6e0767c7341d', 'vip', 'vip.privilege.upload_size_limit', '2026-03-28 21:21:54.867');
 INSERT INTO `role_permission` VALUES ('07388b4a-c53c-4bf4-abb2-15b54c7ff56e', 'creator', 'user.privacy.view', '2026-03-28 22:12:24.760');
-INSERT INTO `role_permission` VALUES ('074a572d-00c5-4867-8645-0c4c6f9244ea', 'super_admin', 'vip.privilege.vip_badge', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('07c15131-ad4b-4c1b-bea1-27cda64ac1ba', 'super_admin', 'admin_bounty.edit', '2026-03-28 22:08:49.535');
 INSERT INTO `role_permission` VALUES ('0925f45a-9d8d-4336-a35c-f968a952981f', 'user', 'lego.view', '2026-03-28 22:13:30.524');
-INSERT INTO `role_permission` VALUES ('09a6f2e0-a5f1-428d-8639-30a19e429d03', 'super_admin', 'admin_finance.withdrawals', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('09ceb144-2810-4600-97ab-295561e7e415', 'admin', 'workspace.favorites.delete', '2026-03-28 22:10:46.251');
 INSERT INTO `role_permission` VALUES ('0a52ae15-51bf-41e6-81a2-b5ac6afcfb70', 'creator', 'creator.withdraw', '2026-03-28 22:12:24.760');
-INSERT INTO `role_permission` VALUES ('0ad2ae0a-6a9f-4702-8f74-261915172769', 'admin', 'auth.logout', '2026-03-28 22:10:46.251');
 INSERT INTO `role_permission` VALUES ('0afedc73-e4ed-4649-adfc-0bc3487491f4', 'user', 'market.preview_fullscreen', '2026-03-28 22:13:30.524');
-INSERT INTO `role_permission` VALUES ('0b10b8e9-c643-4c1e-916b-86d3f2637637', 'admin', 'admin_content.takedown', '2026-03-28 22:10:46.251');
 INSERT INTO `role_permission` VALUES ('0b4359d8-d842-41d1-be88-898dc516dbb9', 'user', 'workspace.lego.delete', '2026-03-28 22:13:30.524');
-INSERT INTO `role_permission` VALUES ('0b56bd11-4647-4585-a2b3-a2d6c1fafa80', 'admin', 'bounty.submit', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('0bac0251-eff2-4313-97dd-35fc9c310b19', 'super_admin', 'homepage.search', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('0cf52ac3-1648-4c9c-9ea9-bedc35f70c6b', 'admin', 'creator.apply', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('0d60db28-5165-451d-8f70-7b8ef3aed2f6', 'super_admin', 'market.download_paid', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('0e2cbfd7-3249-4b9d-9a42-148c7e35a62e', 'admin', 'bounty.share', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('0e5f24ba-a992-4fdd-817b-0ef50bfc0c3a', 'admin', 'workspace.content.create', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('0e8be63b-29ac-49ea-a5cd-3d260e960356', 'admin', 'user.profile.edit', '2026-03-28 22:10:46.251');
 INSERT INTO `role_permission` VALUES ('0fb5c658-2cbe-418c-8c47-d7034bf1d2a9', 'user', 'workspace.wallet.view', '2026-03-28 22:13:30.524');
 INSERT INTO `role_permission` VALUES ('0fddcc2c-f4c2-4b63-a91c-8da42629147d', 'creator', 'bounty.withdraw', '2026-03-28 22:12:24.760');
-INSERT INTO `role_permission` VALUES ('10195937-231a-4f6e-b330-6c51e1fa3401', 'admin', 'market.download_paid', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('10423c0d-2d51-4c1c-a92d-e106451799de', 'super_admin', 'admin_operation.notification', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('10566a3b-5394-4819-ae2c-c16acdeabc28', 'admin', 'user.profile.view', '2026-03-28 22:10:46.251');
 INSERT INTO `role_permission` VALUES ('10938772-77e6-433a-a962-9caa2c70b6ed', 'user', 'auth.forgot_password', '2026-03-28 22:13:30.524');
 INSERT INTO `role_permission` VALUES ('109b2a6a-4dd5-4bf0-a1db-e6b9c6a923fa', 'creator', 'market.grid_view', '2026-03-28 22:12:24.760');
-INSERT INTO `role_permission` VALUES ('10f76890-6735-4f22-84f3-460997903eb1', 'admin', 'market.preview', '2026-03-28 22:10:46.251');
 INSERT INTO `role_permission` VALUES ('11290541-aede-4556-9b87-6dbfe4d64035', 'user', 'bounty.submit', '2026-03-28 22:13:30.524');
 INSERT INTO `role_permission` VALUES ('11461519-e6fb-431f-bf65-c637e9552e44', 'creator', 'workspace.overview', '2026-03-28 22:12:24.760');
-INSERT INTO `role_permission` VALUES ('115da2f3-8846-4e6a-a8f3-fc441c9c486b', 'admin', 'community.reply', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('119d3952-b5f8-4672-9a87-4bca1cf542a0', 'admin', 'market.search', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('11e8e317-abc0-4bd7-b68c-0df5c8f6a2cf', 'admin', 'workspace.lego.create', '2026-03-28 22:10:46.251');
 INSERT INTO `role_permission` VALUES ('11e9dc22-99ee-450e-b91d-6cd1817061d2', 'creator', 'agreement.view', '2026-03-28 22:12:24.760');
 INSERT INTO `role_permission` VALUES ('121545ab-f417-402d-b60b-ffa21ed26bc3', 'user', 'market.like', '2026-03-28 22:13:30.524');
 INSERT INTO `role_permission` VALUES ('12350714-7dcf-4ed9-ba3e-bbd96da16f87', 'creator', 'workspace.settings.edit', '2026-03-28 22:12:24.760');
 INSERT INTO `role_permission` VALUES ('12de20c0-79ba-448b-aa9f-94378cd5c7df', 'creator', 'workspace.wallet.view', '2026-03-28 22:12:24.760');
 INSERT INTO `role_permission` VALUES ('13399d46-85a7-4b97-913d-744892d0afdf', 'creator', 'market.preview_fullscreen', '2026-03-28 22:12:24.760');
-INSERT INTO `role_permission` VALUES ('1341b68c-92df-4e69-b945-31adde588597', 'super_admin', 'workspace.lego.view', '2026-03-28 22:08:49.535');
 INSERT INTO `role_permission` VALUES ('1376d613-14c8-410e-a6cc-1fcef7afb0a1', 'user', 'user.setting.theme', '2026-03-28 22:13:30.524');
-INSERT INTO `role_permission` VALUES ('1396a8ae-2b59-4654-85a3-d77819501493', 'super_admin', 'admin_bounty.cancel', '2026-03-28 22:08:49.535');
 INSERT INTO `role_permission` VALUES ('13e0d630-0c1e-4db3-b667-5cdaf072a1fa', 'creator', 'workspace.lego.create', '2026-03-28 22:12:24.760');
-INSERT INTO `role_permission` VALUES ('14a2377e-2028-4ede-91aa-7ef1c5816907', 'admin', 'admin_bounty.detail', '2026-03-28 22:10:46.251');
 INSERT INTO `role_permission` VALUES ('150e3495-c4d4-489c-8340-6fe4a36c954c', 'user', 'vip.view_privileges', '2026-03-28 22:13:30.524');
-INSERT INTO `role_permission` VALUES ('153a2944-88c3-485d-b3ce-62bcd55f626c', 'admin', 'admin_bounty.delete', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('15eca076-ab9f-45f9-87fa-6f0e4ac753e3', 'super_admin', 'workspace.favorites.view', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('160030a5-f09e-4b43-b6ed-2695496a9e3d', 'admin', 'vip.privilege.no_ads', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('160ab421-3fa6-4bf2-84bd-f740280b78ae', 'admin', 'auth.login', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('160acec9-cb10-43cf-8cec-83354ac04e13', 'admin', 'bounty.edit_own', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('163a1d4d-6d44-409c-8c06-d66f8c2fa73a', 'super_admin', 'bounty.sort', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('164a3ffc-7414-4603-ac65-2b5884664443', 'super_admin', 'data_board.realtime', '2026-03-28 22:08:49.535');
 INSERT INTO `role_permission` VALUES ('168ae06e-4015-4b2e-94a1-3783b5dd575f', 'creator', 'workspace.messages.view', '2026-03-28 22:12:24.760');
-INSERT INTO `role_permission` VALUES ('16ac9d1c-453f-439b-86f2-c0136431cee7', 'admin', 'vip.privilege.daily_task_reward_multiplier', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('17c908eb-ccb1-4fec-8019-097ec6ee055d', 'admin', 'support.guide.view', '2026-03-28 22:10:46.251');
 INSERT INTO `role_permission` VALUES ('18d18d35-50c4-4e07-83a8-539fcdaaa9d3', 'creator', 'bounty.filter', '2026-03-28 22:12:24.760');
 INSERT INTO `role_permission` VALUES ('18e86ecd-0b86-4c09-8ea2-760ffe43aeb3', 'creator', 'creator.delete_own', '2026-03-28 22:12:24.760');
-INSERT INTO `role_permission` VALUES ('18ff85e3-602e-4677-88b5-fc73d5219993', 'admin', 'vip.privilege.exclusive_customer_service', '2026-03-28 22:10:46.251');
 INSERT INTO `role_permission` VALUES ('19003244-4c7a-4e58-9b6b-a76cd5e9e9f1', 'user', 'support.chat', '2026-03-28 22:13:30.524');
-INSERT INTO `role_permission` VALUES ('1a6a4842-9700-4b07-9baa-f072852cc851', 'super_admin', 'admin_operation.points_rule', '2026-03-28 22:08:49.535');
 INSERT INTO `role_permission` VALUES ('1a7d0c7d-8015-4ab5-8106-31334510cf6e', 'user', 'community.post_create', '2026-03-28 22:13:30.524');
 INSERT INTO `role_permission` VALUES ('1b7d3f98-fea7-48fa-8ad1-24955cc7e1cc', 'user', 'bounty.sort', '2026-03-28 22:13:30.524');
-INSERT INTO `role_permission` VALUES ('1bb23d76-7ffc-4a32-bc65-d10b982c4654', 'super_admin', 'user.wallet.recharge', '2026-03-28 22:08:49.535');
 INSERT INTO `role_permission` VALUES ('1d62b827-9553-43df-8984-cd5e34c736c4', 'creator', 'workspace.wallet.recharge', '2026-03-28 22:12:24.760');
-INSERT INTO `role_permission` VALUES ('1e1dff39-6c92-4fe7-b909-3edabf6695c2', 'admin', 'admin_user.ban', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('1e789195-6ab6-4a82-9b16-4f9f5507a26d', 'super_admin', 'workspace.bounty.view', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('1f710c50-7b9b-425b-a8c3-aa7dfb7ef006', 'super_admin', 'admin_bounty.detail', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('1fb1ef33-5c2d-43cb-b6f2-3ee70a09c51c', 'admin', 'admin_permission.config', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('205807eb-7685-4e7b-abcb-f4ddea7a9617', 'super_admin', 'community.filter', '2026-03-28 22:08:49.535');
 INSERT INTO `role_permission` VALUES ('2061b781-6e7c-4a79-8ef0-df3f49339c19', 'creator', 'community.search', '2026-03-28 22:12:24.760');
 INSERT INTO `role_permission` VALUES ('2065a061-f7c7-44a1-858a-b78300c88f57', 'creator', 'auth.register', '2026-03-28 22:12:24.760');
 INSERT INTO `role_permission` VALUES ('213c69b0-5447-43e7-b9a7-d4b9f5da586d', 'user', 'workspace.profile.view', '2026-03-28 22:13:30.524');
-INSERT INTO `role_permission` VALUES ('2171b0be-2d02-4d64-9bac-5ee2bf2f4a0a', 'admin', 'workspace.messages.view', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('21a39b9b-5296-41be-a42e-54da512eb845', 'vip', 'vip.privilege.hd_preview', '2026-03-28 21:21:54.867');
 INSERT INTO `role_permission` VALUES ('21d579ef-a3b8-49b4-857c-0f6de0a0900b', 'user', 'agreement.view', '2026-03-28 22:13:30.524');
-INSERT INTO `role_permission` VALUES ('22034df7-d83b-4851-b716-f1e414950782', 'admin', 'admin_role.create', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('221d20d1-a5ff-4e73-94a0-6e015b2dcc1b', 'super_admin', 'admin_resource.detail', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('22a0451d-f7bb-4ab4-a251-40efb17ebbd2', 'super_admin', 'community.post_delete_own', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('22ba5299-75fb-4059-99c0-18c53fb23f34', 'admin', 'market.filter', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('22ca7703-8210-452f-8999-0898b81f2703', 'admin', 'community.search', '2026-03-28 22:10:46.251');
 INSERT INTO `role_permission` VALUES ('22f98d5a-610c-4966-a9ee-0434d4569618', 'user', 'market.filter', '2026-03-28 22:13:30.524');
 INSERT INTO `role_permission` VALUES ('231b7d56-6f97-4b6d-a9d5-acf9e3ef4b9b', 'creator', 'homepage.view', '2026-03-28 22:12:24.760');
 INSERT INTO `role_permission` VALUES ('23d66fb5-7d2c-49a4-af88-609e0f496c29', 'user', 'workspace.content.create', '2026-03-28 22:13:30.524');
-INSERT INTO `role_permission` VALUES ('247cb5d7-e634-4eea-a7fe-7d62ab7b04aa', 'super_admin', 'bounty.comment', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('24a44085-caf5-4920-becc-5b46efb4ec96', 'super_admin', 'creator.view_earnings', '2026-03-28 22:08:49.535');
 INSERT INTO `role_permission` VALUES ('2517094a-5040-4add-9707-2508392698da', 'creator', 'workspace.lego.view', '2026-03-28 22:12:24.760');
 INSERT INTO `role_permission` VALUES ('26741046-0f4a-4de2-abdb-fc299ec2e851', 'user', 'workspace.messages.view', '2026-03-28 22:13:30.524');
-INSERT INTO `role_permission` VALUES ('269dfd12-e86f-495d-a0b4-fc9bd3df46e8', 'super_admin', 'community.comment', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('28971499-4d2b-40aa-a283-8e5da2f5c7ae', 'admin', 'workspace.messages.delete', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('28ec1733-8140-4252-9b32-9391c6762b36', 'super_admin', 'admin_finance.points', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('2902087f-d585-4697-8e01-e66d2c9c9669', 'admin', 'workspace.lego.view', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('2a2c0f61-42e5-4b42-a333-f741414cfcd3', 'admin', 'market.download', '2026-03-28 22:10:46.251');
 INSERT INTO `role_permission` VALUES ('2a8a62b0-b2f4-48cf-9356-449a10c2cbcc', 'user', 'bounty.search', '2026-03-28 22:13:30.524');
-INSERT INTO `role_permission` VALUES ('2b2bc6aa-e5a0-4645-bae9-4be5653b3161', 'super_admin', 'workspace.profile.view', '2026-03-28 22:08:49.535');
 INSERT INTO `role_permission` VALUES ('2b33ad26-091b-4d0d-b635-5e566a100066', 'creator', 'market.view', '2026-03-28 22:12:24.760');
 INSERT INTO `role_permission` VALUES ('2b476dd6-a2b0-47a4-85c6-072f18142d51', 'user', 'market.sort', '2026-03-28 22:13:30.524');
 INSERT INTO `role_permission` VALUES ('2b7633fa-e77f-4661-8e56-7ad675430f86', 'user', 'user.favorite.view', '2026-03-28 22:13:30.524');
 INSERT INTO `role_permission` VALUES ('2b8854ef-27aa-4b38-98dc-8ae25c54d646', 'creator', 'bounty.extend_deadline', '2026-03-28 22:12:24.760');
-INSERT INTO `role_permission` VALUES ('2bd37221-109a-492f-a243-b4e01225fe30', 'super_admin', 'admin_operation.announcement_delete', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('2c278be5-9473-4dfe-a7fd-f9a7117f9c1f', 'admin', 'vip.view', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('2cbb60d6-b3df-4382-972b-0dd1ca77ee8a', 'admin', 'homepage.search', '2026-03-28 22:10:46.251');
 INSERT INTO `role_permission` VALUES ('2cfde5e1-e7d8-4d71-b252-7e3b14c5d933', 'creator', 'workspace.tasks.claim', '2026-03-28 22:12:24.760');
 INSERT INTO `role_permission` VALUES ('2d210ce3-87f3-4eb4-94ff-6ad7edcc10a9', 'user', 'user.notification.view', '2026-03-28 22:13:30.524');
-INSERT INTO `role_permission` VALUES ('2d7f7913-88c7-4c70-9afd-921f3708e86d', 'admin', 'user.favorite.view', '2026-03-28 22:10:46.251');
 INSERT INTO `role_permission` VALUES ('2d9d02c2-9c60-4e1b-ac7a-0084fe1f5d7a', 'user', 'vip.renew', '2026-03-28 22:13:30.524');
-INSERT INTO `role_permission` VALUES ('2de9911d-bb94-4261-aef8-a910a4a06eed', 'admin', 'admin_user.edit', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('2e09f2c4-511d-4c9a-be4e-5c8c26948935', 'admin', 'community.post_create', '2026-03-28 22:10:46.251');
 INSERT INTO `role_permission` VALUES ('2e2264c4-fa1b-49cc-93dd-9d60a367dbbc', 'user', 'bounty.withdraw', '2026-03-28 22:13:30.524');
-INSERT INTO `role_permission` VALUES ('2e65ce57-868e-4f6a-9203-ae009f4d3e4f', 'super_admin', 'admin_resource.featured', '2026-03-28 22:08:49.535');
 INSERT INTO `role_permission` VALUES ('2f36c560-34b7-4401-ac3a-a8d870757170', 'user', 'market.preview_zoom', '2026-03-28 22:13:30.524');
-INSERT INTO `role_permission` VALUES ('2f952083-840c-42a0-b61a-3403562058c0', 'super_admin', 'bounty.filter', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('30e56cc7-09f2-49b7-a7d2-413f7dcee894', 'super_admin', 'admin_user.vip_orders', '2026-03-28 22:08:49.535');
 INSERT INTO `role_permission` VALUES ('317a4587-83ee-4844-a879-317de06a248e', 'creator', 'bounty.view_participants', '2026-03-28 22:12:24.760');
-INSERT INTO `role_permission` VALUES ('32f1c0f9-db65-4ffe-92d3-352247b72ac8', 'super_admin', 'workspace.bounty.delete', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('3316cd62-3655-407c-b139-2515ef06c943', 'super_admin', 'data_board.orders', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('336b7760-d97f-4c53-b317-5946b2da06d4', 'admin', 'admin_analytics.finance', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('339ea072-a542-4522-a16d-5f602559b528', 'super_admin', 'admin_content.comments', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('33f7d4bd-2193-4c8f-9e74-59e0fec0f731', 'super_admin', 'bounty.like', '2026-03-28 22:08:49.535');
 INSERT INTO `role_permission` VALUES ('34731e41-5200-4c65-b52b-95b025cb73a3', 'creator', 'vip.purchase', '2026-03-28 22:12:24.760');
 INSERT INTO `role_permission` VALUES ('34a1847b-4249-43f4-84a8-2e6e52a2a6fb', 'creator', 'user.history.view', '2026-03-28 22:12:24.760');
 INSERT INTO `role_permission` VALUES ('35343435-4229-4435-b48b-379f57c24542', 'creator', 'creator.view_orders', '2026-03-28 22:12:24.760');
-INSERT INTO `role_permission` VALUES ('36548eb8-1d1d-4c91-a49f-ba86e12f0e3b', 'super_admin', 'bounty.edit_own', '2026-03-28 22:08:49.535');
 INSERT INTO `role_permission` VALUES ('3747eb0b-e057-4165-8c01-717241c9ba01', 'creator', 'bounty.delete_own', '2026-03-28 22:12:24.760');
-INSERT INTO `role_permission` VALUES ('37b080cc-c96d-4271-a7fe-defb4d46313c', 'admin', 'bounty.view_deadline', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('38440e95-b1e4-4235-8cad-01ac08f4f4d1', 'admin', 'workspace.wallet.withdraw', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('389f842f-7d9d-4ba3-8cee-5ea0afe24812', 'admin', 'vip.privilege.upload_size_limit', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('3957a0b4-d849-42e7-ac3b-437f3b0a8afc', 'admin', 'user.password.change', '2026-03-28 22:10:46.251');
 INSERT INTO `role_permission` VALUES ('395e7d2d-ca4e-40a1-b77c-805e2331f7a0', 'user', 'community.category', '2026-03-28 22:13:30.524');
 INSERT INTO `role_permission` VALUES ('39d8f87b-b69d-43aa-941e-406cc1424e1c', 'creator', 'community.report', '2026-03-28 22:12:24.760');
-INSERT INTO `role_permission` VALUES ('3a4b1c85-7d7e-414d-a4ba-b002f7fe6644', 'super_admin', 'workspace.profile.edit', '2026-03-28 22:08:49.535');
 INSERT INTO `role_permission` VALUES ('3a8530d7-7af6-4f44-a9d7-093fe4120bb2', 'creator', 'community.filter', '2026-03-28 22:12:24.760');
 INSERT INTO `role_permission` VALUES ('3baf7fb7-d25d-443d-bc16-1816cd51ff0d', 'user', 'bounty.delete_own', '2026-03-28 22:13:30.524');
-INSERT INTO `role_permission` VALUES ('3bd31157-5630-453b-b268-5c89e1efa603', 'super_admin', 'community.like', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('3c363933-b5b8-49c1-8d10-9ee4c8b2ba51', 'super_admin', 'admin_system.permission_logs', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('3ccb7d1d-ac00-44f0-a421-580b6596d138', 'admin', 'creator.withdraw', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('3cd991ac-6585-461a-ab14-230523c9686a', 'super_admin', 'community.search', '2026-03-28 22:08:49.535');
 INSERT INTO `role_permission` VALUES ('3cf3088e-a6f7-488f-874f-366601d71af7', 'creator', 'bounty.share', '2026-03-28 22:12:24.760');
-INSERT INTO `role_permission` VALUES ('3d9b4972-7d85-4e78-8e4d-2fb34bd3fce3', 'vip', 'vip.privilege.global_purchase_discount', '2026-03-28 21:21:54.867');
-INSERT INTO `role_permission` VALUES ('3dad1ef2-958f-4d24-9a8c-1a0a0abeb5c4', 'super_admin', 'vip.manage', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('3dd09db0-e26a-47ce-998a-29f83ba8c07b', 'admin', 'admin_role.list', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('3ed45d82-d7a3-4ea9-9be5-7ddcac92623f', 'super_admin', 'market.report', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('3f7a261d-4147-4a40-b377-1312e975c9e7', 'admin', 'vip.privilege.vip_badge', '2026-03-28 22:10:46.251');
 INSERT INTO `role_permission` VALUES ('3ff45436-6c17-4ec1-b593-1aac63d43077', 'creator', 'auth.logout', '2026-03-28 22:12:24.760');
-INSERT INTO `role_permission` VALUES ('408440ca-25e1-42ec-a4c5-c16a3e4ff91e', 'super_admin', 'admin_finance.overview', '2026-03-28 22:08:49.535');
 INSERT INTO `role_permission` VALUES ('4087f7dd-ea1f-465c-bcef-c1a64f1abbb5', 'user', 'workspace.tasks.claim', '2026-03-28 22:13:30.524');
-INSERT INTO `role_permission` VALUES ('41431663-e775-43bc-9355-2e3a6bdfffe5', 'admin', 'community.post_view', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('4145b63a-4b33-44ef-b0ad-539bfcf38aaa', 'super_admin', 'data_board.revenue', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('415d1919-e85c-40d4-b2bc-a1130af6c991', 'admin', 'admin_resource.category_delete', '2026-03-28 22:10:46.251');
 INSERT INTO `role_permission` VALUES ('417f20ab-e917-4fa0-909b-64faeb0fd57b', 'user', 'bounty.join', '2026-03-28 22:13:30.524');
 INSERT INTO `role_permission` VALUES ('42b0289a-8dc7-4b61-b98a-fc9febf1da2a', 'user', 'workspace.profile.edit', '2026-03-28 22:13:30.524');
-INSERT INTO `role_permission` VALUES ('431129a6-a6a5-4564-9a74-b2a7385bf5db', 'admin', 'workspace.content.delete', '2026-03-28 22:10:46.251');
 INSERT INTO `role_permission` VALUES ('433e1e60-a08b-42c7-b148-60ea9d9f280d', 'creator', 'support.chat', '2026-03-28 22:12:24.760');
 INSERT INTO `role_permission` VALUES ('435cd49c-36f2-479a-aeba-0dc4e6bf4dcb', 'creator', 'community.category', '2026-03-28 22:12:24.760');
 INSERT INTO `role_permission` VALUES ('43b36d13-3fcf-4b0c-8e2c-804b778e550a', 'creator', 'market.collect', '2026-03-28 22:12:24.760');
@@ -1260,514 +1158,583 @@ INSERT INTO `role_permission` VALUES ('43e2f8aa-518e-449f-b508-0f71b6da700f', 'c
 INSERT INTO `role_permission` VALUES ('44235719-79bc-4055-a3e0-b2891dcf6373', 'user', 'user.profile.edit', '2026-03-28 22:13:30.524');
 INSERT INTO `role_permission` VALUES ('44341046-5fe1-450e-b304-de647b994719', 'user', 'community.view', '2026-03-28 22:13:30.524');
 INSERT INTO `role_permission` VALUES ('4435cefd-89e7-4157-a087-796bc44333d3', 'creator', 'workspace.favorites.delete', '2026-03-28 22:12:24.760');
-INSERT INTO `role_permission` VALUES ('4454bf0c-aea0-44df-84f8-5d88fe1a623f', 'admin', 'admin_finance.withdrawal_reject', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('44bd2396-b74b-400e-b188-61e24142a643', 'admin', 'homepage.view', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('452cbe43-e833-4212-bdb2-9dd238a46763', 'admin', 'admin_finance.withdrawals', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('45871bff-d792-460d-9991-97d0d198eb92', 'vip', 'vip.privilege.monthly_free_downloads', '2026-03-28 21:21:54.867');
-INSERT INTO `role_permission` VALUES ('4619d20c-4e66-4f2a-8454-32f57de09b51', 'super_admin', 'workspace.wallet.view', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('463e7117-c93e-40f1-b423-230607628f3d', 'admin', 'creator.view_stats', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('46572cb7-b724-491c-ba09-293e232d94df', 'admin', 'admin_role.permissions', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('46f26d0e-edd7-4ca4-9f77-eb7c4a8bdda7', 'admin', 'admin_user.create', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('4750fae2-3139-482d-989f-f78ba7538d8a', 'admin', 'user.setting.view', '2026-03-28 22:10:46.251');
 INSERT INTO `role_permission` VALUES ('47a29234-3943-4b59-a4fe-3d6d53a7913f', 'creator', 'workspace.security.view', '2026-03-28 22:12:24.760');
-INSERT INTO `role_permission` VALUES ('4821e3ca-06a7-481d-9ff8-c5e38a457a0c', 'super_admin', 'bounty.submit', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('48360c9a-65e8-436a-84e7-10bcdc4d08e6', 'admin', 'admin_resource.edit', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('48770544-91c0-4057-a702-674d6695bcf2', 'super_admin', 'community.hot_tags', '2026-03-28 22:08:49.535');
 INSERT INTO `role_permission` VALUES ('48885adc-4fa8-4757-99ca-322c1ec47e96', 'user', 'bounty.edit_own', '2026-03-28 22:13:30.524');
-INSERT INTO `role_permission` VALUES ('48a760d2-8b3e-47b8-891b-8bb81961d05c', 'admin', 'admin_user.creator', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('492b9936-4f66-4292-97fa-d97c00df9ecc', 'super_admin', 'bounty.category', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('496ec8d3-e81d-4d8c-b170-e0bb0eb5a64d', 'super_admin', 'admin_permission.create', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('49cbf0c2-e094-47e3-9be0-59ed730bb6c0', 'admin', 'user.privacy.view', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('4a33a2b5-6ec1-4daa-97a3-06b23209f01c', 'super_admin', 'workspace.lego.create', '2026-03-28 22:08:49.535');
 INSERT INTO `role_permission` VALUES ('4a47025e-0beb-4f93-a1d1-cff4b4b2dade', 'creator', 'bounty.increase_price', '2026-03-28 22:12:24.760');
 INSERT INTO `role_permission` VALUES ('4a5df19f-fbd8-4dfe-83e6-b3427e27bc4f', 'creator', 'market.comment', '2026-03-28 22:12:24.760');
-INSERT INTO `role_permission` VALUES ('4aa0f4fc-63dc-4e51-9977-0c7cd4b5e6fd', 'super_admin', 'vip.renew', '2026-03-28 22:08:49.535');
 INSERT INTO `role_permission` VALUES ('4ab3cefd-f0df-43c5-8b08-1e016c53d8f5', 'user', 'market.download_paid', '2026-03-28 22:13:30.524');
 INSERT INTO `role_permission` VALUES ('4b294024-33dc-4f77-8fbc-2f7ccd2c33ba', 'creator', 'workspace.settings.view', '2026-03-28 22:12:24.760');
 INSERT INTO `role_permission` VALUES ('4b8912a0-56e6-44b2-96d7-dbbca42e0232', 'user', 'bounty.create', '2026-03-28 22:13:30.524');
-INSERT INTO `role_permission` VALUES ('4b94d147-bcf7-40f5-af2a-dbfc455a48c2', 'admin', 'creator.upload', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('4bcb934e-60cc-49c3-9b7d-344815828e56', 'super_admin', 'creator.withdraw', '2026-03-28 22:08:49.535');
 INSERT INTO `role_permission` VALUES ('4bf6b44f-6d17-4373-b65d-a9fca1e0d404', 'user', 'user.profile.view', '2026-03-28 22:13:30.524');
 INSERT INTO `role_permission` VALUES ('4c258670-3d71-4801-a257-4c796ac7db9a', 'creator', 'user.profile.edit', '2026-03-28 22:12:24.760');
 INSERT INTO `role_permission` VALUES ('4d1bf7e4-afe7-41e3-a9be-d60ef048beaf', 'creator', 'user.setting.language', '2026-03-28 22:12:24.760');
 INSERT INTO `role_permission` VALUES ('4dc26eef-cc18-47da-9a0e-bccdbbe9529e', 'user', 'user.wallet.view', '2026-03-28 22:13:30.524');
-INSERT INTO `role_permission` VALUES ('4dd13298-8613-498f-977e-e50c97d8d33a', 'admin', 'admin_user.vip', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('4e41fce1-f34c-4ef6-94e3-bd81dca0a3f1', 'super_admin', 'admin_finance.ledger', '2026-03-28 22:08:49.535');
 INSERT INTO `role_permission` VALUES ('4e710145-7058-4bd1-b3f7-762ff8c311b9', 'creator', 'workspace.bounty.edit', '2026-03-28 22:12:24.760');
 INSERT INTO `role_permission` VALUES ('4ed0bd85-9f25-4dd6-a098-84538fd2997c', 'creator', 'workspace.content.view', '2026-03-28 22:12:24.760');
 INSERT INTO `role_permission` VALUES ('4ef80599-b238-4496-ab1f-b11e759626bb', 'user', 'workspace.bounty.edit', '2026-03-28 22:13:30.524');
-INSERT INTO `role_permission` VALUES ('4f206adf-abdf-41cf-8121-d1b483a0d00d', 'admin', 'bounty.search', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('4f895c21-b84d-435c-8c25-c6af75b38779', 'admin', 'data_board.user_stats', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('50482a00-f0bf-4a9a-881e-742e1c67ddc8', 'admin', 'admin_content.comments', '2026-03-28 22:10:46.251');
 INSERT INTO `role_permission` VALUES ('509d2fa2-adf2-4a45-a25b-0f923860cfa4', 'user', 'auth.login', '2026-03-28 22:13:30.524');
 INSERT INTO `role_permission` VALUES ('50f329ab-2292-4b1d-9afa-c7372fac27e6', 'user', 'bounty.view', '2026-03-28 22:13:30.524');
 INSERT INTO `role_permission` VALUES ('51a7beeb-9589-4789-bb6d-6a9954bfea74', 'user', 'workspace.content.edit', '2026-03-28 22:13:30.524');
 INSERT INTO `role_permission` VALUES ('5223c79a-c4f8-464e-bc7a-7034c979b90f', 'creator', 'support.faq.view', '2026-03-28 22:12:24.760');
-INSERT INTO `role_permission` VALUES ('527cb04e-df5a-4be2-b292-817016b5ec5c', 'super_admin', 'market.download_free', '2026-03-28 22:08:49.535');
 INSERT INTO `role_permission` VALUES ('5285a34c-44b4-4d73-8916-562d41a143fb', 'creator', 'user.password.change', '2026-03-28 22:12:24.760');
 INSERT INTO `role_permission` VALUES ('5382e9f0-b348-4ebc-9e2b-be66552c5bbe', 'creator', 'market.like', '2026-03-28 22:12:24.760');
 INSERT INTO `role_permission` VALUES ('538e59da-518f-4a25-94e5-dec5670a7f94', 'user', 'bounty.view_participants', '2026-03-28 22:13:30.524');
-INSERT INTO `role_permission` VALUES ('5398e186-77d9-468f-9a27-2e04d539a73b', 'super_admin', 'community.view', '2026-03-28 22:08:49.535');
 INSERT INTO `role_permission` VALUES ('53f69aed-f86d-4959-aa4a-8a0d0d47616d', 'creator', 'market.category', '2026-03-28 22:12:24.760');
-INSERT INTO `role_permission` VALUES ('547b166e-18fb-4d37-9f1b-29f3aba9a6bf', 'super_admin', 'vip.view', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('54b17ada-ce86-4481-8786-58844a12b438', 'super_admin', 'admin_operation.notification_send', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('54f8e4af-53a6-447d-a0ed-7ddc85527e01', 'admin', 'admin_resource.category', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('555cb346-370b-4755-9861-d4786a07afb0', 'super_admin', 'admin_role.delete', '2026-03-28 22:08:49.535');
 INSERT INTO `role_permission` VALUES ('55655798-bc6b-44bc-ac48-0a977ad566b7', 'user', 'user.wallet.recharge', '2026-03-28 22:13:30.524');
-INSERT INTO `role_permission` VALUES ('55c08fcc-3522-49f1-a4ec-4183587d9b23', 'super_admin', 'user.message.view', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('565a58f3-7996-44dd-b43b-17aeda11875c', 'super_admin', 'data_board.user_growth', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('566f069c-ed64-457e-beea-86b18c721fa5', 'admin', 'community.hot_tags', '2026-03-28 22:10:46.251');
 INSERT INTO `role_permission` VALUES ('56e7d8f4-e1de-49a7-ad47-99b1c6c77162', 'user', 'support.faq.view', '2026-03-28 22:13:30.524');
-INSERT INTO `role_permission` VALUES ('57aafa84-6ecd-4c39-938f-2f3df98a70f9', 'super_admin', 'community.post_create', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('58299483-e116-48d6-b095-745c3073e7ce', 'super_admin', 'admin_operation.banner_create', '2026-03-28 22:08:49.535');
 INSERT INTO `role_permission` VALUES ('58e66889-87f8-463d-a17e-3a092ea66d82', 'creator', 'user.message.view', '2026-03-28 22:12:24.760');
-INSERT INTO `role_permission` VALUES ('5999c39f-e8ba-4b19-bab8-4432d17ae2cf', 'admin', 'market.sort', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('5aa58547-6a80-4c9c-89b8-e5cb99fdb4ca', 'super_admin', 'vip.upgrade', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('5ac18619-0982-4df1-8748-bd1233173d07', 'admin', 'admin_permission.list', '2026-03-28 22:10:46.251');
 INSERT INTO `role_permission` VALUES ('5ae54a8f-179c-4913-b384-b877032db3af', 'creator', 'market.filter', '2026-03-28 22:12:24.760');
-INSERT INTO `role_permission` VALUES ('5b31331a-7e1d-4427-90b1-cc6b9c3ecda0', 'super_admin', 'bounty.increase_price', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('5b51b025-07c9-467c-822b-421d0cc94331', 'admin', 'admin_content.posts', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('5c17a34f-8234-4cee-92b2-86fc32f83f8b', 'admin', 'community.share', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('5c1cb339-e42b-4e4b-ab8a-209dfaf41711', 'super_admin', 'workspace.messages.delete', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('5c585df3-17b1-4561-bf9e-71d586dc245e', 'admin', 'market.download_free', '2026-03-28 22:10:46.251');
 INSERT INTO `role_permission` VALUES ('5cb4f1a0-0ae7-4cf9-8eac-278b621fdf52', 'user', 'community.post_view', '2026-03-28 22:13:30.524');
-INSERT INTO `role_permission` VALUES ('5cb52110-302c-4916-b477-b43ed3c04c5f', 'admin', 'admin_permission.create', '2026-03-28 22:10:46.251');
 INSERT INTO `role_permission` VALUES ('5d1bb470-d0ce-4c7e-92a9-df63ad818cc4', 'user', 'market.report', '2026-03-28 22:13:30.524');
-INSERT INTO `role_permission` VALUES ('5d335c63-2c19-4a70-afc5-eea9ca1eb0ea', 'super_admin', 'bounty.view_participants', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('5d572c58-531b-45bb-b372-1ff4efb74170', 'super_admin', 'admin_finance.withdrawal_approve', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('5ec824f6-b810-4911-8387-70ac1ee399ac', 'admin', 'admin_user.logs', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('5f2268a3-ccd6-4b07-915f-31c0319ece62', 'super_admin', 'market.preview_fullscreen', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('5f97518f-97b4-4997-8803-6e8f89ce97ba', 'admin', 'admin_finance.withdrawal_approve', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('5fce1815-22a3-435a-a235-22546d7b90c3', 'admin', 'user.avatar.upload', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('5fe1fc50-a8aa-488d-9d12-8ce6b3df0160', 'super_admin', 'admin_resource.category', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('600e1ec8-5461-4031-afcf-3e96a97d4c69', 'admin', 'admin_bounty.list', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('601d3942-53af-4e6f-abb2-4d5ecec06dc8', 'super_admin', 'admin_user.roles', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('601dfe2d-6e51-48e2-b759-56b153d1cb24', 'admin', 'vip.privilege.monthly_free_downloads', '2026-03-28 22:10:46.251');
 INSERT INTO `role_permission` VALUES ('606410ca-2aa1-46dc-8d14-3d9e44afd8ad', 'creator', 'user.profile.view', '2026-03-28 22:12:24.760');
-INSERT INTO `role_permission` VALUES ('60ce1ec4-e772-40b1-bf58-e01551008f1d', 'super_admin', 'data_board.view', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('6126e8ff-f8ad-4131-a1c2-7f3ece7bc78c', 'super_admin', 'workspace.favorites.delete', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('62209f4b-876a-49e0-b97e-64897b25d536', 'admin', 'market.like', '2026-03-28 22:10:46.251');
 INSERT INTO `role_permission` VALUES ('622cc0e0-403d-42f0-9f8d-91e679232ade', 'user', 'user.privacy.view', '2026-03-28 22:13:30.524');
-INSERT INTO `role_permission` VALUES ('624946b3-700b-4a12-b0b9-246227430752', 'admin', 'admin_user.delete', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('6345d2f4-4ad1-481f-ac71-4812b56c52df', 'admin', 'admin_user.list', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('634b12cc-fae5-447c-b09f-371abf9b210f', 'vip', 'vip.privilege.premium_resource_access', '2026-03-28 21:21:54.867');
 INSERT INTO `role_permission` VALUES ('63aa537e-65c7-4494-8cab-cd3b3789e05d', 'creator', 'market.preview_zoom', '2026-03-28 22:12:24.760');
-INSERT INTO `role_permission` VALUES ('63d0a9c0-82c7-40a7-8897-c22588497ef8', 'admin', 'workspace.wallet.view', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('641fd94a-aea9-4d66-84c6-0268701ddb85', 'admin', 'user.setting.language', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('6462cbca-aa84-40b3-9ca2-5c8acc1403f7', 'super_admin', 'admin_content.reports', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('65dc4257-680a-43b4-ab60-7b39b36960bc', 'super_admin', 'market.detail', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('6645c617-fa3e-4047-aed4-bc63352ff251', 'admin', 'market.list_view', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('664a728b-0f90-4156-9894-ace0037f8bbb', 'admin', 'workspace.tasks.claim', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('668ee9f6-28bc-4ef9-b974-71f2a57341a2', 'vip', 'vip.privilege.priority_review', '2026-03-28 21:21:54.867');
-INSERT INTO `role_permission` VALUES ('66f7b0a0-19c4-4625-b0db-3b5a6540010b', 'super_admin', 'admin_finance.order_detail', '2026-03-28 22:08:49.535');
 INSERT INTO `role_permission` VALUES ('675d2d07-fda9-42e3-a47e-08311ca9ddf2', 'user', 'bounty.extend_deadline', '2026-03-28 22:13:30.524');
-INSERT INTO `role_permission` VALUES ('677ff672-0ba6-451d-8340-ae5aeafebfc7', 'super_admin', 'admin_finance.orders', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('67e15826-8d64-44e2-b9ed-1ee4f8955447', 'super_admin', 'data_board.content_stats', '2026-03-28 22:08:49.535');
 INSERT INTO `role_permission` VALUES ('67fd7467-5a3d-4ea1-9938-4f89c1d87ea5', 'creator', 'market.search', '2026-03-28 22:12:24.760');
 INSERT INTO `role_permission` VALUES ('689a0b32-a037-4192-a2f4-c8c8ce738c56', 'creator', 'user.wallet.recharge', '2026-03-28 22:12:24.760');
-INSERT INTO `role_permission` VALUES ('689ddbc2-42e1-4c89-9314-7c0e6cb8bc6f', 'admin', 'admin_analytics.users', '2026-03-28 22:10:46.251');
 INSERT INTO `role_permission` VALUES ('690720f4-37a9-4b6f-9356-e0ae4d0a3d6d', 'user', 'workspace.settings.view', '2026-03-28 22:13:30.524');
 INSERT INTO `role_permission` VALUES ('696463db-5e75-4c5c-99aa-a2d6eb623514', 'creator', 'creator.apply', '2026-03-28 22:12:24.760');
-INSERT INTO `role_permission` VALUES ('69e67934-3d22-4063-ae1a-599d0e3dbb27', 'admin', 'data_board.revenue', '2026-03-28 22:10:46.251');
 INSERT INTO `role_permission` VALUES ('69f53d18-5eaa-4aaa-ad50-a9236c6d5d72', 'user', 'workspace.favorites.view', '2026-03-28 22:13:30.524');
-INSERT INTO `role_permission` VALUES ('6a0b9d8e-6f22-4a6c-b6a4-ff9e0f883b0c', 'super_admin', 'admin_bounty.audit', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('6a44d163-5bbd-409f-8ac1-344f6ee2c1b1', 'super_admin', 'admin_bounty.manage', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('6a880099-d692-46f4-a76a-0a98f975b7dd', 'admin', 'bounty.withdraw', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('6ac984da-29e2-4ef3-9d91-82d5c58b9acf', 'super_admin', 'workspace.wallet.withdraw', '2026-03-28 22:08:49.535');
 INSERT INTO `role_permission` VALUES ('6b2ded1f-a938-4545-b55d-80ee1bde294a', 'creator', 'vip.renew', '2026-03-28 22:12:24.760');
-INSERT INTO `role_permission` VALUES ('6b7203fe-e277-4e9e-a07b-9c0534864ace', 'super_admin', 'workspace.tasks.claim', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('6c3e8365-7432-41c2-9780-f56cd42817cd', 'admin', 'community.collect', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('6c4cb4d7-4bef-4ac8-b53c-eaa968a25322', 'admin', 'bounty.view', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('6cd7f912-38c5-43cc-9e9e-50f835c4474a', 'super_admin', 'admin_resource.list', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('6d420803-27ba-4408-83e1-f73553357831', 'super_admin', 'admin_user.delete', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('6eb8fcaa-77e5-454f-bf56-961f9c6e558f', 'admin', 'admin_content.appeals', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('6eb8ff42-7d99-4a04-8b3e-8aaf1adb90ae', 'super_admin', 'workspace.content.edit', '2026-03-28 22:08:49.535');
 INSERT INTO `role_permission` VALUES ('6ecd4c36-10e8-4d2e-b8cb-cc71a9b81132', 'user', 'market.download', '2026-03-28 22:13:30.524');
 INSERT INTO `role_permission` VALUES ('6f10cbdb-3925-45f1-90bf-2064edbd859b', 'creator', 'community.post_view', '2026-03-28 22:12:24.760');
-INSERT INTO `role_permission` VALUES ('6f1f0b30-849c-4c00-9364-d4d0a7d9116a', 'super_admin', 'admin_finance.order_refund', '2026-03-28 22:08:49.535');
 INSERT INTO `role_permission` VALUES ('6fa9fd1d-e35e-453c-91a2-62961eeca324', 'user', 'vip.view_plans', '2026-03-28 22:13:30.524');
-INSERT INTO `role_permission` VALUES ('701f69f3-1ac8-4899-8f16-fdbb8f2eee52', 'super_admin', 'lego.view', '2026-03-28 22:08:49.535');
 INSERT INTO `role_permission` VALUES ('704167fd-1429-411b-af50-0677d3d09fd7', 'creator', 'workspace.tasks.view', '2026-03-28 22:12:24.760');
-INSERT INTO `role_permission` VALUES ('71043245-c7d7-4aef-b902-1a8f7c4d5318', 'admin', 'workspace.tasks.view', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('7132eac3-b5fd-4c32-bc84-c97abade6eeb', 'super_admin', 'admin_content.audit', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('71629e5f-642c-4a28-be08-f8607206fe30', 'super_admin', 'data_board.user_stats', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('722833b8-70cf-4872-8a8e-a2f59f22347c', 'super_admin', 'market.preview', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('7229a8f7-f3bf-4250-ba6b-246f0bdced81', 'admin', 'market.comment', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('7291dbb7-fa55-45f0-a189-3d79f9c2a2c9', 'admin', 'auth.forgot_password', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('72e02146-ecdf-4ff5-9226-2ebe8ef09d3c', 'admin', 'user.message.view', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('730c0555-caed-4985-8483-75a069475ed6', 'admin', 'workspace.bounty.view', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('739a4c53-6fa5-4461-ab2d-dce609adafd6', 'admin', 'user.wallet.view', '2026-03-28 22:10:46.251');
 INSERT INTO `role_permission` VALUES ('73af5c37-0905-4914-9a4d-76d810508124', 'creator', 'bounty.view_deadline', '2026-03-28 22:12:24.760');
-INSERT INTO `role_permission` VALUES ('742ee03c-fb46-4b15-a947-0a51da5d50ac', 'admin', 'admin_finance.order_detail', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('746370dc-e65e-47de-bdd6-31f30e8cf6ab', 'admin', 'admin_resource.featured', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('746b5bb1-b1b2-4d07-8df9-faadd96b155b', 'admin', 'data_board.view', '2026-03-28 22:10:46.251');
 INSERT INTO `role_permission` VALUES ('74798d96-a4e2-41c0-b24a-f9517dc2facf', 'creator', 'bounty.comment', '2026-03-28 22:12:24.760');
 INSERT INTO `role_permission` VALUES ('7551d32a-eaea-4b43-aba6-c9ad4f74f724', 'creator', 'creator.view_earnings', '2026-03-28 22:12:24.760');
 INSERT INTO `role_permission` VALUES ('75d425cd-5b8f-418c-b2b1-48c438cf534f', 'user', 'bounty.category', '2026-03-28 22:13:30.524');
-INSERT INTO `role_permission` VALUES ('777deac8-02c7-4f91-bfbd-0f5c094210d7', 'super_admin', 'admin_analytics.dashboard', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('77ecf640-0a47-45f9-9be6-f4fc72d0ebe2', 'admin', 'workspace.settings.view', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('7859d9c3-9c76-43f0-9dd9-bed610171473', 'super_admin', 'support.guide.view', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('78e15237-ad8e-490e-98d9-98939b48cf42', 'super_admin', 'agreement.view', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('790260fb-b1dd-4064-9bec-3fc96044278d', 'admin', 'admin_analytics.content', '2026-03-28 22:10:46.251');
 INSERT INTO `role_permission` VALUES ('797e429b-609a-44b7-960f-ed61945a8e95', 'user', 'community.reply', '2026-03-28 22:13:30.524');
-INSERT INTO `role_permission` VALUES ('7999b240-44e9-4085-a40b-422c2cf86db5', 'admin', 'support.faq.view', '2026-03-28 22:10:46.251');
 INSERT INTO `role_permission` VALUES ('799fbd1d-e20d-459d-b844-4311167a4490', 'creator', 'workspace.content.delete', '2026-03-28 22:12:24.760');
-INSERT INTO `role_permission` VALUES ('79cc920b-7a38-48a8-95c6-f5a013b29666', 'admin', 'bounty.create', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('7a299f32-4591-4d7d-8d42-b037f53c0dda', 'admin', 'creator.view_earnings', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('7aa74ec3-2b45-4f03-93bb-d51f5bc17eca', 'super_admin', 'market.view', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('7b66ccb9-afe6-42c7-b50b-9d07612b9f10', 'admin', 'admin_finance.ledger', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('7b71d41d-043f-4da6-8c39-0362418f9b8b', 'admin', 'admin_resource.file_types', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('7b81dd96-1548-483a-a8cc-63abf8a52a98', 'super_admin', 'market.category', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('7bccc551-afd2-403f-a202-e94159525301', 'super_admin', 'homepage.view', '2026-03-28 22:08:49.535');
 INSERT INTO `role_permission` VALUES ('7be64860-e5ef-4958-ad54-7cdcb4f071e0', 'user', 'homepage.search', '2026-03-28 22:13:30.524');
 INSERT INTO `role_permission` VALUES ('7bf7ba57-8c1c-4745-bf5f-af5285280695', 'creator', 'support.guide.view', '2026-03-28 22:12:24.760');
 INSERT INTO `role_permission` VALUES ('7c02b7b8-5c29-4ffa-a644-1cfd7553d38d', 'user', 'vip.view', '2026-03-28 22:13:30.524');
-INSERT INTO `role_permission` VALUES ('7cb16e17-4baf-4075-ae17-5eb637e49c31', 'super_admin', 'user.favorite.view', '2026-03-28 22:08:49.535');
 INSERT INTO `role_permission` VALUES ('7cb272dc-ee76-4a37-86ba-9c5afc072aed', 'creator', 'market.download_paid', '2026-03-28 22:12:24.760');
 INSERT INTO `role_permission` VALUES ('7d0b415a-4651-497b-92ec-a074e5392dd1', 'creator', 'community.hot_tags', '2026-03-28 22:12:24.760');
 INSERT INTO `role_permission` VALUES ('7dae564a-5b99-4186-8de5-bf43fddaf45b', 'creator', 'workspace.content.create', '2026-03-28 22:12:24.760');
 INSERT INTO `role_permission` VALUES ('7de14e1e-51aa-401f-a493-0949a9d2a736', 'creator', 'user.notification.view', '2026-03-28 22:12:24.760');
-INSERT INTO `role_permission` VALUES ('7efd08d6-d4b9-4f9b-8b6e-a6a38d901dd7', 'super_admin', 'admin_operation.banner_edit', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('7fd6a672-5513-4e47-bb86-b1400ded614f', 'super_admin', 'user.notification.view', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('7fe8e958-548f-43f3-a60e-c9b7eef5d0da', 'admin', 'creator.edit_own', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('80038f4b-c29a-4e2e-9ef7-6b2a165b4bd8', 'admin', 'admin_bounty.audit', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('8024fce5-29f7-4b63-bbc1-c64068e815d2', 'admin', 'vip.privilege.hd_preview', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('80dcad8a-bae7-4c05-8ec7-90172bcaf461', 'super_admin', 'admin_role.list', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('80fc5129-48aa-4915-8b7b-73fd23380262', 'super_admin', 'vip.privilege.monthly_free_downloads', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('816c618e-7263-4311-a752-fcad20e1bb23', 'super_admin', 'admin_operation.announcement_edit', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('81d4a934-5add-41c2-ae29-fc28d8dbd2c7', 'admin', 'market.report', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('82f23828-6303-4c09-aaab-724a4527080c', 'admin', 'user.notification.view', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('83325a5f-63b6-46c1-9323-5401627eccbb', 'admin', 'workspace.overview', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('833cc1c8-c38d-4b83-9d92-5b070ed376b7', 'super_admin', 'admin_user.detail', '2026-03-28 22:08:49.535');
 INSERT INTO `role_permission` VALUES ('83fcb814-660d-4673-a7b6-2acb1cbebbb9', 'creator', 'creator.upload', '2026-03-28 22:12:24.760');
-INSERT INTO `role_permission` VALUES ('8414cc7d-0a6b-4c4a-b36c-1402590b4dd1', 'admin', 'creator.view_orders', '2026-03-28 22:10:46.251');
 INSERT INTO `role_permission` VALUES ('85356fbb-ce4f-4fa8-af51-6ff4779817b3', 'user', 'bounty.view_deadline', '2026-03-28 22:13:30.524');
-INSERT INTO `role_permission` VALUES ('85717e9a-6788-4bb3-bae4-503a7bf7bb80', 'super_admin', 'admin_user.creator', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('8594f8e0-48dd-4dc5-b489-0a9c45d51b1e', 'super_admin', 'support.chat', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('85e2b97b-7332-47e8-a163-5b3242b5da00', 'admin', 'user.history.view', '2026-03-28 22:10:46.251');
 INSERT INTO `role_permission` VALUES ('860ab606-69a3-49c1-a7d3-edc4dcd15dce', 'user', 'market.list_view', '2026-03-28 22:13:30.524');
 INSERT INTO `role_permission` VALUES ('86179481-7647-4715-833c-d2faddc60d70', 'creator', 'workspace.content.edit', '2026-03-28 22:12:24.760');
-INSERT INTO `role_permission` VALUES ('872678ed-d5b0-4e8f-81f3-1ebb531dff39', 'super_admin', 'user.security.view', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('8729d28e-cd3f-4df6-8983-e0f401b33bbe', 'super_admin', 'auth.forgot_password', '2026-03-28 22:08:49.535');
 INSERT INTO `role_permission` VALUES ('8844dcd8-c722-496c-b86f-2a39b45826fe', 'user', 'market.grid_view', '2026-03-28 22:13:30.524');
-INSERT INTO `role_permission` VALUES ('885ba181-3cc6-436a-a557-83ba5dc6467b', 'admin', 'admin_resource.detail', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('8879a296-8036-475d-beb2-21f6c0a4feda', 'vip', 'vip.privilege.exclusive_customer_service', '2026-03-28 21:21:54.867');
-INSERT INTO `role_permission` VALUES ('897bddea-a9a1-4c13-810e-775fa17f9be2', 'admin', 'community.post_edit_own', '2026-03-28 22:10:46.251');
 INSERT INTO `role_permission` VALUES ('89b9b815-1d85-4ba7-ab62-6b1b014d6fd1', 'creator', 'bounty.view', '2026-03-28 22:12:24.760');
-INSERT INTO `role_permission` VALUES ('8a695c7c-0079-4a52-9ffd-56ffd0a3c3ff', 'super_admin', 'market.collect', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('8ae1301f-ffef-4d4f-9685-e3cd8e74dd45', 'super_admin', 'bounty.delete_own', '2026-03-28 22:08:49.535');
 INSERT INTO `role_permission` VALUES ('8b08bce0-fd85-4f5d-822a-109aaad1afb9', 'creator', 'community.view', '2026-03-28 22:12:24.760');
-INSERT INTO `role_permission` VALUES ('8b2ce6f1-a58f-46ab-bf29-ccbc4faca2f5', 'admin', 'market.grid_view', '2026-03-28 22:10:46.251');
 INSERT INTO `role_permission` VALUES ('8b54e85e-fb82-4df3-9e09-bc3b8cd72cea', 'user', 'market.comment', '2026-03-28 22:13:30.524');
 INSERT INTO `role_permission` VALUES ('8bb1ad12-deae-4403-af72-c2501b0b56de', 'creator', 'market.download_free', '2026-03-28 22:12:24.760');
-INSERT INTO `role_permission` VALUES ('8bd11001-5370-4755-b9c3-afd9589d3b3a', 'super_admin', 'creator.upload', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('8cf810cf-f7e9-4a9e-9164-08decee86b26', 'super_admin', 'bounty.detail', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('8d0bcee2-fca5-47e7-a84d-62e00c5a1cca', 'super_admin', 'workspace.settings.edit', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('8d7b4c89-3316-4945-95de-7371915135d0', 'super_admin', 'workspace.messages.view', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('8debcd0b-9266-447c-89f9-0c87769eb255', 'admin', 'data_board.overview', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('8e3e0439-1d91-444d-bc3c-ed18646c1da4', 'super_admin', 'community.share', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('8e96f2c6-16d6-483c-8ffb-0abeca7701e9', 'admin', 'admin_resource.category_create', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('8f04170c-8d5f-422c-a17b-1130aa350d8a', 'super_admin', 'workspace.content.delete', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('8f77fe12-da7d-474f-a453-8ffae4adc346', 'admin', 'data_board.realtime', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('8fa7037d-d706-45ae-9211-a30b13f6b3e1', 'admin', 'about.view', '2026-03-28 22:10:46.251');
 INSERT INTO `role_permission` VALUES ('8fbef1c2-5412-4e6f-a1b6-349431165e80', 'creator', 'workspace.bounty.view', '2026-03-28 22:12:24.760');
-INSERT INTO `role_permission` VALUES ('8fe566db-e087-4a2c-9319-a630ebe44ba7', 'super_admin', 'bounty.extend_deadline', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('90405312-f1bd-4169-b63e-4559401115de', 'admin', 'vip.manage', '2026-03-28 22:10:46.251');
 INSERT INTO `role_permission` VALUES ('90c8d171-6ffc-4964-8803-d81bc8bcb1b7', 'user', 'workspace.wallet.withdraw', '2026-03-28 22:13:30.524');
-INSERT INTO `role_permission` VALUES ('918c336e-af2a-404b-b597-2ee1e07942e5', 'admin', 'admin_analytics.dashboard', '2026-03-28 22:10:46.251');
 INSERT INTO `role_permission` VALUES ('91afa83d-0670-4b36-ab37-0717533d8917', 'user', 'bounty.report', '2026-03-28 22:13:30.524');
-INSERT INTO `role_permission` VALUES ('91e6f0ef-747e-49ff-8da9-bf81fde0d928', 'super_admin', 'workspace.lego.delete', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('920360f3-e0b6-4f54-bcd2-3bdfef15d486', 'admin', 'community.comment', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('929bb561-5d03-411a-b5b1-16e145e77543', 'super_admin', 'community.category', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('936647b8-543b-44f3-9a5f-7bb365493ee5', 'admin', 'market.view', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('93ff49ec-6f18-4d24-a236-4361ce9390e5', 'super_admin', 'creator.view_status', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('9408973b-1256-43a9-877b-1ec9e6c2cd8b', 'admin', 'admin_content.reports', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('9485ff8b-efd4-4ef3-b4cd-77244a674489', 'super_admin', 'admin_bounty.close', '2026-03-28 22:08:49.535');
 INSERT INTO `role_permission` VALUES ('94d5ce75-26aa-4538-a1d3-9071d2edebdb', 'user', 'bounty.comment', '2026-03-28 22:13:30.524');
 INSERT INTO `role_permission` VALUES ('9502cf71-e9c5-4ad0-bae0-9a433faf1983', 'user', 'bounty.increase_price', '2026-03-28 22:13:30.524');
 INSERT INTO `role_permission` VALUES ('952b4dcf-b406-4b48-b61e-8a77ae9ea1dd', 'user', 'market.share', '2026-03-28 22:13:30.524');
-INSERT INTO `role_permission` VALUES ('96ea4d90-b037-4db0-9e22-3ebda7e0ce95', 'super_admin', 'workspace.settings.view', '2026-03-28 22:08:49.535');
 INSERT INTO `role_permission` VALUES ('9702238c-8868-4d97-8d37-90d50174ff24', 'creator', 'user.avatar.upload', '2026-03-28 22:12:24.760');
-INSERT INTO `role_permission` VALUES ('97cb89c9-910e-4184-b012-a03698a38489', 'admin', 'admin_finance.points', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('97e243ed-43dc-4e68-bb75-9fd2f79c8a8f', 'admin', 'bounty.view_participants', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('982d9641-e5f2-4838-9d07-cff96364ae43', 'super_admin', 'admin_role.edit', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('989413a4-37a6-41a8-b427-820be537a5f8', 'super_admin', 'vip.privilege.upload_size_limit', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('98b529ac-6211-4294-bb19-71f509b83ec2', 'super_admin', 'admin_resource.category_delete', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('99044c17-d94f-4d4c-820b-1a101d4495d0', 'super_admin', 'user.setting.theme', '2026-03-28 22:08:49.535');
 INSERT INTO `role_permission` VALUES ('997fc33e-5d95-49a4-ab33-a2251c931592', 'creator', 'lego.view', '2026-03-28 22:12:24.760');
-INSERT INTO `role_permission` VALUES ('99c44b64-9044-4e7f-bc37-bb6fc74545bb', 'admin', 'admin_role.delete', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('99e82f90-6a50-442b-824a-fc4295f733c5', 'super_admin', 'workspace.bounty.edit', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('9a041894-3b04-472b-8ac0-65dcdde03675', 'super_admin', 'user.wallet.view', '2026-03-28 22:08:49.535');
 INSERT INTO `role_permission` VALUES ('9a09a274-afb9-4052-adcb-587add9bae3d', 'creator', 'market.list_view', '2026-03-28 22:12:24.760');
 INSERT INTO `role_permission` VALUES ('9a565d06-f868-4807-b53e-265222e90b29', 'user', 'user.setting.view', '2026-03-28 22:13:30.524');
-INSERT INTO `role_permission` VALUES ('9a62f083-f779-40b3-8c00-5f0981ed2906', 'super_admin', 'admin_user.logs', '2026-03-28 22:08:49.535');
 INSERT INTO `role_permission` VALUES ('9a8764d7-06e9-4e7f-9ea6-37b36892dd99', 'user', 'market.collect', '2026-03-28 22:13:30.524');
-INSERT INTO `role_permission` VALUES ('9a9e8b3d-4b70-401f-80b0-5c7970366786', 'admin', 'bounty.increase_price', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('9abda44a-18fe-4861-b093-8d0480076013', 'super_admin', 'vip.view_plans', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('9b5896b5-b932-401b-8c8e-8216b8174ab8', 'vip', 'vip.privilege.creator_withdrawal_fee', '2026-03-28 21:21:54.867');
 INSERT INTO `role_permission` VALUES ('9c2d4eb7-15ea-418d-b71d-eefaf6a3e986', 'user', 'user.message.view', '2026-03-28 22:13:30.524');
 INSERT INTO `role_permission` VALUES ('9cdb0f75-2c5a-4945-ab77-2c8a9f804adb', 'creator', 'bounty.report', '2026-03-28 22:12:24.760');
 INSERT INTO `role_permission` VALUES ('9d0c399b-96fc-478e-b595-95f1d8b143e7', 'creator', 'community.post_create', '2026-03-28 22:12:24.760');
 INSERT INTO `role_permission` VALUES ('9ecd7e4f-6ea0-475c-aed7-b3815257c9f2', 'creator', 'community.collect', '2026-03-28 22:12:24.760');
-INSERT INTO `role_permission` VALUES ('9f48f191-d8a2-4aea-bfe2-67b584166f30', 'super_admin', 'admin_operation.announcement', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('9f66b3bf-c4c2-4662-b9d1-6b36b56426f8', 'super_admin', 'bounty.view_deadline', '2026-03-28 22:08:49.535');
 INSERT INTO `role_permission` VALUES ('9faffd95-5af6-46ab-ac47-f8dde4159b48', 'creator', 'workspace.profile.view', '2026-03-28 22:12:24.760');
-INSERT INTO `role_permission` VALUES ('9fb4d2fe-4c1d-47ff-beda-8ac5b9966b88', 'super_admin', 'vip.purchase', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('a026edb4-bc41-43d3-8a6e-39f77c0c80fe', 'super_admin', 'community.collect', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('a037ff73-758d-4427-89fd-5b575f30ef76', 'super_admin', 'data_board.resource_stats', '2026-03-28 22:08:49.535');
 INSERT INTO `role_permission` VALUES ('a04baf57-50f3-4eae-b295-6592562be209', 'creator', 'support.contact.view', '2026-03-28 22:12:24.760');
-INSERT INTO `role_permission` VALUES ('a04ebda4-b542-452d-a27b-d782a5d44819', 'admin', 'bounty.filter', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('a0536a78-c386-4ea7-9bb5-5ac79d2b2c61', 'super_admin', 'admin_content.sensitive_words', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('a0a55700-d427-463c-a22e-c09ac0998129', 'super_admin', 'bounty.share', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('a0a8d4b2-4a97-46cb-9c7d-12bac81a0695', 'super_admin', 'admin_permission.config', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('a11fc653-fa97-4331-af2d-775ea5e1a7ed', 'admin', 'workspace.bounty.create', '2026-03-28 22:10:46.251');
 INSERT INTO `role_permission` VALUES ('a1a5bf21-1044-45f2-9d2a-b798844904af', 'user', 'workspace.bounty.view', '2026-03-28 22:13:30.524');
-INSERT INTO `role_permission` VALUES ('a1dd8c12-07bb-4970-b6fd-5ba6408c1e1a', 'super_admin', 'community.post_view', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('a21d12cc-0a82-41be-927a-2a24dc5dbfbf', 'super_admin', 'user.profile.view', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('a260bff9-cf52-47a9-bec2-62404b841f80', 'admin', 'bounty.detail', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('a27abf40-e71c-4fa3-97c7-7f976125449c', 'super_admin', 'workspace.content.create', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('a311f40d-a81b-4164-b0d6-94cb7beba0f9', 'super_admin', 'admin_content.appeals', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('a3cb4c5a-7a71-4b79-8bbf-fcb316d04b13', 'admin', 'admin_content.sensitive_words', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('a4143b4b-ee45-4bcf-b9da-04be91a9145c', 'super_admin', 'admin_user.list', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('a42da8d5-b1ba-42e2-a340-e60fe27a2393', 'admin', 'community.like', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('a446e1e6-9c06-411a-83e5-1279d4b83c00', 'super_admin', 'user.privacy.view', '2026-03-28 22:08:49.535');
 INSERT INTO `role_permission` VALUES ('a449e5f5-aa2b-44d1-beb4-aafd6a28dbe4', 'creator', 'auth.login', '2026-03-28 22:12:24.760');
-INSERT INTO `role_permission` VALUES ('a44f72f1-b670-490e-bf3b-7f7db4d567c3', 'admin', 'user.setting.theme', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('a45649fa-9abe-4c3f-bb4f-e5016a148401', 'super_admin', 'admin_user.unban', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('a48678f7-f646-4bc3-8509-ce6499f5e99c', 'super_admin', 'community.post_edit_own', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('a507775d-9e49-40ea-b3da-9edebdfcf6b2', 'super_admin', 'bounty.create', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('a51dfda9-fd5c-4039-bc43-ff109ab42877', 'super_admin', 'auth.login', '2026-03-28 22:08:49.535');
 INSERT INTO `role_permission` VALUES ('a55b6efa-6746-42ce-bd0d-496a9920a905', 'user', 'auth.logout', '2026-03-28 22:13:30.524');
 INSERT INTO `role_permission` VALUES ('a662beb1-958a-4929-b2e1-78ef7dad26b8', 'user', 'workspace.messages.delete', '2026-03-28 22:13:30.524');
-INSERT INTO `role_permission` VALUES ('a6915781-5265-4708-ab3e-98810d0831e9', 'super_admin', 'market.share', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('a6927638-16a3-4d86-a872-0602b026f0fa', 'admin', 'data_board.content_stats', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('a8496c38-4aa9-49ed-85fb-46cb837a3309', 'super_admin', 'vip.privilege.no_ads', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('a85db856-2b93-4104-9f65-e2d735cae255', 'super_admin', 'auth.logout', '2026-03-28 22:08:49.535');
 INSERT INTO `role_permission` VALUES ('a86156b2-3b7d-4602-9afe-19150b546e6d', 'creator', 'community.like', '2026-03-28 22:12:24.760');
 INSERT INTO `role_permission` VALUES ('a889641d-3650-4c9a-8a3d-a0f78c8185a1', 'user', 'auth.register', '2026-03-28 22:13:30.524');
-INSERT INTO `role_permission` VALUES ('a8bbde50-bd6f-4960-a302-ebd379df15b2', 'super_admin', 'market.list_view', '2026-03-28 22:08:49.535');
 INSERT INTO `role_permission` VALUES ('a8ce1991-a8ca-443c-bae3-947a3d1e0d6e', 'user', 'market.search', '2026-03-28 22:13:30.524');
-INSERT INTO `role_permission` VALUES ('a946f078-910b-4f10-95d0-9eced0a234d0', 'admin', 'community.view', '2026-03-28 22:10:46.251');
 INSERT INTO `role_permission` VALUES ('a95bd6da-fc11-4c3a-9659-32429a083ef0', 'user', 'workspace.content.delete', '2026-03-28 22:13:30.524');
-INSERT INTO `role_permission` VALUES ('a99be2f0-7767-49e0-a635-36fda932b8b1', 'admin', 'admin_finance.order_refund', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('a99c178c-a486-49ae-98b9-cda0d3bd62fa', 'vip', 'vip.privilege.daily_task_reward_multiplier', '2026-03-28 21:21:54.867');
-INSERT INTO `role_permission` VALUES ('a9e39fe9-312c-40da-a4d7-291e5d462d2e', 'admin', 'community.category', '2026-03-28 22:10:46.251');
 INSERT INTO `role_permission` VALUES ('aa1ae1a7-5d25-47c4-a348-09daf9310953', 'creator', 'bounty.search', '2026-03-28 22:12:24.760');
-INSERT INTO `role_permission` VALUES ('aa3ec2e7-5370-44a7-89fb-14d98b638df2', 'super_admin', 'vip.privilege.hd_preview', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('aa8f6195-86d5-42b0-b38e-0a7d7ae2c879', 'super_admin', 'admin_role.create', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('aaeb3190-3711-4a5f-9c67-a9f2db7041ac', 'admin', 'bounty.sort', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('ab1a5597-af60-4bd4-b990-a036cdbf71e6', 'super_admin', 'community.reply', '2026-03-28 22:08:49.535');
 INSERT INTO `role_permission` VALUES ('ab8be46d-8865-4475-80ac-dd95e0c810e0', 'user', 'community.like', '2026-03-28 22:13:30.524');
-INSERT INTO `role_permission` VALUES ('ab8e7735-127d-4473-a96d-ed5ef8df1530', 'super_admin', 'vip.privilege.daily_task_reward_multiplier', '2026-03-28 22:08:49.535');
 INSERT INTO `role_permission` VALUES ('ac67c8ab-eac8-40ed-b654-762a3cd743e9', 'creator', 'bounty.edit_own', '2026-03-28 22:12:24.760');
 INSERT INTO `role_permission` VALUES ('ac9a7e53-9f1b-48eb-9814-7bcf346045a8', 'creator', 'homepage.search', '2026-03-28 22:12:24.760');
-INSERT INTO `role_permission` VALUES ('acc82bed-399a-4aac-8e5a-569f0d47d3e8', 'admin', 'admin_user.unban', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('acf9fd18-2ff6-4f09-b640-e817d10bcdb2', 'super_admin', 'market.search', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('ad05b9f9-2d7b-458c-aaa7-e75462fcbc70', 'admin', 'admin_finance.orders', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('ad255d5f-25ec-4ae8-ac63-053b76ca4a7c', 'admin', 'workspace.profile.edit', '2026-03-28 22:10:46.251');
 INSERT INTO `role_permission` VALUES ('adb92c13-9c76-40c1-b6ee-c43548d52529', 'creator', 'user.setting.theme', '2026-03-28 22:12:24.760');
-INSERT INTO `role_permission` VALUES ('adc3e6f6-9b2a-4b58-9ae6-b25fb39f0dd0', 'super_admin', 'admin_user.risk', '2026-03-28 22:08:49.535');
 INSERT INTO `role_permission` VALUES ('adfa38d9-d9f9-4ba4-938c-292bd314ca34', 'creator', 'community.post_delete_own', '2026-03-28 22:12:24.760');
-INSERT INTO `role_permission` VALUES ('aec18dbb-ee4c-44da-a252-b1219da3eace', 'super_admin', 'admin_resource.edit', '2026-03-28 22:08:49.535');
 INSERT INTO `role_permission` VALUES ('aeeff52f-9402-4133-a51a-4594e3cb173d', 'user', 'community.post_edit_own', '2026-03-28 22:13:30.524');
 INSERT INTO `role_permission` VALUES ('af021614-3e76-4380-8c5d-9021669bf34e', 'creator', 'bounty.join', '2026-03-28 22:12:24.760');
-INSERT INTO `role_permission` VALUES ('b0093798-0a13-4964-b359-034e4d410db9', 'super_admin', 'workspace.content.view', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('b036539a-a8c0-4d5f-94c2-ef83649dbf8f', 'super_admin', 'admin_finance.withdrawal_reject', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('b130df8c-406b-45e4-992e-a3f4c6add0fd', 'admin', 'bounty.delete_own', '2026-03-28 22:10:46.251');
 INSERT INTO `role_permission` VALUES ('b1faeced-8664-4317-8d38-415ec69dd630', 'user', 'bounty.share', '2026-03-28 22:13:30.524');
 INSERT INTO `role_permission` VALUES ('b20265be-0c70-4bef-ab10-8a031cdc5ab9', 'user', 'workspace.security.view', '2026-03-28 22:13:30.524');
-INSERT INTO `role_permission` VALUES ('b2038c9d-1d34-4aea-906c-bc26c64c496b', 'admin', 'admin_role.edit', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('b25cfae1-1196-4a9a-a5dc-5a15c82382aa', 'super_admin', 'admin_operation.banner', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('b4385f85-2804-4f4c-a76d-e13ce959e99f', 'super_admin', 'workspace.security.view', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('b44eb896-62f5-4a46-b76c-dee295e188c7', 'admin', 'admin_permission.edit', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('b5508b18-a35f-40d1-97b7-91a68d170d92', 'super_admin', 'admin_user.edit', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('b5715647-ec8e-425a-b08c-f29e02dd4eb3', 'super_admin', 'creator.apply', '2026-03-28 22:08:49.535');
 INSERT INTO `role_permission` VALUES ('b5d71fdb-b9e6-4ace-ae27-691e42bc51ad', 'user', 'vip.upgrade', '2026-03-28 22:13:30.524');
 INSERT INTO `role_permission` VALUES ('b5fadc7c-22eb-4332-96fd-128b8883ef5e', 'user', 'about.view', '2026-03-28 22:13:30.524');
-INSERT INTO `role_permission` VALUES ('b609ef78-0fa1-4ed6-bedd-75fcc454a095', 'admin', 'admin_resource.audit', '2026-03-28 22:10:46.251');
 INSERT INTO `role_permission` VALUES ('b6c4d416-b60a-4ed8-8510-09586a693598', 'creator', 'vip.view_privileges', '2026-03-28 22:12:24.760');
-INSERT INTO `role_permission` VALUES ('b736970b-1ca8-49dd-ae9d-dca8fb3c9999', 'super_admin', 'workspace.overview', '2026-03-28 22:08:49.535');
 INSERT INTO `role_permission` VALUES ('b7657339-b2a6-4279-93e4-ee86e8585b7f', 'user', 'community.collect', '2026-03-28 22:13:30.524');
-INSERT INTO `role_permission` VALUES ('b7b2b23f-8d2a-4404-99bc-c76df14e1980', 'super_admin', 'market.comment', '2026-03-28 22:08:49.535');
 INSERT INTO `role_permission` VALUES ('b7bfa9cd-d508-4908-bcd3-5ee0e0cdb759', 'user', 'support.contact.view', '2026-03-28 22:13:30.524');
-INSERT INTO `role_permission` VALUES ('b87b5a72-1da7-442f-974a-c76fb9b21b33', 'admin', 'bounty.category', '2026-03-28 22:10:46.251');
 INSERT INTO `role_permission` VALUES ('b87bb9d0-7f95-443b-8877-93a876a1930d', 'creator', 'user.wallet.view', '2026-03-28 22:12:24.760');
-INSERT INTO `role_permission` VALUES ('b88c9de0-6823-4b8a-931f-40e64cf9049f', 'super_admin', 'user.profile.edit', '2026-03-28 22:08:49.535');
 INSERT INTO `role_permission` VALUES ('b92c5183-89a5-4916-968f-e109ee0f8d54', 'user', 'market.preview', '2026-03-28 22:13:30.524');
 INSERT INTO `role_permission` VALUES ('b9f07d00-aaa1-4a60-ba8c-b7a4c34a43e1', 'user', 'user.avatar.upload', '2026-03-28 22:13:30.524');
-INSERT INTO `role_permission` VALUES ('baa45476-c22e-40a5-bebe-74bfb0005c6a', 'admin', 'creator.delete_own', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('bb766263-0b15-460e-891f-f3a6d7df0145', 'super_admin', 'admin_content.takedown', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('bb81b6b3-f378-4567-b00c-d487ce94d660', 'super_admin', 'vip.privilege.creator_withdrawal_fee', '2026-03-28 22:08:49.535');
 INSERT INTO `role_permission` VALUES ('bcdc7fd2-4568-44db-bab2-72d589e42790', 'creator', 'bounty.detail', '2026-03-28 22:12:24.760');
-INSERT INTO `role_permission` VALUES ('bd1ff5bb-7b9e-4f47-97c0-9e2cc464151f', 'admin', 'admin_bounty.manage', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('bd2ffbe9-03c4-41f8-a17d-7f5007f98f72', 'admin', 'vip.privilege.global_purchase_discount', '2026-03-28 22:10:46.251');
 INSERT INTO `role_permission` VALUES ('bd385a7c-1d32-4b68-bcd0-a8a0533f2677', 'user', 'workspace.lego.create', '2026-03-28 22:13:30.524');
-INSERT INTO `role_permission` VALUES ('bdb47251-542a-4589-8e23-ce0eb4f24c9d', 'super_admin', 'market.like', '2026-03-28 22:08:49.535');
 INSERT INTO `role_permission` VALUES ('bdfcbd0e-4184-43f1-a5eb-ef92adb3e598', 'user', 'market.category', '2026-03-28 22:13:30.524');
-INSERT INTO `role_permission` VALUES ('be0bd2e4-6b52-42f5-a7c8-6ce76ad8bf00', 'admin', 'admin_finance.overview', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('be1041b3-7ffa-4589-bdd6-89185c0b3048', 'admin', 'workspace.profile.view', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('be4d29d8-9008-42b2-8be0-9dee395f40fe', 'admin', 'market.detail', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('bec4a45a-0ac5-44dc-98f8-c0752a563188', 'super_admin', 'admin_user.create', '2026-03-28 22:08:49.535');
 INSERT INTO `role_permission` VALUES ('bf0cb588-5b4c-4c32-856b-f06daddc328e', 'user', 'user.setting.language', '2026-03-28 22:13:30.524');
-INSERT INTO `role_permission` VALUES ('bf5a47be-c396-474b-bb35-28c53eaf14ec', 'super_admin', 'admin_operation.banner_delete', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('c0080c4e-d074-4b30-8d73-eee78b542c44', 'admin', 'bounty.comment', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('c06845e2-85f8-4650-8646-b65f9ee772a5', 'super_admin', 'admin_analytics.content', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('c0884c4c-4a6d-46e8-87b8-f8d92dff0c9a', 'super_admin', 'workspace.tasks.view', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('c0a418b4-b1c9-42e5-a1e0-4c03abf4ae31', 'admin', 'market.category', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('c0a93693-f0ca-4b8d-9700-5569264c9f53', 'admin', 'bounty.extend_deadline', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('c145b37f-f5dd-4519-b6fc-c3653bf90e22', 'admin', 'market.preview_fullscreen', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('c1784da6-fe48-4dbf-8de1-f6302dc55f0b', 'super_admin', 'admin_system.config', '2026-03-28 22:08:49.535');
 INSERT INTO `role_permission` VALUES ('c1e38fe1-a2e4-4fee-aec0-560559a66b8c', 'creator', 'user.setting.view', '2026-03-28 22:12:24.760');
-INSERT INTO `role_permission` VALUES ('c206e770-d3d0-4392-9863-c6b3b1876f74', 'super_admin', 'user.setting.language', '2026-03-28 22:08:49.535');
 INSERT INTO `role_permission` VALUES ('c2360bfb-3ac5-4945-a077-e9277b1efbb3', 'user', 'user.security.view', '2026-03-28 22:13:30.524');
-INSERT INTO `role_permission` VALUES ('c3749496-49c8-416b-bc94-abd6f42ea45c', 'admin', 'workspace.security.view', '2026-03-28 22:10:46.251');
 INSERT INTO `role_permission` VALUES ('c3aefe54-5796-4b24-8784-87eef375e42f', 'user', 'support.guide.view', '2026-03-28 22:13:30.524');
-INSERT INTO `role_permission` VALUES ('c4a204ce-f56a-4320-9a38-0cf3ad47977c', 'admin', 'vip.view_plans', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('c4ad9b81-b743-4f3f-92e7-8926df6f10eb', 'super_admin', 'bounty.report', '2026-03-28 22:08:49.535');
 INSERT INTO `role_permission` VALUES ('c56ec0f6-39b6-4fd6-835e-9882d205b964', 'user', 'workspace.tasks.view', '2026-03-28 22:13:30.524');
-INSERT INTO `role_permission` VALUES ('c5c9509c-dc48-445a-91bf-b11e5d45250b', 'admin', 'workspace.favorites.view', '2026-03-28 22:10:46.251');
 INSERT INTO `role_permission` VALUES ('c5d451a6-4ce9-40d0-ac35-3cde755bf614', 'user', 'workspace.bounty.delete', '2026-03-28 22:13:30.524');
-INSERT INTO `role_permission` VALUES ('c6450d14-21a8-4b50-838a-c8dd65841851', 'super_admin', 'user.avatar.upload', '2026-03-28 22:08:49.535');
 INSERT INTO `role_permission` VALUES ('c65afaeb-6013-4829-8037-9eb9e1cabcab', 'creator', 'workspace.wallet.withdraw', '2026-03-28 22:12:24.760');
 INSERT INTO `role_permission` VALUES ('c692b056-13af-43f1-943d-0422059006af', 'creator', 'about.view', '2026-03-28 22:12:24.760');
 INSERT INTO `role_permission` VALUES ('c6d25863-cad2-4119-bdb9-539944d62bb4', 'user', 'community.share', '2026-03-28 22:13:30.524');
 INSERT INTO `role_permission` VALUES ('c72dd594-e126-4c37-83fc-fe41f74d0cee', 'user', 'community.hot_tags', '2026-03-28 22:13:30.524');
-INSERT INTO `role_permission` VALUES ('c8852e76-542c-4086-a5d4-c0a56f4f5409', 'super_admin', 'admin_analytics.finance', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('c8ca9d2c-855d-488f-93f2-4175777bae5c', 'super_admin', 'vip.privilege.priority_review', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('c8d316ba-b06e-453a-95a2-e43c0aaeca99', 'admin', 'admin_bounty.cancel', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('c8d5fc02-7af3-49c0-b0a4-897869de922a', 'admin', 'vip.privilege.priority_review', '2026-03-28 22:10:46.251');
 INSERT INTO `role_permission` VALUES ('ca3bc018-1f39-4389-b4ee-859d07a57d32', 'creator', 'market.report', '2026-03-28 22:12:24.760');
-INSERT INTO `role_permission` VALUES ('ca454948-a752-406d-8d24-438e6be6b252', 'super_admin', 'workspace.bounty.create', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('ca58618b-612e-4164-9fc6-969829c03841', 'admin', 'vip.renew', '2026-03-28 22:10:46.251');
+INSERT INTO `role_permission` VALUES ('cb0444a7-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'homepage.view', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb048aab-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'homepage.search', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb04cfd0-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'auth.login', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb05377b-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'auth.register', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb06b4fc-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'auth.logout', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb074ae5-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'auth.forgot_password', '2026-03-30 01:29:08.000');
 INSERT INTO `role_permission` VALUES ('cb079007-09d9-40ef-bd3e-eb6d13b60718', 'user', 'bounty.detail', '2026-03-28 22:13:30.524');
+INSERT INTO `role_permission` VALUES ('cb07a72a-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'support.chat', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb07f6f5-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'support.faq.view', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb087f43-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'support.guide.view', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb08d063-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'support.contact.view', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb09442e-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'market.view', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb09d49d-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'market.search', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb0a3648-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'market.filter', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb0aa5d9-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'market.sort', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb0af782-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'market.category', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb0b39ee-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'market.grid_view', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb0b7856-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'market.list_view', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb0c17f8-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'market.detail', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb0c9e32-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'market.preview', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb0d0fca-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'market.preview_zoom', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb0d58ea-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'market.preview_fullscreen', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb0d96d7-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'market.like', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb0dea77-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'market.collect', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb0e5195-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'market.share', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb0eabc7-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'market.comment', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb0f04fe-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'market.report', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb0f84af-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'market.download', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb0fdeb9-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'market.download_paid', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb104531-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'market.download_free', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb10a759-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'bounty.view', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb114c3b-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'bounty.search', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb11e150-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'bounty.filter', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb1242ff-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'bounty.sort', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb129c6f-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'bounty.category', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb12ff17-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'bounty.detail', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb1355c9-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'bounty.view_participants', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb145b4a-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'bounty.view_deadline', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb14bfb8-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'bounty.create', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb1529dc-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'bounty.edit_own', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb159217-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'bounty.delete_own', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb161d7f-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'bounty.increase_price', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb16f80d-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'bounty.extend_deadline', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb174f74-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'bounty.join', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb17ab7a-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'bounty.submit', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb17fb32-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'bounty.withdraw', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb187350-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'bounty.comment', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb19435c-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'bounty.like', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb1999dc-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'bounty.share', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb19eaa4-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'bounty.report', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb1a347f-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'community.view', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb1a8628-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'community.search', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb1ad59b-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'community.filter', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb1bea6c-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'community.category', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb1c6710-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'community.hot_tags', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb1cac3d-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'community.post_view', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb1cfa0f-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'community.post_create', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb1d3e0e-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'community.post_edit_own', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb1de367-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'community.post_delete_own', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb1e7647-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'community.like', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb1eed76-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'community.collect', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb1f4ee6-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'community.share', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb1fa11b-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'community.comment', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb205b7f-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'community.reply', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb20ffc8-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'community.report', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb214fd8-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'vip.view', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb21b5ce-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'vip.view_plans', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb220235-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'vip.view_privileges', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb226383-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'vip.purchase', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb230165-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'vip.renew', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb2366e6-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'vip.upgrade', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb241464-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'creator.apply', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb246388-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'creator.view_status', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb24eb35-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'creator.upload', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb25b417-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'creator.edit_own', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb263350-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'creator.delete_own', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb2676a3-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'creator.manage_own', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb26c6d4-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'creator.view_stats', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb27326f-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'creator.view_earnings', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb280202-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'creator.withdraw', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb28b766-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'creator.view_orders', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb290853-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'data_board.view', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb295ef3-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'data_board.overview', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb29c428-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'data_board.realtime', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb2a0ddc-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'data_board.user_stats', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb2b10e1-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'data_board.user_growth', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb2b8e55-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'data_board.content_stats', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb2c2181-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'data_board.resource_stats', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb2c69a8-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'data_board.revenue', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb2cd981-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'data_board.orders', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb2d8ed5-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'user.profile.view', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb2de0a9-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'user.profile.edit', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb2e4de0-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'user.avatar.upload', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb2eb9e3-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'user.password.change', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb2f0641-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'user.security.view', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb2fa0c9-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'user.privacy.view', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb303015-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'user.notification.view', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb308733-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'user.message.view', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb310a4a-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'user.favorite.view', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb3153bb-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'user.history.view', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb31a06d-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'user.wallet.view', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb32234a-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'user.wallet.recharge', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb32a5d5-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'user.setting.view', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb32ffee-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'user.setting.theme', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb338ebb-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'user.setting.language', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb33dbe3-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'lego.view', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb34c16d-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'about.view', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb35860a-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'agreement.view', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb35dc52-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'workspace.overview', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb3644ca-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'workspace.profile.view', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb368595-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'workspace.profile.edit', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb36bd10-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'workspace.wallet.view', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb3748bb-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'workspace.wallet.recharge', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb37d2c9-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'workspace.wallet.withdraw', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb3825dd-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'workspace.favorites.view', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb38e1f8-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'workspace.favorites.delete', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb393b05-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'workspace.lego.view', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb39f907-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'workspace.lego.create', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb3b20c2-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'workspace.lego.delete', '2026-03-30 01:29:08.000');
+INSERT INTO `role_permission` VALUES ('cb3b6f94-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'workspace.bounty.view', '2026-03-30 01:29:09.000');
+INSERT INTO `role_permission` VALUES ('cb3bb676-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'workspace.bounty.create', '2026-03-30 01:29:09.000');
+INSERT INTO `role_permission` VALUES ('cb3c3228-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'workspace.bounty.edit', '2026-03-30 01:29:09.000');
+INSERT INTO `role_permission` VALUES ('cb3cf405-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'workspace.bounty.delete', '2026-03-30 01:29:09.000');
+INSERT INTO `role_permission` VALUES ('cb3d4cb8-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'workspace.content.view', '2026-03-30 01:29:09.000');
+INSERT INTO `role_permission` VALUES ('cb3daa65-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'workspace.content.create', '2026-03-30 01:29:09.000');
+INSERT INTO `role_permission` VALUES ('cb3df4ac-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'workspace.content.edit', '2026-03-30 01:29:09.000');
+INSERT INTO `role_permission` VALUES ('cb3e42d2-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'workspace.content.delete', '2026-03-30 01:29:09.000');
+INSERT INTO `role_permission` VALUES ('cb3ea982-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'workspace.tasks.view', '2026-03-30 01:29:09.000');
+INSERT INTO `role_permission` VALUES ('cb3fcd19-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'workspace.tasks.claim', '2026-03-30 01:29:09.000');
+INSERT INTO `role_permission` VALUES ('cb401393-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'workspace.messages.view', '2026-03-30 01:29:09.000');
+INSERT INTO `role_permission` VALUES ('cb4058a0-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'workspace.messages.delete', '2026-03-30 01:29:09.000');
+INSERT INTO `role_permission` VALUES ('cb40a5a1-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'workspace.settings.view', '2026-03-30 01:29:09.000');
+INSERT INTO `role_permission` VALUES ('cb40e4c7-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'workspace.settings.edit', '2026-03-30 01:29:09.000');
+INSERT INTO `role_permission` VALUES ('cb41732f-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'workspace.security.view', '2026-03-30 01:29:09.000');
+INSERT INTO `role_permission` VALUES ('cb4247e9-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'admin_user.list', '2026-03-30 01:29:09.000');
+INSERT INTO `role_permission` VALUES ('cb42910a-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'admin_user.detail', '2026-03-30 01:29:09.000');
+INSERT INTO `role_permission` VALUES ('cb42e8f5-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'admin_user.create', '2026-03-30 01:29:09.000');
+INSERT INTO `role_permission` VALUES ('cb432bda-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'admin_user.edit', '2026-03-30 01:29:09.000');
+INSERT INTO `role_permission` VALUES ('cb436a59-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'admin_user.delete', '2026-03-30 01:29:09.000');
+INSERT INTO `role_permission` VALUES ('cb440afa-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'admin_user.ban', '2026-03-30 01:29:09.000');
+INSERT INTO `role_permission` VALUES ('cb4554da-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'admin_user.unban', '2026-03-30 01:29:09.000');
+INSERT INTO `role_permission` VALUES ('cb4596a9-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'admin_user.roles', '2026-03-30 01:29:09.000');
+INSERT INTO `role_permission` VALUES ('cb45d28b-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'admin_user.vip', '2026-03-30 01:29:09.000');
+INSERT INTO `role_permission` VALUES ('cb46ef51-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'admin_user.vip_orders', '2026-03-30 01:29:09.000');
+INSERT INTO `role_permission` VALUES ('cb4766a8-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'admin_user.creator', '2026-03-30 01:29:09.000');
+INSERT INTO `role_permission` VALUES ('cb47bf5b-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'admin_user.risk', '2026-03-30 01:29:09.000');
+INSERT INTO `role_permission` VALUES ('cb481190-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'admin_user.logs', '2026-03-30 01:29:09.000');
+INSERT INTO `role_permission` VALUES ('cb486cf2-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'admin_role.list', '2026-03-30 01:29:09.000');
+INSERT INTO `role_permission` VALUES ('cb4949b7-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'admin_role.create', '2026-03-30 01:29:09.000');
+INSERT INTO `role_permission` VALUES ('cb4a12f4-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'admin_role.edit', '2026-03-30 01:29:09.000');
+INSERT INTO `role_permission` VALUES ('cb4a63b9-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'admin_role.delete', '2026-03-30 01:29:09.000');
+INSERT INTO `role_permission` VALUES ('cb4aba26-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'admin_role.permissions', '2026-03-30 01:29:09.000');
+INSERT INTO `role_permission` VALUES ('cb4b0ce3-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'admin_permission.list', '2026-03-30 01:29:09.000');
+INSERT INTO `role_permission` VALUES ('cb4b9b3e-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'admin_permission.create', '2026-03-30 01:29:09.000');
+INSERT INTO `role_permission` VALUES ('cb4c2710-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'admin_permission.edit', '2026-03-30 01:29:09.000');
+INSERT INTO `role_permission` VALUES ('cb4c81f3-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'admin_permission.delete', '2026-03-30 01:29:09.000');
+INSERT INTO `role_permission` VALUES ('cb4ccbf1-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'admin_permission.config', '2026-03-30 01:29:09.000');
+INSERT INTO `role_permission` VALUES ('cb4d0f94-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'admin_resource.list', '2026-03-30 01:29:09.000');
+INSERT INTO `role_permission` VALUES ('cb4d6847-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'admin_resource.detail', '2026-03-30 01:29:09.000');
+INSERT INTO `role_permission` VALUES ('cb4dad43-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'admin_resource.audit', '2026-03-30 01:29:09.000');
+INSERT INTO `role_permission` VALUES ('cb4e47e6-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'admin_resource.edit', '2026-03-30 01:29:09.000');
+INSERT INTO `role_permission` VALUES ('cb4eba64-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'admin_resource.delete', '2026-03-30 01:29:09.000');
+INSERT INTO `role_permission` VALUES ('cb4f0b19-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'admin_resource.featured', '2026-03-30 01:29:09.000');
+INSERT INTO `role_permission` VALUES ('cb4f5175-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'admin_resource.category', '2026-03-30 01:29:09.000');
+INSERT INTO `role_permission` VALUES ('cb5007d3-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'admin_resource.category_create', '2026-03-30 01:29:09.000');
+INSERT INTO `role_permission` VALUES ('cb506952-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'admin_resource.category_edit', '2026-03-30 01:29:09.000');
+INSERT INTO `role_permission` VALUES ('cb5121a0-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'admin_resource.category_delete', '2026-03-30 01:29:09.000');
+INSERT INTO `role_permission` VALUES ('cb51bb60-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'admin_resource.file_types', '2026-03-30 01:29:09.000');
+INSERT INTO `role_permission` VALUES ('cb520306-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'admin_bounty.list', '2026-03-30 01:29:09.000');
+INSERT INTO `role_permission` VALUES ('cb52a777-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'admin_bounty.detail', '2026-03-30 01:29:09.000');
+INSERT INTO `role_permission` VALUES ('cb5325c9-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'admin_bounty.audit', '2026-03-30 01:29:09.000');
+INSERT INTO `role_permission` VALUES ('cb53bde1-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'admin_bounty.edit', '2026-03-30 01:29:09.000');
+INSERT INTO `role_permission` VALUES ('cb54119d-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'admin_bounty.delete', '2026-03-30 01:29:09.000');
+INSERT INTO `role_permission` VALUES ('cb544ee1-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'admin_bounty.manage', '2026-03-30 01:29:09.000');
+INSERT INTO `role_permission` VALUES ('cb54d185-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'admin_bounty.close', '2026-03-30 01:29:09.000');
+INSERT INTO `role_permission` VALUES ('cb552551-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'admin_bounty.cancel', '2026-03-30 01:29:09.000');
+INSERT INTO `role_permission` VALUES ('cb55959e-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'admin_finance.overview', '2026-03-30 01:29:09.000');
+INSERT INTO `role_permission` VALUES ('cb568ada-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'admin_finance.orders', '2026-03-30 01:29:09.000');
+INSERT INTO `role_permission` VALUES ('cb571a10-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'admin_finance.order_detail', '2026-03-30 01:29:09.000');
+INSERT INTO `role_permission` VALUES ('cb577be8-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'admin_finance.order_refund', '2026-03-30 01:29:09.000');
+INSERT INTO `role_permission` VALUES ('cb57caee-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'admin_finance.withdrawals', '2026-03-30 01:29:09.000');
+INSERT INTO `role_permission` VALUES ('cb585d20-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'admin_finance.withdrawal_approve', '2026-03-30 01:29:09.000');
+INSERT INTO `role_permission` VALUES ('cb58ec9c-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'admin_finance.withdrawal_reject', '2026-03-30 01:29:09.000');
+INSERT INTO `role_permission` VALUES ('cb5938a9-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'admin_finance.ledger', '2026-03-30 01:29:09.000');
+INSERT INTO `role_permission` VALUES ('cb598762-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'admin_finance.points', '2026-03-30 01:29:09.000');
 INSERT INTO `role_permission` VALUES ('cb599c9e-4c98-444e-ae39-0e1a9dfa334e', 'creator', 'bounty.like', '2026-03-28 22:12:24.760');
-INSERT INTO `role_permission` VALUES ('cbac93c8-6b3d-4ed7-9756-14dbfc5dd75f', 'super_admin', 'user.setting.view', '2026-03-28 22:08:49.535');
+INSERT INTO `role_permission` VALUES ('cb59c4b1-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'admin_operation.banner', '2026-03-30 01:29:09.000');
+INSERT INTO `role_permission` VALUES ('cb59f603-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'admin_operation.banner_create', '2026-03-30 01:29:09.000');
+INSERT INTO `role_permission` VALUES ('cb5a3002-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'admin_operation.banner_edit', '2026-03-30 01:29:09.000');
+INSERT INTO `role_permission` VALUES ('cb5a699d-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'admin_operation.banner_delete', '2026-03-30 01:29:09.000');
+INSERT INTO `role_permission` VALUES ('cb5b205e-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'admin_operation.announcement', '2026-03-30 01:29:09.000');
+INSERT INTO `role_permission` VALUES ('cb5b8e52-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'admin_operation.announcement_create', '2026-03-30 01:29:09.000');
+INSERT INTO `role_permission` VALUES ('cb5bde21-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'admin_operation.announcement_edit', '2026-03-30 01:29:09.000');
+INSERT INTO `role_permission` VALUES ('cb5c1dab-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'admin_operation.announcement_delete', '2026-03-30 01:29:09.000');
+INSERT INTO `role_permission` VALUES ('cb5c5431-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'admin_operation.notification', '2026-03-30 01:29:09.000');
+INSERT INTO `role_permission` VALUES ('cb5c8c80-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'admin_operation.notification_send', '2026-03-30 01:29:09.000');
+INSERT INTO `role_permission` VALUES ('cb5cc5c5-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'admin_operation.points_rule', '2026-03-30 01:29:09.000');
+INSERT INTO `role_permission` VALUES ('cb5d49ed-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'admin_content.audit', '2026-03-30 01:29:09.000');
+INSERT INTO `role_permission` VALUES ('cb5dbce4-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'admin_content.posts', '2026-03-30 01:29:09.000');
+INSERT INTO `role_permission` VALUES ('cb5e085a-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'admin_content.comments', '2026-03-30 01:29:09.000');
+INSERT INTO `role_permission` VALUES ('cb5e58ca-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'admin_content.reports', '2026-03-30 01:29:09.000');
+INSERT INTO `role_permission` VALUES ('cb5e9759-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'admin_content.sensitive_words', '2026-03-30 01:29:09.000');
+INSERT INTO `role_permission` VALUES ('cb5ed53a-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'admin_content.takedown', '2026-03-30 01:29:09.000');
+INSERT INTO `role_permission` VALUES ('cb5f0df8-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'admin_content.appeals', '2026-03-30 01:29:09.000');
+INSERT INTO `role_permission` VALUES ('cb5f409c-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'admin_system.config', '2026-03-30 01:29:09.000');
+INSERT INTO `role_permission` VALUES ('cb5f8423-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'admin_system.security', '2026-03-30 01:29:09.000');
+INSERT INTO `role_permission` VALUES ('cb60443b-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'admin_system.status', '2026-03-30 01:29:09.000');
+INSERT INTO `role_permission` VALUES ('cb60c667-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'admin_system.agreements', '2026-03-30 01:29:09.000');
+INSERT INTO `role_permission` VALUES ('cb61019e-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'admin_system.permission_logs', '2026-03-30 01:29:09.000');
+INSERT INTO `role_permission` VALUES ('cb6133ed-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'admin_analytics.users', '2026-03-30 01:29:09.000');
+INSERT INTO `role_permission` VALUES ('cb616caa-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'admin_analytics.content', '2026-03-30 01:29:09.000');
+INSERT INTO `role_permission` VALUES ('cb61b21a-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'admin_analytics.finance', '2026-03-30 01:29:09.000');
+INSERT INTO `role_permission` VALUES ('cb61e5b3-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'admin_analytics.dashboard', '2026-03-30 01:29:09.000');
+INSERT INTO `role_permission` VALUES ('cb623573-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'vip.manage', '2026-03-30 01:29:09.000');
+INSERT INTO `role_permission` VALUES ('cb62c8b6-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'admin_vip.view', '2026-03-30 01:29:09.000');
+INSERT INTO `role_permission` VALUES ('cb6330a0-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'admin_vip.edit_benefits', '2026-03-30 01:29:09.000');
+INSERT INTO `role_permission` VALUES ('cb636e06-2b94-11f1-82cb-6c24082b0409', 'super_admin', 'admin_vip.configure_privileges', '2026-03-30 01:29:09.000');
 INSERT INTO `role_permission` VALUES ('cbbd13ea-324a-4499-af96-2cd53f063c2f', 'creator', 'creator.view_stats', '2026-03-28 22:12:24.760');
-INSERT INTO `role_permission` VALUES ('cc5d9e0e-8bd8-4198-bb65-74ab9f99ed7a', 'super_admin', 'admin_resource.category_create', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('cc7a4ef5-504a-47c6-9e15-8869cff2e133', 'super_admin', 'about.view', '2026-03-28 22:08:49.535');
 INSERT INTO `role_permission` VALUES ('cc90b41d-2e8a-485f-8e76-c16fd224c404', 'creator', 'workspace.bounty.delete', '2026-03-28 22:12:24.760');
-INSERT INTO `role_permission` VALUES ('cc95743e-b562-4b6c-ad09-08d8763941bb', 'admin', 'admin_permission.delete', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('cd2b8900-10d7-46d8-845c-3cb51dbaac4e', 'admin', 'vip.upgrade', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('cd966451-e7bf-4bc4-911c-eb312600d5d5', 'super_admin', 'support.contact.view', '2026-03-28 22:08:49.535');
 INSERT INTO `role_permission` VALUES ('cdba2a40-d129-4b66-a203-cbef0ec0d997', 'creator', 'vip.upgrade', '2026-03-28 22:12:24.760');
-INSERT INTO `role_permission` VALUES ('cdba8afb-2c56-4037-8cb8-3177969fed08', 'admin', 'support.contact.view', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('ce3358a3-f3a4-4242-8141-bfd3761b2567', 'super_admin', 'market.preview_zoom', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('ce85f74d-461d-40d7-b8bd-6640ed247dda', 'super_admin', 'user.history.view', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('cefc6385-687a-4fb0-a9de-e0c9ce67ac27', 'admin', 'vip.view_privileges', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('cf4d3b99-3dd8-461e-a089-4e365331e555', 'admin', 'admin_user.risk', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('cf6c6ebc-9fe6-4a32-8ef6-1a1407560239', 'super_admin', 'vip.privilege.global_purchase_discount', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('cfe6cf2a-5f68-4b96-9437-eb2e78bcf415', 'super_admin', 'admin_content.posts', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('cff78f35-ae44-44de-8950-3f1a8793aeb4', 'super_admin', 'admin_analytics.users', '2026-03-28 22:08:49.535');
 INSERT INTO `role_permission` VALUES ('d073a1a9-16e4-488a-b2be-040be8c130ad', 'user', 'user.password.change', '2026-03-28 22:13:30.524');
-INSERT INTO `role_permission` VALUES ('d0d375db-aa9a-4554-8975-caabfe38a8d7', 'super_admin', 'admin_resource.category_edit', '2026-03-28 22:08:49.535');
 INSERT INTO `role_permission` VALUES ('d1304302-d0c7-47c2-a864-cbc0ec6ddcb2', 'user', 'workspace.wallet.recharge', '2026-03-28 22:13:30.524');
 INSERT INTO `role_permission` VALUES ('d1b9c872-163e-4e11-a205-cb895da40e26', 'user', 'workspace.overview', '2026-03-28 22:13:30.524');
 INSERT INTO `role_permission` VALUES ('d2564c67-bc17-4206-88e6-d2e170f80a9a', 'creator', 'bounty.create', '2026-03-28 22:12:24.760');
-INSERT INTO `role_permission` VALUES ('d27f9eb0-6a78-4336-9e42-10f9ac08863f', 'super_admin', 'creator.delete_own', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('d2eb77ca-e84c-4a2c-b92f-19304ae8314c', 'admin', 'workspace.settings.edit', '2026-03-28 22:10:46.251');
 INSERT INTO `role_permission` VALUES ('d31fd038-1d7c-4d6a-a754-bbc4ae88be92', 'user', 'workspace.lego.view', '2026-03-28 22:13:30.524');
 INSERT INTO `role_permission` VALUES ('d42af8bc-3bd8-4146-90c1-52d23afd04bc', 'user', 'workspace.settings.edit', '2026-03-28 22:13:30.524');
 INSERT INTO `role_permission` VALUES ('d4697a8f-3d4b-4920-a9fe-d42b6251c5e2', 'creator', 'community.share', '2026-03-28 22:12:24.760');
-INSERT INTO `role_permission` VALUES ('d4d55713-9050-45b2-8d22-f1662ec81492', 'super_admin', 'admin_role.permissions', '2026-03-28 22:08:49.535');
 INSERT INTO `role_permission` VALUES ('d4dcc5f0-78be-42af-b050-39bc025c216c', 'creator', 'market.download', '2026-03-28 22:12:24.760');
-INSERT INTO `role_permission` VALUES ('d4e5169b-ca1c-4a0e-b911-4260685b4c4c', 'admin', 'admin_content.audit', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('d5513372-04d7-4806-b30a-05c7a9a7a4af', 'admin', 'user.wallet.recharge', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('d582f76e-cbc2-4024-b93c-08b31c318d32', 'admin', 'data_board.orders', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('d5893038-6656-4a92-9dff-97cc327ddb54', 'admin', 'data_board.resource_stats', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('d58f4430-bd29-4602-9593-97adb7ec7d28', 'vip', 'vip.privilege.no_ads', '2026-03-28 21:21:54.867');
-INSERT INTO `role_permission` VALUES ('d5bc4fbd-bb0b-4af2-b440-14dbe3b9af05', 'admin', 'admin_resource.delete', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('d67385e5-6b73-4eaa-95dd-217238175ecf', 'super_admin', 'user.password.change', '2026-03-28 22:08:49.535');
 INSERT INTO `role_permission` VALUES ('d69061c5-bce1-4728-9317-4d89ea76e881', 'user', 'bounty.filter', '2026-03-28 22:13:30.524');
-INSERT INTO `role_permission` VALUES ('d7981f84-b009-4a85-857c-bf412a83d8cb', 'super_admin', 'market.download', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('d80c4971-0497-4aca-a388-3e2ec6ce01ba', 'admin', 'admin_resource.list', '2026-03-28 22:10:46.251');
 INSERT INTO `role_permission` VALUES ('d82211a9-745f-40b5-8dbc-2cbc141762c0', 'user', 'market.view', '2026-03-28 22:13:30.524');
-INSERT INTO `role_permission` VALUES ('d90a9507-a814-46ff-b078-6f9ff178a3df', 'super_admin', 'market.sort', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('d916872a-eb15-429a-b4c0-467514a50be0', 'admin', 'bounty.like', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('d93f5e6e-1d62-46f6-94bd-d886682776b0', 'admin', 'admin_user.roles', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('d95fc812-d3ef-4eba-a003-c5d2fe708b9e', 'super_admin', 'creator.manage_own', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('dab3490e-2ac0-4e7c-bfe7-6e7a6c9f441f', 'super_admin', 'workspace.wallet.recharge', '2026-03-28 22:08:49.535');
 INSERT INTO `role_permission` VALUES ('dbac648d-fe01-42fb-8a8a-0cf548fe7aa5', 'user', 'market.detail', '2026-03-28 22:13:30.524');
 INSERT INTO `role_permission` VALUES ('dc765fd0-bab7-45df-8af4-79558b649d14', 'creator', 'vip.view', '2026-03-28 22:12:24.760');
-INSERT INTO `role_permission` VALUES ('dcbaff76-0675-49fe-a977-80c5856a7ae5', 'super_admin', 'support.faq.view', '2026-03-28 22:08:49.535');
 INSERT INTO `role_permission` VALUES ('dd45ccb7-b4ca-4b60-b918-60e413da7299', 'creator', 'workspace.profile.edit', '2026-03-28 22:12:24.760');
 INSERT INTO `role_permission` VALUES ('dd855ed0-7ba0-45aa-b65c-94fd635c9d6c', 'user', 'community.comment', '2026-03-28 22:13:30.524');
-INSERT INTO `role_permission` VALUES ('dde2379b-97d2-493b-870a-749bb8b7750a', 'admin', 'agreement.view', '2026-03-28 22:10:46.251');
 INSERT INTO `role_permission` VALUES ('e00afd4e-587e-4605-b4f8-a2d2396e9419', 'user', 'homepage.view', '2026-03-28 22:13:30.524');
-INSERT INTO `role_permission` VALUES ('e06f8d8f-293e-4467-aa73-96fcea2a73ef', 'admin', 'admin_user.detail', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('e0b98a7a-8d53-493c-a207-8a085da55c04', 'admin', 'workspace.wallet.recharge', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('e13877a1-44e2-424f-b3a9-f655e80d7a9b', 'admin', 'auth.register', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('e15201c3-00d2-4ae9-8f73-1b99426d57fe', 'admin', 'support.chat', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('e16b999a-8b8b-4223-a6be-7dbd11d568b8', 'admin', 'admin_resource.category_edit', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('e1b3db7c-7e2e-4df8-be0f-199bbc7ebf81', 'super_admin', 'admin_bounty.list', '2026-03-28 22:08:49.535');
+INSERT INTO `role_permission` VALUES ('e07eac28-2b94-11f1-82cb-6c24082b0409', 'admin', 'workspace.content.view', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e07f6797-2b94-11f1-82cb-6c24082b0409', 'admin', 'bounty.report', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e07fc46a-2b94-11f1-82cb-6c24082b0409', 'admin', 'market.preview_zoom', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e08011df-2b94-11f1-82cb-6c24082b0409', 'admin', 'workspace.favorites.delete', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e0804e55-2b94-11f1-82cb-6c24082b0409', 'admin', 'auth.logout', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e0809b61-2b94-11f1-82cb-6c24082b0409', 'admin', 'bounty.submit', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e080e77a-2b94-11f1-82cb-6c24082b0409', 'admin', 'creator.apply', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e08148c8-2b94-11f1-82cb-6c24082b0409', 'admin', 'bounty.share', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e081b1ed-2b94-11f1-82cb-6c24082b0409', 'admin', 'workspace.content.create', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e082535c-2b94-11f1-82cb-6c24082b0409', 'admin', 'user.profile.edit', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e082ee8e-2b94-11f1-82cb-6c24082b0409', 'admin', 'market.download_paid', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e0832bca-2b94-11f1-82cb-6c24082b0409', 'admin', 'user.profile.view', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e0837623-2b94-11f1-82cb-6c24082b0409', 'admin', 'market.preview', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e083d128-2b94-11f1-82cb-6c24082b0409', 'admin', 'community.reply', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e084226d-2b94-11f1-82cb-6c24082b0409', 'admin', 'market.search', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e0848deb-2b94-11f1-82cb-6c24082b0409', 'admin', 'workspace.lego.create', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e084db14-2b94-11f1-82cb-6c24082b0409', 'admin', 'admin_bounty.detail', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e085134b-2b94-11f1-82cb-6c24082b0409', 'admin', 'admin_bounty.delete', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e08547c8-2b94-11f1-82cb-6c24082b0409', 'admin', 'auth.login', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e0857f46-2b94-11f1-82cb-6c24082b0409', 'admin', 'bounty.edit_own', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e085c121-2b94-11f1-82cb-6c24082b0409', 'admin', 'support.guide.view', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e0861aa6-2b94-11f1-82cb-6c24082b0409', 'admin', 'admin_user.ban', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e0865cce-2b94-11f1-82cb-6c24082b0409', 'admin', 'admin_permission.config', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e086bdd1-2b94-11f1-82cb-6c24082b0409', 'admin', 'workspace.messages.view', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e08747c8-2b94-11f1-82cb-6c24082b0409', 'admin', 'admin_role.create', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e0879348-2b94-11f1-82cb-6c24082b0409', 'admin', 'market.filter', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e087d32f-2b94-11f1-82cb-6c24082b0409', 'admin', 'community.search', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e0881308-2b94-11f1-82cb-6c24082b0409', 'admin', 'workspace.messages.delete', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e0889c74-2b94-11f1-82cb-6c24082b0409', 'admin', 'workspace.lego.view', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e088e5e7-2b94-11f1-82cb-6c24082b0409', 'admin', 'market.download', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e0893dd4-2b94-11f1-82cb-6c24082b0409', 'admin', 'vip.view', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e0899b71-2b94-11f1-82cb-6c24082b0409', 'admin', 'homepage.search', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e089f2b3-2b94-11f1-82cb-6c24082b0409', 'admin', 'user.favorite.view', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e08a3b66-2b94-11f1-82cb-6c24082b0409', 'admin', 'admin_user.edit', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e08a8dbf-2b94-11f1-82cb-6c24082b0409', 'admin', 'community.post_create', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e08aed46-2b94-11f1-82cb-6c24082b0409', 'admin', 'admin_analytics.finance', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e08b2e0c-2b94-11f1-82cb-6c24082b0409', 'admin', 'bounty.view_deadline', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e08b7c68-2b94-11f1-82cb-6c24082b0409', 'admin', 'workspace.wallet.withdraw', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e08bede9-2b94-11f1-82cb-6c24082b0409', 'admin', 'user.password.change', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e08c69ff-2b94-11f1-82cb-6c24082b0409', 'admin', 'creator.withdraw', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e08ce948-2b94-11f1-82cb-6c24082b0409', 'admin', 'admin_role.list', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e08d48af-2b94-11f1-82cb-6c24082b0409', 'admin', 'community.post_view', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e08d8dec-2b94-11f1-82cb-6c24082b0409', 'admin', 'admin_resource.category_delete', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e08dcba9-2b94-11f1-82cb-6c24082b0409', 'admin', 'workspace.content.delete', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e08e1143-2b94-11f1-82cb-6c24082b0409', 'admin', 'admin_finance.withdrawal_reject', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e08e7f86-2b94-11f1-82cb-6c24082b0409', 'admin', 'homepage.view', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e08ee72a-2b94-11f1-82cb-6c24082b0409', 'admin', 'admin_finance.withdrawals', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e08f3942-2b94-11f1-82cb-6c24082b0409', 'admin', 'creator.view_stats', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e08fb27a-2b94-11f1-82cb-6c24082b0409', 'admin', 'admin_role.permissions', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e09011c4-2b94-11f1-82cb-6c24082b0409', 'admin', 'admin_user.create', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e090808f-2b94-11f1-82cb-6c24082b0409', 'admin', 'user.setting.view', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e090f8d3-2b94-11f1-82cb-6c24082b0409', 'admin', 'admin_resource.edit', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e0918def-2b94-11f1-82cb-6c24082b0409', 'admin', 'admin_user.creator', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e0921fae-2b94-11f1-82cb-6c24082b0409', 'admin', 'user.privacy.view', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e0926e3c-2b94-11f1-82cb-6c24082b0409', 'admin', 'creator.upload', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e092c57b-2b94-11f1-82cb-6c24082b0409', 'admin', 'admin_user.vip', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e0931045-2b94-11f1-82cb-6c24082b0409', 'admin', 'bounty.search', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e09384db-2b94-11f1-82cb-6c24082b0409', 'admin', 'data_board.user_stats', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e093edf0-2b94-11f1-82cb-6c24082b0409', 'admin', 'admin_resource.category', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e094bff7-2b94-11f1-82cb-6c24082b0409', 'admin', 'community.hot_tags', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e0951267-2b94-11f1-82cb-6c24082b0409', 'admin', 'market.sort', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e095578f-2b94-11f1-82cb-6c24082b0409', 'admin', 'admin_permission.list', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e0959e3d-2b94-11f1-82cb-6c24082b0409', 'admin', 'community.share', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e095fac1-2b94-11f1-82cb-6c24082b0409', 'admin', 'market.download_free', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e096f20e-2b94-11f1-82cb-6c24082b0409', 'admin', 'admin_permission.create', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e097520c-2b94-11f1-82cb-6c24082b0409', 'admin', 'admin_user.logs', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e097a71b-2b94-11f1-82cb-6c24082b0409', 'admin', 'admin_finance.withdrawal_approve', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e09801f3-2b94-11f1-82cb-6c24082b0409', 'admin', 'user.avatar.upload', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e09850e4-2b94-11f1-82cb-6c24082b0409', 'admin', 'admin_bounty.list', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e098d4d6-2b94-11f1-82cb-6c24082b0409', 'admin', 'market.like', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e099c5a0-2b94-11f1-82cb-6c24082b0409', 'admin', 'admin_user.delete', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e09a15b5-2b94-11f1-82cb-6c24082b0409', 'admin', 'admin_user.list', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e09a57d7-2b94-11f1-82cb-6c24082b0409', 'admin', 'workspace.wallet.view', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e09a99ac-2b94-11f1-82cb-6c24082b0409', 'admin', 'user.setting.language', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e09bd9e2-2b94-11f1-82cb-6c24082b0409', 'admin', 'market.list_view', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e09c24dc-2b94-11f1-82cb-6c24082b0409', 'admin', 'workspace.tasks.claim', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e09c7230-2b94-11f1-82cb-6c24082b0409', 'admin', 'admin_analytics.users', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e09cb66f-2b94-11f1-82cb-6c24082b0409', 'admin', 'data_board.revenue', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e09cf983-2b94-11f1-82cb-6c24082b0409', 'admin', 'bounty.withdraw', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e09d4a31-2b94-11f1-82cb-6c24082b0409', 'admin', 'community.collect', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e09e0d21-2b94-11f1-82cb-6c24082b0409', 'admin', 'bounty.view', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e09e8779-2b94-11f1-82cb-6c24082b0409', 'admin', 'workspace.tasks.view', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e09f0a5f-2b94-11f1-82cb-6c24082b0409', 'admin', 'market.comment', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e09fc81d-2b94-11f1-82cb-6c24082b0409', 'admin', 'auth.forgot_password', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e0a43790-2b94-11f1-82cb-6c24082b0409', 'admin', 'user.message.view', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e0a4a2ac-2b94-11f1-82cb-6c24082b0409', 'admin', 'workspace.bounty.view', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e0a50a57-2b94-11f1-82cb-6c24082b0409', 'admin', 'user.wallet.view', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e0a6175e-2b94-11f1-82cb-6c24082b0409', 'admin', 'admin_finance.order_detail', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e0a69f7f-2b94-11f1-82cb-6c24082b0409', 'admin', 'admin_resource.featured', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e0a6ff0d-2b94-11f1-82cb-6c24082b0409', 'admin', 'data_board.view', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e0a749da-2b94-11f1-82cb-6c24082b0409', 'admin', 'workspace.settings.view', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e0a7cef2-2b94-11f1-82cb-6c24082b0409', 'admin', 'admin_analytics.content', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e0a8ae1f-2b94-11f1-82cb-6c24082b0409', 'admin', 'support.faq.view', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e0a8ecbc-2b94-11f1-82cb-6c24082b0409', 'admin', 'bounty.create', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e0a92811-2b94-11f1-82cb-6c24082b0409', 'admin', 'creator.view_earnings', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e0a96073-2b94-11f1-82cb-6c24082b0409', 'admin', 'admin_finance.ledger', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e0a9b66f-2b94-11f1-82cb-6c24082b0409', 'admin', 'admin_resource.file_types', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e0aa1ad6-2b94-11f1-82cb-6c24082b0409', 'admin', 'creator.edit_own', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e0aad09e-2b94-11f1-82cb-6c24082b0409', 'admin', 'admin_bounty.audit', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e0ab4715-2b94-11f1-82cb-6c24082b0409', 'admin', 'market.report', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e0ab87ad-2b94-11f1-82cb-6c24082b0409', 'admin', 'user.notification.view', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e0abc14a-2b94-11f1-82cb-6c24082b0409', 'admin', 'workspace.overview', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e0abfb3c-2b94-11f1-82cb-6c24082b0409', 'admin', 'creator.view_orders', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e0ac4ce1-2b94-11f1-82cb-6c24082b0409', 'admin', 'user.history.view', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e0ac96a1-2b94-11f1-82cb-6c24082b0409', 'admin', 'admin_resource.detail', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e0ad48ff-2b94-11f1-82cb-6c24082b0409', 'admin', 'community.post_edit_own', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e0ae1144-2b94-11f1-82cb-6c24082b0409', 'admin', 'market.grid_view', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e0ae4f07-2b94-11f1-82cb-6c24082b0409', 'admin', 'data_board.overview', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e0aef921-2b94-11f1-82cb-6c24082b0409', 'admin', 'admin_resource.category_create', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e0af648b-2b94-11f1-82cb-6c24082b0409', 'admin', 'data_board.realtime', '2026-03-30 01:29:44.000');
+INSERT INTO `role_permission` VALUES ('e0b06791-2b94-11f1-82cb-6c24082b0409', 'admin', 'about.view', '2026-03-30 01:29:45.000');
+INSERT INTO `role_permission` VALUES ('e0b0a5aa-2b94-11f1-82cb-6c24082b0409', 'admin', 'vip.manage', '2026-03-30 01:29:45.000');
+INSERT INTO `role_permission` VALUES ('e0b0e4b8-2b94-11f1-82cb-6c24082b0409', 'admin', 'admin_analytics.dashboard', '2026-03-30 01:29:45.000');
+INSERT INTO `role_permission` VALUES ('e0b14037-2b94-11f1-82cb-6c24082b0409', 'admin', 'community.comment', '2026-03-30 01:29:45.000');
+INSERT INTO `role_permission` VALUES ('e0b184ad-2b94-11f1-82cb-6c24082b0409', 'admin', 'market.view', '2026-03-30 01:29:45.000');
+INSERT INTO `role_permission` VALUES ('e0b1bf71-2b94-11f1-82cb-6c24082b0409', 'admin', 'admin_finance.points', '2026-03-30 01:29:45.000');
+INSERT INTO `role_permission` VALUES ('e0b2a542-2b94-11f1-82cb-6c24082b0409', 'admin', 'bounty.view_participants', '2026-03-30 01:29:45.000');
+INSERT INTO `role_permission` VALUES ('e0b308a9-2b94-11f1-82cb-6c24082b0409', 'admin', 'admin_role.delete', '2026-03-30 01:29:45.000');
+INSERT INTO `role_permission` VALUES ('e0b36bab-2b94-11f1-82cb-6c24082b0409', 'admin', 'bounty.increase_price', '2026-03-30 01:29:45.000');
+INSERT INTO `role_permission` VALUES ('e0b3db6c-2b94-11f1-82cb-6c24082b0409', 'admin', 'bounty.filter', '2026-03-30 01:29:45.000');
+INSERT INTO `role_permission` VALUES ('e0b427b9-2b94-11f1-82cb-6c24082b0409', 'admin', 'workspace.bounty.create', '2026-03-30 01:29:45.000');
+INSERT INTO `role_permission` VALUES ('e0b4c336-2b94-11f1-82cb-6c24082b0409', 'admin', 'bounty.detail', '2026-03-30 01:29:45.000');
+INSERT INTO `role_permission` VALUES ('e0b55ce0-2b94-11f1-82cb-6c24082b0409', 'admin', 'community.like', '2026-03-30 01:29:45.000');
+INSERT INTO `role_permission` VALUES ('e0b5b822-2b94-11f1-82cb-6c24082b0409', 'admin', 'user.setting.theme', '2026-03-30 01:29:45.000');
+INSERT INTO `role_permission` VALUES ('e0b60fcb-2b94-11f1-82cb-6c24082b0409', 'admin', 'data_board.content_stats', '2026-03-30 01:29:45.000');
+INSERT INTO `role_permission` VALUES ('e0b66737-2b94-11f1-82cb-6c24082b0409', 'admin', 'community.view', '2026-03-30 01:29:45.000');
+INSERT INTO `role_permission` VALUES ('e0b6b528-2b94-11f1-82cb-6c24082b0409', 'admin', 'admin_finance.order_refund', '2026-03-30 01:29:45.000');
+INSERT INTO `role_permission` VALUES ('e0b71303-2b94-11f1-82cb-6c24082b0409', 'admin', 'community.category', '2026-03-30 01:29:45.000');
+INSERT INTO `role_permission` VALUES ('e0b7e383-2b94-11f1-82cb-6c24082b0409', 'admin', 'bounty.sort', '2026-03-30 01:29:45.000');
+INSERT INTO `role_permission` VALUES ('e0b84a9f-2b94-11f1-82cb-6c24082b0409', 'admin', 'admin_user.unban', '2026-03-30 01:29:45.000');
+INSERT INTO `role_permission` VALUES ('e0b886fb-2b94-11f1-82cb-6c24082b0409', 'admin', 'admin_finance.orders', '2026-03-30 01:29:45.000');
+INSERT INTO `role_permission` VALUES ('e0b8c52b-2b94-11f1-82cb-6c24082b0409', 'admin', 'workspace.profile.edit', '2026-03-30 01:29:45.000');
+INSERT INTO `role_permission` VALUES ('e0b90d99-2b94-11f1-82cb-6c24082b0409', 'admin', 'bounty.delete_own', '2026-03-30 01:29:45.000');
+INSERT INTO `role_permission` VALUES ('e0b95250-2b94-11f1-82cb-6c24082b0409', 'admin', 'admin_role.edit', '2026-03-30 01:29:45.000');
+INSERT INTO `role_permission` VALUES ('e0b9e642-2b94-11f1-82cb-6c24082b0409', 'admin', 'admin_permission.edit', '2026-03-30 01:29:45.000');
+INSERT INTO `role_permission` VALUES ('e0ba9fa0-2b94-11f1-82cb-6c24082b0409', 'admin', 'admin_resource.audit', '2026-03-30 01:29:45.000');
+INSERT INTO `role_permission` VALUES ('e0bae3c2-2b94-11f1-82cb-6c24082b0409', 'admin', 'bounty.category', '2026-03-30 01:29:45.000');
+INSERT INTO `role_permission` VALUES ('e0bb1fe5-2b94-11f1-82cb-6c24082b0409', 'admin', 'creator.delete_own', '2026-03-30 01:29:45.000');
+INSERT INTO `role_permission` VALUES ('e0bb6d44-2b94-11f1-82cb-6c24082b0409', 'admin', 'admin_bounty.manage', '2026-03-30 01:29:45.000');
+INSERT INTO `role_permission` VALUES ('e0bbafa9-2b94-11f1-82cb-6c24082b0409', 'admin', 'admin_finance.overview', '2026-03-30 01:29:45.000');
+INSERT INTO `role_permission` VALUES ('e0bbebb8-2b94-11f1-82cb-6c24082b0409', 'admin', 'workspace.profile.view', '2026-03-30 01:29:45.000');
+INSERT INTO `role_permission` VALUES ('e0bcf5cf-2b94-11f1-82cb-6c24082b0409', 'admin', 'market.detail', '2026-03-30 01:29:45.000');
+INSERT INTO `role_permission` VALUES ('e0bd5d52-2b94-11f1-82cb-6c24082b0409', 'admin', 'bounty.comment', '2026-03-30 01:29:45.000');
+INSERT INTO `role_permission` VALUES ('e0bd9766-2b94-11f1-82cb-6c24082b0409', 'admin', 'market.category', '2026-03-30 01:29:45.000');
+INSERT INTO `role_permission` VALUES ('e0bddd5f-2b94-11f1-82cb-6c24082b0409', 'admin', 'bounty.extend_deadline', '2026-03-30 01:29:45.000');
+INSERT INTO `role_permission` VALUES ('e0be5c84-2b94-11f1-82cb-6c24082b0409', 'admin', 'market.preview_fullscreen', '2026-03-30 01:29:45.000');
+INSERT INTO `role_permission` VALUES ('e0bee1f1-2b94-11f1-82cb-6c24082b0409', 'admin', 'workspace.security.view', '2026-03-30 01:29:45.000');
+INSERT INTO `role_permission` VALUES ('e0bf7f86-2b94-11f1-82cb-6c24082b0409', 'admin', 'vip.view_plans', '2026-03-30 01:29:45.000');
+INSERT INTO `role_permission` VALUES ('e0bfd8e9-2b94-11f1-82cb-6c24082b0409', 'admin', 'workspace.favorites.view', '2026-03-30 01:29:45.000');
+INSERT INTO `role_permission` VALUES ('e0c0154f-2b94-11f1-82cb-6c24082b0409', 'admin', 'admin_bounty.cancel', '2026-03-30 01:29:45.000');
+INSERT INTO `role_permission` VALUES ('e0c054d1-2b94-11f1-82cb-6c24082b0409', 'admin', 'vip.renew', '2026-03-30 01:29:45.000');
+INSERT INTO `role_permission` VALUES ('e0c09d16-2b94-11f1-82cb-6c24082b0409', 'admin', 'admin_permission.delete', '2026-03-30 01:29:45.000');
+INSERT INTO `role_permission` VALUES ('e0c0dfed-2b94-11f1-82cb-6c24082b0409', 'admin', 'vip.upgrade', '2026-03-30 01:29:45.000');
+INSERT INTO `role_permission` VALUES ('e0c13b2a-2b94-11f1-82cb-6c24082b0409', 'admin', 'support.contact.view', '2026-03-30 01:29:45.000');
+INSERT INTO `role_permission` VALUES ('e0c23ed7-2b94-11f1-82cb-6c24082b0409', 'admin', 'vip.view_privileges', '2026-03-30 01:29:45.000');
+INSERT INTO `role_permission` VALUES ('e0c282fb-2b94-11f1-82cb-6c24082b0409', 'admin', 'admin_user.risk', '2026-03-30 01:29:45.000');
+INSERT INTO `role_permission` VALUES ('e0c2c151-2b94-11f1-82cb-6c24082b0409', 'admin', 'workspace.settings.edit', '2026-03-30 01:29:45.000');
+INSERT INTO `role_permission` VALUES ('e0c30a87-2b94-11f1-82cb-6c24082b0409', 'admin', 'user.wallet.recharge', '2026-03-30 01:29:45.000');
+INSERT INTO `role_permission` VALUES ('e0c34a46-2b94-11f1-82cb-6c24082b0409', 'admin', 'data_board.orders', '2026-03-30 01:29:45.000');
+INSERT INTO `role_permission` VALUES ('e0c383df-2b94-11f1-82cb-6c24082b0409', 'admin', 'data_board.resource_stats', '2026-03-30 01:29:45.000');
+INSERT INTO `role_permission` VALUES ('e0c47e54-2b94-11f1-82cb-6c24082b0409', 'admin', 'admin_resource.delete', '2026-03-30 01:29:45.000');
+INSERT INTO `role_permission` VALUES ('e0c4c5d5-2b94-11f1-82cb-6c24082b0409', 'admin', 'admin_resource.list', '2026-03-30 01:29:45.000');
+INSERT INTO `role_permission` VALUES ('e0c502f2-2b94-11f1-82cb-6c24082b0409', 'admin', 'bounty.like', '2026-03-30 01:29:45.000');
+INSERT INTO `role_permission` VALUES ('e0c53d6b-2b94-11f1-82cb-6c24082b0409', 'admin', 'admin_user.roles', '2026-03-30 01:29:45.000');
+INSERT INTO `role_permission` VALUES ('e0c575eb-2b94-11f1-82cb-6c24082b0409', 'admin', 'agreement.view', '2026-03-30 01:29:45.000');
+INSERT INTO `role_permission` VALUES ('e0c5a5c2-2b94-11f1-82cb-6c24082b0409', 'admin', 'admin_user.detail', '2026-03-30 01:29:45.000');
+INSERT INTO `role_permission` VALUES ('e0c5d6d0-2b94-11f1-82cb-6c24082b0409', 'admin', 'workspace.wallet.recharge', '2026-03-30 01:29:45.000');
+INSERT INTO `role_permission` VALUES ('e0c6057c-2b94-11f1-82cb-6c24082b0409', 'admin', 'auth.register', '2026-03-30 01:29:45.000');
+INSERT INTO `role_permission` VALUES ('e0c6cc55-2b94-11f1-82cb-6c24082b0409', 'admin', 'support.chat', '2026-03-30 01:29:45.000');
+INSERT INTO `role_permission` VALUES ('e0c779d4-2b94-11f1-82cb-6c24082b0409', 'admin', 'admin_resource.category_edit', '2026-03-30 01:29:45.000');
+INSERT INTO `role_permission` VALUES ('e0c7b7e4-2b94-11f1-82cb-6c24082b0409', 'admin', 'vip.purchase', '2026-03-30 01:29:45.000');
+INSERT INTO `role_permission` VALUES ('e0c7f553-2b94-11f1-82cb-6c24082b0409', 'admin', 'workspace.bounty.edit', '2026-03-30 01:29:45.000');
+INSERT INTO `role_permission` VALUES ('e0c8289c-2b94-11f1-82cb-6c24082b0409', 'admin', 'workspace.content.edit', '2026-03-30 01:29:45.000');
+INSERT INTO `role_permission` VALUES ('e0c85c09-2b94-11f1-82cb-6c24082b0409', 'admin', 'creator.view_status', '2026-03-30 01:29:45.000');
+INSERT INTO `role_permission` VALUES ('e0c88925-2b94-11f1-82cb-6c24082b0409', 'admin', 'admin_bounty.edit', '2026-03-30 01:29:45.000');
+INSERT INTO `role_permission` VALUES ('e0c8d2e1-2b94-11f1-82cb-6c24082b0409', 'admin', 'admin_user.vip_orders', '2026-03-30 01:29:45.000');
+INSERT INTO `role_permission` VALUES ('e0c9924e-2b94-11f1-82cb-6c24082b0409', 'admin', 'admin_bounty.close', '2026-03-30 01:29:45.000');
+INSERT INTO `role_permission` VALUES ('e0ca0ce3-2b94-11f1-82cb-6c24082b0409', 'admin', 'data_board.user_growth', '2026-03-30 01:29:45.000');
+INSERT INTO `role_permission` VALUES ('e0ca44b5-2b94-11f1-82cb-6c24082b0409', 'admin', 'market.share', '2026-03-30 01:29:45.000');
+INSERT INTO `role_permission` VALUES ('e0ca7503-2b94-11f1-82cb-6c24082b0409', 'admin', 'user.security.view', '2026-03-30 01:29:45.000');
+INSERT INTO `role_permission` VALUES ('e0caa417-2b94-11f1-82cb-6c24082b0409', 'admin', 'community.filter', '2026-03-30 01:29:45.000');
+INSERT INTO `role_permission` VALUES ('e0cad421-2b94-11f1-82cb-6c24082b0409', 'admin', 'bounty.join', '2026-03-30 01:29:45.000');
+INSERT INTO `role_permission` VALUES ('e0cb1978-2b94-11f1-82cb-6c24082b0409', 'admin', 'workspace.bounty.delete', '2026-03-30 01:29:45.000');
+INSERT INTO `role_permission` VALUES ('e0cbf6f0-2b94-11f1-82cb-6c24082b0409', 'admin', 'community.post_delete_own', '2026-03-30 01:29:45.000');
+INSERT INTO `role_permission` VALUES ('e0cc9fd4-2b94-11f1-82cb-6c24082b0409', 'admin', 'workspace.lego.delete', '2026-03-30 01:29:45.000');
+INSERT INTO `role_permission` VALUES ('e0cce219-2b94-11f1-82cb-6c24082b0409', 'admin', 'creator.manage_own', '2026-03-30 01:29:45.000');
+INSERT INTO `role_permission` VALUES ('e0cd1e41-2b94-11f1-82cb-6c24082b0409', 'admin', 'lego.view', '2026-03-30 01:29:45.000');
+INSERT INTO `role_permission` VALUES ('e0cd555f-2b94-11f1-82cb-6c24082b0409', 'admin', 'market.collect', '2026-03-30 01:29:45.000');
+INSERT INTO `role_permission` VALUES ('e0cd8461-2b94-11f1-82cb-6c24082b0409', 'admin', 'community.report', '2026-03-30 01:29:45.000');
+INSERT INTO `role_permission` VALUES ('e0cdf22f-2b94-11f1-82cb-6c24082b0409', 'admin', 'admin_content.audit', '2026-03-30 01:29:45.000');
+INSERT INTO `role_permission` VALUES ('e0ce95c2-2b94-11f1-82cb-6c24082b0409', 'admin', 'admin_content.posts', '2026-03-30 01:29:45.000');
+INSERT INTO `role_permission` VALUES ('e0cee8b3-2b94-11f1-82cb-6c24082b0409', 'admin', 'admin_content.comments', '2026-03-30 01:29:45.000');
+INSERT INTO `role_permission` VALUES ('e0cf2711-2b94-11f1-82cb-6c24082b0409', 'admin', 'admin_content.reports', '2026-03-30 01:29:45.000');
+INSERT INTO `role_permission` VALUES ('e0cf5ab6-2b94-11f1-82cb-6c24082b0409', 'admin', 'admin_content.sensitive_words', '2026-03-30 01:29:45.000');
+INSERT INTO `role_permission` VALUES ('e0cf8cb3-2b94-11f1-82cb-6c24082b0409', 'admin', 'admin_content.takedown', '2026-03-30 01:29:45.000');
+INSERT INTO `role_permission` VALUES ('e0cfbc1d-2b94-11f1-82cb-6c24082b0409', 'admin', 'admin_content.appeals', '2026-03-30 01:29:45.000');
+INSERT INTO `role_permission` VALUES ('e0cfebbd-2b94-11f1-82cb-6c24082b0409', 'admin', 'admin_vip.view', '2026-03-30 01:29:45.000');
 INSERT INTO `role_permission` VALUES ('e1d33de2-fc8a-4097-a503-214c79559a87', 'creator', 'community.reply', '2026-03-28 22:12:24.760');
-INSERT INTO `role_permission` VALUES ('e22a7958-f2a1-483d-a9f5-071a4799f6ad', 'admin', 'vip.purchase', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('e2d5b79b-89f6-43ab-aac6-6b66f7e20bbe', 'super_admin', 'vip.privilege.premium_resource_access', '2026-03-28 22:08:49.535');
 INSERT INTO `role_permission` VALUES ('e2e318bc-8638-4a6d-b1b0-d8e8a8c6bbca', 'creator', 'creator.view_status', '2026-03-28 22:12:24.760');
 INSERT INTO `role_permission` VALUES ('e34ef542-59f1-4bc3-8543-e8de38f84d30', 'creator', 'community.post_edit_own', '2026-03-28 22:12:24.760');
 INSERT INTO `role_permission` VALUES ('e3e21a6d-3971-478a-9408-8c9cd84d9bb8', 'creator', 'market.preview', '2026-03-28 22:12:24.760');
-INSERT INTO `role_permission` VALUES ('e3ea96e4-bc44-4757-a0ad-eec895c6c864', 'admin', 'workspace.bounty.edit', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('e50a7355-525a-46eb-b734-d6b91dd6f96d', 'admin', 'workspace.content.edit', '2026-03-28 22:10:46.251');
 INSERT INTO `role_permission` VALUES ('e5a5cc1a-a7bd-44f8-a9b0-7f8889d5e805', 'user', 'user.history.view', '2026-03-28 22:13:30.524');
-INSERT INTO `role_permission` VALUES ('e69a7e3a-804d-4d1e-b3d6-a6c6f7bb5f58', 'super_admin', 'admin_permission.edit', '2026-03-28 22:08:49.535');
 INSERT INTO `role_permission` VALUES ('e6ec2f30-569a-4d11-a55b-7d14f1138d46', 'user', 'workspace.bounty.create', '2026-03-28 22:13:30.524');
 INSERT INTO `role_permission` VALUES ('e7927106-0008-449f-83aa-afe66cd84875', 'user', 'community.search', '2026-03-28 22:13:30.524');
-INSERT INTO `role_permission` VALUES ('e856e214-5fcf-48b1-bdd2-49a9f477d21c', 'admin', 'creator.view_status', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('e8aa4e47-94c0-4905-95ed-be958e2c3072', 'super_admin', 'admin_resource.delete', '2026-03-28 22:08:49.535');
 INSERT INTO `role_permission` VALUES ('e8d29fd3-3e99-4087-b67a-a7f353d9b179', 'user', 'bounty.like', '2026-03-28 22:13:30.524');
-INSERT INTO `role_permission` VALUES ('e93ad08b-6cf2-40e9-ab7b-d6c289869c1a', 'admin', 'admin_bounty.edit', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('ea81d92b-065a-428a-b72e-1e8b4d7e8e2f', 'super_admin', 'market.filter', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('eaf5b36f-c4c9-4692-a089-413979692e52', 'super_admin', 'admin_resource.file_types', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('eaf6bba3-7749-4a86-9cd9-4d7f1177202d', 'admin', 'admin_user.vip_orders', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('eb5942c3-8240-4273-a743-655e6c44dafb', 'admin', 'vip.privilege.creator_withdrawal_fee', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('eb804069-fbe7-49e2-9da2-47e91989907c', 'super_admin', 'admin_user.vip', '2026-03-28 22:08:49.535');
 INSERT INTO `role_permission` VALUES ('ec4c367c-aa8e-4c2a-a1ea-1e3f398f3351', 'creator', 'bounty.sort', '2026-03-28 22:12:24.760');
-INSERT INTO `role_permission` VALUES ('ec5fd8d5-4069-42e9-a113-2a2d71179b3f', 'admin', 'admin_bounty.close', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('eca078e9-0e65-4d97-a0c1-55557ed36f66', 'admin', 'data_board.user_growth', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('eca23d1b-edda-4797-b55d-a78044c7ce3e', 'super_admin', 'data_board.overview', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('ed4db57a-e62c-4d17-8716-0d82cbe21f04', 'super_admin', 'vip.privilege.exclusive_customer_service', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('ee991f02-dce2-45f4-819b-b5feafb2c4f6', 'admin', 'market.share', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('ef471275-62a2-4035-9e16-510a4f4913eb', 'super_admin', 'admin_operation.announcement_create', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('ef58fdd7-ba31-4359-aae0-492174cc6419', 'admin', 'user.security.view', '2026-03-28 22:10:46.251');
 INSERT INTO `role_permission` VALUES ('f11715b3-b8ea-4d86-8ec9-09d04db2b26d', 'user', 'market.download_free', '2026-03-28 22:13:30.524');
-INSERT INTO `role_permission` VALUES ('f1f6f288-7e22-4f06-b8c6-ea3486df3c97', 'super_admin', 'creator.view_orders', '2026-03-28 22:08:49.535');
 INSERT INTO `role_permission` VALUES ('f21ec5da-f593-49fb-a026-e1a522e15c42', 'creator', 'market.share', '2026-03-28 22:12:24.760');
-INSERT INTO `role_permission` VALUES ('f2736b05-6b3c-46e1-b85d-2b847acbeb4c', 'super_admin', 'vip.view_privileges', '2026-03-28 22:08:49.535');
 INSERT INTO `role_permission` VALUES ('f2d87072-2241-416d-b732-e818608c8107', 'creator', 'workspace.bounty.create', '2026-03-28 22:12:24.760');
-INSERT INTO `role_permission` VALUES ('f2fbec95-b6e1-48bb-a507-6551e44b6324', 'admin', 'vip.privilege.premium_resource_access', '2026-03-28 22:10:46.251');
 INSERT INTO `role_permission` VALUES ('f3456d9b-0354-4e36-b322-4d992cb60273', 'user', 'community.filter', '2026-03-28 22:13:30.524');
-INSERT INTO `role_permission` VALUES ('f3e87a86-70f6-4c02-89bf-b9f5b75194c6', 'super_admin', 'auth.register', '2026-03-28 22:08:49.535');
 INSERT INTO `role_permission` VALUES ('f4861469-9df6-4743-876d-5656af01b6d8', 'user', 'community.post_delete_own', '2026-03-28 22:13:30.524');
 INSERT INTO `role_permission` VALUES ('f4e04257-8f7e-490d-ad19-a671c4e7e9ac', 'creator', 'market.detail', '2026-03-28 22:12:24.760');
-INSERT INTO `role_permission` VALUES ('f582d05c-7b39-40db-a817-5c4934ecad85', 'super_admin', 'market.grid_view', '2026-03-28 22:08:49.535');
 INSERT INTO `role_permission` VALUES ('f60b59c4-9439-4ce5-af20-a8dc06cabab8', 'creator', 'vip.view_plans', '2026-03-28 22:12:24.760');
-INSERT INTO `role_permission` VALUES ('f638866f-3f9a-457b-9f8e-e5ebfb96f795', 'admin', 'community.filter', '2026-03-28 22:10:46.251');
 INSERT INTO `role_permission` VALUES ('f6e76b8f-77df-4c92-ab09-e2b8e710a20f', 'creator', 'community.comment', '2026-03-28 22:12:24.760');
 INSERT INTO `role_permission` VALUES ('f6f1fff3-f272-478e-93b2-48d802e104f9', 'user', 'workspace.content.view', '2026-03-28 22:13:30.524');
 INSERT INTO `role_permission` VALUES ('f714b88a-dda7-42f8-83fa-63122ea5609e', 'user', 'community.report', '2026-03-28 22:13:30.524');
-INSERT INTO `role_permission` VALUES ('f87ce58b-e01e-4654-a7b5-d685dbde91ee', 'super_admin', 'admin_user.ban', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('f95f4174-a3f6-4e69-8eb6-266b7f41fde7', 'admin', 'bounty.join', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('fa4988ce-5ca2-4402-b104-75bd5c3ca85f', 'super_admin', 'bounty.search', '2026-03-28 22:08:49.535');
 INSERT INTO `role_permission` VALUES ('fb5d5e22-73e8-4710-8224-d970dc801bfa', 'creator', 'bounty.category', '2026-03-28 22:12:24.760');
-INSERT INTO `role_permission` VALUES ('fbbb238a-76d2-4326-8810-3fef93972d7e', 'admin', 'workspace.bounty.delete', '2026-03-28 22:10:46.251');
 INSERT INTO `role_permission` VALUES ('fc28dc42-d80a-42c2-a1a6-b26effd096d5', 'creator', 'workspace.favorites.view', '2026-03-28 22:12:24.760');
-INSERT INTO `role_permission` VALUES ('fc2f9944-3bd2-416d-9e8b-8a1a85dfeb3a', 'admin', 'community.post_delete_own', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('fceb5f51-e2b6-46bc-ba79-80a14b52e061', 'admin', 'workspace.lego.delete', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('fd1791a8-c901-44c3-a87d-31995d96d1aa', 'super_admin', 'admin_permission.delete', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('fd3c7dc3-9930-4344-84ca-e9d0e728a0a0', 'super_admin', 'bounty.withdraw', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('fe1e0e86-b553-4ac1-b88d-294c3ac0d26a', 'super_admin', 'community.report', '2026-03-28 22:08:49.535');
 INSERT INTO `role_permission` VALUES ('fe6403d1-9883-43aa-aed3-4c4d4fadcb2b', 'user', 'workspace.favorites.delete', '2026-03-28 22:13:30.524');
-INSERT INTO `role_permission` VALUES ('fe8906eb-f032-4389-b097-cc0a0ee1f8eb', 'admin', 'creator.manage_own', '2026-03-28 22:10:46.251');
 INSERT INTO `role_permission` VALUES ('feb693ea-6623-457d-9ff2-12ef9b7a8db6', 'creator', 'creator.edit_own', '2026-03-28 22:12:24.760');
-INSERT INTO `role_permission` VALUES ('febff8d0-8deb-4cf2-b809-82b4040eea39', 'admin', 'lego.view', '2026-03-28 22:10:46.251');
 INSERT INTO `role_permission` VALUES ('fec4b3a3-9ed9-4cea-80ae-22f246b25128', 'creator', 'auth.forgot_password', '2026-03-28 22:12:24.760');
-INSERT INTO `role_permission` VALUES ('fef417cc-dcd9-4f5e-ad77-96991f1e751b', 'super_admin', 'creator.view_stats', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('ff48bfa3-eb2b-4452-b737-43026c1c2b5d', 'admin', 'market.collect', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('ff5c3301-b083-4baa-a439-11d2aa6dd6c2', 'vip', 'vip.privilege.vip_badge', '2026-03-28 21:21:54.867');
-INSERT INTO `role_permission` VALUES ('ff98f330-ba05-4da3-b1f5-a671845a82d4', 'super_admin', 'admin_system.agreements', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('ffa9c680-b36c-4df7-8b93-ed4f7883a6d8', 'super_admin', 'admin_system.status', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('ffbdee36-f7df-4f03-8065-9d93ac624d24', 'admin', 'community.report', '2026-03-28 22:10:46.251');
-INSERT INTO `role_permission` VALUES ('fff27724-cd8e-403d-9e58-05b3760913c1', 'super_admin', 'admin_resource.audit', '2026-03-28 22:08:49.535');
-INSERT INTO `role_permission` VALUES ('fff8f572-bfbb-4729-b4c4-e90eab24a27b', 'super_admin', 'admin_bounty.delete', '2026-03-28 22:08:49.535');
 
 -- ----------------------------
 -- Table structure for submission_reply
@@ -1790,7 +1757,7 @@ CREATE TABLE `submission_reply`  (
   CONSTRAINT `submission_reply_parent_id_fkey` FOREIGN KEY (`parent_id`) REFERENCES `submission_reply` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
   CONSTRAINT `submission_reply_submission_id_fkey` FOREIGN KEY (`submission_id`) REFERENCES `bounty_submission` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
   CONSTRAINT `submission_reply_user_id_fkey` FOREIGN KEY (`user_id`) REFERENCES `user` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
-) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = Dynamic;
+) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = DYNAMIC;
 
 -- ----------------------------
 -- Records of submission_reply
@@ -1816,7 +1783,7 @@ CREATE TABLE `sys_file_category`  (
   INDEX `is_active`(`is_active` ASC) USING BTREE,
   INDEX `parent_id`(`parent_id` ASC) USING BTREE,
   CONSTRAINT `sys_file_category_parent_id_fkey` FOREIGN KEY (`parent_id`) REFERENCES `sys_file_category` (`id`) ON DELETE SET NULL ON UPDATE CASCADE
-) ENGINE = InnoDB AUTO_INCREMENT = 49 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = Dynamic;
+) ENGINE = InnoDB AUTO_INCREMENT = 49 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = DYNAMIC;
 
 -- ----------------------------
 -- Records of sys_file_category
@@ -1845,7 +1812,7 @@ CREATE TABLE `sys_file_extension`  (
   UNIQUE INDEX `sys_file_extension_ext_key`(`ext` ASC) USING BTREE,
   INDEX `sys_file_extension_category_id_fkey`(`category_id` ASC) USING BTREE,
   CONSTRAINT `sys_file_extension_category_id_fkey` FOREIGN KEY (`category_id`) REFERENCES `sys_file_category` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
-) ENGINE = InnoDB AUTO_INCREMENT = 1 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = Dynamic;
+) ENGINE = InnoDB AUTO_INCREMENT = 1 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = DYNAMIC;
 
 -- ----------------------------
 -- Records of sys_file_extension
@@ -1871,7 +1838,7 @@ CREATE TABLE `tag`  (
   INDEX `idx_slug`(`slug` ASC) USING BTREE,
   INDEX `idx_is_active`(`is_active` ASC) USING BTREE,
   INDEX `idx_sort_order`(`sort_order` ASC) USING BTREE
-) ENGINE = InnoDB AUTO_INCREMENT = 137 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT = '标签表' ROW_FORMAT = Dynamic;
+) ENGINE = InnoDB AUTO_INCREMENT = 137 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT = '标签表' ROW_FORMAT = DYNAMIC;
 
 -- ----------------------------
 -- Records of tag
@@ -1953,7 +1920,7 @@ CREATE TABLE `template_permission`  (
   INDEX `template_permission_permission_id_idx`(`permission_id` ASC) USING BTREE,
   CONSTRAINT `template_permission_permission_id_fkey` FOREIGN KEY (`permission_id`) REFERENCES `permission` (`permission_id`) ON DELETE CASCADE ON UPDATE CASCADE,
   CONSTRAINT `template_permission_template_id_fkey` FOREIGN KEY (`template_id`) REFERENCES `permission_template` (`template_id`) ON DELETE CASCADE ON UPDATE CASCADE
-) ENGINE = InnoDB AUTO_INCREMENT = 338 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = Dynamic;
+) ENGINE = InnoDB AUTO_INCREMENT = 341 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = DYNAMIC;
 
 -- ----------------------------
 -- Records of template_permission
@@ -2138,17 +2105,6 @@ INSERT INTO `template_permission` VALUES (177, 'super_admin_full', 'user.setting
 INSERT INTO `template_permission` VALUES (178, 'super_admin_full', 'user.wallet.recharge', '2026-03-28 22:32:48.565');
 INSERT INTO `template_permission` VALUES (179, 'super_admin_full', 'user.wallet.view', '2026-03-28 22:32:48.572');
 INSERT INTO `template_permission` VALUES (180, 'super_admin_full', 'vip.manage', '2026-03-28 22:32:48.577');
-INSERT INTO `template_permission` VALUES (181, 'super_admin_full', 'vip.privilege.creator_withdrawal_fee', '2026-03-28 22:32:48.582');
-INSERT INTO `template_permission` VALUES (182, 'super_admin_full', 'vip.privilege.daily_task_reward_multiplier', '2026-03-28 22:32:48.589');
-INSERT INTO `template_permission` VALUES (183, 'super_admin_full', 'vip.privilege.exclusive_customer_service', '2026-03-28 22:32:48.595');
-INSERT INTO `template_permission` VALUES (184, 'super_admin_full', 'vip.privilege.global_purchase_discount', '2026-03-28 22:32:48.599');
-INSERT INTO `template_permission` VALUES (185, 'super_admin_full', 'vip.privilege.hd_preview', '2026-03-28 22:32:48.606');
-INSERT INTO `template_permission` VALUES (186, 'super_admin_full', 'vip.privilege.monthly_free_downloads', '2026-03-28 22:32:48.611');
-INSERT INTO `template_permission` VALUES (187, 'super_admin_full', 'vip.privilege.no_ads', '2026-03-28 22:32:48.616');
-INSERT INTO `template_permission` VALUES (188, 'super_admin_full', 'vip.privilege.premium_resource_access', '2026-03-28 22:32:48.623');
-INSERT INTO `template_permission` VALUES (189, 'super_admin_full', 'vip.privilege.priority_review', '2026-03-28 22:32:48.629');
-INSERT INTO `template_permission` VALUES (190, 'super_admin_full', 'vip.privilege.upload_size_limit', '2026-03-28 22:32:48.634');
-INSERT INTO `template_permission` VALUES (191, 'super_admin_full', 'vip.privilege.vip_badge', '2026-03-28 22:32:48.643');
 INSERT INTO `template_permission` VALUES (192, 'super_admin_full', 'vip.purchase', '2026-03-28 22:32:48.648');
 INSERT INTO `template_permission` VALUES (193, 'super_admin_full', 'vip.renew', '2026-03-28 22:32:48.656');
 INSERT INTO `template_permission` VALUES (194, 'super_admin_full', 'vip.upgrade', '2026-03-28 22:32:48.663');
@@ -2265,6 +2221,9 @@ INSERT INTO `template_permission` VALUES (330, 'viewer_only', 'admin_user.creato
 INSERT INTO `template_permission` VALUES (334, 'creator_basic', 'admin_analytics.dashboard', '2026-03-28 22:32:49.710');
 INSERT INTO `template_permission` VALUES (336, 'creator_basic', 'admin_resource.edit', '2026-03-28 22:32:49.727');
 INSERT INTO `template_permission` VALUES (337, 'creator_basic', 'bounty.create', '2026-03-28 22:32:49.733');
+INSERT INTO `template_permission` VALUES (338, 'super_admin_full', 'admin_vip.view', '2026-03-30 01:39:34.000');
+INSERT INTO `template_permission` VALUES (339, 'super_admin_full', 'admin_vip.edit_benefits', '2026-03-30 01:39:36.000');
+INSERT INTO `template_permission` VALUES (340, 'super_admin_full', 'admin_vip.configure_privileges', '2026-03-30 01:39:37.000');
 
 -- ----------------------------
 -- Table structure for user
@@ -2281,12 +2240,13 @@ CREATE TABLE `user`  (
   `session_updated_at` datetime NULL DEFAULT NULL,
   PRIMARY KEY (`id`) USING BTREE,
   UNIQUE INDEX `user_username_key`(`username` ASC) USING BTREE
-) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = Dynamic;
+) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = DYNAMIC;
 
 -- ----------------------------
 -- Records of user
 -- ----------------------------
-INSERT INTO `user` VALUES ('595f29eb-4026-4d1f-8914-384b479f72e9', 'userone', '$2b$10$yNZBKvTIKCgv3Up3PAsONOYpjiq6yDDFdurzxiK7WtV4Vi7zzVaDO', 'super_admin', '2026-03-28 18:55:36.917', 'active', 'c3963e82-ef5e-44ce-a1a9-07c31b7ef63a', '2026-03-28 18:55:50');
+INSERT INTO `user` VALUES ('595f29eb-4026-4d1f-8914-384b479f72e9', 'userone', '$2b$10$yNZBKvTIKCgv3Up3PAsONOYpjiq6yDDFdurzxiK7WtV4Vi7zzVaDO', 'super_admin', '2026-03-28 18:55:36.917', 'active', 'e7d42cf2-28c7-4d05-bbc1-9f39c811e5da', '2026-03-30 18:57:24');
+INSERT INTO `user` VALUES ('e8505b92-8496-4fb4-bac3-551b874291c5', 'test-02', '$2b$10$ztvFcbQHN7KL3RaCO57iPuiyRfTuNUtpQ0KHnJhagZO5yrzokJope', 'user', '2026-03-29 16:25:02.476', 'active', '8f38e159-e9cb-43da-bffa-25af4fbabefa', '2026-03-29 16:25:09');
 INSERT INTO `user` VALUES ('f789ac93-eae1-49b2-ba25-57dede3f1761', 'test-01', '$2b$10$0vBL0KcotKiqg5mghgIbhekg80G545T2LUVpRxZC35cLHRAXnXp.2', 'user', '2026-03-28 22:22:04.307', 'active', '81077e3a-9712-4e63-97c3-0a2b527a61a2', '2026-03-28 22:22:08');
 
 -- ----------------------------
@@ -2312,7 +2272,7 @@ CREATE TABLE `user_report`  (
   INDEX `user_report_created_at_idx`(`created_at` ASC) USING BTREE,
   CONSTRAINT `user_report_reported_user_id_fkey` FOREIGN KEY (`reported_user_id`) REFERENCES `user` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
   CONSTRAINT `user_report_reporter_id_fkey` FOREIGN KEY (`reporter_id`) REFERENCES `user` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
-) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = Dynamic;
+) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = DYNAMIC;
 
 -- ----------------------------
 -- Records of user_report
@@ -2337,7 +2297,7 @@ CREATE TABLE `user_risk_score`  (
   INDEX `user_risk_score_score_idx`(`score` ASC) USING BTREE,
   INDEX `user_risk_score_level_idx`(`level` ASC) USING BTREE,
   CONSTRAINT `user_risk_score_user_id_fkey` FOREIGN KEY (`user_id`) REFERENCES `user` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
-) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = Dynamic;
+) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = DYNAMIC;
 
 -- ----------------------------
 -- Records of user_risk_score
@@ -2358,7 +2318,7 @@ CREATE TABLE `user_role`  (
   INDEX `user_role_role_id_idx`(`role_id` ASC) USING BTREE,
   CONSTRAINT `user_role_role_id_fkey` FOREIGN KEY (`role_id`) REFERENCES `role_config` (`role_id`) ON DELETE CASCADE ON UPDATE CASCADE,
   CONSTRAINT `user_role_user_id_fkey` FOREIGN KEY (`user_id`) REFERENCES `user` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
-) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = Dynamic;
+) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = DYNAMIC;
 
 -- ----------------------------
 -- Records of user_role
@@ -2379,7 +2339,7 @@ CREATE TABLE `user_role_history`  (
   PRIMARY KEY (`id`) USING BTREE,
   INDEX `user_role_history_user_id_idx`(`user_id` ASC) USING BTREE,
   INDEX `user_role_history_created_at_idx`(`created_at` ASC) USING BTREE
-) ENGINE = InnoDB AUTO_INCREMENT = 1 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = Dynamic;
+) ENGINE = InnoDB AUTO_INCREMENT = 1 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = DYNAMIC;
 
 -- ----------------------------
 -- Records of user_role_history
@@ -2405,7 +2365,7 @@ CREATE TABLE `user_temporary_permission`  (
   INDEX `user_temporary_permission_expires_at_idx`(`expires_at` ASC) USING BTREE,
   INDEX `user_temporary_permission_is_active_idx`(`is_active` ASC) USING BTREE,
   CONSTRAINT `user_temporary_permission_user_id_fkey` FOREIGN KEY (`user_id`) REFERENCES `user` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
-) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = Dynamic;
+) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = DYNAMIC;
 
 -- ----------------------------
 -- Records of user_temporary_permission
@@ -2448,12 +2408,13 @@ CREATE TABLE `userprofile`  (
   UNIQUE INDEX `userprofile_phone_key`(`phone` ASC) USING BTREE,
   UNIQUE INDEX `userprofile_email_key`(`email` ASC) USING BTREE,
   CONSTRAINT `userprofile_userId_fkey` FOREIGN KEY (`userId`) REFERENCES `user` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
-) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = Dynamic;
+) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = DYNAMIC;
 
 -- ----------------------------
 -- Records of userprofile
 -- ----------------------------
 INSERT INTO `userprofile` VALUES ('0814caf7-ef2f-4ae4-a1a2-f3a424b98c7d', '595f29eb-4026-4d1f-8914-384b479f72e9', '云舜80', 'https://api.dicebear.com/7.x/avataaars/svg?seed=userone', 5, NULL, NULL, NULL, NULL, 1, NULL, NULL, NULL, NULL, NULL, '2026-03-28 18:55:36.936', '2026-03-28 18:56:36.183', 0, NULL, NULL, 0, 0, NULL, NULL, NULL, '31-40', '未知地区');
+INSERT INTO `userprofile` VALUES ('c9af2298-150a-4fa7-9e3e-eaea440f4db5', 'e8505b92-8496-4fb4-bac3-551b874291c5', '柳青', 'https://api.dicebear.com/9.x/adventurer/svg?seed=Felix&backgroundColor=d1d4f9', 1, NULL, NULL, '产品经理', '18220098392', 2, NULL, NULL, NULL, NULL, NULL, '2026-03-29 16:25:02.476', '2026-03-29 16:25:51.319', 0, NULL, NULL, 0, 0, NULL, NULL, NULL, '21-30', '未知地区');
 INSERT INTO `userprofile` VALUES ('edcb5066-963d-49e8-a79a-59ebbd868cc3', 'f789ac93-eae1-49b2-ba25-57dede3f1761', '张三三', 'https://api.dicebear.com/9.x/adventurer/svg?seed=Felix&backgroundColor=d1d4f9', 1, NULL, '互联网 / AI', '产品经理', '18220098391', 1, NULL, NULL, NULL, NULL, NULL, '2026-03-28 22:22:04.307', '2026-03-28 22:22:45.502', 50, NULL, NULL, 0, 0, NULL, NULL, NULL, '31-40', '未知地区');
 
 -- ----------------------------
@@ -2480,7 +2441,7 @@ CREATE TABLE `violation_record`  (
   INDEX `violation_record_status_idx`(`status` ASC) USING BTREE,
   INDEX `violation_record_created_at_idx`(`created_at` ASC) USING BTREE,
   CONSTRAINT `violation_record_user_id_fkey` FOREIGN KEY (`user_id`) REFERENCES `user` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
-) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = Dynamic;
+) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = DYNAMIC;
 
 -- ----------------------------
 -- Records of violation_record
@@ -2504,14 +2465,14 @@ CREATE TABLE `vip_level`  (
   PRIMARY KEY (`id`) USING BTREE,
   UNIQUE INDEX `vip_level_name_key`(`name` ASC) USING BTREE,
   UNIQUE INDEX `vip_level_level_key`(`level` ASC) USING BTREE
-) ENGINE = InnoDB AUTO_INCREMENT = 4 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = Dynamic;
+) ENGINE = InnoDB AUTO_INCREMENT = 4 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = DYNAMIC;
 
 -- ----------------------------
 -- Records of vip_level
 -- ----------------------------
-INSERT INTO `vip_level` VALUES (1, '青铜会员', 1, 9.90, 30, NULL, 1.00, 1, '2026-03-28 19:39:11.037', '2026-03-28 21:23:56.073');
-INSERT INTO `vip_level` VALUES (2, '白银会员', 2, 29.90, 30, NULL, 1.00, 1, '2026-03-28 19:39:11.047', '2026-03-28 21:27:26.630');
-INSERT INTO `vip_level` VALUES (3, '黄金会员', 3, 99.90, 365, NULL, 1.00, 1, '2026-03-28 19:39:11.053', '2026-03-28 21:26:00.183');
+INSERT INTO `vip_level` VALUES (1, '青铜会员', 1, 9.90, 30, NULL, 1.00, 1, '2026-03-28 19:39:11.037', '2026-03-30 19:09:27.203');
+INSERT INTO `vip_level` VALUES (2, '白银会员', 2, 29.90, 30, NULL, 1.00, 1, '2026-03-28 19:39:11.047', '2026-03-30 19:10:18.224');
+INSERT INTO `vip_level` VALUES (3, '黄金会员', 3, 99.90, 365, NULL, 1.00, 1, '2026-03-28 19:39:11.053', '2026-03-30 19:11:49.618');
 
 -- ----------------------------
 -- Table structure for vip_level_privilege
@@ -2520,47 +2481,47 @@ DROP TABLE IF EXISTS `vip_level_privilege`;
 CREATE TABLE `vip_level_privilege`  (
   `id` int NOT NULL AUTO_INCREMENT,
   `vip_level_id` int NOT NULL,
-  `permission_id` int NULL DEFAULT NULL,
+  `privilege_id` int NULL DEFAULT NULL,
   `value` decimal(10, 2) NOT NULL DEFAULT 0.00,
   `created_at` datetime(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   PRIMARY KEY (`id`) USING BTREE,
   INDEX `vip_level_privilege_vip_level_id_idx`(`vip_level_id` ASC) USING BTREE,
-  INDEX `vip_level_privilege_permission_id_fkey`(`permission_id` ASC) USING BTREE,
-  CONSTRAINT `vip_level_privilege_permission_id_fkey` FOREIGN KEY (`permission_id`) REFERENCES `permission` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  INDEX `vip_level_privilege_privilege_id_idx`(`privilege_id` ASC) USING BTREE,
+  CONSTRAINT `vip_level_privilege_privilege_id_fkey` FOREIGN KEY (`privilege_id`) REFERENCES `vip_privilege` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
   CONSTRAINT `vip_level_privilege_vip_level_id_fkey` FOREIGN KEY (`vip_level_id`) REFERENCES `vip_level` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
-) ENGINE = InnoDB AUTO_INCREMENT = 49 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = Dynamic;
+) ENGINE = InnoDB AUTO_INCREMENT = 138 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = DYNAMIC;
 
 -- ----------------------------
 -- Records of vip_level_privilege
 -- ----------------------------
-INSERT INTO `vip_level_privilege` VALUES (13, 1, 855, 0.00, '2026-03-28 21:23:56.182');
-INSERT INTO `vip_level_privilege` VALUES (14, 1, 852, 0.00, '2026-03-28 21:23:56.182');
-INSERT INTO `vip_level_privilege` VALUES (15, 1, 856, 0.00, '2026-03-28 21:23:56.182');
-INSERT INTO `vip_level_privilege` VALUES (16, 1, 858, 10.00, '2026-03-28 21:23:56.182');
-INSERT INTO `vip_level_privilege` VALUES (17, 1, 859, 100.00, '2026-03-28 21:23:56.182');
-INSERT INTO `vip_level_privilege` VALUES (18, 1, 860, 9.50, '2026-03-28 21:23:56.182');
-INSERT INTO `vip_level_privilege` VALUES (19, 1, 861, 8.00, '2026-03-28 21:23:56.182');
-INSERT INTO `vip_level_privilege` VALUES (20, 1, 862, 1.20, '2026-03-28 21:23:56.182');
-INSERT INTO `vip_level_privilege` VALUES (29, 3, 852, 0.00, '2026-03-28 21:26:00.199');
-INSERT INTO `vip_level_privilege` VALUES (30, 3, 853, 0.00, '2026-03-28 21:26:00.199');
-INSERT INTO `vip_level_privilege` VALUES (31, 3, 855, 0.00, '2026-03-28 21:26:00.199');
-INSERT INTO `vip_level_privilege` VALUES (32, 3, 854, 0.00, '2026-03-28 21:26:00.199');
-INSERT INTO `vip_level_privilege` VALUES (33, 3, 856, 0.00, '2026-03-28 21:26:00.199');
-INSERT INTO `vip_level_privilege` VALUES (34, 3, 857, 0.00, '2026-03-28 21:26:00.199');
-INSERT INTO `vip_level_privilege` VALUES (35, 3, 858, 0.00, '2026-03-28 21:26:00.199');
-INSERT INTO `vip_level_privilege` VALUES (36, 3, 859, 2000.00, '2026-03-28 21:26:00.199');
-INSERT INTO `vip_level_privilege` VALUES (37, 3, 860, 6.50, '2026-03-28 21:26:00.199');
-INSERT INTO `vip_level_privilege` VALUES (38, 3, 861, 0.00, '2026-03-28 21:26:00.199');
-INSERT INTO `vip_level_privilege` VALUES (39, 3, 862, 2.00, '2026-03-28 21:26:00.199');
-INSERT INTO `vip_level_privilege` VALUES (40, 2, 855, 0.00, '2026-03-28 21:27:26.642');
-INSERT INTO `vip_level_privilege` VALUES (41, 2, 856, 0.00, '2026-03-28 21:27:26.642');
-INSERT INTO `vip_level_privilege` VALUES (42, 2, 858, 50.00, '2026-03-28 21:27:26.642');
-INSERT INTO `vip_level_privilege` VALUES (43, 2, 859, 500.00, '2026-03-28 21:27:26.642');
-INSERT INTO `vip_level_privilege` VALUES (44, 2, 860, 8.00, '2026-03-28 21:27:26.642');
-INSERT INTO `vip_level_privilege` VALUES (45, 2, 861, 5.00, '2026-03-28 21:27:26.642');
-INSERT INTO `vip_level_privilege` VALUES (46, 2, 862, 1.50, '2026-03-28 21:27:26.642');
-INSERT INTO `vip_level_privilege` VALUES (47, 2, 852, 0.00, '2026-03-28 21:27:26.642');
-INSERT INTO `vip_level_privilege` VALUES (48, 2, 857, 0.00, '2026-03-28 21:27:26.642');
+INSERT INTO `vip_level_privilege` VALUES (110, 1, 1, 0.00, '2026-03-30 19:09:27.214');
+INSERT INTO `vip_level_privilege` VALUES (111, 1, 4, 0.00, '2026-03-30 19:09:27.214');
+INSERT INTO `vip_level_privilege` VALUES (112, 1, 5, 0.00, '2026-03-30 19:09:27.214');
+INSERT INTO `vip_level_privilege` VALUES (113, 1, 7, 10.00, '2026-03-30 19:09:27.214');
+INSERT INTO `vip_level_privilege` VALUES (114, 1, 8, 100.00, '2026-03-30 19:09:27.214');
+INSERT INTO `vip_level_privilege` VALUES (115, 1, 9, 9.50, '2026-03-30 19:09:27.214');
+INSERT INTO `vip_level_privilege` VALUES (116, 1, 10, 8.00, '2026-03-30 19:09:27.214');
+INSERT INTO `vip_level_privilege` VALUES (117, 1, 11, 1.20, '2026-03-30 19:09:27.214');
+INSERT INTO `vip_level_privilege` VALUES (118, 2, 1, 0.00, '2026-03-30 19:10:18.241');
+INSERT INTO `vip_level_privilege` VALUES (119, 2, 5, 0.00, '2026-03-30 19:10:18.241');
+INSERT INTO `vip_level_privilege` VALUES (120, 2, 4, 0.00, '2026-03-30 19:10:18.241');
+INSERT INTO `vip_level_privilege` VALUES (121, 2, 6, 0.00, '2026-03-30 19:10:18.241');
+INSERT INTO `vip_level_privilege` VALUES (122, 2, 7, 50.00, '2026-03-30 19:10:18.241');
+INSERT INTO `vip_level_privilege` VALUES (123, 2, 8, 500.00, '2026-03-30 19:10:18.241');
+INSERT INTO `vip_level_privilege` VALUES (124, 2, 9, 8.00, '2026-03-30 19:10:18.241');
+INSERT INTO `vip_level_privilege` VALUES (125, 2, 10, 5.00, '2026-03-30 19:10:18.241');
+INSERT INTO `vip_level_privilege` VALUES (126, 2, 11, 1.50, '2026-03-30 19:10:18.241');
+INSERT INTO `vip_level_privilege` VALUES (127, 3, 1, 0.00, '2026-03-30 19:11:49.626');
+INSERT INTO `vip_level_privilege` VALUES (128, 3, 2, 0.00, '2026-03-30 19:11:49.626');
+INSERT INTO `vip_level_privilege` VALUES (129, 3, 4, 0.00, '2026-03-30 19:11:49.626');
+INSERT INTO `vip_level_privilege` VALUES (130, 3, 3, 0.00, '2026-03-30 19:11:49.626');
+INSERT INTO `vip_level_privilege` VALUES (131, 3, 5, 0.00, '2026-03-30 19:11:49.626');
+INSERT INTO `vip_level_privilege` VALUES (132, 3, 6, 0.00, '2026-03-30 19:11:49.626');
+INSERT INTO `vip_level_privilege` VALUES (133, 3, 7, 0.00, '2026-03-30 19:11:49.626');
+INSERT INTO `vip_level_privilege` VALUES (134, 3, 8, 2000.00, '2026-03-30 19:11:49.626');
+INSERT INTO `vip_level_privilege` VALUES (135, 3, 9, 6.50, '2026-03-30 19:11:49.626');
+INSERT INTO `vip_level_privilege` VALUES (136, 3, 10, 2.00, '2026-03-30 19:11:49.626');
+INSERT INTO `vip_level_privilege` VALUES (137, 3, 11, 2.00, '2026-03-30 19:11:49.626');
 
 -- ----------------------------
 -- Table structure for vip_membership
@@ -2584,11 +2545,12 @@ CREATE TABLE `vip_membership`  (
   INDEX `vip_membership_level_id_fkey`(`level_id` ASC) USING BTREE,
   CONSTRAINT `vip_membership_level_id_fkey` FOREIGN KEY (`level_id`) REFERENCES `vip_level` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
   CONSTRAINT `vip_membership_user_id_fkey` FOREIGN KEY (`user_id`) REFERENCES `user` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
-) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = Dynamic;
+) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = DYNAMIC;
 
 -- ----------------------------
 -- Records of vip_membership
 -- ----------------------------
+INSERT INTO `vip_membership` VALUES ('VIM1774801592847J7Y4M3', 'e8505b92-8496-4fb4-bac3-551b874291c5', 1, 'active', '2026-03-29 16:26:32.841', '2026-04-28 16:26:32.841', 0, 9.90, '2026-03-29 16:26:32.841', '2026-03-29 16:26:32.841');
 
 -- ----------------------------
 -- Table structure for vip_order
@@ -2615,14 +2577,45 @@ CREATE TABLE `vip_order`  (
   CONSTRAINT `vip_order_level_id_fkey` FOREIGN KEY (`level_id`) REFERENCES `vip_level` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
   CONSTRAINT `vip_order_membership_id_fkey` FOREIGN KEY (`membership_id`) REFERENCES `vip_membership` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
   CONSTRAINT `vip_order_user_id_fkey` FOREIGN KEY (`user_id`) REFERENCES `user` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
-) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = Dynamic;
+) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = DYNAMIC;
 
 -- ----------------------------
 -- Records of vip_order
 -- ----------------------------
+INSERT INTO `vip_order` VALUES ('3495d930-773d-49a0-887d-2acd11d8db7a', 'e8505b92-8496-4fb4-bac3-551b874291c5', 1, 'VIM1774801592847J7Y4M3', 9.90, 'paid', 'alipay', NULL, NULL, '2026-03-29 16:26:32.841', '2026-03-29 16:26:20.573', '2026-03-29 16:26:32.871');
 
 -- ----------------------------
 -- Table structure for vip_privilege
 -- ----------------------------
 DROP TABLE IF EXISTS `vip_privilege`;
-CREATE TABLE `vip_privilege`  ();
+CREATE TABLE `vip_privilege`  (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `privilege_id` varchar(191) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `name` varchar(191) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `description` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NULL,
+  `is_active` tinyint(1) NOT NULL DEFAULT 1,
+  `has_config_value` tinyint(1) NOT NULL DEFAULT 0,
+  `created_at` datetime(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `updated_at` datetime(3) NOT NULL,
+  PRIMARY KEY (`id`) USING BTREE,
+  UNIQUE INDEX `vip_privilege_privilegeId_key`(`privilege_id` ASC) USING BTREE,
+  UNIQUE INDEX `vip_privilege_privilege_id_key`(`privilege_id` ASC) USING BTREE,
+  INDEX `vip_privilege_isActive_idx`(`is_active` ASC) USING BTREE
+) ENGINE = InnoDB AUTO_INCREMENT = 24 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci ROW_FORMAT = DYNAMIC;
+
+-- ----------------------------
+-- Records of vip_privilege
+-- ----------------------------
+INSERT INTO `vip_privilege` VALUES (1, 'vip.privilege.no_ads', '免广告', '免除平台中所有的广告显示', 1, 0, '2026-03-29 21:42:55.000', '2026-03-29 11:00:40.914');
+INSERT INTO `vip_privilege` VALUES (2, 'vip.privilege.exclusive_customer_service', '专属客服', '享受专属客服服务，优先响应和解决用户问题', 1, 0, '2026-03-29 21:42:55.000', '2026-03-28 11:40:00.817');
+INSERT INTO `vip_privilege` VALUES (3, 'vip.privilege.premium_resource_access', '付费/高级资源库免积分访问', '无需积分即可访问和下载付费/高级资源库中的内容', 1, 0, '2026-03-29 21:42:55.000', '2026-03-29 21:42:55.000');
+INSERT INTO `vip_privilege` VALUES (4, 'vip.privilege.vip_badge', 'VIP 尊贵标识', '显示 VIP 尊贵标识，彰显会员身份的特殊徽章', 1, 0, '2026-03-29 21:42:55.000', '2026-03-29 21:42:55.000');
+INSERT INTO `vip_privilege` VALUES (5, 'vip.privilege.hd_preview', '高清预览', '支持高清画质预览功能，查看更清晰的图片、视频等内容', 1, 0, '2026-03-29 21:42:55.000', '2026-03-29 21:42:55.000');
+INSERT INTO `vip_privilege` VALUES (6, 'vip.privilege.priority_review', '优先审核', '提交作品、评论等内容时享受优先审核，更快通过审核', 1, 0, '2026-03-29 21:42:55.000', '2026-03-29 21:42:55.000');
+INSERT INTO `vip_privilege` VALUES (7, 'vip.privilege.monthly_free_downloads', '每月免费下载额度 (次)', '每月可免费下载资源的次数额度，超出后需消耗积分', 1, 1, '2026-03-29 21:42:55.000', '2026-03-29 14:52:32.930');
+INSERT INTO `vip_privilege` VALUES (8, 'vip.privilege.upload_size_limit', '单次上传体积上限 (MB)', '单次上传文件的最大体积限制（MB），数值越大可上传越大的文件', 1, 1, '2026-03-29 21:42:55.000', '2026-03-29 14:52:28.222');
+INSERT INTO `vip_privilege` VALUES (9, 'vip.privilege.global_purchase_discount', '全局购买资源折扣 (折)', '在平台全局购买资源时享受的折扣比例，折扣越低越优惠', 1, 1, '2026-03-29 21:42:55.000', '2026-03-29 14:52:24.243');
+INSERT INTO `vip_privilege` VALUES (10, 'vip.privilege.creator_withdrawal_fee', '创作者提现手续费 (%)', '创作者提现时的手续费百分比，数值越低提现成本越低', 1, 1, '2026-03-29 21:42:55.000', '2026-03-29 14:52:19.671');
+INSERT INTO `vip_privilege` VALUES (11, 'vip.privilege.daily_task_reward_multiplier', '每日任务奖励倍数 (倍)', '完成每日任务时获得的奖励倍数，倍率越高奖励越多', 1, 1, '2026-03-29 21:42:55.000', '2026-03-29 14:52:10.867');
+
+SET FOREIGN_KEY_CHECKS = 1;

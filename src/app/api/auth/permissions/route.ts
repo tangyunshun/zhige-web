@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 import { getAuthUser, getUserPermissions, getUserRoleIds } from "@/lib/auth-utils";
 
+// 使用 Node.js 运行时以支持 Prisma 和 cookies
+export const runtime = "nodejs";
+
 export async function GET() {
   try {
     const user = await getAuthUser();
