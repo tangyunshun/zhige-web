@@ -20,8 +20,8 @@ import {
   ToggleLeft,
   ToggleRight,
 } from "lucide-react";
-import { useAdmin } from "../components/AdminContext";
-import AdminHeader from "../components/AdminHeader";
+import { useAdmin } from '@/app/admin/components/AdminContext';
+import AdminHeader from '@/app/admin/components/AdminHeader';
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 
 // 内置图标库

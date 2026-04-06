@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAuthUser } from "@/lib/auth-utils";
 import { db } from "@/lib/db";
-import { PERMISSIONS } from "@/config/permission-constants";
+import { PERMISSIONS } from "@/config/permissions";
 
 const SYSTEM_TEMPLATES = [
   {

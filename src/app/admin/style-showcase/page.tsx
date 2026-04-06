@@ -11,7 +11,7 @@ import {
   Shield,
   ChevronRight,
 } from "lucide-react";
-import AdminHeader from "../components/AdminHeader";
+import AdminHeader from '@/app/admin/components/AdminHeader';
 
 interface ConfirmDialogProps {
   isOpen: boolean;

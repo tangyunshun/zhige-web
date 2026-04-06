@@ -154,13 +154,13 @@ function AdminLayoutContent({ children }: AdminLayoutProps) {
           label: "帖子审核",
           href: "/admin/content/posts",
           icon: FileText,
-          permissions: [PERMISSIONS.POST.REVIEW, PERMISSIONS.ADMIN.ACCESS],
+          permissions: [PERMISSIONS.CONTENT.POST, PERMISSIONS.ADMIN.ACCESS],
         },
         {
           label: "举报处理",
           href: "/admin/content/reports",
           icon: Gavel,
-          permissions: [PERMISSIONS.REPORT.LIST, PERMISSIONS.ADMIN.ACCESS],
+          permissions: [PERMISSIONS.CONTENT.REPORT, PERMISSIONS.ADMIN.ACCESS],
         },
         {
           label: "敏感词管理",
@@ -210,13 +210,13 @@ function AdminLayoutContent({ children }: AdminLayoutProps) {
     {
       label: "悬赏任务",
       icon: Gift,
-      permissions: [PERMISSIONS.BOUNTY.LIST, PERMISSIONS.ADMIN.ACCESS],
+      permissions: [PERMISSIONS.FINANCE.BOUNTY, PERMISSIONS.ADMIN.ACCESS],
       children: [
         {
           label: "悬赏列表",
           href: "/admin/bounty",
           icon: Gift,
-          permissions: [PERMISSIONS.BOUNTY.LIST, PERMISSIONS.ADMIN.ACCESS],
+          permissions: [PERMISSIONS.FINANCE.BOUNTY, PERMISSIONS.ADMIN.ACCESS],
         },
       ],
     },

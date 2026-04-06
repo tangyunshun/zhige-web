@@ -9,19 +9,19 @@ async function verifyAdmin(request: NextRequest) {
     // 在开发环境中，返回一个默认的超级管理员用户，以便测试
     if (process.env.NODE_ENV === "development") {
       console.log("Development mode: returning default super_admin user");
-      return { 
-        success: true, 
-        adminId: "d97e9341-d3b4-4fe3-9fa1-2f5ed686b1c5", 
-        adminRole: "super_admin" 
+      return {
+        success: true,
+        adminId: "d97e9341-d3b4-4fe3-9fa1-2f5ed686b1c5",
+        adminRole: "super_admin",
       };
     }
-    
+
     let token;
-    
+
     // 尝试从请求头中获取 cookie
     const cookieHeader = request.headers.get("cookie");
     console.log("Cookie header:", cookieHeader);
-    
+
     if (cookieHeader) {
       // 从 cookie 字符串中提取 zhige_token
       const cookieMatch = cookieHeader.match(/zhige_token=([^;]+)/);
@@ -30,7 +30,7 @@ async function verifyAdmin(request: NextRequest) {
         console.log("Token from cookie header:", token);
       }
     }
-    
+
     // 如果没有从请求头中获取到 token，尝试使用 cookies() 函数
     if (!token) {
       try {
@@ -41,7 +41,7 @@ async function verifyAdmin(request: NextRequest) {
         console.error("Error getting cookie from cookieStore:", error);
       }
     }
-    
+
     const adminId = parseUserIdFromCookie(token);
     console.log("Parsed adminId:", adminId);
 
@@ -148,11 +148,11 @@ export async function GET(request: NextRequest) {
       startOfMonth = new Date(year, month - 1, 1);
       if (isCurrentMonth) {
         // 当前月份：使用当前北京时间
-        const beijingTime = getLocalTime();
+        const now = new Date();
         endOfMonth = new Date(
-          beijingTime.getUTCFullYear(),
-          beijingTime.getUTCMonth(),
-          beijingTime.getUTCDate(),
+          now.getFullYear(),
+          now.getMonth(),
+          now.getDate(),
           23,
           59,
           59,
@@ -194,7 +194,7 @@ export async function GET(request: NextRequest) {
         date.setMonth(date.getMonth() - i);
         date.setDate(1);
         date.setHours(0, 0, 0, 0);
-        
+
         const monthStart = new Date(date.getFullYear(), date.getMonth(), 1);
 
         // 判断该月是否是当前月份
@@ -206,11 +206,11 @@ export async function GET(request: NextRequest) {
         let monthEnd: Date;
         if (isCurrentLoopMonth) {
           // 当前月份：使用当前本地时间
-          const beijingTime = getLocalTime();
+          const now = new Date();
           monthEnd = new Date(
-            beijingTime.getUTCFullYear(),
-            beijingTime.getUTCMonth(),
-            beijingTime.getUTCDate(),
+            now.getFullYear(),
+            now.getMonth(),
+            now.getDate(),
             23,
             59,
             59,
@@ -337,7 +337,7 @@ export async function GET(request: NextRequest) {
         // 计算目标季度日期
         const targetQuarterDate = new Date(targetDate);
         targetQuarterDate.setMonth(targetDate.getMonth() - i * 3);
-        
+
         const currentQuarter = Math.floor(targetQuarterDate.getMonth() / 3) + 1;
         const currentQuarterYear = targetQuarterDate.getFullYear();
         const quarterMonth = (currentQuarter - 1) * 3;
@@ -360,11 +360,11 @@ export async function GET(request: NextRequest) {
         let adjustedQuarterEnd = quarterEnd;
         if (isCurrentQuarter) {
           // 当前季度：使用当前本地时间
-          const beijingTime = getLocalTime();
+          const now = new Date();
           adjustedQuarterEnd = new Date(
-            beijingTime.getUTCFullYear(),
-            beijingTime.getUTCMonth(),
-            beijingTime.getUTCDate(),
+            now.getFullYear(),
+            now.getMonth(),
+            now.getDate(),
             23,
             59,
             59,
@@ -484,11 +484,11 @@ export async function GET(request: NextRequest) {
         let adjustedYearEnd = yearEnd;
         if (isCurrentYear) {
           // 当前年份：使用当前本地时间
-          const beijingTime = getLocalTime();
+          const now = new Date();
           adjustedYearEnd = new Date(
-            beijingTime.getUTCFullYear(),
-            beijingTime.getUTCMonth(),
-            beijingTime.getUTCDate(),
+            now.getFullYear(),
+            now.getMonth(),
+            now.getDate(),
             23,
             59,
             59,
@@ -596,7 +596,7 @@ export async function GET(request: NextRequest) {
 
     // 基于选择的月份计算今日、昨日、上周的数据
     // 注意：这里的"今日"指的是所选月份的当前日期，"昨日"指的是所选月份的前一天，"上周"指的是所选月份的前一周
-    const { year: _, month: __, day: currentDay } = getLocalDateParts();
+    const { day: currentDay } = getLocalDateParts();
 
     // 计算所选月份的天数
     const daysInSelectedMonth = new Date(year, month, 0).getDate();

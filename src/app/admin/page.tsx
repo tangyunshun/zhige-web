@@ -41,8 +41,8 @@ import {
   Share2,
   Package,
 } from "lucide-react";
-import { useAdmin } from "./components/AdminContext";
-import AdminHeader from "./components/AdminHeader";
+import { useAdmin } from "@/app/admin/components/AdminContext";
+import AdminHeader from "@/app/admin/components/AdminHeader";
 import { getUserAvatar } from "@/lib/avatar-utils";
 
 interface KpiData {
@@ -83,11 +83,13 @@ interface BusinessOverview {
   creators: number;
   downloads: number;
   resources: number;
+  vipMembers: number;
   trends?: {
     revenue?: string;
     creators?: string;
     downloads?: string;
     resources?: string;
+    vipMembers?: string;
   };
 }
 
@@ -113,11 +115,13 @@ export default function AdminDashboardPage() {
     creators: 0,
     downloads: 0,
     resources: 0,
+    vipMembers: 0,
     trends: {
       revenue: "0.0%",
       creators: "0.0%",
       downloads: "0.0%",
       resources: "0.0%",
+      vipMembers: "0.0%",
     },
   });
   const [hasMonthData, setHasMonthData] = useState(true);
@@ -199,11 +203,13 @@ export default function AdminDashboardPage() {
             creators: 0,
             downloads: 0,
             resources: 0,
+            vipMembers: 0,
             trends: {
               revenue: "0.0%",
               creators: "0.0%",
               downloads: "0.0%",
               resources: "0.0%",
+              vipMembers: "0.0%",
             },
           },
         );
@@ -383,6 +389,15 @@ export default function AdminDashboardPage() {
             </div>
             <p className="mb-2 text-2xl font-bold text-slate-900">
               {businessOverview.creators}人
+            </p>
+          </div>
+          <div className="rounded-xl bg-gradient-to-br from-slate-50 to-slate-100 p-5 transition-all hover:shadow-sm">
+            <div className="mb-4 flex items-center gap-2">
+              <Award size={20} className="text-purple-600" />
+              <h3 className="text-sm font-semibold text-slate-700">VIP 会员</h3>
+            </div>
+            <p className="mb-2 text-2xl font-bold text-slate-900">
+              {businessOverview.vipMembers}人
             </p>
           </div>
           <div className="rounded-xl bg-gradient-to-br from-slate-50 to-slate-100 p-5 transition-all hover:shadow-sm">
@@ -581,7 +596,7 @@ export default function AdminDashboardPage() {
                   >
                     <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-indigo-100 to-purple-100">
                       <img
-                        src={getUserAvatar(item.avatar, item.id, item.user)}
+                        src={getUserAvatar(item)}
                         alt={item.user}
                         className="h-full w-full rounded-full object-cover"
                       />

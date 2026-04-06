@@ -16,7 +16,7 @@ import {
   ToggleLeft,
   ToggleRight,
 } from "lucide-react";
-import { useAdmin } from "../../../components/AdminContext";
+import { useAdmin } from "@/app/admin/components/AdminContext";
 import { toast } from "sonner";
 
 interface VipPrivilege {
@@ -80,7 +80,7 @@ export default function VipPrivilegesPage() {
       console.log("获取到的特权数据:", privileges);
       // 查找免广告特权的描述
       const noAdsPrivilege = privileges.find(
-        (p) => p.privilegeId === "vip.privilege.no_ads",
+        (p: any) => p.privilegeId === "vip.privilege.no_ads",
       );
       if (noAdsPrivilege) {
         console.log("免广告特权描述:", noAdsPrivilege.description);

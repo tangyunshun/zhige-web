@@ -147,50 +147,50 @@ model Purchase {
 }
 
 model User {
-  id                  String              @id @default(uuid())
-  username            String              @unique
-  password            String
-  role                String              @default("user")
-  createdAt           DateTime            @default(now()) @map("created_at")
-  status              String              @default("active")
-  sessionToken        String?             @map("session_token")
-  sessionUpdatedAt    DateTime?           @map("session_updated_at") @db.DateTime(0)
-  agreement           agreement[]
-  aiChats             AIChatSession[]
-  appealsAsAppellant  Appeal[]            @relation("AppellantRelation")
-  appealsAsRespondent Appeal[]            @relation("RespondentRelation")
-  assetRecords        AssetRecord[]
-  bountySubmissions   BountySubmission[]
-  comments            Comment[]
-  creator_application CreatorApplication?
-  downloadRecords     DownloadRecord[]
-  favorites           Favorite[]
-  following           Follow[]            @relation("FollowerRelation")
-  followers           Follow[]            @relation("FollowingRelation")
-  help_article        help_article[]
-  legoClips           LegoClip[]
-  loginAnomalies      LoginAnomaly[]
-  loginDevices        LoginDevice[]
-  loginLogs           LoginLog[]
-  notifications       Notification[]
-  popupNotifications  PopupNotification[]
-  posts               Post[]
-  purchases           Purchase[]
-  reports             Report[]
-  resources           Resource[]
-  resourceLikes       ResourceLike[]
-  submissionReplies   SubmissionReply[]
-  reportsReceived     UserReport[]        @relation("ReportedUserRelation")
-  reportsMade         UserReport[]        @relation("ReporterRelation")
-  riskScore           UserRiskScore?
-  userProfile         UserProfile?
-  violationRecords    ViolationRecord[]
-  userRoles           UserRole[]
-  vipMemberships      VipMembership[]
-  vipOrders           VipOrder[]
-  permissionRequests  PermissionRequest[]
-  permissionReviews   PermissionRequest[] @relation("PermissionRequestReviewer")
+  id                   String                    @id @default(uuid())
+  username             String                    @unique
+  password             String
+  role                 String                    @default("user")
+  createdAt            DateTime                  @default(now()) @map("created_at")
+  status               String                    @default("active")
+  sessionToken         String?                   @map("session_token")
+  sessionUpdatedAt     DateTime?                 @map("session_updated_at") @db.DateTime(0)
+  agreement            agreement[]
+  aiChats              AIChatSession[]
+  appealsAsAppellant   Appeal[]                  @relation("AppellantRelation")
+  appealsAsRespondent  Appeal[]                  @relation("RespondentRelation")
+  assetRecords         AssetRecord[]
+  bountySubmissions    BountySubmission[]
+  comments             Comment[]
+  creator_application  CreatorApplication?
+  downloadRecords      DownloadRecord[]
+  favorites            Favorite[]
+  following            Follow[]                  @relation("FollowerRelation")
+  followers            Follow[]                  @relation("FollowingRelation")
+  help_article         help_article[]
+  legoClips            LegoClip[]
+  loginAnomalies       LoginAnomaly[]
+  loginDevices         LoginDevice[]
+  loginLogs            LoginLog[]
+  notifications        Notification[]
+  permissionReviews    PermissionRequest[]       @relation("PermissionRequestReviewer")
+  permissionRequests   PermissionRequest[]
+  popupNotifications   PopupNotification[]
+  posts                Post[]
+  purchases            Purchase[]
+  reports              Report[]
+  resources            Resource[]
+  resourceLikes        ResourceLike[]
+  submissionReplies    SubmissionReply[]
+  reportsReceived      UserReport[]              @relation("ReportedUserRelation")
+  reportsMade          UserReport[]              @relation("ReporterRelation")
+  riskScore            UserRiskScore?
+  userRoles            UserRole[]
   temporaryPermissions UserTemporaryPermission[]
+  userProfile          UserProfile?
+  violationRecords     ViolationRecord[]
+  vipMemberships       VipMembership[]
+  vipOrders            VipOrder[]
 
   @@map("user")
 }
@@ -454,14 +454,14 @@ model FileCategory {
   id                 Int                  @id @default(autoincrement())
   name               String
   code               String               @unique
-  description        String?              @db.VarChar(500)
-  icon               String?              @default("📁") @db.VarChar(50)
-  parentId           Int?                 @map("parent_id")
   sort               Int                  @default(0)
   createdAt          DateTime             @default(now()) @map("created_at")
-  updatedAt          DateTime             @updatedAt @map("updated_at")
   isActive           Boolean              @default(true) @map("is_active")
-  parent             FileCategory?        @relation("CategoryParent", fields: [parentId], references: [id], onDelete: SetNull)
+  description        String?              @db.VarChar(500)
+  icon               String?              @default("?") @db.VarChar(50)
+  parentId           Int?                 @map("parent_id")
+  updatedAt          DateTime             @updatedAt @map("updated_at")
+  parent             FileCategory?        @relation("CategoryParent", fields: [parentId], references: [id])
   children           FileCategory[]       @relation("CategoryParent")
   sys_file_extension sys_file_extension[]
 
@@ -471,17 +471,17 @@ model FileCategory {
 }
 
 model Tag {
-  id              Int            @id @default(autoincrement())
-  name            String         @db.VarChar(100)
-  slug            String         @unique @db.VarChar(100)
-  color           String         @default("#6366f1") @db.VarChar(7)
-  description     String?        @db.VarChar(500)
-  sortOrder       Int            @default(0) @map("sort_order")
-  isActive        Boolean        @default(true) @map("is_active")
-  resourceCount   Int            @default(0) @map("resource_count")
-  createdAt       DateTime       @default(now()) @map("created_at")
-  updatedAt       DateTime       @updatedAt @map("updated_at")
-  resourceTags    ResourceTag[]
+  id            Int           @id @default(autoincrement())
+  name          String        @db.VarChar(100)
+  slug          String        @unique @db.VarChar(100)
+  color         String        @default("#6366f1") @db.VarChar(7)
+  description   String?       @db.VarChar(500)
+  sortOrder     Int           @default(0) @map("sort_order")
+  isActive      Boolean       @default(true) @map("is_active")
+  resourceCount Int           @default(0) @map("resource_count")
+  createdAt     DateTime      @default(now()) @map("created_at")
+  updatedAt     DateTime      @updatedAt @map("updated_at")
+  resourceTags  ResourceTag[]
 
   @@index([slug], map: "idx_slug")
   @@index([isActive], map: "idx_is_active")
@@ -490,12 +490,12 @@ model Tag {
 }
 
 model ResourceTag {
-  id          Int      @id @default(autoincrement())
-  resourceId  Int      @map("resource_id")
-  tagId       Int      @map("tag_id")
-  createdAt   DateTime @default(now()) @map("created_at")
-  resource    Resource @relation(fields: [resourceId], references: [id], onDelete: Cascade)
-  tag         Tag      @relation(fields: [tagId], references: [id], onDelete: Cascade)
+  id         Int      @id @default(autoincrement())
+  resourceId Int      @map("resource_id")
+  tagId      Int      @map("tag_id")
+  createdAt  DateTime @default(now()) @map("created_at")
+  resource   Resource @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+  tag        Tag      @relation(fields: [tagId], references: [id], onDelete: Cascade)
 
   @@unique([resourceId, tagId], map: "uk_resource_tag")
   @@index([resourceId], map: "idx_resource_id")
@@ -504,16 +504,16 @@ model ResourceTag {
 }
 
 model Permission {
-  id           Int              @id @default(autoincrement())
-  permissionId String           @unique @map("permission_id")
-  name         String
-  description  String?
-  module       String
-  roles        String
-  hasConfigValue Boolean        @default(false) @map("has_config_value")
-  createdAt    DateTime         @default(now()) @map("created_at")
-  updatedAt    DateTime         @updatedAt @map("updated_at")
-  rolePermissions RolePermission[]
+  id                  Int                  @id @default(autoincrement())
+  permissionId        String               @unique @map("permission_id")
+  name                String
+  description         String?
+  module              String
+  roles               String
+  createdAt           DateTime             @default(now()) @map("created_at")
+  updatedAt           DateTime             @updatedAt @map("updated_at")
+  hasConfigValue      Boolean              @default(false) @map("has_config_value")
+  rolePermissions     RolePermission[]
   templatePermissions TemplatePermission[]
 
   @@index([module])
@@ -522,18 +522,18 @@ model Permission {
 }
 
 model RoleConfig {
-  id          Int             @id @default(autoincrement())
-  roleId      String          @unique @map("role_id")
-  name        String
-  description String?
-  permissions String
-  isActive    Boolean         @default(true) @map("is_active")
-  createdAt   DateTime        @default(now()) @map("created_at")
-  updatedAt   DateTime        @updatedAt @map("updated_at")
-  color       String          @default("from-indigo-500 to-purple-600")
-  icon        String          @default("User")
-  userRoles   UserRole[]
+  id              Int              @id @default(autoincrement())
+  roleId          String           @unique @map("role_id")
+  name            String
+  description     String?
+  permissions     String
+  isActive        Boolean          @default(true) @map("is_active")
+  createdAt       DateTime         @default(now()) @map("created_at")
+  updatedAt       DateTime         @updatedAt @map("updated_at")
+  color           String           @default("from-indigo-500 to-purple-600")
+  icon            String           @default("User")
   rolePermissions RolePermission[]
+  userRoles       UserRole[]
 
   @@index([roleId])
   @@map("role_config")
@@ -757,98 +757,105 @@ model sys_file_extension {
 }
 
 model VipLevel {
-  id          Int             @id @default(autoincrement())
-  name        String          @unique
-  level       Int             @unique
-  price       Decimal         @db.Decimal(10, 2)
-  duration    Int
-  privileges  String?         @db.Text
-  discount    Decimal         @default(1.0) @db.Decimal(10, 2)
-  isActive    Boolean         @default(true) @map("is_active")
-  createdAt   DateTime        @default(now()) @map("created_at")
-  updatedAt   DateTime        @updatedAt @map("updated_at")
-  memberships VipMembership[]
+  id              Int                 @id @default(autoincrement())
+  name            String              @unique
+  level           Int                 @unique
+  price           Decimal             @db.Decimal(10, 2)
+  duration        Int
+  privileges      String?             @db.Text
+  discount        Decimal             @default(1.00) @db.Decimal(10, 2)
+  isActive        Boolean             @default(true) @map("is_active")
+  createdAt       DateTime            @default(now()) @map("created_at")
+  updatedAt       DateTime            @updatedAt @map("updated_at")
   levelPrivileges VipLevelPrivilege[] @relation("LevelPrivileges")
-  orders      VipOrder[]
+  memberships     VipMembership[]
+  orders          VipOrder[]
 
   @@map("vip_level")
 }
 
 model VipMembership {
-  id          String    @id @default(uuid())
-  userId      String    @map("user_id")
-  levelId     Int       @map("level_id")
-  status      String    @default("active")
-  startDate   DateTime  @default(now()) @map("start_date")
-  endDate     DateTime  @map("end_date")
-  autoRenew   Boolean   @default(false) @map("auto_renew")
-  totalSpent  Decimal   @default(0.00) @db.Decimal(10, 2) @map("total_spent")
-  createdAt   DateTime  @default(now()) @map("created_at")
-  updatedAt   DateTime  @updatedAt @map("updated_at")
-  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  level       VipLevel  @relation(fields: [levelId], references: [id], onDelete: Cascade)
-  orders      VipOrder[]
+  id         String     @id @default(uuid())
+  userId     String     @map("user_id")
+  levelId    Int        @map("level_id")
+  status     String     @default("active")
+  startDate  DateTime   @default(now()) @map("start_date")
+  endDate    DateTime   @map("end_date")
+  autoRenew  Boolean    @default(false) @map("auto_renew")
+  totalSpent Decimal    @default(0.00) @map("total_spent") @db.Decimal(10, 2)
+  createdAt  DateTime   @default(now()) @map("created_at")
+  updatedAt  DateTime   @updatedAt @map("updated_at")
+  level      VipLevel   @relation(fields: [levelId], references: [id], onDelete: Cascade)
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  orders     VipOrder[]
 
   @@index([userId])
   @@index([status])
   @@index([endDate])
+  @@index([levelId], map: "vip_membership_level_id_fkey")
   @@map("vip_membership")
 }
 
 model VipOrder {
-  id            String    @id @default(uuid())
-  userId        String    @map("user_id")
-  levelId       Int       @map("level_id")
-  membershipId  String?   @map("membership_id")
-  amount        Decimal   @db.Decimal(10, 2)
-  status        String    @default("pending")
-  paymentType   String?   @map("payment_type")
-  transactionId String?   @map("transaction_id")
-  paymentUrl    String?   @db.Text @map("payment_url")
-  paidAt        DateTime? @map("paid_at")
-  createdAt     DateTime  @default(now()) @map("created_at")
-  updatedAt     DateTime  @updatedAt @map("updated_at")
-  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  level         VipLevel  @relation(fields: [levelId], references: [id], onDelete: Cascade)
+  id            String         @id @default(uuid())
+  userId        String         @map("user_id")
+  levelId       Int            @map("level_id")
+  membershipId  String?        @map("membership_id")
+  amount        Decimal        @db.Decimal(10, 2)
+  status        String         @default("pending")
+  paymentType   String?        @map("payment_type")
+  transactionId String?        @map("transaction_id")
+  paymentUrl    String?        @map("payment_url") @db.Text
+  paidAt        DateTime?      @map("paid_at")
+  createdAt     DateTime       @default(now()) @map("created_at")
+  updatedAt     DateTime       @updatedAt @map("updated_at")
+  level         VipLevel       @relation(fields: [levelId], references: [id], onDelete: Cascade)
   membership    VipMembership? @relation(fields: [membershipId], references: [id], onDelete: Cascade)
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
   @@index([status])
+  @@index([levelId], map: "vip_order_level_id_fkey")
+  @@index([membershipId], map: "vip_order_membership_id_fkey")
   @@map("vip_order")
 }
 
 model VipLevelPrivilege {
-  id           Int           @id @default(autoincrement())
-  vipLevelId   Int           @map("vip_level_id")
-  privilegeId  Int?          @map("privilege_id")
-  value        Decimal       @default(0.00) @db.Decimal(10, 2)
-  createdAt    DateTime      @default(now()) @map("created_at")
-  vipLevel     VipLevel      @relation("LevelPrivileges", fields: [vipLevelId], references: [id], onDelete: Cascade)
+  id            Int           @id @default(autoincrement())
+  vipLevelId    Int           @map("vip_level_id")
+  privilegeId   Int?          @map("privilege_id")
+  value         Decimal       @default(0.00) @db.Decimal(10, 2)
+  createdAt     DateTime      @default(now()) @map("created_at")
+  vip_privilege VipPrivilege? @relation(fields: [privilegeId], references: [id], onDelete: Cascade)
+  vipLevel      VipLevel      @relation("LevelPrivileges", fields: [vipLevelId], references: [id], onDelete: Cascade)
 
   @@index([vipLevelId])
+  @@index([privilegeId])
   @@map("vip_level_privilege")
 }
 
 model VipPrivilege {
-  id             Int      @id @default(autoincrement())
-  privilegeId    String   @unique @map("privilege_id")
-  name           String
-  description    String?
-  hasConfigValue Boolean  @default(false) @map("has_config_value")
-  isActive       Boolean  @default(true) @map("is_active")
-  createdAt      DateTime @default(now()) @map("created_at")
-  updatedAt      DateTime @updatedAt @map("updated_at")
+  id                  Int                 @id @default(autoincrement())
+  privilegeId         String              @unique(map: "vip_privilege_privilegeId_key") @map("privilege_id")
+  name                String
+  description         String?             @db.Text
+  isActive            Boolean             @default(true) @map("is_active")
+  hasConfigValue      Boolean             @default(false) @map("has_config_value")
+  createdAt           DateTime            @default(now()) @map("created_at")
+  updatedAt           DateTime            @updatedAt @map("updated_at")
+  vip_level_privilege VipLevelPrivilege[]
 
+  @@index([isActive], map: "vip_privilege_isActive_idx")
   @@map("vip_privilege")
 }
 
 model UserRole {
-  id        String      @id @default(uuid())
-  userId    String      @map("user_id")
-  roleId    String      @map("role_id")
-  createdAt DateTime    @default(now()) @map("created_at")
-  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
-  role      RoleConfig  @relation(fields: [roleId], references: [roleId], onDelete: Cascade)
+  id        String     @id @default(uuid())
+  userId    String     @map("user_id")
+  roleId    String     @map("role_id")
+  createdAt DateTime   @default(now()) @map("created_at")
+  role      RoleConfig @relation(fields: [roleId], references: [roleId], onDelete: Cascade)
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([userId, roleId])
   @@index([userId])
@@ -861,8 +868,8 @@ model RolePermission {
   roleId       String     @map("role_id")
   permissionId String     @map("permission_id")
   createdAt    DateTime   @default(now()) @map("created_at")
-  role         RoleConfig @relation(fields: [roleId], references: [roleId], onDelete: Cascade)
   permission   Permission @relation(fields: [permissionId], references: [permissionId], onDelete: Cascade)
+  role         RoleConfig @relation(fields: [roleId], references: [roleId], onDelete: Cascade)
 
   @@unique([roleId, permissionId])
   @@index([roleId])
@@ -871,40 +878,39 @@ model RolePermission {
 }
 
 model PermissionRequest {
-  id          String   @id @default(uuid())
-  userId      String   @map("user_id")
-  permissionId String  @map("permission_id")
-  reason      String   @db.Text
-  duration    String   @default("1_month")
-  status      String   @default("pending")
-  reviewNote  String?  @map("review_note") @db.Text
-  reviewedAt  DateTime? @map("reviewed_at") @db.DateTime(0)
-  createdAt   DateTime @default(now()) @map("created_at") @db.DateTime(0)
-  updatedAt   DateTime @updatedAt @map("updated_at") @db.DateTime(0)
-  reviewedBy  String?   @map("reviewed_by")
-
-  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  reviewer    User?    @relation("PermissionRequestReviewer", fields: [reviewedBy], references: [id])
+  id           String    @id @default(uuid())
+  userId       String    @map("user_id")
+  permissionId String    @map("permission_id")
+  reason       String    @db.Text
+  duration     String    @default("1_month")
+  status       String    @default("pending")
+  reviewNote   String?   @map("review_note") @db.Text
+  reviewedAt   DateTime? @map("reviewed_at") @db.DateTime(0)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.DateTime(0)
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.DateTime(0)
+  reviewedBy   String?   @map("reviewed_by")
+  reviewer     User?     @relation("PermissionRequestReviewer", fields: [reviewedBy], references: [id])
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
   @@index([permissionId])
   @@index([status])
   @@index([createdAt])
+  @@index([reviewedBy], map: "permission_request_reviewed_by_fkey")
   @@map("permission_request")
 }
 
 model UserTemporaryPermission {
-  id          String   @id @default(uuid())
-  userId      String   @map("user_id")
-  permissionId String  @map("permission_id")
-  expiresAt   DateTime? @map("expires_at") @db.DateTime(0)
-  isActive    Boolean  @default(true) @map("is_active")
-  createdAt   DateTime @default(now()) @map("created_at") @db.DateTime(0)
-  updatedAt   DateTime @updatedAt @map("updated_at") @db.DateTime(0)
-  grantedBy  String   @map("granted_by")
-  reason      String   @db.Text
-
-  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id           String    @id @default(uuid())
+  userId       String    @map("user_id")
+  permissionId String    @map("permission_id")
+  expiresAt    DateTime? @map("expires_at") @db.DateTime(0)
+  isActive     Boolean   @default(true) @map("is_active")
+  createdAt    DateTime  @default(now()) @map("created_at") @db.DateTime(0)
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.DateTime(0)
+  grantedBy    String    @map("granted_by")
+  reason       String    @db.Text
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
   @@index([permissionId])
@@ -914,16 +920,16 @@ model UserTemporaryPermission {
 }
 
 model PermissionTemplate {
-  id          Int                 @id @default(autoincrement())
-  templateId  String              @unique @map("template_id")
-  name        String
-  description String?
-  isSystem    Boolean             @default(false) @map("is_system")
-  isActive    Boolean             @default(true) @map("is_active")
-  createdBy   String              @map("created_by")
-  updatedBy   String?             @map("updated_by")
-  createdAt   DateTime            @default(now()) @map("created_at")
-  updatedAt   DateTime            @updatedAt @map("updated_at")
+  id                  Int                  @id @default(autoincrement())
+  templateId          String               @unique @map("template_id")
+  name                String
+  description         String?
+  isSystem            Boolean              @default(false) @map("is_system")
+  isActive            Boolean              @default(true) @map("is_active")
+  createdBy           String               @map("created_by")
+  updatedBy           String?              @map("updated_by")
+  createdAt           DateTime             @default(now()) @map("created_at")
+  updatedAt           DateTime             @updatedAt @map("updated_at")
   templatePermissions TemplatePermission[]
 
   @@index([templateId])
@@ -933,12 +939,12 @@ model PermissionTemplate {
 }
 
 model TemplatePermission {
-  id             Int                @id @default(autoincrement())
-  templateId     String             @map("template_id")
-  permissionId   String             @map("permission_id")
-  createdAt      DateTime           @default(now()) @map("created_at")
-  template       PermissionTemplate @relation(fields: [templateId], references: [templateId], onDelete: Cascade)
-  permission     Permission         @relation(fields: [permissionId], references: [permissionId], onDelete: Cascade)
+  id           Int                @id @default(autoincrement())
+  templateId   String             @map("template_id")
+  permissionId String             @map("permission_id")
+  createdAt    DateTime           @default(now()) @map("created_at")
+  permission   Permission         @relation(fields: [permissionId], references: [permissionId], onDelete: Cascade)
+  template     PermissionTemplate @relation(fields: [templateId], references: [templateId], onDelete: Cascade)
 
   @@unique([templateId, permissionId])
   @@index([templateId])

@@ -28,40 +28,18 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "用户不存在" }, { status: 404 });
     }
 
-    // 检查缓存中是否有权限检查结果
-    const cachedResult = permissionCache.get(userId, permissionId);
-    if (cachedResult !== undefined) {
-      // 记录权限检查日志
-      await logPermissionAction({
-        action: "check",
-        userId: userId,
-        permissionId: permissionId,
-        ipAddress: request.headers.get("x-forwarded-for") || "",
-        userAgent: request.headers.get("user-agent") || "",
-        description: `检查用户 ${userId} 是否拥有权限 ${permissionId}: ${cachedResult ? "是" : "否"} (缓存)`,
-      });
-
-      return NextResponse.json({
-        hasPermission: cachedResult,
-        message: "用户拥有该权限",
-        fromCache: true,
-      });
-    }
-
-    // 获取用户的所有角色
+    // 获取用户角色
     const userRoles = user.userRoles.map((ur) => ur.role.roleId);
 
     // 检查用户是否拥有超级管理员或管理员角色
     if (userRoles.includes("super_admin") || userRoles.includes("admin")) {
-      // 缓存权限检查结果
-      permissionCache.set(userId, permissionId, true);
-
       // 记录权限检查日志
       await logPermissionAction({
         action: "check",
         userId: userId,
-        permissionId: permissionId,
-        ipAddress: request.headers.get("x-forwarded-for") || "",
+        permission: permissionId,
+        granted: true,
+        ip: request.headers.get("x-forwarded-for") || "",
         userAgent: request.headers.get("user-agent") || "",
         description: `检查用户 ${userId} 是否拥有权限 ${permissionId}: 是 (管理员角色)`,
       });
@@ -72,27 +50,39 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    // 检查用户是否拥有特定权限
-    const rolePermissions = await db.rolePermission.findMany({
-      where: {
-        permissionId: permissionId,
-        roleId: {
-          in: userRoles,
+    // 检查缓存中是否有用户权限列表
+    let userPermissions = permissionCache.get(userId);
+
+    if (!userPermissions) {
+      // 查询用户权限
+      const rolePermissions = await db.rolePermission.findMany({
+        where: {
+          roleId: {
+            in: userRoles,
+          },
         },
-      },
-    });
+        include: {
+          permission: true,
+        },
+      });
 
-    const hasPermission = rolePermissions.length > 0;
+      userPermissions = rolePermissions.map((rp) => rp.permission.permissionId);
 
-    // 缓存权限检查结果
-    permissionCache.set(userId, permissionId, hasPermission);
+      // 缓存用户权限列表
+      permissionCache.set(userId, userPermissions);
+    }
+
+    // 检查用户是否拥有该权限
+    const hasPermission =
+      userPermissions.includes(permissionId) || userPermissions.includes("*");
 
     // 记录权限检查日志
     await logPermissionAction({
       action: "check",
       userId: userId,
-      permissionId: permissionId,
-      ipAddress: request.headers.get("x-forwarded-for") || "",
+      permission: permissionId,
+      granted: hasPermission,
+      ip: request.headers.get("x-forwarded-for") || "",
       userAgent: request.headers.get("user-agent") || "",
       description: `检查用户 ${userId} 是否拥有权限 ${permissionId}: ${hasPermission ? "是" : "否"}`,
     });

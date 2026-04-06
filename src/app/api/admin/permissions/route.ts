@@ -127,7 +127,7 @@ export async function POST(request: NextRequest) {
         },
       });
 
-      permissionCache.clearPermissionCache(permissionId);
+      permissionCache.clearPermissionCache();
 
       return NextResponse.json({ success: true, data: permission });
     }
@@ -149,7 +149,7 @@ export async function POST(request: NextRequest) {
       },
     });
 
-    permissionCache.clearPermissionCache(permissionId);
+    permissionCache.clearPermissionCache();
 
     return NextResponse.json({ success: true });
   } catch (error) {
@@ -219,7 +219,7 @@ export async function PUT(request: NextRequest) {
       data: updateData,
     });
 
-    permissionCache.clearPermissionCache(permissionId);
+    permissionCache.clearPermissionCache();
 
     return NextResponse.json({
       success: true,
@@ -301,7 +301,7 @@ export async function DELETE(request: NextRequest) {
       where: { permissionId },
     });
 
-    permissionCache.clearPermissionCache(permissionId);
+    permissionCache.clearPermissionCache();
 
     return NextResponse.json({ success: true });
   } catch (error) {
@@ -353,7 +353,7 @@ export async function PATCH(request: NextRequest) {
     // 由于数据库中没有isActive字段，我们暂时不做任何操作
     // 只是返回成功，因为前端期望这个API存在
 
-    permissionCache.clearPermissionCache(permissionId);
+    permissionCache.clearPermissionCache();
 
     return NextResponse.json({ success: true, data: permission });
   } catch (error) {

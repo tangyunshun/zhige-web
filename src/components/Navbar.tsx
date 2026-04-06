@@ -125,7 +125,7 @@ export default function Navbar({ variant = "white" }: NavbarProps) {
 
     // 检查权限
     const permissionResult = await checkPermission("resource:create");
-    if (!permissionResult.hasPermission) {
+    if (!permissionResult.authorized) {
       // 没有权限，显示权限申请弹窗
       setCurrentPermission({ id: "resource:create", name: "上传资源" });
       setShowPermissionModal(true);
@@ -142,7 +142,7 @@ export default function Navbar({ variant = "white" }: NavbarProps) {
 
     // 检查权限
     const permissionResult = await checkPermission("bounty:create");
-    if (!permissionResult.hasPermission) {
+    if (!permissionResult.authorized) {
       // 没有权限，显示权限申请弹窗
       setCurrentPermission({ id: "bounty:create", name: "发布悬赏" });
       setShowPermissionModal(true);
@@ -390,8 +390,8 @@ export default function Navbar({ variant = "white" }: NavbarProps) {
                               </>
                             ) : (
                               <>
-                                {getRoleIcon(user.role || "user")}{" "}
-                                {getRoleLabel(user.role || "user")}
+                                {getRoleIcon((user.role as any) || "user")}{" "}
+                                {getRoleLabel((user.role as any) || "user")}
                               </>
                             )}
                           </span>
@@ -419,9 +419,9 @@ export default function Navbar({ variant = "white" }: NavbarProps) {
                                   <Icon size={13} className="text-indigo-500" />
                                   <span>{item.label}</span>
                                 </span>
-                                {item.badge && (
+                                {(item as any).badge && (
                                   <span className="rounded bg-indigo-100 px-1.5 py-0.5 text-[10px] font-medium text-indigo-600">
-                                    {item.badge}
+                                    {(item as any).badge}
                                   </span>
                                 )}
                               </button>

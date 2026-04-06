@@ -283,7 +283,7 @@ export default function MarketPage() {
 
     // 检查权限
     const permissionResult = await checkPermission("resource:create");
-    if (!permissionResult.hasPermission) {
+    if (!permissionResult.authorized) {
       // 没有权限，显示权限申请弹窗
       setShowPermissionModal(true);
       return;
@@ -728,10 +728,7 @@ export default function MarketPage() {
                         </div>
                         <div className="flex items-center gap-1.5 truncate rounded border border-slate-200 bg-white px-2 py-0.5 text-[9px] font-bold text-slate-600 shadow-sm">
                           <img
-                            src={
-                              resource.authorAvatar ||
-                              `https://api.dicebear.com/9.x/avataaars/svg?seed=${resource.authorName}`
-                            }
+                            src={`https://api.dicebear.com/9.x/avataaars/svg?seed=${resource.authorName}`}
                             alt={resource.authorName}
                             className="h-3.5 w-3.5 rounded-full object-cover"
                           />
@@ -810,10 +807,7 @@ export default function MarketPage() {
                       <div className="flex flex-wrap items-center gap-4 text-[11px] font-bold text-slate-400">
                         <span className="flex items-center gap-1.5 rounded border border-slate-100 bg-slate-50 px-1.5 py-0.5 text-slate-700">
                           <img
-                            src={
-                              resource.authorAvatar ||
-                              `https://api.dicebear.com/9.x/avataaars/svg?seed=${resource.authorName}`
-                            }
+                            src={`https://api.dicebear.com/9.x/avataaars/svg?seed=${resource.authorName}`}
                             alt={resource.authorName}
                             className="h-4 w-4 rounded-full object-cover"
                           />

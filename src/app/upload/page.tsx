@@ -96,7 +96,7 @@ export default function UploadPage() {
 
             // 检查用户是否有上传权限
             const permResult = await checkPermission("creator.upload");
-            if (permResult.hasPermission) {
+            if (permResult.authorized) {
               setHasPermission(true);
             } else {
               setHasPermission(false);
@@ -132,7 +132,7 @@ export default function UploadPage() {
 
   const handlePermissionGranted = async () => {
     const result = await checkPermission("creator.upload");
-    if (result.hasPermission) {
+    if (result.authorized) {
       setHasPermission(true);
       setShowPermissionModal(false);
     }

@@ -675,7 +675,7 @@ export default function BountyHallPage() {
                   // 检查权限
                   const permissionResult =
                     await checkPermission("bounty:create");
-                  if (!permissionResult.hasPermission) {
+                  if (!permissionResult.authorized) {
                     // 没有权限，显示权限申请弹窗
                     setShowPermissionModal(true);
                     return;

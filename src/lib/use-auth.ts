@@ -1,69 +1,84 @@
-"use client";
-
+// 认证 Hook
 import { useState, useEffect } from "react";
-import { toast } from "sonner";
+import { getCurrentUser, isLoggedIn, isAdmin } from "./auth";
 
-interface AuthState {
-  isLoading: boolean;
-  isAuthenticated: boolean;
-  userId: string | null;
-  role: string | null;
-  isAdmin: boolean;
-  isSuperAdmin: boolean;
+export interface User {
+  id: string;
+  email?: string;
+  name?: string;
+  nickname?: string;
+  avatar?: string | null;
+  role?: string;
 }
 
-export function useAuth() {
-  const [authState, setAuthState] = useState<AuthState>({
-    isLoading: true,
-    isAuthenticated: false,
-    userId: null,
-    role: null,
-    isAdmin: false,
-    isSuperAdmin: false,
-  });
+export interface UseAuthResult {
+  user: User | null;
+  isLoading: boolean;
+  isAuthenticated: boolean;
+  isAdmin: boolean;
+  isSuperAdmin: boolean;
+  role?: string;
+  refresh: () => Promise<void>;
+}
 
-  useEffect(() => {
-    checkAuth();
-  }, []);
+/**
+ * 认证状态 Hook
+ */
+export function useAuth(): UseAuthResult {
+  const [user, setUser] = useState<User | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isAdminUser, setIsAdminUser] = useState(false);
+  const [isSuperAdminUser, setIsSuperAdminUser] = useState(false);
 
-  const checkAuth = async () => {
+  const loadUser = async () => {
+    setIsLoading(true);
     try {
-      const response = await fetch("/api/auth/me");
-      if (response.ok) {
-        const data = await response.json();
-        const userData = data.data || data;
-        setAuthState({
-          isLoading: false,
-          isAuthenticated: true,
-          userId: userData.userId,
-          role: userData.role,
-          isAdmin: userData.role === "admin" || userData.role === "super_admin",
-          isSuperAdmin: userData.role === "super_admin",
-        });
-      } else {
-        setAuthState({
-          isLoading: false,
-          isAuthenticated: false,
-          userId: null,
-          role: null,
-          isAdmin: false,
-          isSuperAdmin: false,
-        });
-      }
+      const currentUser = await getCurrentUser();
+      setUser(currentUser);
+
+      const admin = await isAdmin();
+      setIsAdminUser(admin);
+      setIsSuperAdminUser(currentUser?.role === "super_admin");
     } catch (error) {
-      setAuthState({
-        isLoading: false,
-        isAuthenticated: false,
-        userId: null,
-        role: null,
-        isAdmin: false,
-        isSuperAdmin: false,
-      });
+      console.error("Failed to load user:", error);
+      setUser(null);
+      setIsAdminUser(false);
+      setIsSuperAdminUser(false);
+    } finally {
+      setIsLoading(false);
     }
   };
 
-  return {
-    ...authState,
-    checkAuth,
+  useEffect(() => {
+    loadUser();
+  }, []);
+
+  const refresh = async () => {
+    await loadUser();
   };
+
+  return {
+    user,
+    isLoading,
+    isAuthenticated: user !== null,
+    isAdmin: isAdminUser,
+    isSuperAdmin: isSuperAdminUser,
+    role: user?.role,
+    refresh,
+  };
+}
+
+/**
+ * 检查是否已登录 Hook
+ */
+export function useRequireAuth(redirectUrl?: string) {
+  const { user, isLoading, isAuthenticated } = useAuth();
+
+  useEffect(() => {
+    if (!isLoading && !isAuthenticated && redirectUrl) {
+      window.location.href = redirectUrl;
+    }
+  }, [isLoading, isAuthenticated, redirectUrl]);
+
+  return { user, isLoading, isAuthenticated };
 }

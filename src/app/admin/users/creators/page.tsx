@@ -32,7 +32,7 @@ import {
   X,
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
-import AdminHeader from "../../components/AdminHeader";
+import AdminHeader from '@/app/admin/components/AdminHeader';
 
 interface CreatorApplication {
   id: string;

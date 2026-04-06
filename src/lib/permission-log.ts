@@ -1,40 +1,92 @@
-import { db } from './db';
+// 权限日志工具
 
-interface PermissionLogData {
-  action: string;
+export interface PermissionLog {
   userId: string;
-  roleId?: string;
-  permissionId?: string;
-  ipAddress?: string;
+  action: string;
+  permission: string;
+  resource?: string;
+  granted: boolean;
+  timestamp: string;
+  ip?: string;
   userAgent?: string;
   description?: string;
 }
 
-export async function logPermissionAction(data: PermissionLogData) {
+const LOG_STORAGE_KEY = "permission_logs";
+
+/**
+ * 记录权限检查日志
+ */
+export function logPermissionCheck(log: PermissionLog): void {
   try {
-    // 由于 permissionLog 模型不存在，暂时只记录日志
-    console.log('记录权限操作:', data);
+    const logs = getPermissionLogs();
+    logs.unshift({
+      ...log,
+      timestamp: new Date().toISOString(),
+    });
+
+    // 只保留最近 100 条日志
+    const trimmedLogs = logs.slice(0, 100);
+    localStorage.setItem(LOG_STORAGE_KEY, JSON.stringify(trimmedLogs));
   } catch (error) {
-    console.error('记录权限日志失败:', error);
+    console.error("Failed to log permission check:", error);
   }
 }
 
-export async function getPermissionLogs(options?: {
-  limit?: number;
-  offset?: number;
+/**
+ * 记录权限操作
+ */
+export function logPermissionAction(
+  entry: Omit<PermissionLog, "timestamp">,
+): void {
+  logPermissionCheck({
+    ...entry,
+    timestamp: new Date().toISOString(),
+  });
+}
+
+/**
+ * 获取权限日志
+ */
+export function getPermissionLogs(): PermissionLog[] {
+  try {
+    const logsStr = localStorage.getItem(LOG_STORAGE_KEY);
+    if (!logsStr) {
+      return [];
+    }
+    return JSON.parse(logsStr);
+  } catch (error) {
+    console.error("Failed to get permission logs:", error);
+    return [];
+  }
+}
+
+/**
+ * 清除权限日志
+ */
+export function clearPermissionLogs(): void {
+  localStorage.removeItem(LOG_STORAGE_KEY);
+}
+
+/**
+ * 查询权限日志
+ */
+export function queryPermissionLogs(filter: {
   userId?: string;
-  roleId?: string;
-  permissionId?: string;
-  action?: string;
-  startDate?: Date;
-  endDate?: Date;
-}) {
-  // 由于 permissionLog 模型不存在，暂时返回空数据
-  return {
-    logs: [],
-    total: 0,
-    limit: options?.limit || 100,
-    offset: options?.offset || 0,
-    totalPages: 0,
-  };
+  permission?: string;
+  granted?: boolean;
+  startTime?: string;
+  endTime?: string;
+}): PermissionLog[] {
+  const logs = getPermissionLogs();
+
+  return logs.filter((log) => {
+    if (filter.userId && log.userId !== filter.userId) return false;
+    if (filter.permission && log.permission !== filter.permission) return false;
+    if (filter.granted !== undefined && log.granted !== filter.granted)
+      return false;
+    if (filter.startTime && log.timestamp < filter.startTime) return false;
+    if (filter.endTime && log.timestamp > filter.endTime) return false;
+    return true;
+  });
 }

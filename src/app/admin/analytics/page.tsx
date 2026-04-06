@@ -19,8 +19,8 @@ import {
   Minus,
   Eye,
 } from "lucide-react";
-import { useAdmin } from "../components/AdminContext";
-import AdminHeader from "../components/AdminHeader";
+import { useAdmin } from '@/app/admin/components/AdminContext';
+import AdminHeader from '@/app/admin/components/AdminHeader';
 
 interface DailyStats {
   newUsers: number;

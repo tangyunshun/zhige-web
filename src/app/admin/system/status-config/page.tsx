@@ -15,7 +15,7 @@ import {
   X,
   Shield,
 } from "lucide-react";
-import { useAdmin } from "../../components/AdminContext";
+import { useAdmin } from '@/app/admin/components/AdminContext';
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 
 interface UserStatusConfig {

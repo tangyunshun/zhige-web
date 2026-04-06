@@ -253,7 +253,7 @@ export async function POST(request: NextRequest) {
 
     // 触发风险预警
     if (level === "high" || level === "critical") {
-      await createRiskAlert(userId, String(riskScore.id), score, level);
+      await createRiskAlert(userId, score, level);
 
       await db.user.update({
         where: { id: userId },

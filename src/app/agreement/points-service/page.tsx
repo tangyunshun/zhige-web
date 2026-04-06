@@ -53,10 +53,10 @@ export default function PointsServiceAgreementPage() {
         setUser(userRes.user);
       }
 
-      if (agreementRes && agreementRes.success && agreementRes.data) {
-        setAgreementTitle(agreementRes.data.title);
+      if (agreementRes && agreementRes.title) {
+        setAgreementTitle(agreementRes.title);
         // 解析协议内容为章节
-        const sections = parseAgreementContent(agreementRes.data.content);
+        const sections = parseAgreementContent(agreementRes.content);
         setAgreementSections(sections);
         if (sections.length > 0) {
           setActiveSection(sections[0].id);

@@ -1,255 +1,211 @@
-export type UserRole = "user" | "creator" | "admin" | "super_admin";
-
-export interface MenuItem {
-  label: string;
-  icon?: string;
-  href: string;
-  roles: UserRole[];
-  description?: string;
-  badge?: string;
-}
-
-export interface NavItem {
-  name: string;
-  path: string;
-  roles: UserRole[];
-}
-
-export const ROLE_LABELS: Record<UserRole, string> = {
-  user: "普通用户",
-  creator: "创作者",
-  admin: "管理员",
-  super_admin: "超级管理员",
+// 权限配置
+export const PERMISSIONS = {
+  ADMIN: {
+    DASHBOARD: "admin:dashboard",
+    ACCESS: "admin:access",
+    SETTINGS: "admin:settings",
+    ROLE: "admin:role",
+    ANALYTICS: "admin:analytics",
+    PERMISSIONS: "admin:permissions",
+    USERS: "admin:users",
+    CONTENT: "admin:content",
+    FINANCE: "admin:finance",
+    OPERATION: "admin:operation",
+    RISK: "admin:risk",
+    VIP: "admin:vip",
+    CREATOR: "admin:creator",
+    RESOURCE: "admin:resource",
+  },
+  USER: {
+    LIST: "user:list",
+    VIEW: "user:view",
+    EDIT: "user:edit",
+    DELETE: "user:delete",
+    BAN: "user:ban",
+  },
+  CREATOR: {
+    LIST: "creator:list",
+    VIEW: "creator:view",
+    AUDIT: "creator:audit",
+    APPROVE: "creator:approve",
+    REJECT: "creator:reject",
+    MANAGE: "creator:manage",
+  },
+  RESOURCE: {
+    LIST: "resource:list",
+    VIEW: "resource:view",
+    EDIT: "resource:edit",
+    DELETE: "resource:delete",
+    PUBLISH: "resource:publish",
+    UNPUBLISH: "resource:unpublish",
+    MANAGE: "resource:manage",
+    CREATE: "resource:create",
+  },
+  CONTENT: {
+    LIST: "content:list",
+    REVIEW: "content:review",
+    POST: "content:post",
+    REPORT: "content:report",
+    DELETE: "content:delete",
+    VIEW: "content:view",
+    FEATURED: "content:featured",
+    EDIT: "content:edit",
+    PUBLISH: "content:publish",
+    UNPUBLISH: "content:unpublish",
+  },
+  FINANCE: {
+    OVERVIEW: "finance:overview",
+    ORDERS: "finance:orders",
+    WITHDRAW: "finance:withdraw",
+    BOUNTY: "finance:bounty",
+    PAYMENTS: "finance:payments",
+    RECONCILIATION: "finance:reconciliation",
+    AUDIT: "finance:audit",
+    REVOKE: "finance:revoke",
+  },
+  OPERATION: {
+    BANNER: "operation:banner",
+    OVERVIEW: "operation:overview",
+    NOTICE: "operation:notice",
+    ACTIVITY: "operation:activity",
+    COUPON: "operation:coupon",
+    MANAGE: "operation:manage",
+    STATS: "operation:stats",
+  },
+  RISK: {
+    VIEW: "risk:view",
+    EDIT: "risk:edit",
+    WHITELIST: "risk:whitelist",
+  },
+  VIP: {
+    LIST: "vip:list",
+    VIEW: "vip:view",
+    ORDERS: "vip:orders",
+    PRIVILEGES: "vip:privileges",
+    MANAGE: "vip:manage",
+    CONFIG: "vip:config",
+  },
+  ROLE: {
+    LIST: "role:list",
+    VIEW: "role:view",
+    EDIT: "role:edit",
+    DELETE: "role:delete",
+    ASSIGN: "role:assign",
+  },
+  PERMISSION: {
+    LIST: "permission:list",
+    REQUEST_MANAGE: "permission:request_manage",
+    VIEW: "permission:view",
+    EDIT: "permission:edit",
+    DELETE: "permission:delete",
+  },
+  BOUNTY: {
+    LIST: "bounty:list",
+    VIEW: "bounty:view",
+    EDIT: "bounty:edit",
+    DELETE: "bounty:delete",
+    REVIEW: "bounty:review",
+    CREATE: "bounty:create",
+  },
+  REPORT: {
+    LIST: "report:list",
+    VIEW: "report:view",
+    HANDLE: "report:handle",
+  },
+  POST: {
+    LIST: "post:list",
+    VIEW: "post:view",
+    REVIEW: "post:review",
+    DELETE: "post:delete",
+    CREATE: "post:create",
+    EDIT: "post:edit",
+    PUBLISH: "post:publish",
+    UNPUBLISH: "post:unpublish",
+  },
 };
 
-export const ROLE_ICONS: Record<UserRole, string> = {
-  user: "👤",
-  creator: "🎨",
-  admin: "🔧",
-  super_admin: "✨",
+export type PermissionKey = keyof typeof PERMISSIONS;
+export type PermissionValue =
+  (typeof PERMISSIONS)[PermissionKey][keyof (typeof PERMISSIONS)[PermissionKey]];
+
+/**
+ * 用户角色类型
+ */
+export type UserRole = "super_admin" | "admin" | "creator" | "user" | "vip";
+
+/**
+ * 角色层级
+ */
+export const ROLE_HIERARCHY: Record<UserRole, number> = {
+  super_admin: 5,
+  admin: 4,
+  creator: 3,
+  vip: 2,
+  user: 1,
 };
 
-export const NAV_ITEMS: NavItem[] = [
-  {
-    name: "首页",
-    path: "/",
-    roles: ["user", "creator", "admin", "super_admin"],
-  },
-  {
-    name: "灵感文库",
-    path: "/market",
-    roles: ["user", "creator", "admin", "super_admin"],
-  },
-  {
-    name: "悬赏大厅",
-    path: "/bounty",
-    roles: ["user", "creator", "admin", "super_admin"],
-  },
-  {
-    name: "数据仪表",
-    path: "/data-board",
-    roles: ["user", "creator", "admin", "super_admin"],
-  },
-  {
-    name: "互动社区",
-    path: "/community",
-    roles: ["user", "creator", "admin", "super_admin"],
-  },
-];
+/**
+ * 获取角色标签
+ */
+export function getRoleLabel(role: UserRole): string {
+  const labels: Record<UserRole, string> = {
+    super_admin: "超级管理员",
+    admin: "管理员",
+    creator: "创作者",
+    user: "用户",
+    vip: "VIP 会员",
+  };
+  return labels[role];
+}
 
-export const USER_DROPDOWN_MENU: MenuItem[] = [
+/**
+ * 获取角色图标
+ */
+export function getRoleIcon(role: UserRole): string {
+  const icons: Record<UserRole, string> = {
+    super_admin: "Crown",
+    admin: "Shield",
+    creator: "PenTool",
+    user: "User",
+    vip: "Award",
+  };
+  return icons[role];
+}
+
+/**
+ * 用户下拉菜单配置
+ */
+export const USER_DROPDOWN_MENU = [
+  { label: "个人中心", href: "/profile", icon: "User" },
+  { label: "我的资源", href: "/profile/resources", icon: "Folder" },
+  { label: "我的悬赏", href: "/profile/bounties", icon: "Target" },
+  { label: "我的收藏", href: "/profile/favorites", icon: "Heart" },
+  { label: "账户设置", href: "/profile/settings", icon: "Settings" },
+  { label: "权限管理", href: "/profile/permissions", icon: "Shield" },
   {
-    label: "知阁工作台",
-    href: "/profile/overview",
-    roles: ["user", "creator", "admin", "super_admin"],
-    description: "进入工作台，查看数据概览",
-  },
-  {
-    label: "管理后台",
+    label: "管理员后台",
     href: "/admin",
+    icon: "Cog",
     roles: ["admin", "super_admin"],
-    description: "系统管理功能",
-    badge: "管理员",
-  },
-  {
-    label: "创作中心",
-    href: "/profile/content",
-    roles: ["creator", "admin", "super_admin"],
-    description: "管理创作内容",
-    badge: "创作者",
-  },
-  {
-    label: "申请创作者",
-    href: "/profile/settings/creator",
-    roles: ["user"],
-    description: "升级为创作者，享受更多权益",
-    badge: "推荐",
-  },
-  {
-    label: "个人主页",
-    href: "/profile",
-    roles: ["user", "creator", "admin", "super_admin"],
-    description: "查看和编辑个人资料",
-  },
-  {
-    label: "账号设置",
-    href: "/profile/settings",
-    roles: ["user", "creator", "admin", "super_admin"],
-    description: "账号相关设置",
   },
 ];
 
-export const DASHBOARD_SIDEBAR_MENU: MenuItem[] = [
-  {
-    label: "工作台",
-    href: "/profile/overview",
-    roles: ["user", "creator", "admin", "super_admin"],
-    description: "查看数据概览",
-  },
-  {
-    label: "我的收藏",
-    href: "/profile/favorites",
-    roles: ["user", "creator", "admin", "super_admin"],
-    description: "收藏的资源列表",
-  },
-  {
-    label: "我的乐高",
-    href: "/profile/lego",
-    roles: ["user", "creator", "admin", "super_admin"],
-    description: "剪藏的知识片段",
-  },
-  {
-    label: "我的悬赏",
-    href: "/profile/bounty",
-    roles: ["user", "creator", "admin", "super_admin"],
-    description: "悬赏记录",
-  },
-  {
-    label: "内容管理",
-    href: "/profile/content",
-    roles: ["creator", "admin", "super_admin"],
-    description: "管理文章和资源",
-  },
-  {
-    label: "任务中心",
-    href: "/profile/tasks",
-    roles: ["user", "creator", "admin", "super_admin"],
-    description: "每日任务和奖励",
-  },
-  {
-    label: "资产中心",
-    href: "/profile/wallet",
-    roles: ["user", "creator", "admin", "super_admin"],
-    description: "积分和收益管理",
-  },
-  {
-    label: "账号设置",
-    href: "/profile/settings",
-    roles: ["user", "creator", "admin", "super_admin"],
-    description: "修改个人资料",
-  },
-  {
-    label: "账号安全",
-    href: "/profile/security",
-    roles: ["user", "creator", "admin", "super_admin"],
-    description: "密码和安全设置",
-  },
-];
-
-export const ADMIN_SIDEBAR_MENU: MenuItem[] = [
-  {
-    label: "数据概览",
-    href: "/admin",
-    roles: ["admin", "super_admin"],
-    description: "平台数据统计",
-  },
-  {
-    label: "用户管理",
-    href: "/admin/users",
-    roles: ["admin", "super_admin"],
-    description: "管理平台用户",
-  },
-  {
-    label: "内容审核",
-    href: "/admin/audit",
-    roles: ["admin", "super_admin"],
-    description: "审核用户内容",
-  },
-  {
-    label: "资源管理",
-    href: "/admin/resources",
-    roles: ["admin", "super_admin"],
-    description: "管理平台资源",
-  },
-  {
-    label: "悬赏管理",
-    href: "/admin/bounty",
-    roles: ["admin", "super_admin"],
-    description: "管理悬赏订单",
-  },
-  {
-    label: "举报处理",
-    href: "/admin/reports",
-    roles: ["admin", "super_admin"],
-    description: "处理用户举报",
-  },
-  {
-    label: "权限配置",
-    href: "/admin/permissions",
-    roles: ["super_admin"],
-    description: "配置角色权限",
-    badge: "超管",
-  },
-  {
-    label: "系统配置",
-    href: "/admin/system",
-    roles: ["super_admin"],
-    description: "系统参数设置",
-    badge: "超管",
-  },
-];
-
-export function filterByRole<T extends { roles: UserRole[] }>(
+/**
+ * 根据角色过滤菜单项
+ */
+export function filterByRole<T extends { roles?: string[]; badge?: string }>(
   items: T[],
-  role: UserRole | string,
+  role: string,
 ): T[] {
-  let normalizedRole: UserRole;
-
-  console.log("filterByRole - 原始角色:", role);
-
-  // 处理中文角色名称
-  if (
-    role === "超级管理员" ||
-    role === "super_admin" ||
-    role === "SUPER_ADMIN"
-  ) {
-    normalizedRole = "super_admin";
-  } else if (role === "管理员" || role === "admin" || role === "ADMIN") {
-    normalizedRole = "admin";
-  } else if (role === "创作者" || role === "creator" || role === "CREATOR") {
-    normalizedRole = "creator";
-  } else if (role === "普通用户" || role === "user" || role === "USER") {
-    normalizedRole = "user";
-  } else {
-    // 如果不是中文角色名称，使用 toLowerCase() 处理
-    normalizedRole = role.toLowerCase() as UserRole;
-  }
-
-  console.log("filterByRole - 规范化后的角色:", normalizedRole);
-
-  const filtered = items.filter((item) =>
-    item.roles.some((r) => r.toLowerCase() === normalizedRole),
-  );
-
-  console.log("filterByRole - 过滤后的菜单项:", filtered);
-
-  return filtered;
+  return items.filter((item) => {
+    if (!item.roles) return true;
+    return item.roles.includes(role);
+  });
 }
 
-export function getRoleIcon(role: string): string {
-  return ROLE_ICONS[role as UserRole] || "👤";
-}
-
-export function getRoleLabel(role: string): string {
-  return ROLE_LABELS[role as UserRole] || "用户";
+/**
+ * 获取祖先权限
+ */
+export function getAncestorPermissions(permission: string): string[] {
+  return [];
 }

@@ -877,11 +877,7 @@ export default function UserDetailPage() {
               <div className="relative mb-3">
                 <div className="flex h-20 w-20 items-center justify-center rounded-full border-4 border-white shadow-lg">
                   <img
-                    src={getUserAvatar(
-                      userDetail.avatar,
-                      userDetail.id,
-                      userDetail.username,
-                    )}
+                    src={getUserAvatar(userDetail)}
                     alt={userDetail.nickname}
                     className="h-full w-full rounded-full object-cover"
                   />
@@ -905,7 +901,7 @@ export default function UserDetailPage() {
                   {getStatusText(userDetail.status)}
                 </span>
                 <span
-                  className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-medium bg-indigo-100 text-indigo-700 whitespace-nowrap`}
+                  className={`inline-flex items-center whitespace-nowrap rounded-full bg-indigo-100 px-2 py-0.5 text-[10px] font-medium text-indigo-700`}
                 >
                   {userDetail.roleName}
                 </span>
@@ -1176,8 +1172,6 @@ export default function UserDetailPage() {
                 </p>
               </div>
             )}
-
-
           </div>
         </div>
       </div>

@@ -21,7 +21,9 @@ import {
   cancelPermissionRequest,
   DURATION_OPTIONS,
   getDurationLabel,
+  DurationValue,
   PermissionCheckResult,
+  PermissionRequest,
 } from "@/hooks/usePermission";
 import { permissionModules } from "@/config/permission-modules";
 
@@ -34,7 +36,17 @@ interface PermissionRequestModalProps {
 }
 
 type ExtendedPermissionStatus = Omit<PermissionCheckResult, "status"> & {
-  status: PermissionCheckResult["status"] | "reapplying" | "revoked";
+  status:
+    | PermissionCheckResult["status"]
+    | "reapplying"
+    | "revoked"
+    | "denied"
+    | "granted"
+    | "pending"
+    | "expired"
+    | "rejected";
+  request?: PermissionRequest;
+  hasPermission: boolean;
 };
 
 export default function PermissionRequestModal({
@@ -50,11 +62,12 @@ export default function PermissionRequestModal({
   const [cancelling, setCancelling] = useState(false);
   const [permissionStatus, setPermissionStatus] =
     useState<ExtendedPermissionStatus>({
+      authorized: false,
       hasPermission: false,
       status: "denied",
     });
   const [reason, setReason] = useState("");
-  const [duration, setDuration] = useState("1_month");
+  const [duration, setDuration] = useState<DurationValue>("1m");
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [isReapplying, setIsReapplying] = useState(false); // 重新申请模式
@@ -101,7 +114,7 @@ export default function PermissionRequestModal({
       setError("");
       setSuccess("");
       setReason("");
-      setDuration("1_month");
+      setDuration("1m");
       checkPermissionStatus();
     }
   }, [isOpen, permissionId]);
@@ -111,7 +124,10 @@ export default function PermissionRequestModal({
     setError("");
     setSuccess("");
     const result = await checkPermission(permissionId);
-    setPermissionStatus(result);
+    setPermissionStatus({
+      ...result,
+      hasPermission: result.authorized || false,
+    } as ExtendedPermissionStatus);
     setLoading(false);
   };
 
@@ -135,21 +151,27 @@ export default function PermissionRequestModal({
 
     const result = await submitPermissionRequest(
       permissionId,
-      reason,
+      permissionName || permissionId,
       duration,
+      reason,
     );
 
     if (result.success) {
-      setSuccess(result.message || "申请提交成功");
+      setSuccess(result.requestId ? "申请提交成功" : "申请提交成功");
       setIsReapplying(false);
       setPermissionStatus({
         ...permissionStatus,
         status: "pending",
         request: {
           id: result.requestId || "",
+          userId: "",
+          permissionId: permissionId,
+          permissionName: permissionName || "",
+          moduleName: "",
           status: "pending",
           expiresAt: "",
           reason: reason,
+          duration: duration,
           createdAt: new Date().toISOString(),
         },
       });
@@ -170,6 +192,7 @@ export default function PermissionRequestModal({
     if (result.success) {
       setSuccess("申请已撤销，您可以重新申请");
       setPermissionStatus({
+        authorized: false,
         hasPermission: false,
         status: "denied",
       });
@@ -183,7 +206,7 @@ export default function PermissionRequestModal({
 
   const handleClose = () => {
     setReason("");
-    setDuration("1_month");
+    setDuration("1m");
     setError("");
     setSuccess("");
     setIsReapplying(false);

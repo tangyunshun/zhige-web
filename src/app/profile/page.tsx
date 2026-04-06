@@ -503,6 +503,14 @@ export default function SettingsPage() {
     }));
   };
 
+  const handleRadioChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const { name, value } = e.target;
+    setProfile((prev: any) => ({
+      ...prev,
+      [name]: name === "gender" ? parseInt(value) : value,
+    }));
+  };
+
   const toggleSocial = (key: keyof typeof socials) => {
     setSocials((prev) => ({ ...prev, [key]: !prev[key] }));
     toast.info(socials[key] ? "已解除绑定" : "模拟授权成功");
@@ -779,6 +787,14 @@ export default function SettingsPage() {
     setNicknameError("");
     setAgeRangeError("");
 
+    // 获取当前用户 ID
+    const currentUserRes = await getCurrentUser();
+    if (!currentUserRes.success || !currentUserRes.user) {
+      toast.error("获取用户信息失败，请重新登录");
+      return;
+    }
+    const currentUserId = currentUserRes.user.id;
+
     // 表单验证
     let hasError = false;
     let firstErrorRef: React.RefObject<HTMLElement> | null = null;
@@ -786,12 +802,12 @@ export default function SettingsPage() {
     if (!profile.nickname || profile.nickname.trim() === "") {
       setNicknameError("请输入昵称");
       hasError = true;
-      if (!firstErrorRef) firstErrorRef = nicknameInputRef;
+      if (!firstErrorRef) firstErrorRef = nicknameInputRef as any;
     }
     if (!profile.ageRange || profile.ageRange === "") {
       setAgeRangeError("请选择年龄段");
       hasError = true;
-      if (!firstErrorRef) firstErrorRef = ageRangeSelectRef;
+      if (!firstErrorRef) firstErrorRef = ageRangeSelectRef as any;
     }
 
     if (hasError) {
@@ -1695,7 +1711,7 @@ export default function SettingsPage() {
                         name="gender"
                         value="1"
                         checked={profile?.gender === 1}
-                        onChange={handleSelectChange}
+                        onChange={handleRadioChange}
                         className="h-4 w-4 border-slate-300 text-indigo-600 focus:ring-indigo-500"
                       />
                       <span className="text-sm text-slate-700">男</span>
@@ -1706,7 +1722,7 @@ export default function SettingsPage() {
                         name="gender"
                         value="2"
                         checked={profile?.gender === 2}
-                        onChange={handleSelectChange}
+                        onChange={handleRadioChange}
                         className="h-4 w-4 border-slate-300 text-indigo-600 focus:ring-indigo-500"
                       />
                       <span className="text-sm text-slate-700">女</span>
@@ -1717,7 +1733,7 @@ export default function SettingsPage() {
                         name="gender"
                         value="0"
                         checked={profile?.gender === 0 || !profile?.gender}
-                        onChange={handleSelectChange}
+                        onChange={handleRadioChange}
                         className="h-4 w-4 border-slate-300 text-indigo-600 focus:ring-indigo-500"
                       />
                       <span className="text-sm text-slate-700">保密</span>

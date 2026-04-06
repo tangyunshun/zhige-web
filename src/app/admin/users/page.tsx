@@ -44,7 +44,7 @@ import {
   Shield,
   Coins,
 } from "lucide-react";
-import { useAdmin } from "../components/AdminContext";
+import { useAdmin } from "@/app/admin/components/AdminContext";
 import { getUserAvatar } from "@/lib/avatar-utils";
 
 // 确认对话框组件（与风险管控页面完全一致）
@@ -2389,11 +2389,7 @@ export default function UsersPage() {
                           <div className="relative -mt-8">
                             <div className="flex h-16 w-16 items-center justify-center rounded-full border-4 border-white shadow-md">
                               <img
-                                src={getUserAvatar(
-                                  user.avatar,
-                                  user.id,
-                                  user.username,
-                                )}
+                                src={getUserAvatar(user)}
                                 alt={user.nickname}
                                 className="h-full w-full rounded-full object-cover"
                               />
@@ -2890,11 +2886,7 @@ export default function UsersPage() {
                               <div className="relative shrink-0 cursor-pointer">
                                 <div className="flex h-7 w-7 items-center justify-center rounded-full border-2 border-white shadow-md">
                                   <img
-                                    src={getUserAvatar(
-                                      user.avatar,
-                                      user.id,
-                                      user.username,
-                                    )}
+                                    src={getUserAvatar(user)}
                                     alt={user.nickname}
                                     className="h-full w-full rounded-full object-cover"
                                   />

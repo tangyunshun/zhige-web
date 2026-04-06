@@ -7,7 +7,7 @@ import { GeistMono } from "geist/font/mono";
 import { AuthProvider } from "@/components/auth/AuthProvider";
 import { ThemeProvider } from "@/components/providers/ThemeProvider";
 import { LanguageProvider } from "@/components/providers/LanguageProvider";
-import PopupNotification from "./components/PopupNotification";
+// import PopupNotification from "./components/PopupNotification"; // 暂时注释，组件不存在
 import { ConditionalFooter } from "@/components/ConditionalFooter";
 import { SmartChatWidget } from "@/components/SmartChatWidget";
 import { ConditionalLoginModal } from "@/components/ConditionalLoginModal";
@@ -51,7 +51,7 @@ export default function RootLayout({
               <Suspense fallback={null}>
                 <ConditionalLoginModal />
               </Suspense>
-              <PopupNotification />
+              {/* <PopupNotification /> */}
             </LanguageProvider>
           </ThemeProvider>
         </AuthProvider>

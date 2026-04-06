@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import AdminHeader from "../components/AdminHeader";
+import AdminHeader from '@/app/admin/components/AdminHeader';
 import { getLocalDateParts } from "@/lib/utils";
 import {
   Package,

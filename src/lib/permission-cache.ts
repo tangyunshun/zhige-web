@@ -1,107 +1,112 @@
-// 权限缓存服务
-// 使用内存缓存来存储权限检查结果，减少数据库查询次数
+// 权限缓存工具
+import { PERMISSIONS } from "@/config/permissions";
 
-interface PermissionCacheItem {
-  hasPermission: boolean;
+interface PermissionCacheData {
+  permissions: string[];
   timestamp: number;
+  userId: string;
 }
 
-interface UserPermissionsCache {
-  [userId: string]: {
-    [permissionId: string]: PermissionCacheItem;
-  };
-}
+const CACHE_DURATION = 5 * 60 * 1000; // 5 分钟
+const cacheKey = "permission_cache";
 
-class PermissionCache {
-  private cache: UserPermissionsCache = {};
-  private readonly TTL = 5 * 60 * 1000; // 5分钟过期时间
-
-  /**
-   * 获取缓存的权限检查结果
-   * @param userId 用户ID
-   * @param permissionId 权限ID
-   * @returns 权限检查结果，如果缓存不存在或已过期则返回undefined
-   */
-  get(userId: string, permissionId: string): boolean | undefined {
-    const userCache = this.cache[userId];
-    if (!userCache) {
-      return undefined;
+/**
+ * 获取缓存的权限
+ */
+export function getCachedPermissions(): string[] | null {
+  try {
+    const cached = localStorage.getItem(cacheKey);
+    if (!cached) {
+      return null;
     }
 
-    const cacheItem = userCache[permissionId];
-    if (!cacheItem) {
-      return undefined;
-    }
+    const cache: PermissionCacheData = JSON.parse(cached);
+    const now = Date.now();
 
     // 检查缓存是否过期
-    if (Date.now() - cacheItem.timestamp > this.TTL) {
-      delete userCache[permissionId];
-      return undefined;
+    if (now - cache.timestamp > CACHE_DURATION) {
+      localStorage.removeItem(cacheKey);
+      return null;
     }
 
-    return cacheItem.hasPermission;
+    return cache.permissions;
+  } catch (error) {
+    console.error("Failed to get cached permissions:", error);
+    return null;
   }
+}
 
-  /**
-   * 设置权限检查结果到缓存
-   * @param userId 用户ID
-   * @param permissionId 权限ID
-   * @param hasPermission 权限检查结果
-   */
-  set(userId: string, permissionId: string, hasPermission: boolean): void {
-    if (!this.cache[userId]) {
-      this.cache[userId] = {};
-    }
-
-    this.cache[userId][permissionId] = {
-      hasPermission,
+/**
+ * 缓存权限
+ */
+export function cachePermissions(permissions: string[], userId: string): void {
+  try {
+    const cache: PermissionCacheData = {
+      permissions,
       timestamp: Date.now(),
+      userId,
     };
+    localStorage.setItem(cacheKey, JSON.stringify(cache));
+  } catch (error) {
+    console.error("Failed to cache permissions:", error);
   }
+}
 
-  /**
-   * 清除指定用户的所有权限缓存
-   * @param userId 用户ID
-   */
-  clearUserCache(userId: string): void {
-    delete this.cache[userId];
-  }
+/**
+ * 清除权限缓存
+ */
+export function clearPermissionCache(): void {
+  localStorage.removeItem(cacheKey);
+}
 
-  /**
-   * 清除所有权限缓存
-   */
-  clearAllCache(): void {
-    this.cache = {};
-  }
+/**
+ * 检查权限是否在缓存中
+ */
+export function hasCachedPermission(permission: string): boolean {
+  const permissions = getCachedPermissions();
+  return permissions?.includes(permission) || false;
+}
 
-  /**
-   * 清除指定权限的所有用户缓存
-   * @param permissionId 权限ID
-   */
-  clearPermissionCache(permissionId: string): void {
-    Object.keys(this.cache).forEach((userId) => {
-      delete this.cache[userId][permissionId];
+/**
+ * 权限缓存类
+ */
+export class PermissionCache {
+  private cache: Map<string, { permissions: string[]; timestamp: number }> =
+    new Map();
+  private ttl: number = 5 * 60 * 1000; // 5 分钟
+
+  set(userId: string, permissions: string[]): void {
+    this.cache.set(userId, {
+      permissions,
+      timestamp: Date.now(),
     });
   }
 
-  /**
-   * 清除指定角色的所有用户缓存
-   * @param roleId 角色ID
-   */
-  clearRoleCache(roleId: string): void {
-    // 当角色权限变更时，清除所有用户的缓存
-    this.clearAllCache();
+  get(userId: string): string[] | null {
+    const cached = this.cache.get(userId);
+    if (!cached) {
+      return null;
+    }
+
+    if (Date.now() - cached.timestamp > this.ttl) {
+      this.cache.delete(userId);
+      return null;
+    }
+
+    return cached.permissions;
   }
 
-  /**
-   * 获取缓存大小
-   */
-  getCacheSize(): number {
-    return Object.keys(this.cache).reduce((total, userId) => {
-      return total + Object.keys(this.cache[userId]).length;
-    }, 0);
+  delete(userId: string): void {
+    this.cache.delete(userId);
+  }
+
+  clear(): void {
+    this.cache.clear();
+  }
+
+  clearPermissionCache(): void {
+    this.cache.clear();
   }
 }
 
-// 导出单例实例
 export const permissionCache = new PermissionCache();

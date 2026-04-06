@@ -3,7 +3,6 @@ import { cookies } from "next/headers";
 import { parseUserIdFromCookie } from "@/lib/auth-utils";
 import { getLocalDateParts, getLocalTime } from "@/lib/utils";
 
-
 // 使用 Node.js 运行时以支持 Prisma 和 cookies
 export const runtime = "nodejs";
 async function getDb() {
@@ -86,11 +85,11 @@ export async function GET(request: NextRequest) {
       const isCurrentMonth =
         selectedYear === currentYear && selectedMonthNum === currentMonth;
       if (isCurrentMonth) {
-        const localTime = getLocalTime();
+        const now = new Date();
         endDate = new Date(
-          localTime.getFullYear(),
-          localTime.getMonth(),
-          localTime.getDate(),
+          now.getFullYear(),
+          now.getMonth(),
+          now.getDate(),
           23,
           59,
           59,
@@ -111,11 +110,11 @@ export async function GET(request: NextRequest) {
 
       startDate = new Date(targetDate.getFullYear(), targetDate.getMonth(), 1);
 
-      const localTime = getLocalTime();
+      const now = new Date();
       endDate = new Date(
-        localTime.getFullYear(),
-        localTime.getMonth(),
-        localTime.getDate(),
+        now.getFullYear(),
+        now.getMonth(),
+        now.getDate(),
         23,
         59,
         59,

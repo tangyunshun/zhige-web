@@ -128,8 +128,8 @@ export default function PermissionsPage() {
       }
 
       const requestsData = await getPermissionRequests();
-      if (requestsData.success && requestsData.data) {
-        setRequests(requestsData.data);
+      if (requestsData.success && requestsData.requests) {
+        setRequests(requestsData.requests);
       }
     } catch (err) {
       setError("加载数据失败，请刷新页面重试");
@@ -237,13 +237,18 @@ export default function PermissionsPage() {
     const result = await submitBatchPermissionRequest(
       selectedPermissions.map((p) => ({
         permissionId: p.permissionId,
+        permissionName: p.permissionName,
         reason: p.reason,
-        duration: p.duration,
+        duration: p.duration as any,
       })),
     );
 
     if (result.success) {
-      setSuccess(result.message || "申请提交成功");
+      setSuccess(
+        result.requestIds
+          ? `申请已提交，共 ${result.requestIds.length} 项`
+          : "申请提交成功",
+      );
       setSelectedPermissions([]);
       setShowBatchForm(false);
       setCommonReason("");
@@ -260,7 +265,7 @@ export default function PermissionsPage() {
     const result = await cancelPermissionRequest(requestId);
 
     if (result.success) {
-      setSuccess(result.message || "申请已撤销");
+      setSuccess("申请已撤销");
       await loadUserData();
     } else {
       setError(result.error || "撤销失败");
@@ -718,7 +723,7 @@ export default function PermissionsPage() {
                       >
                         <div className="flex items-center gap-3">
                           <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-indigo-100 text-indigo-600">
-                            <module.icon size={20} />
+                            {module.icon && <module.icon size={20} />}
                           </div>
                           <div className="flex-1">
                             <h3 className="font-medium text-slate-800">
@@ -992,7 +997,7 @@ export default function PermissionsPage() {
                       >
                         <div className="flex items-center gap-3">
                           <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-indigo-100 text-indigo-600">
-                            <module.icon size={20} />
+                            {module.icon && <module.icon size={20} />}
                           </div>
                           <div className="text-left">
                             <h3 className="font-medium text-slate-800">

@@ -12,7 +12,7 @@ import {
   Filter,
   Download,
 } from "lucide-react";
-import { useAdmin } from "../components/AdminContext";
+import { useAdmin } from '@/app/admin/components/AdminContext';
 
 interface PermissionLog {
   id: number;

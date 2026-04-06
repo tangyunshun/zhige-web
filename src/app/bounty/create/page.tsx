@@ -142,7 +142,7 @@ export default function CreateBountyPage() {
       }
 
       const permissionResult = await checkPermission("bounty:create");
-      if (!permissionResult.hasPermission) {
+      if (!permissionResult.authorized) {
         setShowPermissionModal(true);
         setLoading(false);
         return;

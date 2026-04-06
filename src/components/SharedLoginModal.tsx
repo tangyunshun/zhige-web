@@ -38,6 +38,7 @@ type UserType = {
   avatar?: string | null;
   nickname?: string;
   level?: number;
+  email?: string;
 };
 
 // 安全存储用户信息到 localStorage（避免配额超限）
@@ -570,6 +571,7 @@ export function SharedLoginModal() {
               avatar: result.user.avatar,
               nickname: result.user.nickname,
               level: result.user.level,
+              email: result.user.email || "",
             };
             safeSetUserToStorage(userData);
             // 调用 AuthProvider 的 login 方法，更新全局用户状态
@@ -676,6 +678,7 @@ export function SharedLoginModal() {
             avatar: loginResult.user.avatar,
             nickname: loginResult.user.nickname,
             level: loginResult.user.level,
+            email: loginResult.user.email || "",
           };
           safeSetUserToStorage(userData);
           login(userData);
@@ -732,6 +735,7 @@ export function SharedLoginModal() {
           avatar: loginResult.user.avatar,
           nickname: loginResult.user.nickname,
           level: loginResult.user.level,
+          email: loginResult.user.email || "",
         };
         safeSetUserToStorage(userData);
         login(userData);
@@ -787,6 +791,7 @@ export function SharedLoginModal() {
             bio: result.data.bio || undefined,
             avatar: result.data.avatar || undefined,
             nickname: result.data.nickname || undefined,
+            email: result.data.email || "",
           };
           safeSetUserToStorage(userWithToken);
           login(userWithToken);

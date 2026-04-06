@@ -10,7 +10,7 @@ import React, {
 import { getLocalDateParts } from "@/lib/utils";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/components/auth/AuthProvider";
-import { adminApi, setupAdminIdleTimeout } from "@/lib/api";
+import { adminApi, setupAdminIdleTimeout, post } from "@/lib/api";
 
 interface DateRange {
   startDate: string;
@@ -55,6 +55,7 @@ interface AdminContextType {
     endDate?: string;
   };
   checkPermission: (permissionId: string) => Promise<boolean>;
+  hasPermission: (permissionId: string) => boolean;
   hasRole: (roleId: string) => boolean;
   userPermissions: string[];
   refreshPermissions: () => Promise<void>;
@@ -226,7 +227,7 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
           console.log("设置管理员用户:", currentUser);
           setUser({
             id: currentUser.id,
-            username: currentUser.username,
+            username: currentUser.username || currentUser.email || "user",
             role: currentUser.role || "user",
             roles,
           });
@@ -246,8 +247,8 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
 
   const logout = useCallback(async () => {
     try {
-      const response = await adminApi.post("/auth/logout");
-      if (response.data.success) {
+      const response = await post<any>("/admin/auth/logout", {});
+      if (response.success) {
         auth.logout();
         setUser(null);
         window.location.href = "/";
@@ -341,6 +342,17 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
     [user, userPermissions, hasRole],
   );
 
+  const hasPermission = useCallback(
+    (permissionId: string): boolean => {
+      if (!user) return false;
+      if (hasRole("super_admin") || hasRole("admin")) {
+        return true;
+      }
+      return userPermissions.includes(permissionId);
+    },
+    [user, userPermissions, hasRole],
+  );
+
   const refreshPermissions = useCallback(async () => {
     if (!user) return;
     try {
@@ -380,6 +392,7 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
         getSelectedDateString,
         getQueryParams,
         checkPermission,
+        hasPermission,
         hasRole,
         userPermissions,
         refreshPermissions,

@@ -22,8 +22,8 @@ import {
   Download,
   Check,
 } from "lucide-react";
-import { useAdmin } from "../../components/AdminContext";
-import AdminHeader from "../../components/AdminHeader";
+import { useAdmin } from "@/app/admin/components/AdminContext";
+import AdminHeader from "@/app/admin/components/AdminHeader";
 import { getLocalDateParts } from "@/lib/utils";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
@@ -339,7 +339,11 @@ export default function VipManagementPage() {
       showNotification("success", "等级保存成功");
 
       // 保存 VIP 特权配置
-      if (levelData.permissions && levelData.permissions.length > 0 && savedLevelId) {
+      if (
+        levelData.permissions &&
+        levelData.permissions.length > 0 &&
+        savedLevelId
+      ) {
         try {
           await fetch("/api/admin/vip/privileges/config", {
             method: "POST",
@@ -1494,6 +1498,7 @@ function LevelModal({
           allPrivileges.map((p: any) => ({
             id: p.id,
             name: p.name,
+            module: p.module || "",
             hasConfigValue: p.hasConfigValue || false,
           })),
         );
@@ -1531,8 +1536,7 @@ function LevelModal({
         setPermissionStats({
           totalCount: allPrivileges.length,
           selectedCount: levelSelectedIds.length,
-          unselectedCount:
-            allPrivileges.length - levelSelectedIds.length,
+          unselectedCount: allPrivileges.length - levelSelectedIds.length,
         });
       } catch (error) {
         console.error("获取权限失败:", error);
