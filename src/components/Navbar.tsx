@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import Link from "next/link";
 import { useState, useEffect } from "react";
@@ -24,6 +24,7 @@ import {
   Check,
   Blocks,
   ScrollText,
+  Cog,
 } from "lucide-react";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { useTheme } from "@/components/providers/ThemeProvider";
@@ -175,15 +176,12 @@ export default function Navbar({ variant = "white" }: NavbarProps) {
 
   const getDropdownIcon = (label: string) => {
     const iconMap: Record<string, any> = {
-      知阁工作台: LayoutDashboard,
-      个人主页: User,
-      我的收藏: Heart,
-      我的乐高: Blocks,
-      我的悬赏: ScrollText,
-      申请创作者: Crown,
-      创作中心: FileText,
-      账号设置: Settings,
-      管理后台: LayoutDashboard,
+      管理员后台: Cog,
+      工作台: LayoutDashboard,
+      个人中心: User,
+      安全中心: Shield,
+      帮助中心: HelpCircle,
+      关于知阁: Info,
     };
     return iconMap[label] || User;
   };
@@ -427,33 +425,6 @@ export default function Navbar({ variant = "white" }: NavbarProps) {
                               </button>
                             );
                           })}
-
-                          <Link
-                            href="/profile/security"
-                            onClick={() => setShowUserDropdown(false)}
-                            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-700"
-                          >
-                            <Shield size={13} className="text-amber-500" />
-                            <span>安全中心</span>
-                          </Link>
-
-                          <Link
-                            href="/profile/settings/help"
-                            onClick={() => setShowUserDropdown(false)}
-                            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-700"
-                          >
-                            <HelpCircle size={13} className="text-amber-500" />
-                            <span>帮助中心</span>
-                          </Link>
-
-                          <Link
-                            href="/about"
-                            onClick={() => setShowUserDropdown(false)}
-                            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-700"
-                          >
-                            <Info size={13} className="text-violet-500" />
-                            <span>关于知阁</span>
-                          </Link>
 
                           <div className="my-1 h-px bg-slate-100"></div>
 

@@ -176,17 +176,42 @@ export function getRoleIcon(role: UserRole): string {
  * 用户下拉菜单配置
  */
 export const USER_DROPDOWN_MENU = [
-  { label: "个人中心", href: "/profile", icon: "User" },
-  { label: "我的资源", href: "/profile/resources", icon: "Folder" },
-  { label: "我的悬赏", href: "/profile/bounties", icon: "Target" },
-  { label: "我的收藏", href: "/profile/favorites", icon: "Heart" },
-  { label: "账户设置", href: "/profile/settings", icon: "Settings" },
-  { label: "权限管理", href: "/profile/permissions", icon: "Shield" },
   {
     label: "管理员后台",
     href: "/admin",
     icon: "Cog",
     roles: ["admin", "super_admin"],
+    badge: "管理员",
+  },
+  {
+    label: "用户工作台",
+    href: "/profile/overview",
+    icon: "LayoutDashboard",
+    roles: ["user", "creator", "admin", "super_admin"],
+  },
+  {
+    label: "个人中心",
+    href: "/profile",
+    icon: "User",
+    roles: ["user", "creator", "admin", "super_admin"],
+  },
+  {
+    label: "安全中心",
+    href: "/profile/security",
+    icon: "Shield",
+    roles: ["user", "creator", "admin", "super_admin"],
+  },
+  {
+    label: "帮助中心",
+    href: "/profile/settings/help",
+    icon: "HelpCircle",
+    roles: ["user", "creator", "admin", "super_admin"],
+  },
+  {
+    label: "关于知阁",
+    href: "/about",
+    icon: "Info",
+    roles: ["user", "creator", "admin", "super_admin"],
   },
 ];
 
