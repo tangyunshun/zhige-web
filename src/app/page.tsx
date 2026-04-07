@@ -2756,7 +2756,7 @@ function HomeContent() {
                               </label>
                             </div>
                             <Link
-                              href={`/forgot-password${formData.account ? `?account=${encodeURIComponent(formData.account)}` : ""}`}
+                              href={`/forgot-password/step1${formData.account ? `?username=${encodeURIComponent(formData.account)}` : ""}`}
                               className="text-xs font-bold text-indigo-600 transition-colors hover:text-indigo-800"
                             >
                               忘记密码？

@@ -1580,46 +1580,55 @@ export default function UsersPage() {
     }
   };
 
-  const handleExportUsers = () => {
-    const csvContent = [
-      [
-        "用户ID",
-        "用户",
-        "昵称",
-        "邮箱",
-        "手机号",
-        "角色",
-        "状态",
-        "积分",
-        "等级",
-        "注册时间",
-      ].join(","),
-      ...users.map((user) =>
-        [
-          user.id,
-          user.username,
-          user.nickname,
-          user.email || "",
-          user.phone || "",
-          user.roleName,
-          user.status === "active"
-            ? "正常"
-            : user.status === "warning"
-              ? "风险预警"
-              : "已封禁",
-          user.points,
-          user.level,
-          user.joined,
-        ].join(","),
-      ),
-    ].join("\n");
+  const handleExportUsers = async () => {
+    // 检查当前筛选条件下是否有数据
+    if (users.length === 0) {
+      toast.error("当前筛选条件下暂无数据，无法导出");
+      return;
+    }
 
-    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
-    const link = document.createElement("a");
-    link.href = URL.createObjectURL(blob);
-    link.download = `用户列表_${new Date().toLocaleDateString()}.csv`;
-    link.click();
-    showToast("导出成功");
+    try {
+      // 构建筛选参数
+      const params = new URLSearchParams();
+      if (searchTerm) params.append("search", searchTerm);
+      if (selectedRole) params.append("role", selectedRole);
+      if (selectedStatus) params.append("status", selectedStatus);
+      if (selectedYear && selectedMonth) {
+        const startDate = `${selectedYear}-${String(selectedMonth).padStart(2, "0")}-01`;
+        const endDate = `${selectedYear}-${String(selectedMonth).padStart(2, "0")}-31`;
+        params.append("startJoinedDate", startDate);
+        params.append("endJoinedDate", endDate);
+      } else if (selectedYear) {
+        const startDate = `${selectedYear}-01-01`;
+        const endDate = `${selectedYear}-12-31`;
+        params.append("startJoinedDate", startDate);
+        params.append("endJoinedDate", endDate);
+      }
+
+      // 调用后端 API 导出 Excel
+      const response = await fetch(`/api/admin/users/export?${params.toString()}`);
+      
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.message || "导出失败");
+      }
+
+      // 获取 Excel 文件
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `用户数据_${new Date().toISOString().split("T")[0]}.xlsx`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      window.URL.revokeObjectURL(url);
+
+      toast.success("导出成功");
+    } catch (error) {
+      console.error("导出失败:", error);
+      toast.error("导出失败，请重试");
+    }
   };
 
   const getStatusBadge = (status: string) => {

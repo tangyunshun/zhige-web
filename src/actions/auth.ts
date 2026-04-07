@@ -841,3 +841,230 @@ export async function socialLoginAction(params: SocialLoginParams) {
     return { success: false, message: "操作失败，请稍后再试" };
   }
 }
+
+// ================= 忘记密码相关功能 =================
+
+// 1. 验证用户名和账号（第一步）
+export async function verifyUsernameAndAccount(
+  formData: FormData,
+): Promise<AuthResult> {
+  const username = (formData.get("username") as string)?.trim();
+  const account = (formData.get("account") as string)?.trim();
+
+  if (!username) {
+    return { success: false, message: "请输入用户名" };
+  }
+
+  if (!account) {
+    return { success: false, message: "请输入手机号或邮箱" };
+  }
+
+  try {
+    // 验证用户名和账号是否匹配
+    const user = await prisma.user.findFirst({
+      where: {
+        username: username,
+        OR: [
+          { userProfile: { phone: account } },
+          { userProfile: { email: account } },
+        ],
+      },
+      include: { userProfile: true },
+    });
+
+    if (!user) {
+      return {
+        success: false,
+        message: "用户名与手机号/邮箱不匹配，请检查后重试",
+      };
+    }
+
+    return {
+      success: true,
+      message: "验证通过，请继续验证身份",
+    };
+  } catch (error) {
+    console.error("验证用户名和账号失败:", error);
+    return { success: false, message: "操作未能完成，请稍后再试" };
+  }
+}
+
+// 2. 发送验证码（第二步）
+export async function sendVerificationCode(
+  formData: FormData,
+): Promise<AuthResult> {
+  const account = (formData.get("account") as string)?.trim();
+  const type = formData.get("type") as "phone" | "email";
+
+  if (!account) {
+    return { success: false, message: "请输入账号" };
+  }
+
+  if (type !== "phone" && type !== "email") {
+    return { success: false, message: "验证类型不正确" };
+  }
+
+  try {
+    // 查找用户
+    const user = await prisma.user.findFirst({
+      where: {
+        OR: [
+          { userProfile: { phone: account } },
+          { userProfile: { email: account } },
+        ],
+      },
+      include: { userProfile: true },
+    });
+
+    if (!user) {
+      return { success: false, message: "该账号不存在" };
+    }
+
+    // 生成 6 位验证码
+    const code = Math.floor(100000 + Math.random() * 900000).toString();
+    const expiresAt = new Date(Date.now() + 5 * 60 * 1000); // 5 分钟有效期
+
+    // 保存验证码到数据库（使用 user_profile 的 password_reset 字段临时存储）
+    // 格式：code:expiresAt
+    const resetData = `${code}:${expiresAt.getTime()}`;
+    await prisma.userProfile.update({
+      where: { userId: user.id },
+      data: { passwordReset: resetData },
+    });
+
+    // TODO: 实际项目中应该调用短信/邮件服务发送验证码
+    console.log(`[模拟验证码] 向 ${account} 发送验证码：${code}`);
+
+    if (type === "phone") {
+      return {
+        success: true,
+        message: "验证码已发送至您的手机",
+      };
+    } else {
+      return {
+        success: true,
+        message: "验证码已发送至您的邮箱",
+      };
+    }
+  } catch (error) {
+    console.error("发送验证码失败:", error);
+    return { success: false, message: "发送失败，请稍后再试" };
+  }
+}
+
+// 3. 验证验证码（第二步）
+export async function verifyCode(formData: FormData): Promise<AuthResult> {
+  const account = (formData.get("account") as string)?.trim();
+  const code = formData.get("code") as string;
+  const type = formData.get("type") as "phone" | "email";
+
+  if (!account || !code) {
+    return { success: false, message: "请输入账号和验证码" };
+  }
+
+  try {
+    // 查找用户
+    const user = await prisma.user.findFirst({
+      where: {
+        OR: [
+          { userProfile: { phone: account } },
+          { userProfile: { email: account } },
+        ],
+      },
+      include: { userProfile: true },
+    });
+
+    if (!user) {
+      return { success: false, message: "该账号不存在" };
+    }
+
+    // 验证验证码
+    if (!user.userProfile?.passwordReset) {
+      return { success: false, message: "验证码已过期，请重新发送" };
+    }
+
+    const [storedCode, expiresAtStr] =
+      user.userProfile.passwordReset.split(":");
+    const expiresAt = new Date(parseInt(expiresAtStr));
+
+    if (new Date() > expiresAt) {
+      return { success: false, message: "验证码已过期，请重新发送" };
+    }
+
+    if (code !== storedCode) {
+      return { success: false, message: "验证码不正确，请检查后重试" };
+    }
+
+    return {
+      success: true,
+      message: "验证通过，请设置新密码",
+    };
+  } catch (error) {
+    console.error("验证验证码失败:", error);
+    return { success: false, message: "验证失败，请稍后再试" };
+  }
+}
+
+// 4. 重置密码（第三步）
+export async function resetPasswordWithCode(
+  formData: FormData,
+): Promise<AuthResult> {
+  const username = (formData.get("username") as string)?.trim();
+  const account = (formData.get("account") as string)?.trim();
+  const newPassword = formData.get("newPassword") as string;
+
+  if (!username || !account) {
+    return { success: false, message: "账号信息不完整" };
+  }
+
+  if (!newPassword || newPassword.length < 6) {
+    return { success: false, message: "密码长度需要至少 6 位" };
+  }
+
+  try {
+    // 查找用户
+    const user = await prisma.user.findFirst({
+      where: {
+        username: username,
+        OR: [
+          { userProfile: { phone: account } },
+          { userProfile: { email: account } },
+        ],
+      },
+      include: { userProfile: true },
+    });
+
+    if (!user) {
+      return { success: false, message: "用户不存在" };
+    }
+
+    // 验证验证码是否已验证（检查 passwordReset 字段）
+    if (!user.userProfile?.passwordReset) {
+      return {
+        success: false,
+        message: "请先完成身份验证",
+      };
+    }
+
+    // 更新密码
+    const hashedPassword = await bcrypt.hash(newPassword, 10);
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { password: hashedPassword },
+    });
+
+    // 清除密码重置标记
+    await prisma.userProfile.update({
+      where: { userId: user.id },
+      data: { passwordReset: null },
+    });
+
+    return {
+      success: true,
+      message: "密码重置成功，请使用新密码登录",
+    };
+  } catch (error) {
+    console.error("重置密码失败:", error);
+    return { success: false, message: "操作未能完成，请稍后再试" };
+  }
+}

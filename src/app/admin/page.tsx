@@ -372,7 +372,7 @@ export default function AdminDashboardPage() {
             <ChevronRight size={16} />
           </button>
         </div>
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-5">
           <div className="rounded-xl bg-gradient-to-br from-slate-50 to-slate-100 p-5 transition-all hover:shadow-sm">
             <div className="mb-4 flex items-center gap-2">
               <Coins size={20} className="text-indigo-600" />

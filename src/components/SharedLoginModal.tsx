@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import {
   User,
   Phone,
+  Mail,
   Lock,
   Eye,
   EyeOff,
@@ -19,6 +20,7 @@ import {
   Briefcase,
   Wallet,
   ArrowUpRight,
+  ArrowLeft,
 } from "lucide-react";
 
 // 引入后端逻辑
@@ -76,8 +78,11 @@ export function SharedLoginModal() {
   // --- 弹窗状态管理 ---
   const [isLoginOpen, setIsLoginOpen] = useState(false);
   const isLoginOpenRef = useRef(isLoginOpen);
-  const [authType, setAuthType] = useState<"login" | "register">("login");
+  const [authType, setAuthType] = useState<"login" | "register" | "forgot">(
+    "login",
+  );
   const [authStep, setAuthStep] = useState<"form" | "onboarding">("form");
+  const [forgotStep, setForgotStep] = useState<1 | 2 | 3>(1);
   const [loginMethod, setLoginMethod] = useState<"form" | "wechat" | "qq">(
     "form",
   );
@@ -98,9 +103,18 @@ export function SharedLoginModal() {
     account: "",
     password: "",
     confirmPassword: "",
+    phone: "",
+    code: "",
     rememberMe: false,
     agreement: false,
   });
+  const [forgotCountdown, setForgotCountdown] = useState(0);
+  const [forgotCodeSent, setForgotCodeSent] = useState(false); // 是否已发送验证码
+  const [loginVerificationCode, setLoginVerificationCode] =
+    useState<string>(""); // 登录页的验证码
+  const [registerVerificationCode, setRegisterVerificationCode] =
+    useState<string>(""); // 注册页的验证码
+  const [resetSuccessCountdown, setResetSuccessCountdown] = useState(0); // 重置密码成功后的倒计时
   const [validation, setValidation] = useState({
     username: { valid: false, message: "" },
     account: { valid: false, message: "" },
@@ -124,6 +138,33 @@ export function SharedLoginModal() {
   const [lockEndTime, setLockEndTime] = useState(0);
   const [showPasswordResetTip, setShowPasswordResetTip] = useState(false);
   const [tempPassword, setTempPassword] = useState<string | null>(null);
+  const [loginAccount, setLoginAccount] = useState<string>(""); // 记录登录页输入的账号
+  const [forgotAccountType, setForgotAccountType] = useState<
+    "username" | "phone" | "email" | ""
+  >(""); // 记录重置密码时的账号类型
+  const [forgotValidation, setForgotValidation] = useState<{
+    username: { valid: boolean; message: string };
+    phone: { valid: boolean; message: string };
+  }>({
+    username: { valid: false, message: "" },
+    phone: { valid: false, message: "" },
+  }); // 重置密码页面验证状态
+  const [usernameChecked, setUsernameChecked] = useState(false); // 用户名是否已检查
+  const [usernameExists, setUsernameExists] = useState(false); // 用户名是否存在
+  const [phoneInputType, setPhoneInputType] = useState<"phone" | "email" | "">(
+    "",
+  ); // 记录当前输入的是手机号还是邮箱
+  const [showForgotEmailSuggestions, setShowForgotEmailSuggestions] =
+    useState(false); // 重置密码页面是否显示邮箱建议
+  const [forgotEmailSuggestions, setForgotEmailSuggestions] = useState<
+    string[]
+  >([]); // 重置密码页面邮箱建议列表
+  const [phoneEmailVerified, setPhoneEmailVerified] = useState(false); // 手机号/邮箱是否已验证
+  const [phoneEmailBound, setPhoneEmailBound] = useState(false); // 手机号/邮箱是否已绑定
+  const [phoneEmailVerificationMessage, setPhoneEmailVerificationMessage] =
+    useState(""); // 验证提示信息
+  const [forgotVerificationCode, setForgotVerificationCode] =
+    useState<string>(""); // 重置密码页面的验证码
 
   // --- 完善信息状态 ---
   const [onboardingData, setOnboardingData] = useState({
@@ -274,12 +315,12 @@ export function SharedLoginModal() {
           ...prev,
           username: { valid: false, message: "用户名最多20个字符" },
         }));
-      } else if (!/^[a-zA-Z0-9_\-@\u4e00-\u9fa5]+$/.test(value)) {
+      } else if (!/^[a-zA-Z0-9_\-@]+$/.test(value)) {
         setValidation((prev) => ({
           ...prev,
           username: {
             valid: false,
-            message: "用户名只能包含汉字、字母、数字、下划线、连字符和@符号",
+            message: "用户名只能包含字母、数字、下划线、连字符和@符号",
           },
         }));
       } else {
@@ -296,7 +337,8 @@ export function SharedLoginModal() {
           ...prev,
           account: { valid: false, message: "" },
         }));
-      } else if (/^\d{11}$/.test(value)) {
+      } else if (/^1[3-9]\d{9}$/.test(value)) {
+        // 手机号验证：1 开头，第二位 3-9，共 11 位数字
         setValidation((prev) => ({
           ...prev,
           account: { valid: true, message: "" },
@@ -326,23 +368,23 @@ export function SharedLoginModal() {
           }));
         }
       } else if (authType === "login") {
-        if (!/^[a-zA-Z0-9_\-@\u4e00-\u9fa5]+$/.test(value)) {
+        if (!/^[a-zA-Z0-9_\-@]+$/.test(value)) {
           setValidation((prev) => ({
             ...prev,
             account: {
               valid: false,
-              message: "用户名只能包含汉字、字母、数字、下划线、连字符和@符号",
+              message: "用户名只能包含字母、数字、下划线、连字符和@符号",
             },
           }));
         } else if (value.length < 3) {
           setValidation((prev) => ({
             ...prev,
-            account: { valid: false, message: "用户名至少3个字符" },
+            account: { valid: false, message: "用户名至少 3 个字符" },
           }));
         } else if (value.length > 20) {
           setValidation((prev) => ({
             ...prev,
-            account: { valid: false, message: "用户名最多20个字符" },
+            account: { valid: false, message: "用户名最多 20 个字符" },
           }));
         } else {
           setValidation((prev) => ({
@@ -408,6 +450,295 @@ export function SharedLoginModal() {
         }));
       }
     }
+
+    // 重置密码页面验证手机号/邮箱
+    if (authType === "forgot" && field === "phone") {
+      // 判断输入的是手机号还是邮箱
+      const isPhone = /^1[3-9]\d{9}$/.test(value);
+      const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+
+      if (isPhone) {
+        setPhoneInputType("phone");
+        setShowForgotEmailSuggestions(false);
+        setForgotEmailSuggestions([]);
+      } else if (isEmail) {
+        setPhoneInputType("email");
+        setShowForgotEmailSuggestions(false);
+        setForgotEmailSuggestions([]);
+      } else if (value.includes("@") && !value.includes(".")) {
+        // 正在输入邮箱，但还没输入完整，显示邮箱建议
+        setPhoneInputType("email");
+        const suggestions = [
+          "@qq.com",
+          "@163.com",
+          "@126.com",
+          "@gmail.com",
+          "@outlook.com",
+        ]
+          .filter((domain) => value.includes(domain.split("@")[0]))
+          .map((domain) => value.split("@")[0] + domain);
+        setForgotEmailSuggestions(suggestions);
+        setShowForgotEmailSuggestions(suggestions.length > 0);
+      } else if (value && !value.includes("@")) {
+        // 可能是手机号
+        setPhoneInputType("phone");
+        setShowForgotEmailSuggestions(false);
+        setForgotEmailSuggestions([]);
+      } else {
+        setPhoneInputType("");
+        setShowForgotEmailSuggestions(false);
+        setForgotEmailSuggestions([]);
+      }
+
+      validateForgotPhone(value);
+    }
+
+    // 重置密码页面验证用户名
+    if (authType === "forgot" && field === "username") {
+      validateForgotUsername(value);
+    }
+  };
+
+  // 重置密码页面验证函数
+  const validateForgotPhone = (value: string) => {
+    if (!value) {
+      setForgotValidation((prev) => ({
+        ...prev,
+        phone: { valid: false, message: "请输入手机号或邮箱" },
+      }));
+      return false;
+    }
+
+    const isPhone = /^1[3-9]\d{9}$/.test(value);
+    const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+
+    if (isPhone) {
+      setForgotValidation((prev) => ({
+        ...prev,
+        phone: { valid: true, message: "" },
+      }));
+      return true;
+    } else if (isEmail) {
+      setForgotValidation((prev) => ({
+        ...prev,
+        phone: { valid: true, message: "" },
+      }));
+      return true;
+    } else {
+      // 检查是否是正在输入的邮箱（包含@但没有.）
+      if (value.includes("@") && !value.includes(".")) {
+        setForgotValidation((prev) => ({
+          ...prev,
+          phone: { valid: true, message: "" },
+        }));
+        return true;
+      }
+
+      setForgotValidation((prev) => ({
+        ...prev,
+        phone: { valid: false, message: "请输入有效的手机号或邮箱" },
+      }));
+      return false;
+    }
+  };
+
+  // 验证手机号/邮箱是否绑定到用户名
+  const verifyPhoneEmail = async (username: string, phoneOrEmail: string) => {
+    try {
+      const response = await fetch("/api/auth/verify-phone-email", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ username, phoneOrEmail }),
+      });
+      const data = await response.json();
+
+      if (data.success) {
+        setPhoneEmailVerified(true);
+        setPhoneEmailBound(data.bound || false);
+        setPhoneEmailVerificationMessage(data.message);
+        return {
+          valid: true,
+          message: data.message,
+          bound: data.bound,
+          needsBinding: data.needsBinding,
+        };
+      } else {
+        setPhoneEmailVerified(false);
+        setPhoneEmailBound(false);
+        setPhoneEmailVerificationMessage(data.message || "验证失败");
+        return {
+          valid: false,
+          message: data.message || "验证失败",
+          bound: false,
+          needsBinding: false,
+        };
+      }
+    } catch (error) {
+      console.error("验证手机号/邮箱失败:", error);
+      setPhoneEmailVerified(false);
+      setPhoneEmailBound(false);
+      setPhoneEmailVerificationMessage("网络错误，请重试");
+      return {
+        valid: false,
+        message: "网络错误，请重试",
+        bound: false,
+        needsBinding: false,
+      };
+    }
+  };
+
+  // 绑定手机号/邮箱到用户名
+  const bindPhoneEmail = async (username: string, phoneOrEmail: string) => {
+    try {
+      const response = await fetch("/api/auth/bind-phone-email", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ username, phoneOrEmail }),
+      });
+      const data = await response.json();
+
+      if (data.success) {
+        setPhoneEmailBound(true);
+        setPhoneEmailVerificationMessage(data.message);
+        return true;
+      } else {
+        setPhoneEmailBound(false);
+        setPhoneEmailVerificationMessage(data.message || "绑定失败");
+        return false;
+      }
+    } catch (error) {
+      console.error("绑定手机号/邮箱失败:", error);
+      setPhoneEmailBound(false);
+      setPhoneEmailVerificationMessage("网络错误，请重试");
+      return false;
+    }
+  };
+
+  // 重置密码页面验证用户名
+  const validateForgotUsername = async (value: string, checkExists = false) => {
+    if (!value) {
+      setForgotValidation((prev) => ({
+        ...prev,
+        username: { valid: false, message: "请输入用户名" },
+      }));
+      setUsernameChecked(false);
+      setUsernameExists(false);
+      return false;
+    }
+
+    if (value.length < 3) {
+      setForgotValidation((prev) => ({
+        ...prev,
+        username: { valid: false, message: "用户名至少 3 个字符" },
+      }));
+      setUsernameChecked(false);
+      setUsernameExists(false);
+      return false;
+    }
+
+    if (value.length > 20) {
+      setForgotValidation((prev) => ({
+        ...prev,
+        username: { valid: false, message: "用户名最多 20 个字符" },
+      }));
+      setUsernameChecked(false);
+      setUsernameExists(false);
+      return false;
+    }
+
+    // 用户名只能包含字母、数字、下划线、连字符和@符号
+    const usernameRegex = /^[a-zA-Z0-9_@-]+$/;
+    if (!usernameRegex.test(value)) {
+      setForgotValidation((prev) => ({
+        ...prev,
+        username: {
+          valid: false,
+          message: "用户名只能包含字母、数字、下划线、连字符和@符号",
+        },
+      }));
+      setUsernameChecked(false);
+      setUsernameExists(false);
+      return false;
+    }
+
+    // 只有在 checkExists 为 true 时才调用 API 检查用户名是否存在
+    if (checkExists) {
+      try {
+        const response = await fetch("/api/auth/check-username", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ username: value }),
+        });
+        const data = await response.json();
+
+        if (data.success) {
+          setUsernameChecked(true);
+          setUsernameExists(data.exists);
+
+          if (!data.exists) {
+            // 用户名不存在，提示用户
+            setForgotValidation((prev) => ({
+              ...prev,
+              username: {
+                valid: false,
+                message: "该用户名未注册，即将跳转到注册页面",
+              },
+            }));
+            // 延迟跳转，让用户看到提示
+            setTimeout(() => {
+              setAuthType("register");
+              setForgotAccountType("");
+              setForgotStep(1);
+              setFormData({
+                ...formData,
+                username: value, // 保留用户名到注册页
+                phone: "",
+              });
+            }, 1500);
+            return false;
+          }
+
+          // 用户名存在，验证通过
+          setForgotValidation((prev) => ({
+            ...prev,
+            username: { valid: true, message: "" },
+          }));
+          return true;
+        } else {
+          setForgotValidation((prev) => ({
+            ...prev,
+            username: {
+              valid: false,
+              message: "检查用户名失败，请重试",
+            },
+          }));
+          return false;
+        }
+      } catch (error) {
+        console.error("检查用户名失败:", error);
+        setForgotValidation((prev) => ({
+          ...prev,
+          username: {
+            valid: false,
+            message: "网络错误，请重试",
+          },
+        }));
+        return false;
+      }
+    }
+
+    // 不检查存在性，只验证格式
+    setForgotValidation((prev) => ({
+      ...prev,
+      username: { valid: true, message: "" },
+    }));
+    return true;
   };
 
   // 发送验证码
@@ -417,11 +748,19 @@ export function SharedLoginModal() {
     ) as HTMLInputElement;
     const actualAccount = accountInput?.value || formData.account;
 
-    if (!actualAccount || !/^\d{11}$/.test(actualAccount)) {
+    if (!actualAccount) {
+      return setError("请输入手机号");
+    }
+
+    if (!/^1[3-9]\d{9}$/.test(actualAccount)) {
       return setError("请输入有效的手机号");
     }
 
+    // 生成 6 位随机验证码
+    const code = Math.random().toString().slice(2, 8).padEnd(6, "0");
+
     if (authType === "login") {
+      setLoginVerificationCode(code);
       setCountdown(60);
       const timer = setInterval(() => {
         setCountdown((prev) => {
@@ -433,6 +772,7 @@ export function SharedLoginModal() {
         });
       }, 1000);
     } else {
+      setRegisterVerificationCode(code);
       setRegisterCountdown(60);
       const timer = setInterval(() => {
         setRegisterCountdown((prev) => {
@@ -445,7 +785,32 @@ export function SharedLoginModal() {
       }, 1000);
     }
 
-    toast.info("验证码已发送，测试验证码：123456");
+    // 模拟发送验证码到手机
+    const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(actualAccount);
+    toast.success(
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: "4px",
+          whiteSpace: "nowrap",
+          overflow: "visible",
+        }}
+      >
+        <span>
+          [知阁] 验证码已发送至 {actualAccount}
+          {isEmail ? "邮箱" : ""}，请注意查收！验证码：
+        </span>
+        <span style={{ color: "#ef4444", fontWeight: "bold" }}>{code}</span>
+      </div>,
+      {
+        style: {
+          minWidth: "auto",
+          maxWidth: "none",
+          width: "fit-content",
+        },
+      },
+    );
   };
 
   // 提交登录/注册
@@ -490,6 +855,10 @@ export function SharedLoginModal() {
       if (isPhoneNumber) {
         if (!smsCode) return setError("请输入验证码");
         if (smsCode.length !== 6) return setError("验证码格式错误");
+        // 验证验证码是否正确
+        if (smsCode !== loginVerificationCode) {
+          return setError("验证码错误，请重试");
+        }
       } else {
         if (!actualPassword) return setError("请输入密码");
       }
@@ -500,6 +869,10 @@ export function SharedLoginModal() {
       if (registerLoginMode === "sms" && /^\d{11}$/.test(formData.account)) {
         if (!registerSmsCode) return setError("请输入验证码");
         if (registerSmsCode.length !== 6) return setError("验证码格式错误");
+        // 验证验证码是否正确
+        if (registerSmsCode !== registerVerificationCode) {
+          return setError("验证码错误，请重试");
+        }
       } else {
         if (!formData.password) return setError("请输入密码");
         if (formData.password.length < 6)
@@ -765,6 +1138,272 @@ export function SharedLoginModal() {
     }
   };
 
+  // 忘记密码 - 发送验证码
+  const handleSendForgotCode = () => {
+    if (!formData.phone) {
+      setError("请输入手机号或邮箱");
+      return;
+    }
+
+    // 验证手机号或邮箱格式
+    if (/^1[3-9]\d{9}$/.test(formData.phone)) {
+      // 手机号格式正确
+    } else if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.phone)) {
+      // 邮箱格式正确
+    } else {
+      setError("请输入有效的手机号或邮箱");
+      return;
+    }
+
+    // 生成 6 位随机验证码
+    const code = Math.random().toString().slice(2, 8).padEnd(6, "0");
+    setForgotVerificationCode(code);
+
+    // 模拟发送验证码到手机/邮箱
+    const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.phone);
+    toast.success(
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: "4px",
+          whiteSpace: "nowrap",
+          overflow: "visible",
+        }}
+      >
+        <span>
+          [知阁] 验证码已发送至 {formData.phone}
+          {isEmail ? "邮箱" : ""}，请注意查收！验证码：
+        </span>
+        <span style={{ color: "#ef4444", fontWeight: "bold" }}>{code}</span>
+      </div>,
+      {
+        style: {
+          minWidth: "auto",
+          maxWidth: "none",
+          width: "fit-content",
+        },
+      },
+    );
+
+    setForgotCodeSent(true); // 标记已发送验证码
+    setForgotCountdown(60);
+    const timer = setInterval(() => {
+      setForgotCountdown((prev) => {
+        if (prev <= 1) {
+          clearInterval(timer);
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+  };
+
+  // 忘记密码 - 提交
+  const handleForgotSubmit = async () => {
+    if (forgotStep === 1) {
+      // 验证用户名
+      if (!formData.username) {
+        setForgotValidation((prev) => ({
+          ...prev,
+          username: { valid: false, message: "请输入用户名" },
+        }));
+        return;
+      }
+
+      // 检查用户名是否存在
+      if (!usernameChecked) {
+        const isUsernameValid = await validateForgotUsername(formData.username);
+        if (!isUsernameValid) {
+          return; // 如果用户名不存在，会跳转到注册页
+        }
+      } else if (!usernameExists) {
+        // 用户名已检查但不存在
+        setForgotValidation((prev) => ({
+          ...prev,
+          username: {
+            valid: false,
+            message: "该用户名未注册，即将跳转到注册页面",
+          },
+        }));
+        setTimeout(() => {
+          setAuthType("register");
+          setForgotAccountType("");
+          setForgotStep(1);
+          setFormData({
+            ...formData,
+            username: formData.username,
+            phone: "",
+          });
+        }, 1500);
+        return;
+      }
+
+      // 验证手机号/邮箱
+      if (!formData.phone) {
+        setForgotValidation((prev) => ({
+          ...prev,
+          phone: { valid: false, message: "请输入手机号或邮箱" },
+        }));
+        return;
+      }
+
+      const isPhone = /^1[3-9]\d{9}$/.test(formData.phone);
+      const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.phone);
+
+      if (!isPhone && !isEmail) {
+        setForgotValidation((prev) => ({
+          ...prev,
+          phone: { valid: false, message: "请输入有效的手机号或邮箱" },
+        }));
+        return;
+      }
+
+      // 验证手机号/邮箱是否已绑定
+      if (!phoneEmailVerified) {
+        const result = await verifyPhoneEmail(
+          formData.username,
+          formData.phone,
+        );
+        if (!result.valid) {
+          // 验证失败，显示错误提示
+          setForgotValidation((prev) => ({
+            ...prev,
+            phone: { valid: false, message: result.message },
+          }));
+          return;
+        } else if (result.needsBinding) {
+          // 需要绑定，先显示提示信息，延迟后再绑定
+          const isPhone = /^1[3-9]\d{9}$/.test(formData.phone);
+          setPhoneEmailVerificationMessage(
+            isPhone
+              ? "系统检测到您输入的手机号未与当前账号绑定，将自动为您绑定"
+              : "系统检测到您输入的邮箱未与当前账号绑定，将自动为您绑定",
+          );
+          await new Promise((resolve) => setTimeout(resolve, 3000)); // 延迟 3 秒
+          const bindSuccess = await bindPhoneEmail(
+            formData.username,
+            formData.phone,
+          );
+          if (!bindSuccess) {
+            setForgotValidation((prev) => ({
+              ...prev,
+              phone: { valid: false, message: "绑定失败，请重试" },
+            }));
+            return;
+          }
+        }
+      }
+
+      setForgotStep(2);
+      setError("");
+    } else if (forgotStep === 2) {
+      if (!formData.code) {
+        setError("请输入验证码");
+        return;
+      }
+
+      // 验证验证码是否正确
+      if (formData.code !== forgotVerificationCode) {
+        setError("验证码错误，请重试");
+        return;
+      }
+
+      setForgotStep(3);
+      setError("");
+    } else {
+      if (!formData.password || !formData.confirmPassword) {
+        setError("请填写密码");
+        return;
+      }
+      if (formData.password !== formData.confirmPassword) {
+        setError("两次密码不一致");
+        return;
+      }
+
+      // 检查新密码是否与旧密码相同
+      try {
+        const checkResponse = await fetch("/api/auth/check-username", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ username: formData.username }),
+        });
+        const checkData = await checkResponse.json();
+
+        if (checkData.exists && checkData.user) {
+          // 动态导入 bcrypt 进行密码比对
+          const bcrypt = await import("bcryptjs");
+          const isSamePassword = await bcrypt.compare(
+            formData.password,
+            checkData.user.password,
+          );
+
+          if (isSamePassword) {
+            setError("新密码不能与旧密码相同，请重新设置");
+            return;
+          }
+        }
+
+        // 密码比对通过后，调用后端 API 重置密码
+        const bcrypt = await import("bcryptjs");
+        const passwordHash = await bcrypt.hash(formData.password, 10);
+
+        const resetResponse = await fetch("/api/auth/reset-password", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            username: formData.username,
+            newPassword: passwordHash,
+          }),
+        });
+
+        const resetData = await resetResponse.json();
+
+        if (!resetResponse.ok) {
+          setError(resetData.message || "密码重置失败");
+          return;
+        }
+      } catch (error) {
+        console.error("密码重置失败:", error);
+        setError("密码重置失败，请稍后重试");
+        return;
+      }
+
+      toast.success("密码重置成功");
+      // 清除错误信息
+      setError("");
+      // 开始倒计时，5 秒后跳转到登录页
+      setResetSuccessCountdown(5);
+      const timer = setInterval(() => {
+        setResetSuccessCountdown((prev) => {
+          if (prev <= 1) {
+            clearInterval(timer);
+            setResetSuccessCountdown(0); // 重置倒计时状态
+            setAuthType("login");
+            setForgotStep(1);
+            setForgotCodeSent(false); // 重置验证码发送状态
+            setFormData({
+              username: "",
+              account: "",
+              password: "",
+              confirmPassword: "",
+              phone: "",
+              code: "",
+              rememberMe: false,
+              agreement: false,
+            });
+            return 0;
+          }
+          return prev - 1;
+        });
+      }, 1000);
+    }
+  };
+
   // 社交账号登录/注册
   const handleSocialLogin = async (platform: "wechat" | "qq") => {
     setIsLoading(true);
@@ -775,7 +1414,7 @@ export function SharedLoginModal() {
       const result = await socialLoginAction({
         platform,
         socialId,
-        type: authType,
+        type: authType === "forgot" ? "login" : authType,
       });
 
       if (result.success) {
@@ -826,6 +1465,28 @@ export function SharedLoginModal() {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="absolute left-0 top-0 z-10 h-1.5 w-full bg-gradient-to-r from-indigo-500 to-purple-500"></div>
+
+            {/* 左上角返回按钮 - 只在忘记密码时显示 */}
+            {authType === "forgot" && (
+              <button
+                onClick={() => {
+                  setAuthType("login");
+                  setForgotStep(1);
+                  setError("");
+                }}
+                className="absolute left-4 top-4 z-20 flex items-center gap-1 rounded-full bg-indigo-50 px-3 py-1.5 text-xs font-bold text-indigo-600 transition-colors hover:bg-indigo-100"
+                style={{
+                  display:
+                    authType === "forgot" && resetSuccessCountdown > 0
+                      ? "none"
+                      : "flex",
+                }}
+              >
+                <ArrowLeft size={14} />
+                返回登录
+              </button>
+            )}
+
             <button
               onClick={() => setIsLoginOpen(false)}
               className="absolute right-4 top-4 z-20 rounded-full bg-slate-50 p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-800"
@@ -840,14 +1501,20 @@ export function SharedLoginModal() {
                     {loginMethod === "form"
                       ? authType === "login"
                         ? "欢迎回来"
-                        : "加入知阁"
+                        : authType === "register"
+                          ? "加入知阁"
+                          : resetSuccessCountdown > 0
+                            ? "重置成功"
+                            : "重置密码"
                       : `${loginMethod === "wechat" ? "微信" : "QQ"}扫码${authType === "register" ? "注册" : "登录"}`}
                   </h2>
                   <p className="mb-3 text-[10px] text-slate-500">
                     {loginMethod === "form"
                       ? authType === "login"
                         ? "继续您的知识学习之旅"
-                        : "开启知识学习之旅"
+                        : authType === "register"
+                          ? "开启知识学习之旅"
+                          : ""
                       : "请使用手机扫一扫"}
                   </p>
 
@@ -896,14 +1563,17 @@ export function SharedLoginModal() {
                           {/* 用户名输入 */}
                           {authType === "register" && (
                             <div>
-                              <div className="relative">
+                              <label className="mb-1 block text-xs font-bold text-slate-700">
+                                用户名
+                              </label>
+                              <div className="relative rounded-lg border border-slate-200 bg-slate-50 transition-all focus-within:border-indigo-500 focus-within:ring-2 focus-within:ring-indigo-100">
                                 <User
                                   className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
                                   size={14}
                                 />
                                 <input
                                   type="text"
-                                  placeholder="用户名"
+                                  placeholder="请输入用户名"
                                   value={formData.username}
                                   onChange={(e) =>
                                     handleInputChange(
@@ -911,7 +1581,7 @@ export function SharedLoginModal() {
                                       e.target.value,
                                     )
                                   }
-                                  className="h-10 w-full rounded-lg border border-slate-200 bg-slate-50 pl-10 text-sm font-bold text-slate-800 outline-none transition-all placeholder:font-medium focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
+                                  className="h-10 w-full rounded-lg bg-transparent pl-10 text-sm font-bold text-slate-800 outline-none transition-all placeholder:font-medium"
                                 />
                               </div>
                               {formData.username &&
@@ -924,122 +1594,139 @@ export function SharedLoginModal() {
                             </div>
                           )}
 
-                          {/* 账号输入（手机号/邮箱） */}
-                          <div className="relative">
-                            {authType === "register" ? (
-                              <Phone
-                                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-                                size={14}
-                              />
-                            ) : (
-                              <User
-                                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-                                size={14}
-                              />
-                            )}
-                            <input
-                              type="text"
-                              name="account"
-                              placeholder={
-                                authType === "login"
-                                  ? "用户名 / 手机号 / 邮箱"
-                                  : "手机号 / 邮箱"
-                              }
-                              value={formData.account}
-                              onChange={(e) =>
-                                handleInputChange("account", e.target.value)
-                              }
-                              onBlur={async (e) => {
-                                console.log(
-                                  "SharedLoginModal - onBlur 触发，authType:",
-                                  authType,
-                                );
-                                if (authType === "login") {
-                                  const account = e.target.value;
-                                  console.log(
-                                    "SharedLoginModal - 检查账号:",
-                                    account,
-                                  );
-                                  if (!account || account.trim() === "") {
-                                    console.log(
-                                      "SharedLoginModal - 账号为空，隐藏提示",
-                                    );
-                                    setShowPasswordResetTip(false);
-                                    setTempPassword(null);
-                                    return;
+                          {/* 账号输入（手机号/邮箱）- 只在登录和注册时显示 */}
+                          {authType !== "forgot" && (
+                            <div>
+                              <label className="mb-1 block text-xs font-bold text-slate-700">
+                                {authType === "register"
+                                  ? "手机号 / 邮箱"
+                                  : "账号"}
+                              </label>
+                              <div className="relative rounded-lg border border-slate-200 bg-slate-50 transition-all focus-within:border-indigo-500 focus-within:ring-2 focus-within:ring-indigo-100">
+                                {authType === "register" ? (
+                                  <Phone
+                                    className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+                                    size={14}
+                                  />
+                                ) : (
+                                  <User
+                                    className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+                                    size={14}
+                                  />
+                                )}
+                                <input
+                                  type="text"
+                                  name="account"
+                                  placeholder={
+                                    authType === "login"
+                                      ? "用户名 / 手机号 / 邮箱"
+                                      : "手机号 / 邮箱"
                                   }
-
-                                  try {
+                                  value={formData.account}
+                                  onChange={(e) => {
+                                    const value = e.target.value;
+                                    handleInputChange("account", value);
+                                    // 记录登录页输入的账号
+                                    if (authType === "login") {
+                                      setLoginAccount(value);
+                                    }
+                                  }}
+                                  onBlur={async (e) => {
                                     console.log(
-                                      "SharedLoginModal - 调用API检查密码重置状态",
+                                      "SharedLoginModal - onBlur 触发，authType:",
+                                      authType,
                                     );
-                                    const response = await fetch(
-                                      "/api/auth/check-password-reset",
-                                      {
-                                        method: "POST",
-                                        headers: {
-                                          "Content-Type": "application/json",
-                                        },
-                                        body: JSON.stringify({ account }),
-                                      },
-                                    );
-                                    const data = await response.json();
-                                    console.log(
-                                      "SharedLoginModal - API返回:",
-                                      data,
-                                    );
-                                    const shouldShow =
-                                      data.success && data.passwordReset;
-                                    console.log(
-                                      "SharedLoginModal - 是否显示提示:",
-                                      shouldShow,
-                                    );
-                                    setShowPasswordResetTip(shouldShow);
-                                    setTempPassword(
-                                      shouldShow ? data.tempPassword : null,
-                                    );
-                                  } catch (error) {
-                                    console.error(
-                                      "检查密码重置状态失败:",
-                                      error,
-                                    );
-                                    setShowPasswordResetTip(false);
-                                    setTempPassword(null);
-                                  }
-                                }
-                              }}
-                              autoComplete="username"
-                              className="h-10 w-full rounded-lg border border-slate-200 bg-slate-50 pl-10 text-sm font-bold text-slate-800 outline-none transition-all placeholder:font-medium focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
-                            />
-
-                            {showEmailSuggestions &&
-                              emailSuggestions.length > 0 && (
-                                <div className="absolute z-10 mt-1 w-full overflow-hidden rounded-lg border border-slate-200 bg-white shadow-lg">
-                                  {emailSuggestions.map((suggestion, index) => (
-                                    <div
-                                      key={index}
-                                      className="cursor-pointer px-3 py-2 text-sm text-slate-700 hover:bg-slate-100"
-                                      onClick={() => {
-                                        setFormData((prev) => ({
-                                          ...prev,
-                                          account: suggestion,
-                                        }));
-                                        handleInputChange(
-                                          "account",
-                                          suggestion,
+                                    if (authType === "login") {
+                                      const account = e.target.value;
+                                      console.log(
+                                        "SharedLoginModal - 检查账号:",
+                                        account,
+                                      );
+                                      if (!account || account.trim() === "") {
+                                        console.log(
+                                          "SharedLoginModal - 账号为空，隐藏提示",
                                         );
-                                        setTimeout(() => {
-                                          setShowEmailSuggestions(false);
-                                          setEmailSuggestions([]);
-                                        }, 0);
-                                      }}
-                                    >
-                                      {suggestion}
-                                    </div>
-                                  ))}
-                                </div>
-                              )}
-                          </div>
+                                        setShowPasswordResetTip(false);
+                                        setTempPassword(null);
+                                        return;
+                                      }
+
+                                      try {
+                                        console.log(
+                                          "SharedLoginModal - 调用 API 检查密码重置状态",
+                                        );
+                                        const response = await fetch(
+                                          "/api/auth/check-password-reset",
+                                          {
+                                            method: "POST",
+                                            headers: {
+                                              "Content-Type":
+                                                "application/json",
+                                            },
+                                            body: JSON.stringify({ account }),
+                                          },
+                                        );
+                                        const data = await response.json();
+                                        console.log(
+                                          "SharedLoginModal - API 返回:",
+                                          data,
+                                        );
+                                        const shouldShow =
+                                          data.success && data.passwordReset;
+                                        console.log(
+                                          "SharedLoginModal - 是否显示提示:",
+                                          shouldShow,
+                                        );
+                                        setShowPasswordResetTip(shouldShow);
+                                        setTempPassword(
+                                          shouldShow ? data.tempPassword : null,
+                                        );
+                                      } catch (error) {
+                                        console.error(
+                                          "检查密码重置状态失败:",
+                                          error,
+                                        );
+                                        setShowPasswordResetTip(false);
+                                        setTempPassword(null);
+                                      }
+                                    }
+                                  }}
+                                  autoComplete="username"
+                                  className="h-10 w-full rounded-lg bg-transparent pl-10 text-sm font-bold text-slate-800 outline-none transition-all placeholder:font-medium"
+                                />
+                              </div>
+
+                              {showEmailSuggestions &&
+                                emailSuggestions.length > 0 && (
+                                  <div className="absolute z-10 mt-1 w-full overflow-hidden rounded-lg border border-slate-200 bg-white shadow-lg">
+                                    {emailSuggestions.map(
+                                      (suggestion, index) => (
+                                        <div
+                                          key={index}
+                                          className="cursor-pointer px-3 py-2 text-sm text-slate-700 hover:bg-slate-100"
+                                          onClick={() => {
+                                            setFormData((prev) => ({
+                                              ...prev,
+                                              account: suggestion,
+                                            }));
+                                            handleInputChange(
+                                              "account",
+                                              suggestion,
+                                            );
+                                            setTimeout(() => {
+                                              setShowEmailSuggestions(false);
+                                              setEmailSuggestions([]);
+                                            }, 0);
+                                          }}
+                                        >
+                                          {suggestion}
+                                        </div>
+                                      ),
+                                    )}
+                                  </div>
+                                )}
+                            </div>
+                          )}
 
                           {/* 密码重置提示 - 只在登录页面显示 */}
                           {authType === "login" && showPasswordResetTip && (
@@ -1170,33 +1857,41 @@ export function SharedLoginModal() {
                             (authType === "login" &&
                               (!/^\d{11}$/.test(formData.account) ||
                                 loginMode === "password"))) && (
-                            <div className="relative">
-                              <Lock
-                                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-                                size={14}
-                              />
-                              <input
-                                type={showPassword ? "text" : "password"}
-                                name="password"
-                                placeholder="密码"
-                                value={formData.password}
-                                onChange={(e) =>
-                                  handleInputChange("password", e.target.value)
-                                }
-                                autoComplete="current-password"
-                                className="h-10 w-full rounded-lg border border-slate-200 bg-slate-50 pl-10 pr-12 text-sm font-bold text-slate-800 outline-none transition-all placeholder:font-medium focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
-                              />
-                              <button
-                                type="button"
-                                onClick={() => setShowPassword(!showPassword)}
-                                className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-                              >
-                                {showPassword ? (
-                                  <EyeOff size={18} />
-                                ) : (
-                                  <Eye size={18} />
-                                )}
-                              </button>
+                            <div>
+                              <label className="mb-1 block text-xs font-bold text-slate-700">
+                                密码
+                              </label>
+                              <div className="relative rounded-lg border border-slate-200 bg-slate-50 transition-all focus-within:border-indigo-500 focus-within:ring-2 focus-within:ring-indigo-100">
+                                <Lock
+                                  className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+                                  size={14}
+                                />
+                                <input
+                                  type={showPassword ? "text" : "password"}
+                                  name="password"
+                                  placeholder="请输入密码"
+                                  value={formData.password}
+                                  onChange={(e) =>
+                                    handleInputChange(
+                                      "password",
+                                      e.target.value,
+                                    )
+                                  }
+                                  autoComplete="current-password"
+                                  className="h-10 w-full rounded-lg bg-transparent pl-10 pr-12 text-sm font-bold text-slate-800 outline-none transition-all placeholder:font-medium"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => setShowPassword(!showPassword)}
+                                  className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                                >
+                                  {showPassword ? (
+                                    <EyeOff size={18} />
+                                  ) : (
+                                    <Eye size={18} />
+                                  )}
+                                </button>
+                              </div>
                             </div>
                           )}
 
@@ -1237,12 +1932,52 @@ export function SharedLoginModal() {
                                   记住我
                                 </label>
                               </div>
-                              <Link
-                                href={`/forgot-password${formData.account ? `?account=${encodeURIComponent(formData.account)}` : ""}`}
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setAuthType("forgot");
+                                  setForgotStep(1);
+                                  setForgotCodeSent(false); // 重置验证码发送状态
+                                  setError("");
+                                  // 如果已有账号，自动填充
+                                  if (formData.account) {
+                                    // 判断账号类型
+                                    const account = formData.account;
+                                    const isPhone = /^1[3-9]\d{9}$/.test(
+                                      account,
+                                    );
+                                    const isEmail =
+                                      /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(
+                                        account,
+                                      );
+
+                                    if (isPhone || isEmail) {
+                                      // 如果是手机号或邮箱，填充到 phone 字段
+                                      setFormData((prev) => ({
+                                        ...prev,
+                                        phone: account,
+                                        username: "", // 清空用户名
+                                      }));
+                                      setForgotAccountType(
+                                        isPhone ? "phone" : "email",
+                                      );
+                                    } else {
+                                      // 如果是用户名，填充到 username 字段
+                                      setFormData((prev) => ({
+                                        ...prev,
+                                        username: account,
+                                        phone: "", // 清空手机号
+                                      }));
+                                      setForgotAccountType("username");
+                                    }
+                                  } else {
+                                    setForgotAccountType("");
+                                  }
+                                }}
                                 className="text-xs font-bold text-indigo-600 transition-colors hover:text-indigo-800"
                               >
                                 忘记密码？
-                              </Link>
+                              </button>
                             </div>
                           )}
 
@@ -1264,23 +1999,28 @@ export function SharedLoginModal() {
                           {/* 确认密码 */}
                           {authType === "register" &&
                             registerLoginMode === "password" && (
-                              <div className="relative">
-                                <Lock
-                                  className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-                                  size={14}
-                                />
-                                <input
-                                  type={showPassword ? "text" : "password"}
-                                  placeholder="确认密码"
-                                  value={formData.confirmPassword}
-                                  onChange={(e) =>
-                                    handleInputChange(
-                                      "confirmPassword",
-                                      e.target.value,
-                                    )
-                                  }
-                                  className="h-10 w-full rounded-lg border border-slate-200 bg-slate-50 pl-9 text-sm font-bold text-slate-800 outline-none transition-all placeholder:font-medium focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
-                                />
+                              <div>
+                                <label className="mb-1 block text-xs font-bold text-slate-700">
+                                  确认密码
+                                </label>
+                                <div className="relative rounded-lg border border-slate-200 bg-slate-50 transition-all focus-within:border-indigo-500 focus-within:ring-2 focus-within:ring-indigo-100">
+                                  <Lock
+                                    className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+                                    size={14}
+                                  />
+                                  <input
+                                    type={showPassword ? "text" : "password"}
+                                    placeholder="请再次输入密码"
+                                    value={formData.confirmPassword}
+                                    onChange={(e) =>
+                                      handleInputChange(
+                                        "confirmPassword",
+                                        e.target.value,
+                                      )
+                                    }
+                                    className="h-10 w-full rounded-lg bg-transparent pl-10 text-sm font-bold text-slate-800 outline-none transition-all placeholder:font-medium"
+                                  />
+                                </div>
                               </div>
                             )}
 
@@ -1339,9 +2079,610 @@ export function SharedLoginModal() {
                             </div>
                           )}
 
+                          {/* 忘记密码表单 */}
+                          {authType === "forgot" && forgotStep === 1 && (
+                            <div className="space-y-3">
+                              {/* 根据登录页输入的账号类型显示不同的输入框 */}
+                              {forgotAccountType === "username" && (
+                                <>
+                                  <div>
+                                    <label className="mb-1 block text-xs font-bold text-slate-700">
+                                      用户名
+                                    </label>
+                                    <div className="relative rounded-lg border border-slate-200 bg-slate-100 transition-all">
+                                      <User
+                                        className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+                                        size={14}
+                                      />
+                                      <input
+                                        type="text"
+                                        placeholder="请输入用户名"
+                                        value={formData.username}
+                                        readOnly
+                                        className="h-10 w-full cursor-not-allowed rounded-lg bg-transparent pl-10 text-sm font-bold text-slate-600 outline-none"
+                                      />
+                                    </div>
+                                  </div>
+                                  <div>
+                                    <label className="mb-1 block text-xs font-bold text-slate-700">
+                                      手机号 / 邮箱
+                                      <span className="ml-0.5 text-red-500">
+                                        *
+                                      </span>
+                                    </label>
+                                    <div className="relative rounded-lg border border-slate-200 bg-slate-50 transition-all focus-within:border-indigo-500 focus-within:ring-2 focus-within:ring-indigo-100">
+                                      {phoneInputType === "email" ? (
+                                        <Mail
+                                          className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+                                          size={14}
+                                        />
+                                      ) : (
+                                        <Phone
+                                          className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+                                          size={14}
+                                        />
+                                      )}
+                                      <input
+                                        type="text"
+                                        placeholder="请输入手机号或邮箱"
+                                        value={formData.phone}
+                                        onChange={(e) =>
+                                          handleInputChange(
+                                            "phone",
+                                            e.target.value,
+                                          )
+                                        }
+                                        onFocus={async () => {
+                                          // 在手机号/邮箱输入框获得焦点时，检查用户名存在性和手机号/邮箱绑定关系
+                                          if (
+                                            formData.username &&
+                                            !usernameChecked
+                                          ) {
+                                            const isUsernameValid =
+                                              await validateForgotUsername(
+                                                formData.username,
+                                                true,
+                                              );
+                                            if (!isUsernameValid) {
+                                              return;
+                                            }
+                                          }
+
+                                          // 验证手机号/邮箱是否已绑定
+                                          if (
+                                            formData.username &&
+                                            formData.phone &&
+                                            phoneInputType &&
+                                            !phoneEmailVerified
+                                          ) {
+                                            const result =
+                                              await verifyPhoneEmail(
+                                                formData.username,
+                                                formData.phone,
+                                              );
+                                            if (!result.valid) {
+                                              // 验证失败，显示错误提示
+                                              setForgotValidation((prev) => ({
+                                                ...prev,
+                                                phone: {
+                                                  valid: false,
+                                                  message: result.message,
+                                                },
+                                              }));
+                                            } else if (result.needsBinding) {
+                                              // 需要绑定，先显示提示信息，延迟后再绑定
+                                              const isPhone =
+                                                /^1[3-9]\d{9}$/.test(
+                                                  formData.phone,
+                                                );
+                                              setPhoneEmailVerificationMessage(
+                                                isPhone
+                                                  ? "系统检测到您输入的手机号未与当前账号绑定，将自动为您绑定"
+                                                  : "系统检测到您输入的邮箱未与当前账号绑定，将自动为您绑定",
+                                              );
+                                              await new Promise((resolve) =>
+                                                setTimeout(resolve, 3000),
+                                              ); // 延迟 3 秒
+                                              await bindPhoneEmail(
+                                                formData.username,
+                                                formData.phone,
+                                              );
+                                            }
+                                          }
+                                        }}
+                                        className="h-10 w-full rounded-lg bg-transparent pl-10 text-sm font-bold text-slate-800 outline-none transition-all placeholder:font-medium"
+                                      />
+                                    </div>
+                                    {/* 验证提示信息 */}
+                                    {phoneEmailVerificationMessage && (
+                                      <div
+                                        className={`mt-1 flex items-center justify-start gap-1 rounded p-1 text-[10px] ${
+                                          phoneEmailBound
+                                            ? "bg-green-50 text-green-500"
+                                            : "bg-red-50 text-red-500"
+                                        }`}
+                                      >
+                                        {phoneEmailBound ? (
+                                          <CheckCircle2 size={10} />
+                                        ) : (
+                                          <AlertCircle size={10} />
+                                        )}
+                                        {phoneEmailVerificationMessage}
+                                      </div>
+                                    )}
+                                    {/* 邮箱建议 */}
+                                    {showForgotEmailSuggestions &&
+                                      forgotEmailSuggestions.length > 0 && (
+                                        <div className="absolute z-10 mt-1 w-full overflow-hidden rounded-lg border border-slate-200 bg-white shadow-lg">
+                                          {forgotEmailSuggestions.map(
+                                            (suggestion, index) => (
+                                              <div
+                                                key={index}
+                                                className="cursor-pointer px-3 py-2 text-sm text-slate-700 hover:bg-slate-100"
+                                                onClick={() => {
+                                                  setFormData((prev) => ({
+                                                    ...prev,
+                                                    phone: suggestion,
+                                                  }));
+                                                  handleInputChange(
+                                                    "phone",
+                                                    suggestion,
+                                                  );
+                                                  setTimeout(() => {
+                                                    setShowForgotEmailSuggestions(
+                                                      false,
+                                                    );
+                                                    setForgotEmailSuggestions(
+                                                      [],
+                                                    );
+                                                  }, 0);
+                                                }}
+                                              >
+                                                {suggestion}
+                                              </div>
+                                            ),
+                                          )}
+                                        </div>
+                                      )}
+                                    {forgotValidation.phone.message && (
+                                      <div className="mt-1 flex items-center justify-start gap-1 rounded bg-red-50 p-1 text-[10px] text-red-500">
+                                        <AlertCircle size={10} />{" "}
+                                        {forgotValidation.phone.message}
+                                      </div>
+                                    )}
+                                  </div>
+                                </>
+                              )}
+
+                              {/* 如果登录页输入的是手机号或邮箱，只显示一个回显的输入框 */}
+                              {(forgotAccountType === "phone" ||
+                                forgotAccountType === "email") && (
+                                <div>
+                                  <label className="mb-1 block text-xs font-bold text-slate-700">
+                                    手机号 / 邮箱
+                                    <span className="ml-0.5 text-red-500">
+                                      *
+                                    </span>
+                                  </label>
+                                  <div className="relative rounded-lg border border-slate-200 bg-slate-50 transition-all focus-within:border-indigo-500 focus-within:ring-2 focus-within:ring-indigo-100">
+                                    <Phone
+                                      className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+                                      size={14}
+                                    />
+                                    <input
+                                      type="text"
+                                      placeholder="请输入手机号或邮箱"
+                                      value={formData.phone}
+                                      onChange={(e) =>
+                                        handleInputChange(
+                                          "phone",
+                                          e.target.value,
+                                        )
+                                      }
+                                      className="h-10 w-full rounded-lg bg-transparent pl-10 text-sm font-bold text-slate-800 outline-none transition-all placeholder:font-medium"
+                                    />
+                                  </div>
+                                  {forgotValidation.phone.message && (
+                                    <div className="mt-1 flex items-center justify-start gap-1 rounded bg-red-50 p-1 text-[10px] text-red-500">
+                                      <AlertCircle size={10} />{" "}
+                                      {forgotValidation.phone.message}
+                                    </div>
+                                  )}
+                                </div>
+                              )}
+
+                              {/* 如果没有账号类型，显示两个空输入框 */}
+                              {forgotAccountType === "" && (
+                                <>
+                                  <div>
+                                    <label className="mb-1 block text-xs font-bold text-slate-700">
+                                      用户名
+                                      <span className="ml-0.5 text-red-500">
+                                        *
+                                      </span>
+                                    </label>
+                                    <div className="relative rounded-lg border border-slate-200 bg-slate-50 transition-all focus-within:border-indigo-500 focus-within:ring-2 focus-within:ring-indigo-100">
+                                      <User
+                                        className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+                                        size={14}
+                                      />
+                                      <input
+                                        type="text"
+                                        placeholder="请输入用户名"
+                                        value={formData.username}
+                                        onChange={(e) =>
+                                          handleInputChange(
+                                            "username",
+                                            e.target.value,
+                                          )
+                                        }
+                                        onBlur={(e) => {
+                                          const value = e.target.value;
+                                          // 只有在输入框失去焦点且有值时才验证
+                                          if (value) {
+                                            validateForgotUsername(value);
+                                          }
+                                        }}
+                                        className="h-10 w-full rounded-lg bg-transparent pl-10 text-sm font-bold text-slate-800 outline-none transition-all placeholder:font-medium"
+                                      />
+                                    </div>
+                                    {forgotValidation.username.message && (
+                                      <div className="mt-1 flex items-center justify-start gap-1 rounded bg-red-50 p-1 text-[10px] text-red-500">
+                                        <AlertCircle size={10} />{" "}
+                                        {forgotValidation.username.message}
+                                      </div>
+                                    )}
+                                  </div>
+                                  <div>
+                                    <label className="mb-1 block text-xs font-bold text-slate-700">
+                                      手机号 / 邮箱
+                                      <span className="ml-0.5 text-red-500">
+                                        *
+                                      </span>
+                                    </label>
+                                    <div className="relative rounded-lg border border-slate-200 bg-slate-50 transition-all focus-within:border-indigo-500 focus-within:ring-2 focus-within:ring-indigo-100">
+                                      {phoneInputType === "email" ? (
+                                        <Mail
+                                          className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+                                          size={14}
+                                        />
+                                      ) : (
+                                        <Phone
+                                          className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+                                          size={14}
+                                        />
+                                      )}
+                                      <input
+                                        type="text"
+                                        placeholder="请输入手机号或邮箱"
+                                        value={formData.phone}
+                                        onChange={(e) =>
+                                          handleInputChange(
+                                            "phone",
+                                            e.target.value,
+                                          )
+                                        }
+                                        onFocus={async () => {
+                                          // 在手机号/邮箱输入框获得焦点时，检查用户名存在性和手机号/邮箱绑定关系
+                                          if (
+                                            formData.username &&
+                                            !usernameChecked
+                                          ) {
+                                            const isUsernameValid =
+                                              await validateForgotUsername(
+                                                formData.username,
+                                                true,
+                                              );
+                                            if (!isUsernameValid) {
+                                              return;
+                                            }
+                                          }
+
+                                          // 验证手机号/邮箱是否已绑定
+                                          if (
+                                            formData.username &&
+                                            formData.phone &&
+                                            phoneInputType &&
+                                            !phoneEmailVerified
+                                          ) {
+                                            const result =
+                                              await verifyPhoneEmail(
+                                                formData.username,
+                                                formData.phone,
+                                              );
+                                            if (!result.valid) {
+                                              // 验证失败，显示错误提示
+                                              setForgotValidation((prev) => ({
+                                                ...prev,
+                                                phone: {
+                                                  valid: false,
+                                                  message: result.message,
+                                                },
+                                              }));
+                                            } else if (result.needsBinding) {
+                                              // 需要绑定，先显示提示信息，延迟后再绑定
+                                              const isPhone =
+                                                /^1[3-9]\d{9}$/.test(
+                                                  formData.phone,
+                                                );
+                                              setPhoneEmailVerificationMessage(
+                                                isPhone
+                                                  ? "系统检测到您输入的手机号未与当前账号绑定，将自动为您绑定"
+                                                  : "系统检测到您输入的邮箱未与当前账号绑定，将自动为您绑定",
+                                              );
+                                              await new Promise((resolve) =>
+                                                setTimeout(resolve, 3000),
+                                              ); // 延迟 3 秒
+                                              await bindPhoneEmail(
+                                                formData.username,
+                                                formData.phone,
+                                              );
+                                            }
+                                          }
+                                        }}
+                                        className="h-10 w-full rounded-lg bg-transparent pl-10 text-sm font-bold text-slate-800 outline-none transition-all placeholder:font-medium"
+                                      />
+                                    </div>
+                                    {/* 验证提示信息 */}
+                                    {phoneEmailVerificationMessage && (
+                                      <div
+                                        className={`mt-1 flex items-center justify-start gap-1 rounded p-1 text-[10px] ${
+                                          phoneEmailBound
+                                            ? "bg-green-50 text-green-500"
+                                            : "bg-red-50 text-red-500"
+                                        }`}
+                                      >
+                                        {phoneEmailBound ? (
+                                          <CheckCircle2 size={10} />
+                                        ) : (
+                                          <AlertCircle size={10} />
+                                        )}
+                                        {phoneEmailVerificationMessage}
+                                      </div>
+                                    )}
+                                    {/* 邮箱建议 */}
+                                    {showForgotEmailSuggestions &&
+                                      forgotEmailSuggestions.length > 0 && (
+                                        <div className="absolute z-10 mt-1 w-full overflow-hidden rounded-lg border border-slate-200 bg-white shadow-lg">
+                                          {forgotEmailSuggestions.map(
+                                            (suggestion, index) => (
+                                              <div
+                                                key={index}
+                                                className="cursor-pointer px-3 py-2 text-sm text-slate-700 hover:bg-slate-100"
+                                                onClick={() => {
+                                                  setFormData((prev) => ({
+                                                    ...prev,
+                                                    phone: suggestion,
+                                                  }));
+                                                  handleInputChange(
+                                                    "phone",
+                                                    suggestion,
+                                                  );
+                                                  setTimeout(() => {
+                                                    setShowForgotEmailSuggestions(
+                                                      false,
+                                                    );
+                                                    setForgotEmailSuggestions(
+                                                      [],
+                                                    );
+                                                  }, 0);
+                                                }}
+                                              >
+                                                {suggestion}
+                                              </div>
+                                            ),
+                                          )}
+                                        </div>
+                                      )}
+                                    {forgotValidation.phone.message && (
+                                      <div className="mt-1 flex items-center justify-start gap-1 rounded bg-red-50 p-1 text-[10px] text-red-500">
+                                        <AlertCircle size={10} />{" "}
+                                        {forgotValidation.phone.message}
+                                      </div>
+                                    )}
+                                  </div>
+                                </>
+                              )}
+                            </div>
+                          )}
+
+                          {authType === "forgot" && forgotStep === 2 && (
+                            <div className="space-y-3">
+                              {forgotCodeSent && (
+                                <div
+                                  className="rounded-lg bg-indigo-50 p-3 text-xs text-indigo-700"
+                                  style={{
+                                    whiteSpace: "nowrap",
+                                    overflow: "hidden",
+                                  }}
+                                >
+                                  {/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(
+                                    formData.phone,
+                                  )
+                                    ? `验证码已发送至：${formData.phone} 邮箱，请注意查收！`
+                                    : `验证码已发送至：${formData.phone}，请注意查收！`}
+                                </div>
+                              )}
+                              <div>
+                                <label className="mb-1 block text-xs font-bold text-slate-700">
+                                  验证码
+                                </label>
+                                <div className="flex gap-2">
+                                  <div className="relative flex-1 rounded-lg border border-slate-200 bg-slate-50 transition-all focus-within:border-indigo-500 focus-within:ring-2 focus-within:ring-indigo-100">
+                                    <Mail
+                                      className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+                                      size={14}
+                                    />
+                                    <input
+                                      type="text"
+                                      placeholder="请输入验证码"
+                                      value={formData.code}
+                                      onChange={(e) =>
+                                        setFormData({
+                                          ...formData,
+                                          code: e.target.value,
+                                        })
+                                      }
+                                      className="h-10 w-full rounded-lg bg-transparent pl-10 text-sm font-bold text-slate-800 outline-none transition-all placeholder:font-medium"
+                                    />
+                                  </div>
+                                  <button
+                                    onClick={handleSendForgotCode}
+                                    disabled={forgotCountdown > 0}
+                                    className="h-10 flex-shrink-0 rounded-lg bg-indigo-50 px-3 text-[11px] font-medium text-indigo-600 transition-all hover:bg-indigo-100 disabled:bg-slate-100 disabled:text-slate-400"
+                                    style={{
+                                      minWidth: "88px",
+                                      maxWidth: "120px",
+                                    }}
+                                  >
+                                    {forgotCountdown > 0
+                                      ? `${forgotCountdown}s 后重发`
+                                      : "获取验证码"}
+                                  </button>
+                                </div>
+                              </div>
+                            </div>
+                          )}
+
+                          {authType === "forgot" && forgotStep === 3 && (
+                            <div className="space-y-3">
+                              {resetSuccessCountdown > 0 ? (
+                                <div className="rounded-lg bg-blue-50 p-3 text-xs text-blue-700">
+                                  密码重置成功！{resetSuccessCountdown}
+                                  秒后即将进入登录页面，请重新登录
+                                </div>
+                              ) : (
+                                <div className="rounded-lg bg-green-50 p-3 text-xs text-green-700">
+                                  身份验证通过，请输入重置密码
+                                </div>
+                              )}
+                              {resetSuccessCountdown === 0 && (
+                                <div>
+                                  <label className="mb-1 block text-xs font-bold text-slate-700">
+                                    新密码
+                                  </label>
+                                  <div className="relative rounded-lg border border-slate-200 bg-slate-50 transition-all focus-within:border-indigo-500 focus-within:ring-2 focus-within:ring-indigo-100">
+                                    <Lock
+                                      className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+                                      size={14}
+                                    />
+                                    <input
+                                      type={showPassword ? "text" : "password"}
+                                      placeholder="请输入新密码"
+                                      value={formData.password}
+                                      onChange={(e) => {
+                                        setFormData({
+                                          ...formData,
+                                          password: e.target.value,
+                                        });
+                                        // 密码强度检测
+                                        const password = e.target.value;
+                                        if (password.length > 0) {
+                                          if (
+                                            password.length < 8 ||
+                                            /^[0-9a-zA-Z]+$/.test(password)
+                                          ) {
+                                            setPasswordStrength({
+                                              strength: "weak",
+                                              message: "密码强度：弱",
+                                            });
+                                          } else if (
+                                            /^(?=.*[a-zA-Z])(?=.*\d).+$/.test(
+                                              password,
+                                            ) ||
+                                            /^(?=.*[a-zA-Z])(?=.*[^\w\d\s]).+$/.test(
+                                              password,
+                                            )
+                                          ) {
+                                            setPasswordStrength({
+                                              strength: "medium",
+                                              message: "密码强度：中",
+                                            });
+                                          } else if (
+                                            /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^\w\d\s]).+$/.test(
+                                              password,
+                                            )
+                                          ) {
+                                            setPasswordStrength({
+                                              strength: "strong",
+                                              message: "密码强度：强",
+                                            });
+                                          } else {
+                                            setPasswordStrength({
+                                              strength: "medium",
+                                              message: "密码强度：中",
+                                            });
+                                          }
+                                        }
+                                      }}
+                                      className="h-10 w-full rounded-lg bg-transparent pl-10 pr-12 text-sm font-bold text-slate-800 outline-none transition-all placeholder:font-medium"
+                                    />
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setShowPassword(!showPassword)
+                                      }
+                                      className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                                    >
+                                      {showPassword ? (
+                                        <EyeOff size={18} />
+                                      ) : (
+                                        <Eye size={18} />
+                                      )}
+                                    </button>
+                                  </div>
+                                  {/* 密码强度提示 */}
+                                  {formData.password && (
+                                    <div
+                                      className={`mt-1 text-left text-xs ${
+                                        passwordStrength.strength === "weak"
+                                          ? "text-red-500"
+                                          : passwordStrength.strength ===
+                                              "medium"
+                                            ? "text-yellow-500"
+                                            : "text-green-500"
+                                      }`}
+                                    >
+                                      {passwordStrength.message}
+                                    </div>
+                                  )}
+                                </div>
+                              )}
+                              {resetSuccessCountdown === 0 && (
+                                <div>
+                                  <label className="mb-1 block text-xs font-bold text-slate-700">
+                                    确认新密码
+                                  </label>
+                                  <div className="relative rounded-lg border border-slate-200 bg-slate-50 transition-all focus-within:border-indigo-500 focus-within:ring-2 focus-within:ring-indigo-100">
+                                    <Lock
+                                      className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+                                      size={14}
+                                    />
+                                    <input
+                                      type={showPassword ? "text" : "password"}
+                                      placeholder="请再次输入新密码"
+                                      value={formData.confirmPassword}
+                                      onChange={(e) =>
+                                        setFormData({
+                                          ...formData,
+                                          confirmPassword: e.target.value,
+                                        })
+                                      }
+                                      className="h-10 w-full rounded-lg bg-transparent pl-10 text-sm font-bold text-slate-800 outline-none transition-all placeholder:font-medium"
+                                    />
+                                  </div>
+                                </div>
+                              )}
+                            </div>
+                          )}
+
                           {/* 提交按钮 */}
                           <button
-                            onClick={handleAuthSubmit}
+                            onClick={
+                              authType === "forgot"
+                                ? handleForgotSubmit
+                                : handleAuthSubmit
+                            }
                             disabled={isLoading}
                             className="mt-2 flex h-10 w-full items-center justify-center rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 text-sm font-bold text-white shadow-lg shadow-indigo-500/25 transition-all hover:shadow-xl hover:shadow-indigo-500/30 active:scale-[0.98] disabled:opacity-70"
                           >
@@ -1349,53 +2690,54 @@ export function SharedLoginModal() {
                               <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
                             ) : authType === "login" ? (
                               "立即登录"
-                            ) : (
+                            ) : authType === "register" ? (
                               "立即注册"
+                            ) : forgotStep === 1 || forgotStep === 2 ? (
+                              "下一步"
+                            ) : resetSuccessCountdown > 0 ? (
+                              "立即登录"
+                            ) : (
+                              "重置密码"
                             )}
                           </button>
 
-                          {/* 分割线 */}
-                          <div className="flex items-center gap-3 py-1">
-                            <div className="h-[1px] flex-1 bg-slate-100"></div>
-                            <span className="text-[10px] font-bold text-slate-500">
-                              {authType === "login" ? "快捷登录" : "快捷注册"}
-                            </span>
-                            <div className="h-[1px] flex-1 bg-slate-100"></div>
-                          </div>
-
-                          {/* 社交登录按钮 */}
-                          <div className="flex justify-center gap-5">
-                            <button
-                              onClick={() => setLoginMethod("wechat")}
-                              className="group flex flex-col items-center gap-1"
-                            >
-                              <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 bg-white p-[5px] transition-all group-hover:scale-110">
-                                <img
-                                  src="/icons/wechat.png"
-                                  alt="WeChat"
-                                  className="h-full w-full rounded-md object-cover"
-                                />
+                          {/* 社交登录按钮 - 只在登录/注册时显示 */}
+                          {authType !== "forgot" && (
+                            <>
+                              <div className="flex justify-center gap-5">
+                                <button
+                                  onClick={() => setLoginMethod("wechat")}
+                                  className="group flex flex-col items-center gap-1"
+                                >
+                                  <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 bg-white p-[5px] transition-all group-hover:scale-110">
+                                    <img
+                                      src="/icons/wechat.png"
+                                      alt="WeChat"
+                                      className="h-full w-full rounded-md object-cover"
+                                    />
+                                  </div>
+                                  <span className="text-[10px] text-slate-500">
+                                    微信
+                                  </span>
+                                </button>
+                                <button
+                                  onClick={() => setLoginMethod("qq")}
+                                  className="group flex flex-col items-center gap-1"
+                                >
+                                  <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 bg-white p-[3px] transition-all group-hover:scale-110">
+                                    <img
+                                      src="/icons/qq.png"
+                                      alt="QQ"
+                                      className="h-full w-full object-contain"
+                                    />
+                                  </div>
+                                  <span className="text-[10px] text-slate-500">
+                                    QQ
+                                  </span>
+                                </button>
                               </div>
-                              <span className="text-[10px] text-slate-500">
-                                微信
-                              </span>
-                            </button>
-                            <button
-                              onClick={() => setLoginMethod("qq")}
-                              className="group flex flex-col items-center gap-1"
-                            >
-                              <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 bg-white p-[3px] transition-all group-hover:scale-110">
-                                <img
-                                  src="/icons/qq.png"
-                                  alt="QQ"
-                                  className="h-full w-full object-contain"
-                                />
-                              </div>
-                              <span className="text-[10px] text-slate-500">
-                                QQ
-                              </span>
-                            </button>
-                          </div>
+                            </>
+                          )}
                         </div>
                       )}
                     </div>
@@ -1426,43 +2768,44 @@ export function SharedLoginModal() {
                     </div>
                   )}
 
-                  {/* 登录/注册切换 */}
-                  {loginMethod === "form" && (
-                    <div className="mt-4 flex justify-center gap-2 border-t border-slate-100 pt-3 text-[11px] text-slate-600">
-                      {authType === "login" ? (
-                        <>
-                          还没有账号？{" "}
-                          <span
-                            onClick={() => {
-                              setAuthType("register");
-                              setError("");
-                              setFormData((prev) => ({
-                                ...prev,
-                                username: prev.account,
-                                account: "",
-                              }));
-                            }}
-                            className="cursor-pointer font-bold text-indigo-600 hover:underline"
-                          >
-                            去注册
-                          </span>
-                        </>
-                      ) : (
-                        <>
-                          已有账号？{" "}
-                          <span
-                            onClick={() => {
-                              setAuthType("login");
-                              setError("");
-                            }}
-                            className="cursor-pointer font-bold text-indigo-600 hover:underline"
-                          >
-                            去登录
-                          </span>
-                        </>
-                      )}
-                    </div>
-                  )}
+                  {/* 登录/注册切换 - 重置密码成功时不显示 */}
+                  {loginMethod === "form" &&
+                    !(authType === "forgot" && resetSuccessCountdown > 0) && (
+                      <div className="mt-4 flex justify-center gap-2 border-t border-slate-100 pt-3 text-[11px] text-slate-600">
+                        {authType === "login" ? (
+                          <>
+                            还没有账号？{" "}
+                            <span
+                              onClick={() => {
+                                setAuthType("register");
+                                setError("");
+                                setFormData((prev) => ({
+                                  ...prev,
+                                  username: prev.account,
+                                  account: "",
+                                }));
+                              }}
+                              className="cursor-pointer font-bold text-indigo-600 hover:underline"
+                            >
+                              去注册
+                            </span>
+                          </>
+                        ) : (
+                          <>
+                            想起密码？{" "}
+                            <span
+                              onClick={() => {
+                                setAuthType("login");
+                                setError("");
+                              }}
+                              className="cursor-pointer font-bold text-indigo-600 hover:underline"
+                            >
+                              去登录
+                            </span>
+                          </>
+                        )}
+                      </div>
+                    )}
                 </>
               ) : (
                 /* ================= 完善信息引导页 ================= */
