@@ -163,11 +163,11 @@ export function getRoleLabel(role: UserRole): string {
  */
 export function getRoleIcon(role: UserRole): string {
   const icons: Record<UserRole, string> = {
-    super_admin: "Crown",
-    admin: "Shield",
-    creator: "PenTool",
-    user: "User",
-    vip: "Award",
+    super_admin: "皇冠",
+    admin: "盾牌",
+    creator: "画笔",
+    user: "用户",
+    vip: "奖章",
   };
   return icons[role];
 }

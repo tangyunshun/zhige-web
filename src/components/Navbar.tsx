@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import Link from "next/link";
 import { useState, useEffect } from "react";
@@ -384,11 +384,10 @@ export default function Navbar({ variant = "white" }: NavbarProps) {
                                   size={10}
                                   className="inline fill-amber-300 text-amber-300"
                                 />{" "}
-                                VIP会员
+                                VIP 会员
                               </>
                             ) : (
                               <>
-                                {getRoleIcon((user.role as any) || "user")}{" "}
                                 {getRoleLabel((user.role as any) || "user")}
                               </>
                             )}
