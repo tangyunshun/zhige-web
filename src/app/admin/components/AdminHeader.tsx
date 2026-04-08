@@ -80,7 +80,6 @@ export default function AdminHeader({
     propIsCustomDateRange ?? adminContext.isCustomDateRange;
   const setIsCustomDateRange =
     propSetIsCustomDateRange ?? adminContext.setIsCustomDateRange;
-  const { timeRangeType, setTimeRangeType } = adminContext;
   const triggerRefresh = propTriggerRefresh ?? adminContext.triggerRefresh;
   const triggerExport = propTriggerExport ?? adminContext.triggerExport;
 
@@ -389,35 +388,6 @@ export default function AdminHeader({
                   </button>
                 </div>
               )}
-            </div>
-          )}
-
-          {/* 时间范围类型切换（仅在数据分析页面显示） */}
-          {pathname === "/admin/analytics" && (
-            <div className="flex items-center gap-1 rounded-lg border border-slate-200 bg-white p-1 shadow-sm">
-              {["月度", "季度", "年度"].map((type) => (
-                <button
-                  key={type}
-                  onClick={() =>
-                    setTimeRangeType(
-                      type === "月度"
-                        ? "monthly"
-                        : type === "季度"
-                          ? "quarterly"
-                          : "yearly",
-                    )
-                  }
-                  className={`rounded-md px-3 py-1.5 text-xs font-medium transition-all ${
-                    (type === "月度" && timeRangeType === "monthly") ||
-                    (type === "季度" && timeRangeType === "quarterly") ||
-                    (type === "年度" && timeRangeType === "yearly")
-                      ? "bg-indigo-600 text-white shadow-sm"
-                      : "text-slate-600 hover:bg-slate-100"
-                  }`}
-                >
-                  {type}
-                </button>
-              ))}
             </div>
           )}
 
