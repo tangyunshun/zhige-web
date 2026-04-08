@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
 import ExcelJS from "exceljs";
-import PDFDocument from "pdfkit";
 import { PrismaClient } from "@prisma/client";
 import { getCurrentUser } from "@/lib/auth";
 
@@ -131,132 +130,6 @@ async function generateExcel(config: ExportConfig): Promise<Buffer> {
 }
 
 /**
- * 生成 PDF 文件
- */
-async function generatePDF(config: ExportConfig): Promise<Buffer> {
-  return new Promise((resolve, reject) => {
-    const chunks: Uint8Array[] = [];
-    const doc = new PDFDocument({
-      size: "A4",
-      margins: { top: 50, bottom: 50, left: 40, right: 40 },
-    });
-
-    doc.on("data", (chunk: Uint8Array) => chunks.push(chunk));
-    doc.on("end", () => resolve(Buffer.concat(chunks)));
-    doc.on("error", reject);
-
-    const now = new Date();
-    const formattedDate = now.toLocaleString("zh-CN", {
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-      second: "2-digit",
-    });
-
-    // 表头区域（浅紫色背景）
-    doc.rect(0, 0, 595, 80).fill("#E6E6FA");
-
-    // 标题
-    doc
-      .fontSize(18)
-      .fill("#2c3e50")
-      .text("知阁系统", 40, 25, { align: "left" });
-    doc
-      .fontSize(16)
-      .fill("#2c3e50")
-      .text(`${config.moduleName} 数据报表`, 40, 50, { align: "center" });
-
-    // 基础信息区
-    doc
-      .fontSize(10)
-      .fill("#333")
-      .text(
-        `查询数据日期：${config.dateRange?.start || "全部"} 至 ${config.dateRange?.end || "全部"}`,
-        40,
-        100,
-      );
-    doc.text(`导出时间：${formattedDate}`, 40, 115);
-    doc.text(`操作人：${config.operator || "System"}`, 40, 130);
-
-    // 数据表格
-    const tableTop = 160;
-    const tableLeft = 40;
-    const colWidths = config.columns.map((col) => col.width || 100);
-    const rowHeight = 20;
-
-    // 表头
-    doc.fillColor("#4B5563").fontSize(10);
-    let currentX = tableLeft;
-    config.columns.forEach((col) => {
-      doc.text(col.header, currentX, tableTop, {
-        width: colWidths[config.columns.indexOf(col)],
-        align: "center",
-      });
-      currentX += colWidths[config.columns.indexOf(col)];
-    });
-
-    // 数据行
-    let currentY = tableTop + rowHeight;
-    config.data.forEach((row, index) => {
-      // 斑马纹
-      if (index % 2 === 0) {
-        doc
-          .fillColor("#F5F5F5")
-          .rect(tableLeft, currentY - 2, 515, rowHeight)
-          .fill();
-      }
-
-      doc.fillColor("#333").fontSize(9);
-      currentX = tableLeft;
-      config.columns.forEach((col) => {
-        const value = row[col.key] || "";
-        const align =
-          col.alignment === "right"
-            ? "right"
-            : col.alignment === "center"
-              ? "center"
-              : "left";
-        doc.text(String(value), currentX, currentY, {
-          width: colWidths[config.columns.indexOf(col)] - 5,
-          align,
-        });
-        currentX += colWidths[config.columns.indexOf(col)];
-      });
-
-      currentY += rowHeight;
-
-      // 检查是否需要分页
-      if (currentY > 750) {
-        doc.addPage();
-        currentY = 50;
-      }
-    });
-
-    // 页脚
-    const pageCount = doc.bufferedPageRange().count;
-    for (let i = 0; i < pageCount; i++) {
-      doc.switchToPage(i);
-      doc
-        .fontSize(8)
-        .fillColor("#666")
-        .text(`第 ${i + 1} 页 / 共 ${pageCount} 页`, 40, 780, {
-          align: "center",
-        });
-      doc
-        .fontSize(8)
-        .fillColor("#666")
-        .text("本报表由知阁系统自动生成，未经许可不得外传", 40, 800, {
-          align: "center",
-        });
-    }
-
-    doc.end();
-  });
-}
-
-/**
  * GET - 获取导出配置模板
  */
 export async function GET(request: NextRequest) {
@@ -302,15 +175,8 @@ export async function POST(request: NextRequest) {
 
     // 解析请求体
     const body = await request.json();
-    const {
-      module,
-      moduleName,
-      columns,
-      data,
-      dateRange,
-      dateRangeType,
-      format = "excel", // excel 或 pdf
-    } = body as ExportConfig & { format?: string };
+    const { module, moduleName, columns, data, dateRange, dateRangeType } =
+      body as ExportConfig;
 
     // 验证必填参数
     if (!module || !moduleName || !columns || !data) {
@@ -349,21 +215,11 @@ export async function POST(request: NextRequest) {
     // 生成文件名
     const filename = generateFilename(config);
 
-    // 生成文件
-    let buffer: Buffer;
-    let mimeType: string;
-    let extension: string;
-
-    if (format === "pdf") {
-      buffer = await generatePDF(config);
-      mimeType = "application/pdf";
-      extension = "pdf";
-    } else {
-      buffer = await generateExcel(config);
-      mimeType =
-        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
-      extension = "xlsx";
-    }
+    // 生成 Excel 文件
+    const buffer = await generateExcel(config);
+    const mimeType =
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+    const extension = "xlsx";
 
     // 返回文件
     const headers = new Headers();

@@ -1,13 +1,14 @@
-'use client';
+"use client";
 
-import React, { useState } from 'react';
-import { Download, FileSpreadsheet, FileText, Loader2, X } from 'lucide-react';
+import React, { useState } from "react";
+import { Download, Loader2, X } from "lucide-react";
+import { toast } from "sonner";
 
 interface ExportColumn {
   key: string;
   header: string;
   width?: number;
-  alignment?: 'left' | 'center' | 'right';
+  alignment?: "left" | "center" | "right";
   format?: string;
 }
 
@@ -28,14 +29,8 @@ interface ExportDialogProps {
   columns: ExportColumn[]; // 列配置
   data: ExportData[]; // 导出的数据
   dateRange?: DateRange; // 日期范围
-  dateRangeType?: 'month' | 'custom'; // 日期范围类型
+  dateRangeType?: "month" | "custom"; // 日期范围类型
   getExportData?: () => Promise<ExportData[]>; // 可选：动态获取数据的函数
-}
-
-interface Toast {
-  show: boolean;
-  message: string;
-  type: 'success' | 'error' | 'info';
 }
 
 export default function ExportDialog({
@@ -46,22 +41,10 @@ export default function ExportDialog({
   columns,
   data,
   dateRange,
-  dateRangeType = 'custom',
+  dateRangeType = "custom",
   getExportData,
 }: ExportDialogProps) {
-  const [exportFormat, setExportFormat] = useState<'excel' | 'pdf'>('excel');
   const [isExporting, setIsExporting] = useState(false);
-  const [toast, setToast] = useState<Toast>({
-    show: false,
-    message: '',
-    type: 'info',
-  });
-
-  // 显示提示
-  const showToast = (message: string, type: 'success' | 'error' | 'info') => {
-    setToast({ show: true, message, type });
-    setTimeout(() => setToast({ show: false, message: '', type: 'info' }), 3000);
-  };
 
   // 执行导出
   const handleExport = async () => {
@@ -76,7 +59,9 @@ export default function ExportDialog({
 
       // 检查数据是否为空
       if (!exportData || exportData.length === 0) {
-        showToast('当前筛选条件下未查询到任何记录，请调整查询条件后重试', 'error');
+        toast.error("当前筛选条件下未查询到任何记录，请调整查询条件后重试", {
+          description: "请重新设置筛选条件后再次尝试导出",
+        });
         setIsExporting(false);
         return;
       }
@@ -89,26 +74,29 @@ export default function ExportDialog({
         data: exportData,
         dateRange,
         dateRangeType,
-        format: exportFormat,
       };
 
       // 调用导出 API
-      const response = await fetch('/api/common/export', {
-        method: 'POST',
+      const response = await fetch("/api/common/export", {
+        method: "POST",
         headers: {
-          'Content-Type': 'application/json',
+          "Content-Type": "application/json",
         },
-        credentials: 'include',
+        credentials: "include",
         body: JSON.stringify(exportConfig),
       });
 
       // 处理无数据的情况
       if (response.status === 400) {
         const errorData = await response.json();
-        if (errorData.code === 'NO_DATA') {
-          showToast(errorData.message || '当前筛选条件下未查询到任何记录', 'error');
+        if (errorData.code === "NO_DATA") {
+          toast.error(errorData.message || "当前筛选条件下未查询到任何记录", {
+            description: "请重新设置筛选条件后再次尝试导出",
+          });
         } else {
-          showToast(errorData.message || '导出失败', 'error');
+          toast.error(errorData.message || "导出失败", {
+            description: "请重新设置筛选条件后再次尝试导出",
+          });
         }
         setIsExporting(false);
         return;
@@ -117,9 +105,11 @@ export default function ExportDialog({
       // 处理错误
       if (!response.ok) {
         const errorData = await response.json();
-        showToast(
-          `报表生成过程中发生异常${errorData.error ? `(错误码：${errorData.error})` : ''}，请联系管理员或稍后重试`,
-          'error'
+        toast.error(
+          `报表生成过程中发生异常${errorData.error ? `(错误码：${errorData.error})` : ""}，请联系管理员或稍后重试`,
+          {
+            description: "导出失败，请检查网络连接或联系技术支持",
+          },
         );
         setIsExporting(false);
         return;
@@ -127,7 +117,7 @@ export default function ExportDialog({
 
       // 下载文件
       const blob = await response.blob();
-      const contentDisposition = response.headers.get('Content-Disposition');
+      const contentDisposition = response.headers.get("Content-Disposition");
       let filename = `知阁-${moduleName}.报表`;
 
       if (contentDisposition) {
@@ -138,7 +128,7 @@ export default function ExportDialog({
       }
 
       const url = window.URL.createObjectURL(blob);
-      const a = document.createElement('a');
+      const a = document.createElement("a");
       a.href = url;
       a.download = filename;
       document.body.appendChild(a);
@@ -147,14 +137,15 @@ export default function ExportDialog({
       window.URL.revokeObjectURL(url);
 
       // 显示成功提示
-      showToast('报表生成成功，正在下载...', 'success');
+      toast.success("报表生成成功，正在下载...", {
+        description: "文件已开始下载，请注意查收",
+      });
       setIsExporting(false);
     } catch (error) {
-      console.error('导出失败:', error);
-      showToast(
-        `报表生成过程中发生异常，请联系管理员或稍后重试`,
-        'error'
-      );
+      console.error("导出失败:", error);
+      toast.error(`报表生成过程中发生异常，请联系管理员或稍后重试`, {
+        description: "导出失败，请检查网络连接或联系技术支持",
+      });
       setIsExporting(false);
     }
   };
@@ -168,9 +159,7 @@ export default function ExportDialog({
         <div className="w-full max-w-md transform overflow-hidden rounded-2xl bg-white p-6 text-left align-middle shadow-xl transition-all">
           {/* 标题 */}
           <div className="mb-4 flex items-center justify-between">
-            <h3 className="text-lg font-semibold text-slate-800">
-              导出报表
-            </h3>
+            <h3 className="text-lg font-semibold text-slate-800">导出报表</h3>
             <button
               onClick={onClose}
               disabled={isExporting}
@@ -198,41 +187,11 @@ export default function ExportDialog({
               </div>
             )}
 
-            {/* 导出格式选择 */}
-            <div>
-              <p className="mb-2 text-sm font-medium text-slate-700">选择导出格式</p>
-              <div className="grid grid-cols-2 gap-3">
-                <button
-                  onClick={() => setExportFormat('excel')}
-                  disabled={isExporting}
-                  className={`flex items-center justify-center gap-2 rounded-lg border-2 px-4 py-3 transition-all ${
-                    exportFormat === 'excel'
-                      ? 'border-green-500 bg-green-50 text-green-700'
-                      : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300'
-                  } disabled:opacity-50`}
-                >
-                  <FileSpreadsheet size={20} />
-                  <span className="text-sm font-medium">Excel</span>
-                </button>
-                <button
-                  onClick={() => setExportFormat('pdf')}
-                  disabled={isExporting}
-                  className={`flex items-center justify-center gap-2 rounded-lg border-2 px-4 py-3 transition-all ${
-                    exportFormat === 'pdf'
-                      ? 'border-red-500 bg-red-50 text-red-700'
-                      : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300'
-                  } disabled:opacity-50`}
-                >
-                  <FileText size={20} />
-                  <span className="text-sm font-medium">PDF</span>
-                </button>
-              </div>
-            </div>
-
             {/* 提示信息 */}
             <div className="rounded-lg bg-blue-50 p-3">
               <p className="text-xs text-blue-700">
-                💡 提示：导出的数据与当前页面显示的数据完全一致，包括排序和筛选结果。
+                💡
+                提示：导出的数据与当前页面显示的数据完全一致，包括排序和筛选结果。
               </p>
             </div>
           </div>
@@ -250,7 +209,7 @@ export default function ExportDialog({
               onClick={handleExport}
               disabled={isExporting}
               className={`flex items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50 ${
-                isExporting ? 'animate-pulse' : ''
+                isExporting ? "animate-pulse" : ""
               }`}
             >
               {isExporting ? (
@@ -268,33 +227,6 @@ export default function ExportDialog({
           </div>
         </div>
       </div>
-
-      {/* Toast 提示 */}
-      {toast.show && (
-        <div className="fixed bottom-4 right-4 z-50 animate-in fade-in slide-in-from-bottom-4">
-          <div
-            className={`flex items-center gap-3 rounded-lg px-4 py-3 shadow-lg ${
-              toast.type === 'success'
-                ? 'bg-green-500 text-white'
-                : toast.type === 'error'
-                ? 'bg-red-500 text-white'
-                : 'bg-slate-800 text-white'
-            }`}
-          >
-            {toast.type === 'success' && (
-              <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-              </svg>
-            )}
-            {toast.type === 'error' && (
-              <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-              </svg>
-            )}
-            <span className="text-sm font-medium">{toast.message}</span>
-          </div>
-        </div>
-      )}
     </>
   );
 }
