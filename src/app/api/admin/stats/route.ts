@@ -795,6 +795,12 @@ export async function GET(request: NextRequest) {
         },
       }),
     ]);
+
+    console.log("=== VIP 会员统计调试 ===");
+    console.log("当前时间:", new Date().toISOString());
+    console.log("当前有效的 VIP 会员数:", currentVipMembers);
+    console.log("上月有效的 VIP 会员数:", lastMonthVipMembers);
+
     const totalAdminUsers = totalCounts["管理员"];
     const totalSuperAdminUsers = totalCounts["超级管理员"];
 
@@ -803,13 +809,13 @@ export async function GET(request: NextRequest) {
     );
 
     console.log(
-      `总用户分布：普通用户 ${totalNormalUsers}, 管理员 ${totalAdminUsers}, 超级管理员 ${totalSuperAdminUsers}, 创作者 ${totalCreatorsCount}, VIP ${currentVipMembers}`,
+      `总用户分布：普通用户 ${totalNormalUsers}, 管理员 ${totalAdminUsers}, 超级管理员 ${totalSuperAdminUsers}, 创作者 ${totalCreatorsCount}`,
     );
 
+    // 用户分布（按角色统计，VIP 不是角色，不在此统计）
     const userDistribution = [
       { name: "普通用户", value: normalUsers, color: "#6366f1" },
       { name: "创作者", value: creatorUsers, color: "#8b5cf6" },
-      { name: "VIP", value: vipUsers, color: "#ec4899" },
       { name: "管理员", value: adminUsers, color: "#f59e0b" },
       { name: "超级管理员", value: superAdminUsers, color: "#ef4444" },
     ];
@@ -817,7 +823,6 @@ export async function GET(request: NextRequest) {
     const totalUserDistribution = [
       { name: "普通用户", value: totalNormalUsers, color: "#6366f1" },
       { name: "创作者", value: totalCreatorsCount, color: "#8b5cf6" },
-      { name: "VIP", value: currentVipMembers, color: "#ec4899" },
       { name: "管理员", value: totalAdminUsers, color: "#f59e0b" },
       { name: "超级管理员", value: totalSuperAdminUsers, color: "#ef4444" },
     ];
@@ -1044,11 +1049,10 @@ export async function GET(request: NextRequest) {
         totalUsersCount:
           totalNormalUsers +
           totalCreatorsCount +
-          currentVipMembers +
           totalAdminUsers +
           totalSuperAdminUsers,
         monthUsersCount:
-          normalUsers + creatorUsers + vipUsers + adminUsers + superAdminUsers,
+          normalUsers + creatorUsers + adminUsers + superAdminUsers,
       },
     });
   } catch (error) {
