@@ -220,7 +220,7 @@ export async function GET(request: NextRequest) {
       isFeatured: resource.is_featured || false,
       isPinned: resource.is_pinned || false,
       category: resource.category || null,
-      createdAt: resource.created_at.toISOString(),
+      createdAt: resource.createdAt.toISOString(),
     }));
 
     return NextResponse.json({
@@ -242,8 +242,9 @@ export async function GET(request: NextRequest) {
     });
   } catch (error) {
     console.error("获取资源列表失败:", error);
+    console.error("错误堆栈:", error instanceof Error ? error.stack : 'N/A');
     return NextResponse.json(
-      { success: false, error: "服务器内部错误" },
+      { success: false, error: "服务器内部错误：" + (error instanceof Error ? error.message : String(error)) },
       { status: 500 },
     );
   }

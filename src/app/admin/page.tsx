@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
@@ -44,6 +44,7 @@ import {
 import { useAdmin } from "@/app/admin/components/AdminContext";
 import AdminHeader from "@/app/admin/components/AdminHeader";
 import { getUserAvatar } from "@/lib/avatar-utils";
+import { handleGlobalExport, ExportColumn } from "@/lib/export-utils";
 
 interface KpiData {
   id: string;
@@ -96,6 +97,7 @@ interface BusinessOverview {
 export default function AdminDashboardPage() {
   const router = useRouter();
   const {
+    user,
     selectedYear,
     selectedMonth,
     timeRangeType,
@@ -243,40 +245,83 @@ export default function AdminDashboardPage() {
     return icons[iconName] || Activity;
   };
 
-  const handleExportReport = () => {
+  const getExportData = () => {
     // 使用本地时间
-    const beijingDateStr = getLocalDateString();
     const beijingTimeStr = new Date().toLocaleString("zh-CN", {
       timeZone: "Asia/Shanghai",
     });
 
-    const reportData = {
-      统计时间: beijingTimeStr,
-      KPI数据: kpiData,
-      业务概览: businessOverview,
-      系统预警: alerts,
-    };
+    // 准备导出数据
+    return [
+      {
+        category: "KPI 数据",
+        title: "统计时间",
+        value: beijingTimeStr,
+        unit: "",
+        trend: "",
+      },
+      ...kpiData.map((kpi) => ({
+        category: "KPI 数据",
+        title: kpi.title,
+        value: kpi.value,
+        unit: kpi.unit,
+        trend: kpi.trend,
+      })),
+      {
+        category: "业务概览",
+        title: "本月营收",
+        value: businessOverview.revenue,
+        unit: "积分 (PT)",
+        trend: "",
+      },
+      {
+        category: "业务概览",
+        title: "活跃创作者",
+        value: businessOverview.creators,
+        unit: "人",
+        trend: "",
+      },
+      {
+        category: "业务概览",
+        title: "本月下载",
+        value: businessOverview.downloads,
+        unit: "次",
+        trend: "",
+      },
+      {
+        category: "业务概览",
+        title: "本月资源",
+        value: businessOverview.resources,
+        unit: "个",
+        trend: "",
+      },
+    ];
+  };
 
-    const csvContent = [
-      ["指标", "数值", "单位", "趋势"],
-      ...kpiData.map((kpi) => [kpi.title, kpi.value, kpi.unit, kpi.trend]),
-      [],
-      ["业务概览"],
-      ["本月营收", businessOverview.revenue + " 积分(PT)"],
-      ["活跃创作者", businessOverview.creators],
-      ["本月下载", businessOverview.downloads],
-      ["本月资源", businessOverview.resources],
-    ]
-      .map((row) => row.join(","))
-      .join("\n");
+  const exportColumns: ExportColumn[] = [
+    { key: "category", header: "类别", width: 15 },
+    { key: "title", header: "指标", width: 20 },
+    { key: "value", header: "数值", width: 15, alignment: "right" },
+    { key: "unit", header: "单位", width: 12 },
+    { key: "trend", header: "趋势", width: 10 },
+  ];
 
-    const blob = new Blob(["\ufeff" + csvContent], {
-      type: "text/csv;charset=utf-8;",
+  const handleExportReport = async () => {
+    const exportData = getExportData();
+    const beijingDateStr = getLocalDateString();
+
+    await handleGlobalExport({
+      module: "admin-dashboard",
+      moduleName: "全站数据罗盘数据",
+      columns: exportColumns,
+      data: exportData,
+      dateRange: {
+        start: beijingDateStr,
+        end: beijingDateStr,
+      },
+      dateRangeType: isCustomDateRange ? "custom" : "month",
+      operator: user?.username || "System",
     });
-    const link = document.createElement("a");
-    link.href = URL.createObjectURL(blob);
-    link.download = `全站数据报表_${beijingDateStr}.csv`;
-    link.click();
   };
 
   return (

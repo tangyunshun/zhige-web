@@ -38,6 +38,8 @@ function initSearcher(): Searcher | null {
 }
 
 // 解析地区信息
+// ip2region 格式：国家|区域|省份|城市|ISP
+// 例如：中国|0|北京市|北京市|电信 或 中国|北京|北京市|电信|CN
 function parseLocation(region: string): {
   country?: string;
   region?: string;
@@ -47,22 +49,26 @@ function parseLocation(region: string): {
     return {};
   }
 
-  // ip2region 格式：国家|区域|省份|城市|ISP
-  // 例如：中国|0|北京市|北京市|联通
   const parts = region.split("|");
 
   const result: { country?: string; region?: string; city?: string } = {};
 
+  // 国家
   if (parts[0] && parts[0] !== "0") {
     result.country = parts[0];
   }
 
-  if (parts[2] && parts[2] !== "0") {
-    result.region = parts[2]; // 省份
+  // 省份/直辖市（第二个字段）
+  if (parts[1] && parts[1] !== "0") {
+    result.region = parts[1];
   }
 
-  if (parts[3] && parts[3] !== "0") {
-    result.city = parts[3]; // 城市
+  // 城市（第三个字段，如果是直辖市则可能和省份相同）
+  if (parts[2] && parts[2] !== "0" && parts[2] !== result.region) {
+    result.city = parts[2];
+  } else if (parts[1] && parts[1] !== "0") {
+    // 如果没有独立的城市字段，使用省份作为城市
+    result.city = parts[1];
   }
 
   return result;
@@ -76,16 +82,33 @@ function formatLocation(location: {
 }): string {
   const parts: string[] = [];
 
-  if (location.country && location.country !== "0") {
-    parts.push(location.country);
-  }
+  // 判断是否为直辖市（北京、上海、天津、重庆）
+  const isDirectMunicipality =
+    location.region === "北京" ||
+    location.region === "上海" ||
+    location.region === "天津" ||
+    location.region === "重庆";
 
-  if (location.region && location.region !== "0") {
-    parts.push(location.region);
-  }
-
-  if (location.city && location.city !== "0") {
-    parts.push(location.city);
+  if (isDirectMunicipality) {
+    // 直辖市只显示城市名
+    if (location.city && location.city !== "0") {
+      return location.city;
+    }
+    if (location.region && location.region !== "0") {
+      return location.region;
+    }
+  } else {
+    // 普通省份：显示"省份 + 城市"
+    if (location.region && location.region !== "0") {
+      parts.push(location.region);
+    }
+    if (
+      location.city &&
+      location.city !== "0" &&
+      location.city !== location.region
+    ) {
+      parts.push(location.city);
+    }
   }
 
   return parts.join(" ") || "未知地区";
@@ -116,8 +139,8 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    // 搜索 IP 地理位置
-    const region = searcher.search(ip);
+    // 搜索 IP 地理位置（search 是 async 函数）
+    const region = await searcher.search(ip);
 
     const location = parseLocation(region);
     const locationStr = formatLocation(location);

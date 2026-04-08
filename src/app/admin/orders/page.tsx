@@ -21,8 +21,9 @@ import {
   Calendar,
   RefreshCcw,
 } from "lucide-react";
-import { useAdmin } from '@/app/admin/components/AdminContext';
-import AdminHeader from '@/app/admin/components/AdminHeader';
+import { useAdmin } from "@/app/admin/components/AdminContext";
+import AdminHeader from "@/app/admin/components/AdminHeader";
+import { ExportBuilder } from "@/lib/export-system";
 
 interface Order {
   id: string;
@@ -43,13 +44,17 @@ interface Order {
 
 export default function OrdersManagementPage() {
   const router = useRouter();
-  const { user } = useAdmin();
+  const { user, isCustomDateRange, dateRange, selectedYear, selectedMonth } =
+    useAdmin();
   const [orders, setOrders] = useState<Order[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [filterStatus, setFilterStatus] = useState<string>("all");
   const [filterType, setFilterType] = useState<string>("all");
-  const [dateRange, setDateRange] = useState({ start: "", end: "" });
+  const [filterDateRange, setFilterDateRange] = useState({
+    start: "",
+    end: "",
+  });
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
@@ -214,8 +219,60 @@ export default function OrdersManagementPage() {
     setSelectedOrder(null);
   };
 
-  const handleExport = () => {
-    console.log("导出订单数据");
+  const handleExport = async () => {
+    // 准备导出数据
+    const exportData = orders.map((order) => ({
+      orderNo: order.orderNo,
+      username: order.username,
+      type:
+        order.type === "recharge"
+          ? "充值"
+          : order.type === "payment"
+            ? "支付"
+            : "退款",
+      amount: order.amount,
+      status:
+        order.status === "success"
+          ? "成功"
+          : order.status === "pending"
+            ? "待处理"
+            : order.status === "failed"
+              ? "失败"
+              : "已退款",
+      paymentMethod: order.paymentMethod,
+      createdAt: order.createdAt,
+    }));
+
+    // 设置日期范围
+    const exportDateRange = isCustomDateRange
+      ? { start: dateRange.startDate, end: dateRange.endDate }
+      : {
+          start: `${selectedYear}-${String(selectedMonth).padStart(2, "0")}`,
+          end: `${selectedYear}-${String(selectedMonth).padStart(2, "0")}`,
+        };
+
+    // 执行导出
+    await ExportBuilder.create("order-management", "订单管理")
+      .columns([
+        { key: "orderNo", header: "订单号", width: 20 },
+        { key: "username", header: "用户", width: 15 },
+        { key: "type", header: "类型", width: 10 },
+        {
+          key: "amount",
+          header: "金额",
+          width: 12,
+          alignment: "right",
+          format: "¥#,##0.00",
+        },
+        { key: "status", header: "状态", width: 10 },
+        { key: "paymentMethod", header: "支付方式", width: 15 },
+        { key: "createdAt", header: "下单时间", width: 20 },
+      ])
+      .data(exportData)
+      .dateRange(exportDateRange.start, exportDateRange.end)
+      .dateRangeType(isCustomDateRange ? "custom" : "month")
+      .operator(user?.username || "System")
+      .export();
   };
 
   // 统计数据
@@ -242,7 +299,9 @@ export default function OrdersManagementPage() {
           <div className="flex items-center justify-between">
             <div>
               <p className="text-sm text-slate-500">总交易额</p>
-              <p className="mt-1 text-2xl font-bold text-slate-900">¥{stats.totalAmount.toLocaleString()}</p>
+              <p className="mt-1 text-2xl font-bold text-slate-900">
+                ¥{stats.totalAmount.toLocaleString()}
+              </p>
             </div>
             <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-100">
               <DollarSign className="text-emerald-600" size={24} />
@@ -258,7 +317,9 @@ export default function OrdersManagementPage() {
           <div className="flex items-center justify-between">
             <div>
               <p className="text-sm text-slate-500">总订单数</p>
-              <p className="mt-1 text-2xl font-bold text-slate-900">{stats.totalOrders.toLocaleString()}</p>
+              <p className="mt-1 text-2xl font-bold text-slate-900">
+                {stats.totalOrders.toLocaleString()}
+              </p>
             </div>
             <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-indigo-100">
               <Receipt className="text-indigo-600" size={24} />
@@ -274,7 +335,9 @@ export default function OrdersManagementPage() {
           <div className="flex items-center justify-between">
             <div>
               <p className="text-sm text-slate-500">退款金额</p>
-              <p className="mt-1 text-2xl font-bold text-slate-900">¥{stats.refundAmount.toLocaleString()}</p>
+              <p className="mt-1 text-2xl font-bold text-slate-900">
+                ¥{stats.refundAmount.toLocaleString()}
+              </p>
             </div>
             <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-rose-100">
               <RefreshCcw className="text-rose-600" size={24} />
@@ -292,17 +355,22 @@ export default function OrdersManagementPage() {
         <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
           <div>
             <h2 className="text-lg font-bold text-slate-900">订单列表</h2>
-            <p className="text-sm text-slate-500">查看和管理所有充值、支付和退款订单</p>
+            <p className="text-sm text-slate-500">
+              查看和管理所有充值、支付和退款订单
+            </p>
           </div>
           <div className="flex flex-wrap items-center gap-3">
             <div className="relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
+              <Search
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+                size={18}
+              />
               <input
                 type="text"
                 placeholder="搜索订单号/用户..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="rounded-lg border border-slate-200 pl-10 pr-4 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+                className="rounded-lg border border-slate-200 py-2 pl-10 pr-4 text-sm focus:border-indigo-500 focus:outline-none"
               />
             </div>
             <select
@@ -340,21 +408,42 @@ export default function OrdersManagementPage() {
           <table className="w-full">
             <thead>
               <tr className="border-b border-slate-100">
-                <th className="px-4 py-3 text-left text-sm font-medium text-slate-500">订单号</th>
-                <th className="px-4 py-3 text-left text-sm font-medium text-slate-500">用户信息</th>
-                <th className="px-4 py-3 text-left text-sm font-medium text-slate-500">类型</th>
-                <th className="px-4 py-3 text-left text-sm font-medium text-slate-500">金额</th>
-                <th className="px-4 py-3 text-left text-sm font-medium text-slate-500">支付方式</th>
-                <th className="px-4 py-3 text-left text-sm font-medium text-slate-500">状态</th>
-                <th className="px-4 py-3 text-left text-sm font-medium text-slate-500">创建时间</th>
-                <th className="px-4 py-3 text-left text-sm font-medium text-slate-500">操作</th>
+                <th className="px-4 py-3 text-left text-sm font-medium text-slate-500">
+                  订单号
+                </th>
+                <th className="px-4 py-3 text-left text-sm font-medium text-slate-500">
+                  用户信息
+                </th>
+                <th className="px-4 py-3 text-left text-sm font-medium text-slate-500">
+                  类型
+                </th>
+                <th className="px-4 py-3 text-left text-sm font-medium text-slate-500">
+                  金额
+                </th>
+                <th className="px-4 py-3 text-left text-sm font-medium text-slate-500">
+                  支付方式
+                </th>
+                <th className="px-4 py-3 text-left text-sm font-medium text-slate-500">
+                  状态
+                </th>
+                <th className="px-4 py-3 text-left text-sm font-medium text-slate-500">
+                  创建时间
+                </th>
+                <th className="px-4 py-3 text-left text-sm font-medium text-slate-500">
+                  操作
+                </th>
               </tr>
             </thead>
             <tbody>
               {orders.map((order) => (
-                <tr key={order.id} className="border-b border-slate-50 hover:bg-slate-50">
+                <tr
+                  key={order.id}
+                  className="border-b border-slate-50 hover:bg-slate-50"
+                >
                   <td className="px-4 py-4">
-                    <span className="font-mono text-sm text-slate-900">{order.orderNo}</span>
+                    <span className="font-mono text-sm text-slate-900">
+                      {order.orderNo}
+                    </span>
                   </td>
                   <td className="px-4 py-4">
                     <div className="flex items-center gap-3">
@@ -364,20 +453,30 @@ export default function OrdersManagementPage() {
                         className="h-8 w-8 rounded-full object-cover"
                       />
                       <div>
-                        <p className="text-sm font-medium text-slate-900">{order.username}</p>
-                        <p className="text-xs text-slate-500">ID: {order.userId}</p>
+                        <p className="text-sm font-medium text-slate-900">
+                          {order.username}
+                        </p>
+                        <p className="text-xs text-slate-500">
+                          ID: {order.userId}
+                        </p>
                       </div>
                     </div>
                   </td>
                   <td className="px-4 py-4">{getTypeBadge(order.type)}</td>
                   <td className="px-4 py-4">
-                    <span className={`font-medium ${order.type === "refund" ? "text-rose-600" : "text-slate-900"}`}>
+                    <span
+                      className={`font-medium ${order.type === "refund" ? "text-rose-600" : "text-slate-900"}`}
+                    >
                       {order.type === "refund" ? "-" : "+"}¥{order.amount}
                     </span>
                   </td>
-                  <td className="px-4 py-4 text-sm text-slate-600">{order.paymentMethod}</td>
+                  <td className="px-4 py-4 text-sm text-slate-600">
+                    {order.paymentMethod}
+                  </td>
                   <td className="px-4 py-4">{getStatusBadge(order.status)}</td>
-                  <td className="px-4 py-4 text-sm text-slate-600">{order.createdAt}</td>
+                  <td className="px-4 py-4 text-sm text-slate-600">
+                    {order.createdAt}
+                  </td>
                   <td className="px-4 py-4">
                     <div className="flex items-center gap-2">
                       <button
@@ -390,18 +489,19 @@ export default function OrdersManagementPage() {
                       >
                         <Eye size={16} />
                       </button>
-                      {order.status === "success" && order.type !== "refund" && (
-                        <button
-                          onClick={() => {
-                            setSelectedOrder(order);
-                            setShowRefundModal(true);
-                          }}
-                          className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-rose-600"
-                          title="退款"
-                        >
-                          <RefreshCcw size={16} />
-                        </button>
-                      )}
+                      {order.status === "success" &&
+                        order.type !== "refund" && (
+                          <button
+                            onClick={() => {
+                              setSelectedOrder(order);
+                              setShowRefundModal(true);
+                            }}
+                            className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-rose-600"
+                            title="退款"
+                          >
+                            <RefreshCcw size={16} />
+                          </button>
+                        )}
                     </div>
                   </td>
                 </tr>

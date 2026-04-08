@@ -17,8 +17,9 @@ import {
   FileText,
   Download,
 } from "lucide-react";
-import { useAdmin } from '@/app/admin/components/AdminContext';
-import AdminHeader from '@/app/admin/components/AdminHeader';
+import { useAdmin } from "@/app/admin/components/AdminContext";
+import AdminHeader from "@/app/admin/components/AdminHeader";
+import { ExportBuilder } from "@/lib/export-system";
 import { getLocalDateParts } from "@/lib/utils";
 import { toast } from "sonner";
 
@@ -214,47 +215,46 @@ export default function VipOrdersPage() {
         return;
       }
 
-      const csvContent = [
-        [
-          "订单ID",
-          "用户名",
-          "会员等级",
-          "金额",
-          "状态",
-          "支付方式",
-          "交易号",
-          "支付时间",
-          "创建时间",
-        ].join(","),
-        ...orders.map((order: VipOrder) =>
-          [
-            order.id,
-            order.username,
-            order.levelName,
-            order.amount,
-            order.status,
-            order.paymentType,
-            order.transactionId || "",
-            order.paidAt || "",
-            order.createdAt,
-          ].join(","),
-        ),
-      ].join("\n");
+      // 准备导出数据
+      const exportData = orders.map((order: VipOrder) => ({
+        id: order.id,
+        username: order.username,
+        levelName: order.levelName,
+        amount: order.amount,
+        status:
+          order.status === "pending"
+            ? "待支付"
+            : order.status === "success"
+              ? "已支付"
+              : "失败",
+        paymentType: order.paymentType,
+        transactionId: order.transactionId || "-",
+        paidAt: order.paidAt || "-",
+        createdAt: order.createdAt,
+      }));
 
-      const blob = new Blob(["\ufeff" + csvContent], {
-        type: "text/csv;charset=utf-8;",
-      });
-      const link = document.createElement("a");
-      const url = URL.createObjectURL(blob);
-      link.setAttribute("href", url);
-      link.setAttribute(
-        "download",
-        `vip_orders_${new Date().toISOString().split("T")[0]}.csv`,
-      );
-      link.style.visibility = "hidden";
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
+      // 使用全局导出系统
+      await ExportBuilder.create("vip-orders", "VIP 订单管理")
+        .columns([
+          { key: "id", header: "订单 ID", width: 20 },
+          { key: "username", header: "用户名", width: 15 },
+          { key: "levelName", header: "会员等级", width: 15 },
+          {
+            key: "amount",
+            header: "金额",
+            width: 12,
+            alignment: "right",
+            format: "¥#,##0.00",
+          },
+          { key: "status", header: "状态", width: 10 },
+          { key: "paymentType", header: "支付方式", width: 15 },
+          { key: "transactionId", header: "交易号", width: 20 },
+          { key: "paidAt", header: "支付时间", width: 20 },
+          { key: "createdAt", header: "创建时间", width: 20 },
+        ])
+        .data(exportData)
+        .operator(user?.username || "System")
+        .export();
     } catch (error) {
       console.error("导出数据失败:", error);
       toast.error("导出数据失败");

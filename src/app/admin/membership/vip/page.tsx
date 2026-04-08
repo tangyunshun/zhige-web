@@ -19,7 +19,6 @@ import {
   Edit3,
   Settings,
   X,
-  Download,
   Check,
 } from "lucide-react";
 import { useAdmin } from "@/app/admin/components/AdminContext";
@@ -27,7 +26,7 @@ import AdminHeader from "@/app/admin/components/AdminHeader";
 import { getLocalDateParts } from "@/lib/utils";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
-import ExportDialog from "@/components/ExportDialog";
+import { handleGlobalExport, ExportColumn } from "@/lib/export-utils";
 
 interface VipPrivilege {
   name: string;
@@ -107,7 +106,6 @@ export default function VipManagementPage() {
   const [showDetailModal, setShowDetailModal] = useState(false);
   const [showLevelModal, setShowLevelModal] = useState(false);
   const [showRenewModal, setShowRenewModal] = useState(false);
-  const [showExportDialog, setShowExportDialog] = useState(false);
   const [showLevelChangeModal, setShowLevelChangeModal] = useState(false);
   const [showBatchModal, setShowBatchModal] = useState(false);
   const [editingLevel, setEditingLevel] = useState<VipLevel | null>(null);
@@ -183,6 +181,13 @@ export default function VipManagementPage() {
     refreshTrigger,
   ]);
 
+  // 监听导出触发器
+  useEffect(() => {
+    if (exportTrigger > 0) {
+      handleExport();
+    }
+  }, [exportTrigger]);
+
   const fetchMembers = async () => {
     try {
       setIsLoading(true);
@@ -212,6 +217,88 @@ export default function VipManagementPage() {
       console.error("获取会员列表失败:", error);
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const handleExport = async () => {
+    try {
+      // 构建筛选参数获取所有数据
+      const params = new URLSearchParams();
+      params.append("page", "1");
+      params.append("pageSize", "1000"); // 获取所有数据
+      if (filterStatus !== "all") params.append("status", filterStatus);
+      if (filterLevel !== "all") params.append("levelId", filterLevel);
+      if (filterAutoRenew !== "all")
+        params.append("autoRenew", filterAutoRenew);
+      if (filterDateRange !== "all")
+        params.append("dateRange", filterDateRange);
+      if (searchQuery) params.append("search", searchQuery);
+      params.append("year", selectedYear.toString());
+      params.append("month", selectedMonth.toString());
+
+      const response = await fetch(`/api/admin/vip?${params}`, {
+        credentials: "include",
+      });
+
+      if (!response.ok) {
+        throw new Error("获取数据失败");
+      }
+
+      const data = await response.json();
+      const exportData = data.members || [];
+
+      // 检查数据是否为空
+      if (exportData.length === 0) {
+        toast.error("当前筛选条件下未查询到任何记录，无法导出");
+        return;
+      }
+
+      // 准备导出配置
+      const columns: ExportColumn[] = [
+        { key: "username", header: "用户名", width: 20 },
+        { key: "level", header: "等级", width: 12, alignment: "center" },
+        { key: "status", header: "状态", width: 12, alignment: "center" },
+        {
+          key: "startDate",
+          header: "开始日期",
+          width: 15,
+          alignment: "center",
+        },
+        { key: "endDate", header: "结束日期", width: 15, alignment: "center" },
+        {
+          key: "autoRenew",
+          header: "自动续费",
+          width: 12,
+          alignment: "center",
+        },
+        {
+          key: "totalSpent",
+          header: "累计消费",
+          width: 12,
+          alignment: "right",
+        },
+      ];
+
+      // 使用全局导出函数
+      const exportDateRange = isCustomDateRange
+        ? { start: dateRange.startDate, end: dateRange.endDate }
+        : {
+            start: `${selectedYear}-${String(selectedMonth).padStart(2, "0")}`,
+            end: `${selectedYear}-${String(selectedMonth).padStart(2, "0")}`,
+          };
+
+      await handleGlobalExport({
+        module: "vip-management",
+        moduleName: "VIP 会员管理",
+        columns,
+        data: exportData,
+        dateRange: exportDateRange,
+        dateRangeType: isCustomDateRange ? "custom" : "month",
+        operator: user?.username || "System",
+      });
+    } catch (error) {
+      console.error("导出失败:", error);
+      toast.error("导出失败，请联系管理员或稍后重试");
     }
   };
 
@@ -615,6 +702,7 @@ export default function VipManagementPage() {
         title="会员管理"
         subtitle="管理平台会员等级、权益及会员信息"
         isLoading={isLoading}
+        showExportButton={true}
         selectedYear={selectedYear}
         selectedMonth={selectedMonth}
         setSelectedYear={setSelectedYear}
@@ -1056,13 +1144,6 @@ export default function VipManagementPage() {
               <option value="true">是</option>
               <option value="false">否</option>
             </select>
-            <button
-              onClick={() => setShowExportDialog(true)}
-              className="flex items-center gap-2 rounded-lg border border-green-300 bg-green-50 px-4 py-2 text-sm font-medium text-green-700 transition-colors hover:bg-green-100"
-            >
-              <Download size={16} />
-              导出报表
-            </button>
             {selectedMembers.size > 0 && (
               <button
                 onClick={() => setShowBatchModal(true)}
@@ -1384,57 +1465,6 @@ export default function VipManagementPage() {
           type={confirmDialog.type}
         />
       )}
-
-      {/* 导出对话框 */}
-      <ExportDialog
-        isOpen={showExportDialog}
-        onClose={() => setShowExportDialog(false)}
-        module="vip-management"
-        moduleName="VIP 会员管理"
-        columns={[
-          { key: "username", header: "用户名", width: 15 },
-          { key: "level", header: "等级", width: 8, alignment: "center" },
-          { key: "status", header: "状态", width: 10, alignment: "center" },
-          {
-            key: "autoRenew",
-            header: "自动续费",
-            width: 12,
-            alignment: "center",
-          },
-          { key: "startDate", header: "开始日期", width: 15 },
-          { key: "endDate", header: "到期日期", width: 15 },
-          {
-            key: "totalSpent",
-            header: "总消费",
-            width: 10,
-            alignment: "right",
-            format: "¥#,##0.00",
-          },
-          { key: "userJoinedAt", header: "注册时间", width: 20 },
-        ]}
-        data={members.map((m) => ({
-          username: m.username,
-          level: `LV${m.level}`,
-          status:
-            m.status === "active"
-              ? "正常"
-              : m.status === "expired"
-                ? "已过期"
-                : m.status === "cancelled"
-                  ? "已取消"
-                  : "未知",
-          autoRenew: m.autoRenew ? "是" : "否",
-          startDate: new Date(m.startDate).toLocaleDateString("zh-CN"),
-          endDate: new Date(m.endDate).toLocaleDateString("zh-CN"),
-          totalSpent: m.totalSpent,
-          userJoinedAt: new Date(m.userJoinedAt).toLocaleString("zh-CN"),
-        }))}
-        dateRange={{
-          start: dateRange.startDate,
-          end: dateRange.endDate,
-        }}
-        dateRangeType={isCustomDateRange ? "custom" : "month"}
-      />
     </div>
   );
 }

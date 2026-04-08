@@ -1,6 +1,11 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import { format } from "date-fns";
+import { zhCN } from "date-fns/locale";
+import { useAdmin } from "@/app/admin/components/AdminContext";
+import { ExportBuilder } from "@/lib/export-system";
+import { toast } from "sonner";
 import {
   Shield,
   ShieldCheck,
@@ -31,9 +36,6 @@ import {
   X,
   Ban,
 } from "lucide-react";
-import { format } from "date-fns";
-import { zhCN } from "date-fns/locale";
-import { toast } from "sonner";
 
 interface PermissionRequest {
   id: string;
@@ -59,6 +61,7 @@ interface Pagination {
 }
 
 export default function PermissionRequestsPage() {
+  const { user } = useAdmin();
   const [requests, setRequests] = useState<PermissionRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedRequest, setSelectedRequest] =
@@ -295,48 +298,50 @@ export default function PermissionRequestsPage() {
     }
   };
 
-  const handleExportData = () => {
-    const csvContent = [
-      [
-        "申请人",
-        "申请权限",
-        "申请原因",
-        "申请时长",
-        "申请时间",
-        "状态",
-        "审核时间",
-        "审核人",
-        "审核意见",
-      ].join(","),
-      ...requests.map((r) =>
-        [
-          r.userName,
-          r.permissionName,
-          `"${r.reason}"`,
-          getDurationLabel(r.duration),
-          format(new Date(r.createdAt), "yyyy-MM-dd HH:mm"),
+  const handleExportData = async () => {
+    try {
+      // 准备导出数据
+      const exportData = requests.map((r) => ({
+        userName: r.userName,
+        permissionName: r.permissionName,
+        reason: r.reason,
+        duration: getDurationLabel(r.duration),
+        createdAt: format(new Date(r.createdAt), "yyyy-MM-dd HH:mm"),
+        status:
           r.status === "approved"
             ? "已批准"
             : r.status === "rejected"
               ? "已拒绝"
               : "待审核",
-          r.reviewedAt
-            ? format(new Date(r.reviewedAt), "yyyy-MM-dd HH:mm")
-            : "-",
-          r.reviewedBy || "-",
-          r.reviewNote ? `"${r.reviewNote}"` : "-",
-        ].join(","),
-      ),
-    ].join("\n");
+        reviewedAt: r.reviewedAt
+          ? format(new Date(r.reviewedAt), "yyyy-MM-dd HH:mm")
+          : "-",
+        reviewedBy: r.reviewedBy || "-",
+        reviewNote: r.reviewNote || "-",
+      }));
 
-    const blob = new Blob(["\ufeff" + csvContent], {
-      type: "text/csv;charset=utf-8;",
-    });
-    const link = document.createElement("a");
-    link.href = URL.createObjectURL(blob);
-    link.download = `权限申请记录_${format(new Date(), "yyyyMMdd_HHmmss")}.csv`;
-    link.click();
-    toast.success("数据导出成功");
+      // 使用全局导出系统
+      await ExportBuilder.create("permission-requests", "权限申请")
+        .columns([
+          { key: "userName", header: "申请人", width: 15 },
+          { key: "permissionName", header: "申请权限", width: 20 },
+          { key: "reason", header: "申请原因", width: 30 },
+          { key: "duration", header: "申请时长", width: 15 },
+          { key: "createdAt", header: "申请时间", width: 20 },
+          { key: "status", header: "状态", width: 10 },
+          { key: "reviewedAt", header: "审核时间", width: 20 },
+          { key: "reviewedBy", header: "审核人", width: 15 },
+          { key: "reviewNote", header: "审核意见", width: 20 },
+        ])
+        .data(exportData)
+        .operator(user?.username || "System")
+        .export();
+
+      toast.success("数据导出成功");
+    } catch (error) {
+      console.error("导出失败:", error);
+      toast.error("导出失败，请联系管理员");
+    }
   };
 
   // 处理权限管理操作（收回/修改）
@@ -355,7 +360,7 @@ export default function PermissionRequestsPage() {
             reason: manageDialog.reason.trim(),
             newExpiresAt: manageDialog.newExpiresAt,
           }),
-        }
+        },
       );
 
       const data = await response.json();
@@ -1391,9 +1396,13 @@ export default function PermissionRequestsPage() {
                             reason: "",
                             newExpiresAt: selectedRequest.reviewedAt
                               ? new Date(
-                                  new Date(selectedRequest.reviewedAt).getTime() +
-                                    30 * 24 * 60 * 60 * 1000
-                                ).toISOString().split("T")[0]
+                                  new Date(
+                                    selectedRequest.reviewedAt,
+                                  ).getTime() +
+                                    30 * 24 * 60 * 60 * 1000,
+                                )
+                                  .toISOString()
+                                  .split("T")[0]
                               : new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)
                                   .toISOString()
                                   .split("T")[0],
@@ -1753,9 +1762,7 @@ export default function PermissionRequestsPage() {
                         : "bg-amber-600"
                   }`}
                 >
-                  {manageSubmitting
-                    ? "处理中..."
-                    : manageDialog.confirmText}
+                  {manageSubmitting ? "处理中..." : manageDialog.confirmText}
                 </button>
               </div>
             </div>

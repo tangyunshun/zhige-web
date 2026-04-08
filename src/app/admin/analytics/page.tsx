@@ -21,6 +21,8 @@ import {
 } from "lucide-react";
 import { useAdmin } from "@/app/admin/components/AdminContext";
 import AdminHeader from "@/app/admin/components/AdminHeader";
+import { toast } from "sonner";
+import { handleGlobalExport, ExportColumn } from "@/lib/export-utils";
 
 interface DailyStats {
   newUsers: number;
@@ -90,6 +92,7 @@ interface AnalyticsData {
 export default function AnalyticsPage() {
   const router = useRouter();
   const {
+    user,
     selectedYear,
     selectedMonth,
     isCustomDateRange,
@@ -142,62 +145,80 @@ export default function AnalyticsPage() {
     }
   };
 
-  const handleExport = () => {
+  const handleExport = async () => {
     if (!analyticsData) return;
 
-    const csvContent = [
-      ["指标", "今日", "昨日", "上周", "环比", "同比"],
-      [
-        "新增用户",
-        analyticsData.dailyStats.today.newUsers,
-        analyticsData.dailyStats.yesterday.newUsers,
-        analyticsData.dailyStats.lastWeek.newUsers,
-        analyticsData.comparisons.monthOverMonth.users,
-        analyticsData.comparisons.yearOverYear.users,
-      ],
-      [
-        "新增资源",
-        analyticsData.dailyStats.today.newResources,
-        analyticsData.dailyStats.yesterday.newResources,
-        analyticsData.dailyStats.lastWeek.newResources,
-        analyticsData.comparisons.monthOverMonth.resources,
-        analyticsData.comparisons.yearOverYear.resources,
-      ],
-      [
-        "新增帖子",
-        analyticsData.dailyStats.today.newPosts,
-        analyticsData.dailyStats.yesterday.newPosts,
-        analyticsData.dailyStats.lastWeek.newPosts,
-        analyticsData.comparisons.monthOverMonth.posts,
-        analyticsData.comparisons.yearOverYear.posts,
-      ],
-      [
-        "新增下载",
-        analyticsData.dailyStats.today.newDownloads,
-        analyticsData.dailyStats.yesterday.newDownloads,
-        analyticsData.dailyStats.lastWeek.newDownloads,
-        analyticsData.comparisons.monthOverMonth.downloads,
-        analyticsData.comparisons.yearOverYear.downloads,
-      ],
-      [
-        "营收",
-        analyticsData.dailyStats.today.revenue,
-        analyticsData.dailyStats.yesterday.revenue,
-        analyticsData.dailyStats.lastWeek.revenue,
-        analyticsData.comparisons.monthOverMonth.revenue,
-        analyticsData.comparisons.yearOverYear.revenue,
-      ],
-    ]
-      .map((row) => row.join(","))
-      .join("\n");
+    // 准备导出数据
+    const exportData = [
+      {
+        metric: "新增用户",
+        today: analyticsData.dailyStats.today.newUsers,
+        yesterday: analyticsData.dailyStats.yesterday.newUsers,
+        lastWeek: analyticsData.dailyStats.lastWeek.newUsers,
+        mom: analyticsData.comparisons.monthOverMonth.users,
+        yoy: analyticsData.comparisons.yearOverYear.users,
+      },
+      {
+        metric: "新增资源",
+        today: analyticsData.dailyStats.today.newResources,
+        yesterday: analyticsData.dailyStats.yesterday.newResources,
+        lastWeek: analyticsData.dailyStats.lastWeek.newResources,
+        mom: analyticsData.comparisons.monthOverMonth.resources,
+        yoy: analyticsData.comparisons.yearOverYear.resources,
+      },
+      {
+        metric: "新增帖子",
+        today: analyticsData.dailyStats.today.newPosts,
+        yesterday: analyticsData.dailyStats.yesterday.newPosts,
+        lastWeek: analyticsData.dailyStats.lastWeek.newPosts,
+        mom: analyticsData.comparisons.monthOverMonth.posts,
+        yoy: analyticsData.comparisons.yearOverYear.posts,
+      },
+      {
+        metric: "新增下载",
+        today: analyticsData.dailyStats.today.newDownloads,
+        yesterday: analyticsData.dailyStats.yesterday.newDownloads,
+        lastWeek: analyticsData.dailyStats.lastWeek.newDownloads,
+        mom: analyticsData.comparisons.monthOverMonth.downloads,
+        yoy: analyticsData.comparisons.yearOverYear.downloads,
+      },
+      {
+        metric: "营收",
+        today: analyticsData.dailyStats.today.revenue,
+        yesterday: analyticsData.dailyStats.yesterday.revenue,
+        lastWeek: analyticsData.dailyStats.lastWeek.revenue,
+        mom: analyticsData.comparisons.monthOverMonth.revenue,
+        yoy: analyticsData.comparisons.yearOverYear.revenue,
+      },
+    ];
 
-    const blob = new Blob(["\ufeff" + csvContent], {
-      type: "text/csv;charset=utf-8;",
+    // 准备导出配置
+    const columns: ExportColumn[] = [
+      { key: "metric", header: "指标", width: 15 },
+      { key: "today", header: "今日", width: 12, alignment: "right" },
+      { key: "yesterday", header: "昨日", width: 12, alignment: "right" },
+      { key: "lastWeek", header: "上周", width: 12, alignment: "right" },
+      { key: "mom", header: "环比", width: 12, alignment: "right" },
+      { key: "yoy", header: "同比", width: 12, alignment: "right" },
+    ];
+
+    // 使用全局导出函数
+    const exportDateRange = isCustomDateRange
+      ? { start: dateRange.startDate, end: dateRange.endDate }
+      : {
+          start: `${selectedYear}-${String(selectedMonth).padStart(2, "0")}`,
+          end: `${selectedYear}-${String(selectedMonth).padStart(2, "0")}`,
+        };
+
+    await handleGlobalExport({
+      module: "analytics",
+      moduleName: "数据分析",
+      columns,
+      data: exportData,
+      dateRange: exportDateRange,
+      dateRangeType: isCustomDateRange ? "custom" : "month",
+      operator: user?.username || "System",
     });
-    const link = document.createElement("a");
-    link.href = URL.createObjectURL(blob);
-    link.download = `数据分析报表_${selectedYear}-${String(selectedMonth).padStart(2, "0")}.csv`;
-    link.click();
   };
 
   const getTrendIcon = (value: string) => {

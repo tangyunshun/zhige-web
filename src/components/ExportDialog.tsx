@@ -30,6 +30,7 @@ interface ExportDialogProps {
   data: ExportData[]; // 导出的数据
   dateRange?: DateRange; // 日期范围
   dateRangeType?: "month" | "custom"; // 日期范围类型
+  operator?: string; // 操作人
   getExportData?: () => Promise<ExportData[]>; // 可选：动态获取数据的函数
 }
 
@@ -42,6 +43,7 @@ export default function ExportDialog({
   data,
   dateRange,
   dateRangeType = "custom",
+  operator,
   getExportData,
 }: ExportDialogProps) {
   const [isExporting, setIsExporting] = useState(false);
@@ -74,6 +76,7 @@ export default function ExportDialog({
         data: exportData,
         dateRange,
         dateRangeType,
+        operator: operator || "System",
       };
 
       // 调用导出 API
@@ -115,10 +118,16 @@ export default function ExportDialog({
         return;
       }
 
-      // 下载文件
+      // 下载文件 - 修复 Blob 处理
       const blob = await response.blob();
+
+      // 显式创建带有正确 MIME 类型的 Blob 对象
+      const excelBlob = new Blob([blob], {
+        type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      });
+
       const contentDisposition = response.headers.get("Content-Disposition");
-      let filename = `知阁-${moduleName}.报表`;
+      let filename = `知阁-${moduleName}.报表.xlsx`;
 
       if (contentDisposition) {
         const filenameMatch = contentDisposition.match(/filename="(.+)"/);
@@ -127,7 +136,8 @@ export default function ExportDialog({
         }
       }
 
-      const url = window.URL.createObjectURL(blob);
+      // 创建安全下载链接
+      const url = window.URL.createObjectURL(excelBlob);
       const a = document.createElement("a");
       a.href = url;
       a.download = filename;

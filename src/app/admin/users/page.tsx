@@ -214,7 +214,15 @@ interface User {
 
 export default function UsersPage() {
   console.log("UsersPage 组件渲染...");
-  const { checkPermission, hasRole, user: adminUser } = useAdmin();
+  const {
+    checkPermission,
+    hasRole,
+    user: adminUser,
+    isCustomDateRange,
+    dateRange,
+    selectedYear,
+    selectedMonth,
+  } = useAdmin();
   const [users, setUsers] = useState<User[]>([]);
   const [originalUsers, setOriginalUsers] = useState<User[]>([]);
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
@@ -364,10 +372,16 @@ export default function UsersPage() {
   const [avatarUrl, setAvatarUrl] = useState("");
   const [generatedTempPassword, setGeneratedTempPassword] = useState("");
 
-  // 跟踪stats状态变化
+  // 跟踪 stats 状态变化
   useEffect(() => {
-    console.log("stats状态变化", stats);
-  }, [stats]);
+    console.log("stats 状态变化", stats);
+    console.log("roles 数组:", roles);
+    if (roles[0]) {
+      console.log("第一个角色:", roles[0]);
+      console.log("stats[roles[0]?.roleId]:", (stats as any)[roles[0].roleId]);
+      console.log("stats.super_admin:", (stats as any).super_admin);
+    }
+  }, [stats, roles]);
 
   // 当adminUser变化时，更新hasAccess状态
   useEffect(() => {
@@ -630,12 +644,14 @@ export default function UsersPage() {
       console.log("API响应数据:", JSON.stringify(data, null, 2));
 
       if (data.success) {
-        console.log("获取到的用户数据:", data.data.users);
-        console.log("用户数量:", data.data.users.length);
-        console.log("总用户数:", data.data.total);
-        console.log("总页数", data.data.totalPages);
-        console.log("统计数据:", data.data.stats);
-        console.log("是否有stats:", data.data.hasOwnProperty("stats"));
+        // 检查 VIP 用户数据
+        const vipUsers = data.data.users.filter((u: any) => u.isVip);
+        console.log(
+          "VIP 用户数量:",
+          vipUsers.length,
+          "VIP 会员数:",
+          data.data.stats?.vip,
+        );
         // 检查是否有管理员账号（前两个角色视为管理员
         const adminRoleIds = roles.slice(0, 2).map((r: any) => r.roleId);
         const adminUsers = data.data.users.filter((user: { role: string }) =>
@@ -1774,10 +1790,18 @@ export default function UsersPage() {
       <div className="w-64 shrink-0 overflow-y-auto border-r border-slate-200 bg-white p-4">
         {/* 快速统计*/}
         <div className="mb-6 space-y-3">
-          <h2 className="flex items-center gap-2 text-sm font-bold text-slate-800">
-            <Users size={16} className="text-indigo-600" />
-            用户概览
-          </h2>
+          <div className="flex items-center justify-between">
+            <h2 className="flex items-center gap-2 text-sm font-bold text-slate-800">
+              <Users size={16} className="text-indigo-600" />
+              用户概览
+            </h2>
+            <span
+              className="rounded bg-indigo-100 px-1.5 py-0.5 text-[9px] font-medium text-indigo-600"
+              title="以下统计数据基于系统中所有用户，不受筛选条件影响"
+            >
+              全部用户
+            </span>
+          </div>
           <div className="grid grid-cols-2 gap-2">
             <div className="rounded-lg bg-indigo-50 p-3">
               <div className="text-lg font-bold text-indigo-600">
@@ -1841,12 +1865,22 @@ export default function UsersPage() {
             </h3>
             <div className="space-y-1">
               {[
-                { key: "all", label: "全部用户", count: stats.total },
-                { key: "vip", label: "VIP 会员", count: stats.vip },
+                {
+                  key: "all",
+                  label: "全部用户",
+                  count: (stats as any).filterStats?.total || stats.total,
+                },
+                {
+                  key: "vip",
+                  label: "VIP 会员",
+                  count: (stats as any).filterStats?.vip || stats.vip,
+                },
                 {
                   key: "non_vip",
                   label: "普通用户",
-                  count: stats.total - stats.vip,
+                  count:
+                    ((stats as any).filterStats?.total || stats.total) -
+                    ((stats as any).filterStats?.vip || stats.vip),
                 },
               ].map((item) => (
                 <button
@@ -1884,12 +1918,19 @@ export default function UsersPage() {
             </h3>
             <div className="space-y-1">
               {[
-                { key: "all", label: "全部角色", count: stats.total },
-                // 动态生成角色列表，从roles数组中获取所有启用的角色
+                {
+                  key: "all",
+                  label: "全部角色",
+                  count: (stats as any).filterStats?.total || stats.total,
+                },
+                // 动态生成角色列表，从 roles 数组中获取所有启用的角色
                 ...roles.map((role) => ({
                   key: role.roleId,
                   label: role.name,
-                  count: (stats as any)[role.roleId] || 0,
+                  count:
+                    ((stats as any).filterStats as any)?.[role.roleId] ||
+                    (stats as any)[role.roleId] ||
+                    0,
                 })),
               ].map((role) => (
                 <button
@@ -1913,14 +1954,25 @@ export default function UsersPage() {
             </h3>
             <div className="space-y-1">
               {[
-                { key: "all", label: "全部状态", count: stats.total },
+                {
+                  key: "all",
+                  label: "全部状态",
+                  count: (stats as any).filterStats?.total || stats.total,
+                },
                 ...statusConfigs.map((status) => ({
                   key: status.key,
                   label: status.label,
                   count:
-                    typeof stats[status.key as keyof typeof stats] === "number"
-                      ? (stats[status.key as keyof typeof stats] as number)
-                      : 0,
+                    typeof ((stats as any).filterStats as any)?.[
+                      status.key as keyof typeof stats
+                    ] === "number"
+                      ? (((stats as any).filterStats as any)[
+                          status.key as keyof typeof stats
+                        ] as number)
+                      : typeof stats[status.key as keyof typeof stats] ===
+                          "number"
+                        ? (stats[status.key as keyof typeof stats] as number)
+                        : 0,
                 })),
               ].map((status) => (
                 <button
@@ -2513,7 +2565,10 @@ export default function UsersPage() {
                                 {user.isVip && (
                                   <span className="shrink-0 whitespace-nowrap rounded-full bg-gradient-to-r from-amber-400 to-orange-400 px-2 py-0.5 text-[10px] font-medium text-white shadow-sm">
                                     <Crown size={8} className="mr-0.5 inline" />
-                                    VIP{user.vipLevel ? ` Lv.${user.vipLevel}` : ""}
+                                    VIP
+                                    {user.vipLevel
+                                      ? ` Lv.${user.vipLevel}`
+                                      : ""}
                                   </span>
                                 )}
                                 {/* 风险等级标签 */}
@@ -3028,6 +3083,19 @@ export default function UsersPage() {
                                     >
                                       {user.roleName}
                                     </span>
+                                    {/* VIP 标签 */}
+                                    {user.isVip && (
+                                      <span className="shrink-0 whitespace-nowrap rounded-full bg-gradient-to-r from-amber-400 to-orange-400 px-2 py-0.5 text-[10px] font-medium text-white shadow-sm">
+                                        <Crown
+                                          size={8}
+                                          className="mr-0.5 inline"
+                                        />
+                                        VIP
+                                        {user.vipLevel
+                                          ? ` Lv.${user.vipLevel}`
+                                          : ""}
+                                      </span>
+                                    )}
                                     {/* 风险等级标签 */}
                                     {getRiskBadge(
                                       user.riskLevel,
@@ -5586,25 +5654,44 @@ export default function UsersPage() {
         module="user-management"
         moduleName="用户管理"
         columns={[
-          { key: 'username', header: '用户名', width: 15 },
-          { key: 'nickname', header: '昵称', width: 15 },
-          { key: 'email', header: '邮箱', width: 20 },
-          { key: 'phone', header: '手机号', width: 15 },
-          { key: 'role', header: '角色', width: 12 },
-          { key: 'status', header: '状态', width: 10 },
-          { key: 'level', header: '等级', width: 8 },
-          { key: 'points', header: '积分', width: 10, alignment: 'right', format: '#,##0' },
-          { key: 'riskLevel', header: '风险等级', width: 12 },
-          { key: 'riskScore', header: '风险评分', width: 10, alignment: 'right' },
-          { key: 'createdAt', header: '注册时间', width: 20 },
-          { key: 'lastActive', header: '最后活跃', width: 20 },
+          { key: "username", header: "用户名", width: 15 },
+          { key: "nickname", header: "昵称", width: 15 },
+          { key: "email", header: "邮箱", width: 20 },
+          { key: "phone", header: "手机号", width: 15 },
+          { key: "role", header: "角色", width: 12 },
+          { key: "status", header: "状态", width: 10 },
+          { key: "level", header: "等级", width: 8 },
+          {
+            key: "points",
+            header: "积分",
+            width: 10,
+            alignment: "right",
+            format: "#,##0",
+          },
+          { key: "riskLevel", header: "风险等级", width: 12 },
+          {
+            key: "riskScore",
+            header: "风险评分",
+            width: 10,
+            alignment: "right",
+          },
+          { key: "createdAt", header: "注册时间", width: 20 },
+          { key: "lastActive", header: "最后活跃", width: 20 },
         ]}
         data={prepareExportData(users)}
-        dateRange={filterJoinedDate.start && filterJoinedDate.end ? {
-          start: filterJoinedDate.start,
-          end: filterJoinedDate.end,
-        } : undefined}
-        dateRangeType={filterLastActiveDate.start || filterLastActiveDate.end ? 'custom' : 'month'}
+        dateRange={
+          filterJoinedDate.start && filterJoinedDate.end
+            ? {
+                start: filterJoinedDate.start,
+                end: filterJoinedDate.end,
+              }
+            : {
+                start: `${selectedYear}-${String(selectedMonth).padStart(2, "0")}`,
+                end: `${selectedYear}-${String(selectedMonth).padStart(2, "0")}`,
+              }
+        }
+        dateRangeType={isCustomDateRange ? "custom" : "month"}
+        operator={adminUser?.username || "System"}
         getExportData={getExportUserData}
       />
     </div>

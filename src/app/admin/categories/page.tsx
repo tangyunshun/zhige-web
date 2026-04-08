@@ -20,8 +20,8 @@ import {
   ToggleLeft,
   ToggleRight,
 } from "lucide-react";
-import { useAdmin } from '@/app/admin/components/AdminContext';
-import AdminHeader from '@/app/admin/components/AdminHeader';
+import { useAdmin } from "@/app/admin/components/AdminContext";
+import AdminHeader from "@/app/admin/components/AdminHeader";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 
 // 内置图标库
@@ -591,10 +591,16 @@ export default function CategoriesManagementPage() {
 
       if (response.ok) {
         const blob = await response.blob();
-        const url = window.URL.createObjectURL(blob);
+
+        // 显式创建带有正确 MIME 类型的 Blob 对象
+        const excelBlob = new Blob([blob], {
+          type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        });
+
+        const url = window.URL.createObjectURL(excelBlob);
         const a = document.createElement("a");
         a.href = url;
-        a.download = `categories_${new Date().toISOString().split("T")[0]}.csv`;
+        a.download = `categories_${new Date().toISOString().split("T")[0]}.xlsx`;
         document.body.appendChild(a);
         a.click();
         window.URL.revokeObjectURL(url);
@@ -621,10 +627,16 @@ export default function CategoriesManagementPage() {
 
       if (response.ok) {
         const blob = await response.blob();
-        const url = window.URL.createObjectURL(blob);
+
+        // 显式创建带有正确 MIME 类型的 Blob 对象
+        const excelBlob = new Blob([blob], {
+          type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        });
+
+        const url = window.URL.createObjectURL(excelBlob);
         const a = document.createElement("a");
         a.href = url;
-        a.download = `tags_${new Date().toISOString().split("T")[0]}.csv`;
+        a.download = `tags_${new Date().toISOString().split("T")[0]}.xlsx`;
         document.body.appendChild(a);
         a.click();
         window.URL.revokeObjectURL(url);

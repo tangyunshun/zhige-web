@@ -81,11 +81,11 @@ export async function GET(request: NextRequest) {
       ip.startsWith("172.31.");
 
     if (isLocalOrInternal) {
-      console.log("检测到本地回环地址或内网IP:", ip);
-      // 在生产环境中，这里会获取真实的公网IP
-      // 但在开发环境中，我们使用一个已知的公网IP进行测试
+      console.log("检测到本地回环地址或内网 IP:", ip);
+
+      // 生产环境：尝试获取真实的公网 IP
       if (process.env.NODE_ENV === "production") {
-        console.log("生产环境，尝试获取真实公网IP...");
+        console.log("生产环境，尝试获取真实公网 IP...");
         try {
           const publicIPResponse = await fetch(
             "https://api.ipify.org?format=json",
@@ -94,15 +94,22 @@ export async function GET(request: NextRequest) {
             const publicIPData = await publicIPResponse.json();
             if (publicIPData && publicIPData.ip) {
               finalIP = publicIPData.ip;
-              console.log("获取到公网IP:", finalIP);
+              console.log("获取到公网 IP:", finalIP);
+            } else {
+              console.log("未能获取到公网 IP，将使用本地 IP");
             }
+          } else {
+            console.error("获取公网 IP 失败，状态码:", publicIPResponse.status);
           }
         } catch (error) {
-          console.error("获取公网IP失败:", error);
+          console.error("获取公网 IP 异常:", error);
         }
       } else {
-        console.log("开发环境，使用测试公网IP: 219.141.136.11");
-        finalIP = "219.141.136.11"; // 北京电信IP
+        // 开发/测试环境：使用测试 IP 模拟不同地区
+        console.log("开发/测试环境，使用测试 IP 模拟地区");
+        // 可以从环境变量配置测试 IP，默认使用北京 IP
+        finalIP = process.env.TEST_IP_ADDRESS || "219.141.136.11"; // 北京电信
+        console.log("使用测试 IP:", finalIP);
       }
     }
 
@@ -112,26 +119,59 @@ export async function GET(request: NextRequest) {
     let location = "未知地区";
     try {
       console.log("开始使用 ip2region API 获取地理位置...");
-      const apiUrl = `${process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3001"}/api/ip2region?ip=${encodeURIComponent(finalIP)}`;
-      console.log("API 请求 URL:", apiUrl);
-      const response = await fetch(apiUrl);
-      console.log("地理位置 API 响应状态:", response.status);
-      if (response.ok) {
-        const data = await response.json();
-        console.log("API 返回数据:", data);
-        if (data.success && data.location) {
-          // 使用完整的地区信息
-          location = data.location.full || location;
-          console.log("获取到的地理位置:", location);
+
+      // 检查是否为 IPv6 地址
+      const isIPv6 = finalIP.includes(":");
+
+      if (isIPv6) {
+        // IPv6 地址使用 ipapi.co API（返回中文）
+        console.log("检测到 IPv6 地址，使用 ipapi.co API");
+        try {
+          const ipapiResponse = await fetch(
+            `https://ipapi.co/${finalIP}/json/`,
+          );
+          if (ipapiResponse.ok) {
+            const ipapiData = await ipapiResponse.json();
+            console.log("ipapi.co 返回数据:", ipapiData);
+
+            // 构建地区信息
+            const regionParts = [];
+            if (ipapiData.country_name)
+              regionParts.push(ipapiData.country_name);
+            if (ipapiData.region) regionParts.push(ipapiData.region);
+            if (ipapiData.city) regionParts.push(ipapiData.city);
+
+            if (regionParts.length > 0) {
+              location = regionParts.join(" ");
+              console.log("获取到的地理位置:", location);
+            }
+          }
+        } catch (ipapiError) {
+          console.error("ipapi.co API 请求失败:", ipapiError);
         }
       } else {
-        console.error("地理位置 API 请求失败，状态码:", response.status);
-        // 尝试获取错误信息
-        try {
-          const errorText = await response.text();
-          console.error("地理位置 API 错误信息:", errorText);
-        } catch (e) {
-          console.error("获取地理位置 API 错误信息失败:", e);
+        // IPv4 地址使用本地的 ip2region API
+        const apiUrl = `${process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3001"}/api/ip2region?ip=${encodeURIComponent(finalIP)}`;
+        console.log("API 请求 URL:", apiUrl);
+        const response = await fetch(apiUrl);
+        console.log("地理位置 API 响应状态:", response.status);
+        if (response.ok) {
+          const data = await response.json();
+          console.log("API 返回数据:", data);
+          if (data.success && data.location) {
+            // 使用完整的地区信息
+            location = data.location.full || location;
+            console.log("获取到的地理位置:", location);
+          }
+        } else {
+          console.error("地理位置 API 请求失败，状态码:", response.status);
+          // 尝试获取错误信息
+          try {
+            const errorText = await response.text();
+            console.error("地理位置 API 错误信息:", errorText);
+          } catch (e) {
+            console.error("获取地理位置 API 错误信息失败:", e);
+          }
         }
       }
     } catch (apiError) {

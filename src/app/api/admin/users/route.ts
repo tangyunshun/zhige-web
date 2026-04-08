@@ -86,10 +86,21 @@ export async function GET(request: NextRequest) {
 
     // 构建查询条件
     const where: any = {};
+    const whereForStats: any = {}; // 用于 VIP 统计，排除 VIP 筛选条件
     const conditions: any[] = [];
+    const conditionsForStats: any[] = []; // 不包含 VIP 筛选条件
 
     if (search) {
       conditions.push({
+        OR: [
+          { username: { contains: search } },
+          {
+            userProfile: { nickname: { contains: search } },
+          },
+          { userProfile: { email: { contains: search } } },
+        ],
+      });
+      conditionsForStats.push({
         OR: [
           { username: { contains: search } },
           {
@@ -116,6 +127,7 @@ export async function GET(request: NextRequest) {
         conditions.push({
           id: { in: vipUserIds },
         });
+        // 统计时不包含 VIP 筛选条件
       } else if (role === "non_vip") {
         // 非 VIP 用户：排除 vip_membership 表中当前有效的会员
         const vipMemberships = await db.vipMembership.findMany({
@@ -129,9 +141,13 @@ export async function GET(request: NextRequest) {
         conditions.push({
           id: { notIn: vipUserIds },
         });
+        // 统计时不包含非 VIP 筛选条件
       } else {
         // 其他角色正常筛选
         conditions.push({
+          role: role,
+        });
+        conditionsForStats.push({
           role: role,
         });
       }
@@ -139,11 +155,20 @@ export async function GET(request: NextRequest) {
 
     if (status) {
       conditions.push({ status: status });
+      conditionsForStats.push({ status: status });
     }
 
     // 等级范围筛选
     if (minLevel > 1 || maxLevel < 5) {
       conditions.push({
+        userProfile: {
+          level: {
+            gte: minLevel,
+            lte: maxLevel,
+          },
+        },
+      });
+      conditionsForStats.push({
         userProfile: {
           level: {
             gte: minLevel,
@@ -163,11 +188,24 @@ export async function GET(request: NextRequest) {
           },
         },
       });
+      conditionsForStats.push({
+        userProfile: {
+          points: {
+            gte: minPoints,
+            lte: maxPoints,
+          },
+        },
+      });
     }
 
     // 注册时间范围筛选
     if (startJoinedDate) {
       conditions.push({
+        createdAt: {
+          gte: new Date(startJoinedDate),
+        },
+      });
+      conditionsForStats.push({
         createdAt: {
           gte: new Date(startJoinedDate),
         },
@@ -182,11 +220,23 @@ export async function GET(request: NextRequest) {
           lte: endDate,
         },
       });
+      conditionsForStats.push({
+        createdAt: {
+          lte: endDate,
+        },
+      });
     }
 
     // 最后活跃时间范围筛选
     if (startLastActiveDate) {
       conditions.push({
+        userProfile: {
+          updatedAt: {
+            gte: new Date(startLastActiveDate),
+          },
+        },
+      });
+      conditionsForStats.push({
         userProfile: {
           updatedAt: {
             gte: new Date(startLastActiveDate),
@@ -205,10 +255,41 @@ export async function GET(request: NextRequest) {
           },
         },
       });
+      conditionsForStats.push({
+        userProfile: {
+          updatedAt: {
+            lte: endDate,
+          },
+        },
+      });
+    }
+
+    // 风险等级筛选
+    if (riskLevel) {
+      // 获取指定风险等级的用户 ID
+      const riskUsers = await db.userRiskScore.findMany({
+        where: {
+          level: riskLevel,
+        },
+        select: {
+          userId: true,
+        },
+      });
+      const riskUserIds = riskUsers.map((r) => r.userId);
+      conditions.push({
+        id: { in: riskUserIds },
+      });
+      conditionsForStats.push({
+        id: { in: riskUserIds },
+      });
     }
 
     if (conditions.length > 0) {
       where.AND = conditions;
+    }
+
+    if (conditionsForStats.length > 0) {
+      whereForStats.AND = conditionsForStats;
     }
 
     // 获取用户列表
@@ -427,8 +508,18 @@ export async function GET(request: NextRequest) {
       };
     });
 
-    // 计算统计数据
+    // 计算统计数据（基于所有用户，用于顶部概览显示）
+    const allUsersForOverview = await db.user.findMany({
+      select: {
+        id: true,
+        status: true,
+        role: true,
+      },
+    });
+
+    // 计算筛选区域统计数据（基于当前筛选条件）
     const allUsersForStats = await db.user.findMany({
+      where, // 使用完整的 where 条件
       select: {
         id: true,
         status: true,
@@ -442,26 +533,46 @@ export async function GET(request: NextRequest) {
       select: { roleId: true },
     });
 
-    // 初始化所有角色的统计为0
-    const roleStats: Record<string, number> = {};
+    // 初始化所有角色的统计为 0
+    const overviewRoleStats: Record<string, number> = {};
+    const filterRoleStats: Record<string, number> = {};
     activeRoles.forEach((role) => {
-      roleStats[role.roleId] = 0;
+      overviewRoleStats[role.roleId] = 0;
+      filterRoleStats[role.roleId] = 0;
     });
 
-    // 统计实际的用户角色
-    allUsersForStats.forEach((user) => {
+    // 统计实际的用户角色（基于所有用户，用于顶部概览）
+    allUsersForOverview.forEach((user) => {
       const userRole = user.role || "user";
-      if (roleStats.hasOwnProperty(userRole)) {
-        roleStats[userRole] = (roleStats[userRole] || 0) + 1;
+      if (overviewRoleStats.hasOwnProperty(userRole)) {
+        overviewRoleStats[userRole] = (overviewRoleStats[userRole] || 0) + 1;
       }
     });
 
-    // 计算风险等级统计
+    // 统计实际的用户角色（基于筛选条件，用于筛选区域）
+    allUsersForStats.forEach((user) => {
+      const userRole = user.role || "user";
+      if (filterRoleStats.hasOwnProperty(userRole)) {
+        filterRoleStats[userRole] = (filterRoleStats[userRole] || 0) + 1;
+      }
+    });
+
+    // 计算风险等级统计（基于所有用户，不受筛选条件影响）
+    const userRiskScoresForStats = await db.userRiskScore.findMany({
+      select: {
+        userId: true,
+        score: true,
+        level: true,
+      },
+    });
+
     const riskLevelStats = {
-      low: userRiskScores.filter((rs) => rs.level === "low").length,
-      medium: userRiskScores.filter((rs) => rs.level === "medium").length,
-      high: userRiskScores.filter((rs) => rs.level === "high").length,
-      critical: userRiskScores.filter((rs) => rs.level === "critical").length,
+      low: userRiskScoresForStats.filter((rs) => rs.level === "low").length,
+      medium: userRiskScoresForStats.filter((rs) => rs.level === "medium")
+        .length,
+      high: userRiskScoresForStats.filter((rs) => rs.level === "high").length,
+      critical: userRiskScoresForStats.filter((rs) => rs.level === "critical")
+        .length,
     };
 
     // 确保所有风险等级都有值
@@ -472,24 +583,58 @@ export async function GET(request: NextRequest) {
       critical: riskLevelStats.critical || 0,
     };
 
-    // 统计 VIP 会员数（从 vip_membership 表查询有效的会员，而不是从 role 字段）
-    const currentVipCount = await db.vipMembership.count({
+    // 统计 VIP 会员数（基于所有用户，用于顶部概览）
+    const allUserIdsForOverview = allUsersForOverview.map((u) => u.id);
+    const overviewVipCount = await db.vipMembership.count({
       where: {
+        userId: { in: allUserIdsForOverview },
         status: { not: "cancelled" },
         endDate: { gte: new Date() },
       },
     });
 
-    const stats = {
+    // 统计 VIP 会员数（基于当前筛选条件，用于筛选区域）
+    const allUserIdsForStats = allUsersForStats.map((u) => u.id);
+    const currentVipCount = await db.vipMembership.count({
+      where: {
+        userId: { in: allUserIdsForStats },
+        status: { not: "cancelled" },
+        endDate: { gte: new Date() },
+      },
+    });
+
+    // 基于所有用户的统计（用于顶部概览）
+    const overviewStats = {
+      total: allUsersForOverview.length,
+      active: allUsersForOverview.filter((u) => u.status === "active").length,
+      warning: allUsersForOverview.filter((u) => u.status === "warning").length,
+      banned: allUsersForOverview.filter((u) => u.status === "banned").length,
+      inactive: allUsersForOverview.filter((u) => u.status === "inactive")
+        .length,
+      vip: overviewVipCount,
+      riskLevels: finalRiskLevelStats,
+      ...overviewRoleStats,
+    };
+
+    // 基于当前筛选条件的统计（用于筛选区域）
+    const filterStats = {
       total: allUsersForStats.length,
       active: allUsersForStats.filter((u) => u.status === "active").length,
       warning: allUsersForStats.filter((u) => u.status === "warning").length,
       banned: allUsersForStats.filter((u) => u.status === "banned").length,
       inactive: allUsersForStats.filter((u) => u.status === "inactive").length,
       vip: currentVipCount,
-      riskLevels: finalRiskLevelStats,
-      ...roleStats,
+      ...filterRoleStats,
     };
+
+    const stats = {
+      ...overviewStats,
+      filterStats,
+    };
+
+    console.log("API 返回的 stats:", JSON.stringify(stats, null, 2));
+    console.log("overviewRoleStats:", overviewRoleStats);
+    console.log("filterRoleStats:", filterRoleStats);
 
     const response = NextResponse.json({
       success: true,
