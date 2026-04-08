@@ -507,6 +507,7 @@ export async function GET(request: NextRequest) {
       lastMonthBounties,
       lastMonthPosts,
       lastMonthActiveCreators,
+      lastMonthVipUsers,
     ] = await Promise.all([
       db.purchase.aggregate({
         where: { createdAt: { gte: lastMonthStart, lt: lastMonthEnd } },
@@ -547,6 +548,12 @@ export async function GET(request: NextRequest) {
               },
             },
           ],
+        },
+      }),
+      db.user.count({
+        where: {
+          role: "vip",
+          createdAt: { gte: lastMonthStart, lt: lastMonthEnd },
         },
       }),
     ]);
@@ -991,6 +998,7 @@ export async function GET(request: NextRequest) {
           downloads: totalDownloadsAll,
           resources: totalResources,
           posts: totalPostsAll,
+          vipMembers: totalVipUsers,
           trends: {
             revenue: calculateTrend(
               Number(totalRevenueAll._sum.cost || 0),
@@ -999,6 +1007,7 @@ export async function GET(request: NextRequest) {
             creators: calculateTrend(totalCreators, lastMonthCreators),
             downloads: calculateTrend(totalDownloadsAll, lastMonthDownloads),
             resources: calculateTrend(totalResources, lastMonthResources),
+            vipMembers: calculateTrend(totalVipUsers, lastMonthVipUsers),
           },
         },
         stats: {
