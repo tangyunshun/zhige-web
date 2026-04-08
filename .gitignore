@@ -43,3 +43,6 @@ prisma/dev.db
 
 # Uploads directory
 public/uploads/
+
+# TypeScript build info
+*.tsbuildinfo
