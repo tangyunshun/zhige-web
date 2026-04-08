@@ -17,8 +17,8 @@ import {
   FileText,
   Download,
 } from "lucide-react";
-import { useAdmin } from '@/app/admin/components/AdminContext';
-import AdminHeader from '@/app/admin/components/AdminHeader';
+import { useAdmin } from "@/app/admin/components/AdminContext";
+import AdminHeader from "@/app/admin/components/AdminHeader";
 import { getLocalDateParts } from "@/lib/utils";
 import { toast } from "sonner";
 
@@ -193,74 +193,6 @@ export default function VipOrdersPage() {
     );
   };
 
-  const handleExportData = async () => {
-    try {
-      const params = new URLSearchParams({
-        ...(filterStatus !== "all" && { status: filterStatus }),
-        ...(filterLevel !== "all" && { levelId: filterLevel }),
-        ...(searchQuery && { search: searchQuery }),
-      });
-
-      const response = await fetch(
-        `/api/admin/vip/orders?${params}&pageSize=1000`,
-      );
-      if (!response.ok) throw new Error("获取数据失败");
-
-      const data = await response.json();
-      const orders = data.orders || [];
-
-      if (orders.length === 0) {
-        toast.info("暂无数据可导出");
-        return;
-      }
-
-      const csvContent = [
-        [
-          "订单ID",
-          "用户名",
-          "会员等级",
-          "金额",
-          "状态",
-          "支付方式",
-          "交易号",
-          "支付时间",
-          "创建时间",
-        ].join(","),
-        ...orders.map((order: VipOrder) =>
-          [
-            order.id,
-            order.username,
-            order.levelName,
-            order.amount,
-            order.status,
-            order.paymentType,
-            order.transactionId || "",
-            order.paidAt || "",
-            order.createdAt,
-          ].join(","),
-        ),
-      ].join("\n");
-
-      const blob = new Blob(["\ufeff" + csvContent], {
-        type: "text/csv;charset=utf-8;",
-      });
-      const link = document.createElement("a");
-      const url = URL.createObjectURL(blob);
-      link.setAttribute("href", url);
-      link.setAttribute(
-        "download",
-        `vip_orders_${new Date().toISOString().split("T")[0]}.csv`,
-      );
-      link.style.visibility = "hidden";
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-    } catch (error) {
-      console.error("导出数据失败:", error);
-      toast.error("导出数据失败");
-    }
-  };
-
   const triggerRefresh = () => {
     setRefreshTrigger((prev) => prev + 1);
   };
@@ -268,15 +200,14 @@ export default function VipOrdersPage() {
   return (
     <div className="w-full space-y-6">
       <AdminHeader
-        title="VIP订单管理"
-        subtitle="管理所有VIP购买订单"
+        title="VIP 订单管理"
+        subtitle="管理所有 VIP 购买订单"
         isLoading={isLoading}
         selectedYear={selectedYear}
         selectedMonth={selectedMonth}
         setSelectedYear={setSelectedYear}
         setSelectedMonth={setSelectedMonth}
         triggerRefresh={triggerRefresh}
-        triggerExport={handleExportData}
       />
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -419,13 +350,6 @@ export default function VipOrdersPage() {
               </button>
             </div>
           </div>
-          <button
-            onClick={handleExportData}
-            className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
-          >
-            <Download size={16} />
-            导出数据
-          </button>
         </div>
 
         <div className="overflow-x-auto">

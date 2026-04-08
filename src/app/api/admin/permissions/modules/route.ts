@@ -36,13 +36,13 @@ export async function GET(request: NextRequest) {
       main_market: "市场",
       main_bounty: "悬赏",
       main_community: "社区",
-      main_vip: "VIP",
       main_creator: "创作者",
       main_profile: "个人中心",
       main_data_board: "数据看板",
       main_lego: "知识乐高",
       main_about: "关于我们",
       main_agreement: "用户协议",
+      main_vip: "VIP 功能",
 
       // admin 分类
       admin: "管理后台",
@@ -53,7 +53,7 @@ export async function GET(request: NextRequest) {
       admin_tag: "标签管理",
       admin_resource: "资源管理",
       admin_post: "帖子管理",
-      admin_vip: "VIP管理",
+      admin_vip: "VIP 管理",
       admin_analytics: "数据分析",
       admin_content: "内容管理",
       admin_order: "订单管理",
@@ -82,11 +82,6 @@ export async function GET(request: NextRequest) {
       workspace_settings: "设置",
       workspace_project: "项目管理",
       workspace_document: "文档管理",
-
-      // vip 分类
-      vip: "VIP功能",
-      vip_level: "VIP等级",
-      vip_privilege: "VIP特权",
 
       // auth 分类
       auth: "认证授权",
@@ -130,20 +125,18 @@ export async function GET(request: NextRequest) {
             ? "管理后台"
             : categoryId === "workspace"
               ? "工作空间"
-              : categoryId === "vip"
-                ? "VIP功能"
-                : categoryId === "auth"
-                  ? "认证授权"
-                  : categoryId === "resource"
-                    ? "资源"
-                    : categoryId === "post"
-                      ? "帖子"
-                      : categoryId === "user"
-                        ? "用户"
-                        : categoryId === "notification"
-                          ? "通知"
-                          : categoryId.charAt(0).toUpperCase() +
-                            categoryId.slice(1);
+              : categoryId === "auth"
+                ? "认证授权"
+                : categoryId === "resource"
+                  ? "资源"
+                  : categoryId === "post"
+                    ? "帖子"
+                    : categoryId === "user"
+                      ? "用户"
+                      : categoryId === "notification"
+                        ? "通知"
+                        : categoryId.charAt(0).toUpperCase() +
+                          categoryId.slice(1);
 
       // 生成模块名称（优先使用映射的中文名称）
       const moduleName =

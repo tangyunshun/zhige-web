@@ -307,6 +307,7 @@ export default function PermissionsPage() {
         fetchRoles(),
         fetchPermissions(),
         fetchModuleMapping(),
+        fetchAnalytics(),
       ]);
       await Promise.all([fetchAllRolePermissions(), fetchPermissionUsage()]);
       setLoading(false);

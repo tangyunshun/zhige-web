@@ -43,12 +43,32 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       try {
         console.log("AuthProvider - initAuth 开始执行");
         setIsLoading(true);
-        const userFromCookie = await getUserFromCookie();
-        console.log(
-          "AuthProvider - initAuth - 从 cookie 获取用户:",
-          userFromCookie,
-        );
-        setUser(userFromCookie);
+        // 先从 localStorage 获取用户信息
+        const userFromStorage = localStorage.getItem("zhige_user");
+        let storedUser = null;
+        if (userFromStorage) {
+          try {
+            storedUser = JSON.parse(userFromStorage);
+            console.log(
+              "AuthProvider - initAuth - 从 localStorage 获取用户:",
+              storedUser,
+            );
+          } catch (e) {
+            console.error("解析 localStorage 用户信息失败:", e);
+          }
+        }
+        
+        // 如果 localStorage 中没有，再从 cookie 获取
+        if (!storedUser) {
+          const userFromCookie = await getUserFromCookie();
+          console.log(
+            "AuthProvider - initAuth - 从 cookie 获取用户:",
+            userFromCookie,
+          );
+          storedUser = userFromCookie;
+        }
+        
+        setUser(storedUser);
       } catch (err) {
         console.error("初始化认证状态错误:", err);
         setError("初始化认证状态失败");

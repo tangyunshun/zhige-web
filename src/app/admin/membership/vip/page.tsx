@@ -542,74 +542,6 @@ export default function VipManagementPage() {
     }
   };
 
-  const handleExportData = async () => {
-    try {
-      const params = new URLSearchParams({
-        ...(filterStatus !== "all" && { status: filterStatus }),
-        ...(filterLevel !== "all" && { levelId: filterLevel }),
-        ...(searchQuery && { search: searchQuery }),
-      });
-
-      const response = await fetch(`/api/admin/vip?${params}`, {
-        credentials: "include",
-      });
-      if (!response.ok) throw new Error("获取数据失败");
-
-      const data = await response.json();
-      const members = data.members || [];
-
-      if (members.length === 0) {
-        showNotification("info", "暂无数据可导出");
-        return;
-      }
-
-      const csvContent = [
-        [
-          "用户名",
-          "用户ID",
-          "会员等级",
-          "开始日期",
-          "到期日期",
-          "状态",
-          "累计消费",
-          "自动续费",
-        ].join(","),
-        ...members.map((member: VipMember) =>
-          [
-            member.username,
-            member.userId,
-            member.levelName,
-            member.startDate,
-            member.endDate,
-            statusConfigs.find((s) => s.key === member.status)?.label ||
-              member.status,
-            member.totalSpent,
-            member.autoRenew ? "是" : "否",
-          ].join(","),
-        ),
-      ].join("\n");
-
-      const blob = new Blob(["\ufeff" + csvContent], {
-        type: "text/csv;charset=utf-8;",
-      });
-      const link = document.createElement("a");
-      const url = URL.createObjectURL(blob);
-      link.setAttribute("href", url);
-      link.setAttribute(
-        "download",
-        `vip_members_${new Date().toISOString().split("T")[0]}.csv`,
-      );
-      link.style.visibility = "hidden";
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      showNotification("success", "数据导出成功");
-    } catch (error) {
-      console.error("导出数据失败:", error);
-      showNotification("error", "导出数据失败");
-    }
-  };
-
   const handleSelectMember = (memberId: string) => {
     setSelectedMembers((prev) => {
       const newSet = new Set(prev);
@@ -1080,13 +1012,48 @@ export default function VipManagementPage() {
                 className="w-full rounded-md border border-slate-200 bg-white py-2 pl-10 pr-4 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
               />
             </div>
-            <button
-              onClick={handleExportData}
-              className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+            <select
+              value={filterLevel}
+              onChange={(e) => {
+                setFilterLevel(e.target.value);
+                setCurrentPage(1);
+              }}
+              className="rounded-md border border-slate-200 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
             >
-              <Download size={16} />
-              导出数据
-            </button>
+              <option value="all">全部等级</option>
+              {levels.map((level) => (
+                <option key={level.id} value={level.id.toString()}>
+                  {level.name}
+                </option>
+              ))}
+            </select>
+            <select
+              value={filterStatus}
+              onChange={(e) => {
+                setFilterStatus(e.target.value);
+                setCurrentPage(1);
+              }}
+              className="rounded-md border border-slate-200 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+            >
+              <option value="all">全部状态</option>
+              {statusConfigs.map((status) => (
+                <option key={status.key} value={status.key}>
+                  {status.label}
+                </option>
+              ))}
+            </select>
+            <select
+              value={filterAutoRenew}
+              onChange={(e) => {
+                setFilterAutoRenew(e.target.value);
+                setCurrentPage(1);
+              }}
+              className="rounded-md border border-slate-200 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+            >
+              <option value="all">自动续费</option>
+              <option value="true">是</option>
+              <option value="false">否</option>
+            </select>
             {selectedMembers.size > 0 && (
               <button
                 onClick={() => setShowBatchModal(true)}

@@ -24,12 +24,12 @@ export const KICKED_OUT_EVENT = "kicked_out";
  */
 export async function getCurrentUser(): Promise<User | null> {
   try {
-    const response = await fetch("/api/auth/session");
+    const response = await fetch("/api/auth/me");
     if (!response.ok) {
       return null;
     }
-    const session = await response.json();
-    return session.user || null;
+    const data = await response.json();
+    return data.data || null;
   } catch (error) {
     console.error("Failed to get current user:", error);
     return null;

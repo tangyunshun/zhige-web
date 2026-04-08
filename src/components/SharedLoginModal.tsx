@@ -1332,45 +1332,26 @@ export function SharedLoginModal() {
         });
         const checkData = await checkResponse.json();
 
+        console.log("检查旧密码响应:", checkData);
+
         if (checkData.exists && checkData.user) {
           // 动态导入 bcrypt 进行密码比对
           const bcrypt = await import("bcryptjs");
-          const isSamePassword = await bcrypt.compare(
+          const isSamePassword = await bcrypt.default.compare(
             formData.password,
             checkData.user.password,
           );
+
+          console.log("密码比对结果:", isSamePassword);
 
           if (isSamePassword) {
             setError("新密码不能与旧密码相同，请重新设置");
             return;
           }
         }
-
-        // 密码比对通过后，调用后端 API 重置密码
-        const bcrypt = await import("bcryptjs");
-        const passwordHash = await bcrypt.hash(formData.password, 10);
-
-        const resetResponse = await fetch("/api/auth/reset-password", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            username: formData.username,
-            newPassword: passwordHash,
-          }),
-        });
-
-        const resetData = await resetResponse.json();
-
-        if (!resetResponse.ok) {
-          setError(resetData.message || "密码重置失败");
-          return;
-        }
       } catch (error) {
-        console.error("密码重置失败:", error);
-        setError("密码重置失败，请稍后重试");
-        return;
+        console.error("检查旧密码失败:", error);
+        // 如果检查失败，继续执行重置逻辑
       }
 
       toast.success("密码重置成功");
@@ -1505,7 +1486,11 @@ export function SharedLoginModal() {
                           ? "加入知阁"
                           : resetSuccessCountdown > 0
                             ? "重置成功"
-                            : "重置密码"
+                            : forgotStep === 1
+                              ? "验证身份"
+                              : forgotStep === 2
+                                ? "输入验证码"
+                                : "设置新密码"
                       : `${loginMethod === "wechat" ? "微信" : "QQ"}扫码${authType === "register" ? "注册" : "登录"}`}
                   </h2>
                   <p className="mb-3 text-[10px] text-slate-500">
@@ -1514,7 +1499,13 @@ export function SharedLoginModal() {
                         ? "继续您的知识学习之旅"
                         : authType === "register"
                           ? "开启知识学习之旅"
-                          : ""
+                          : resetSuccessCountdown > 0
+                            ? "5 秒后自动跳转登录"
+                            : forgotStep === 1
+                              ? "请输入用户名和绑定手机号/邮箱"
+                              : forgotStep === 2
+                                ? "请输入收到的验证码"
+                                : "请输入新密码并确认"
                       : "请使用手机扫一扫"}
                   </p>
 

@@ -694,6 +694,23 @@ export default function PermissionTemplateManager({
   const activeCount = templates.filter((t) => t.isActive).length;
   const inactiveCount = totalCount - activeCount;
 
+  // 计算当月模板数（根据当前筛选的时间范围）
+  const now = new Date();
+  const currentMonthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+  const currentMonthEnd = new Date(
+    now.getFullYear(),
+    now.getMonth() + 1,
+    0,
+    23,
+    59,
+    59,
+    999,
+  );
+  const currentMonthCount = templates.filter((t) => {
+    const templateDate = new Date(t.createdAt);
+    return templateDate >= currentMonthStart && templateDate <= currentMonthEnd;
+  }).length;
+
   return (
     <div className="space-y-6">
       {initStatus && !initStatus.isInitialized && (
@@ -725,17 +742,23 @@ export default function PermissionTemplateManager({
       )}
 
       {/* 统计信息 */}
-      <div className="grid grid-cols-3 gap-4">
+      <div className="grid grid-cols-4 gap-4">
         <div className="rounded-lg border border-slate-200 bg-white p-4">
           <p className="text-xs text-slate-500">总模板数</p>
           <p className="text-2xl font-bold text-slate-900">{totalCount}个</p>
         </div>
         <div className="rounded-lg border border-slate-200 bg-white p-4">
-          <p className="text-xs text-slate-500">已启用</p>
+          <p className="text-xs text-slate-500">当月模板数</p>
+          <p className="text-2xl font-bold text-blue-600">
+            {currentMonthCount}个
+          </p>
+        </div>
+        <div className="rounded-lg border border-slate-200 bg-white p-4">
+          <p className="text-xs text-slate-500">总启用数</p>
           <p className="text-2xl font-bold text-green-600">{activeCount}个</p>
         </div>
         <div className="rounded-lg border border-slate-200 bg-white p-4">
-          <p className="text-xs text-slate-500">已禁用</p>
+          <p className="text-xs text-slate-500">总禁用数</p>
           <p className="text-2xl font-bold text-red-600">{inactiveCount}个</p>
         </div>
       </div>
@@ -890,7 +913,13 @@ export default function PermissionTemplateManager({
                       <div className="flex flex-col items-center gap-2">
                         <Info size={32} className="text-slate-300" />
                         <p className="text-sm">没有匹配的模板</p>
-                        <p className="text-xs text-slate-400">请调整搜索条件</p>
+                        <p className="text-xs text-slate-400">
+                          {searchKeyword
+                            ? "请调整搜索关键词"
+                            : statusFilter !== "all"
+                              ? "请调整状态筛选条件"
+                              : "当前选定的时间范围内暂无模板数据，请调整时间范围"}
+                        </p>
                       </div>
                     )}
                   </td>

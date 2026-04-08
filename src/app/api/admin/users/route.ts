@@ -3,7 +3,6 @@ import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/permission-check";
 import { PERMISSIONS } from "@/config/permission-constants";
 
-
 // 使用 Node.js 运行时以支持 Prisma 和 cookies
 export const runtime = "nodejs";
 function formatTimeAgo(date: Date | string): string {
@@ -103,9 +102,19 @@ export async function GET(request: NextRequest) {
 
     // 角色筛选 - 使用User表的role字段
     if (role) {
-      conditions.push({
-        role: role,
-      });
+      if (role === "non_vip") {
+        // 非 VIP 用户：排除 vip 角色
+        conditions.push({
+          role: {
+            not: "vip",
+          },
+        });
+      } else {
+        // 其他角色正常筛选
+        conditions.push({
+          role: role,
+        });
+      }
     }
 
     if (status) {
@@ -416,6 +425,7 @@ export async function GET(request: NextRequest) {
       warning: allUsersForStats.filter((u) => u.status === "warning").length,
       banned: allUsersForStats.filter((u) => u.status === "banned").length,
       inactive: allUsersForStats.filter((u) => u.status === "inactive").length,
+      vip: allUsersForStats.filter((u) => u.role === "vip").length,
       riskLevels: finalRiskLevelStats,
       ...roleStats,
     };

@@ -397,7 +397,10 @@ export default function AdminDashboardPage() {
               <h3 className="text-sm font-semibold text-slate-700">VIP 会员</h3>
             </div>
             <p className="mb-2 text-2xl font-bold text-slate-900">
-              {businessOverview.vipMembers}人
+              {typeof businessOverview.vipMembers === "number"
+                ? businessOverview.vipMembers
+                : 0}
+              人
             </p>
           </div>
           <div className="rounded-xl bg-gradient-to-br from-slate-50 to-slate-100 p-5 transition-all hover:shadow-sm">

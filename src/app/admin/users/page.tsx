@@ -225,10 +225,28 @@ export default function UsersPage() {
   const [filterPoints, setFilterPoints] = useState({ min: 0, max: 10000 });
   const [filterRiskLevel, setFilterRiskLevel] = useState("all");
   // 初始状态态设置为当月范围
-  const [filterJoinedDate, setFilterJoinedDate] = useState({
-    start: "",
-    end: "",
-  });
+  // 获取当前月份范围
+  const getCurrentMonthRange = () => {
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = now.getMonth();
+    const startDate = new Date(year, month, 1);
+    const endDate = new Date(year, month + 1, 0);
+    const formatDate = (date: Date) => {
+      const y = date.getFullYear();
+      const m = String(date.getMonth() + 1).padStart(2, "0");
+      const d = String(date.getDate()).padStart(2, "0");
+      return `${y}-${m}-${d}`;
+    };
+    return {
+      start: formatDate(startDate),
+      end: formatDate(endDate),
+    };
+  };
+
+  const [filterJoinedDate, setFilterJoinedDate] = useState(
+    getCurrentMonthRange(),
+  );
   const [filterLastActiveDate, setFilterLastActiveDate] = useState({
     start: "",
     end: "",
@@ -323,6 +341,7 @@ export default function UsersPage() {
     warning: 0,
     banned: 0,
     inactive: 0,
+    vip: 0,
     riskLevels: {
       low: 0,
       medium: 0,
@@ -359,14 +378,14 @@ export default function UsersPage() {
     }
   }, [adminUser, roles]);
 
-  // 当组件加载时，获取当前用户信息、角色列表和用户列表
+  // 当组件加载时，获取当前用户信息、角色列表
   useEffect(() => {
-    console.log("组件加载，获取当前用户信息、角色列表和用户列表...");
+    console.log("组件加载，获取当前用户信息、角色列表...");
     const fetchData = async () => {
       try {
         await fetchCurrentUser();
         await fetchRoles(); // 先获取角色数据
-        await fetchUsers(); // 再获取用户数据
+        // 用户数据会在下面的 useEffect 中自动获取（因为依赖 roles）
         console.log("获取数据成功");
       } catch (error) {
         console.error("获取数据失败:", error);
@@ -394,51 +413,11 @@ export default function UsersPage() {
     };
   }, []);
 
-  // 当组件加载时，设置默认的当月日期范围
-  useEffect(() => {
-    const now = new Date();
-
-    // 确保日期是当前月份的
-    const year = now.getFullYear();
-    const month = now.getMonth();
-
-    // 当月1日
-    const startDate = new Date(year, month, 1);
-
-    // 当月最后一天
-    const endDate = new Date(year, month + 1, 0);
-
-    // 格式化为 YYYY-MM-DD
-    const formatDate = (date: Date) => {
-      const y = date.getFullYear();
-      const m = String(date.getMonth() + 1).padStart(2, "0");
-      const d = String(date.getDate()).padStart(2, "0");
-      return `${y}-${m}-${d}`;
-    };
-
-    const currentMonthRange = {
-      start: formatDate(startDate),
-      end: formatDate(endDate),
-    };
-
-    console.log("计算的当月范围", currentMonthRange);
-    console.log("当前日期:", now);
-
-    // 只在filterJoinedDate和filterLastActiveDate为空时设置默认值，避免触发重复的API调用
-    if (!filterJoinedDate.start) {
-      setFilterJoinedDate(currentMonthRange);
-    }
-    if (!filterLastActiveDate.start) {
-      setFilterLastActiveDate(currentMonthRange);
-    }
-  }, []);
-
   // 当分页或筛选条件变化时，重新获取用户列表
   useEffect(() => {
-    console.log("开始获取用户列表...");
+    console.log("筛选条件变化，重新获取用户列表...");
     fetchUsers();
   }, [
-    currentUser,
     currentPage,
     pageSize,
     filterRole,
@@ -451,6 +430,7 @@ export default function UsersPage() {
     filterLevel,
     filterPoints,
     searchQuery,
+    roles,
   ]);
 
   const fetchCurrentUser = async () => {
@@ -1606,8 +1586,10 @@ export default function UsersPage() {
       }
 
       // 调用后端 API 导出 Excel
-      const response = await fetch(`/api/admin/users/export?${params.toString()}`);
-      
+      const response = await fetch(
+        `/api/admin/users/export?${params.toString()}`,
+      );
+
       if (!response.ok) {
         const error = await response.json();
         throw new Error(error.message || "导出失败");
@@ -1782,7 +1764,13 @@ export default function UsersPage() {
                 <div className="text-[10px] text-slate-500">{role.name}</div>
               </div>
             ))}
-            <div className="col-span-2 rounded-lg bg-red-50 p-3">
+            <div className="rounded-lg bg-amber-50 p-3">
+              <div className="text-lg font-bold text-amber-600">
+                {stats.vip}
+              </div>
+              <div className="text-[10px] text-slate-500">VIP 会员</div>
+            </div>
+            <div className="rounded-lg bg-red-50 p-3">
               <div className="text-lg font-bold text-red-600">
                 {stats.warning + stats.banned}
               </div>
@@ -1810,6 +1798,49 @@ export default function UsersPage() {
 
         {/* 筛选条件*/}
         <div className="space-y-4">
+          {/* VIP 会员筛选*/}
+          <div>
+            <h3 className="mb-2 flex items-center gap-1.5 text-xs font-bold text-slate-700">
+              <Crown size={12} className="text-amber-500" /> VIP 会员
+            </h3>
+            <div className="space-y-1">
+              {[
+                { key: "all", label: "全部用户", count: stats.total },
+                { key: "vip", label: "VIP 会员", count: stats.vip },
+                {
+                  key: "non_vip",
+                  label: "普通用户",
+                  count: stats.total - stats.vip,
+                },
+              ].map((item) => (
+                <button
+                  key={item.key}
+                  onClick={() =>
+                    setFilterRole(
+                      item.key === "vip"
+                        ? "vip"
+                        : item.key === "all"
+                          ? "all"
+                          : "non_vip",
+                    )
+                  }
+                  className={`flex w-full items-center justify-between rounded-md px-2 py-1.5 text-xs transition-colors ${
+                    (item.key === "vip" && filterRole === "vip") ||
+                    (item.key === "all" && filterRole === "all") ||
+                    (item.key === "non_vip" && filterRole === "non_vip")
+                      ? "bg-indigo-50 text-indigo-600"
+                      : "text-slate-600 hover:bg-slate-50"
+                  }`}
+                >
+                  <span>{item.label}</span>
+                  <span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-500">
+                    {item.count}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+
           {/* 角色筛选*/}
           <div>
             <h3 className="mb-2 flex items-center gap-1.5 text-xs font-bold text-slate-700">
@@ -2340,531 +2371,36 @@ export default function UsersPage() {
           <div className="mt-1 space-y-4 p-4">
             {viewMode === "grid" ? (
               // 网格视图 - 用户画像卡片
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-                {sortedUsers.map((user) => {
-                  const ops = getUserOperationStatus(user);
-                  return (
-                    <div
-                      key={user.id}
-                      onClick={() => handleUserClick(user)}
-                      className={`group relative cursor-pointer overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm transition-all duration-300 hover:shadow-md ${user.status === "warning" ? "border-amber-200" : user.status === "banned" ? "border-red-200" : user.status === "inactive" ? "border-slate-300" : "border-slate-200"}`}
-                    >
-                      {/* 顶部背景 */}
+              sortedUsers.length === 0 ? (
+                <div className="col-span-full flex flex-col items-center justify-center py-12">
+                  <Users size={64} className="text-slate-300" />
+                  <p className="mt-4 text-lg font-medium text-slate-600">
+                    {isLoading ? "加载中..." : "当前筛选条件下暂无用户数据"}
+                  </p>
+                  <p className="mt-2 text-sm text-slate-500">
+                    {isLoading ? "请稍候" : "请调整筛选条件或清除筛选"}
+                  </p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+                  {sortedUsers.map((user) => {
+                    const ops = getUserOperationStatus(user);
+                    return (
                       <div
-                        className={`relative h-12 ${getRoleBadgeStyle(user.roleColor).bg}`}
+                        key={user.id}
+                        onClick={() => handleUserClick(user)}
+                        className={`group relative cursor-pointer overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm transition-all duration-300 hover:shadow-md ${user.status === "warning" ? "border-amber-200" : user.status === "banned" ? "border-red-200" : user.status === "inactive" ? "border-slate-300" : "border-slate-200"}`}
                       >
-                        {/* 复选框 */}
-                        {ops.canSelect && (
-                          <div
-                            className="absolute right-3 top-3 z-10"
-                            onClick={(e) => e.stopPropagation()}
-                          >
-                            <input
-                              type="checkbox"
-                              checked={selectedUserIds.includes(user.id)}
-                              onChange={(e) => {
-                                e.stopPropagation();
-                                if (e.target.checked) {
-                                  setSelectedUserIds([
-                                    ...selectedUserIds,
-                                    user.id,
-                                  ]);
-                                } else {
-                                  setSelectedUserIds(
-                                    selectedUserIds.filter(
-                                      (id) => id !== user.id,
-                                    ),
-                                  );
-                                }
-                              }}
-                              onClick={(e) => e.stopPropagation()}
-                              className="h-4 w-4 cursor-pointer rounded border-white/50 bg-white/20 text-indigo-600 focus:ring-2 focus:ring-white/50"
-                            />
-                          </div>
-                        )}
-                        {ops.isSelf && (
-                          <div className="absolute right-3 top-3 z-10">
-                            <span className="rounded-full bg-white/20 px-2 py-0.5 text-[10px] font-medium text-white">
-                              自己
-                            </span>
-                          </div>
-                        )}
-                      </div>
-
-                      {/* 内容区域 */}
-                      <div className="p-4">
-                        {/* 头像和基本信息*/}
-                        <div className="mb-4 flex items-center gap-4">
-                          <div className="relative -mt-8">
-                            <div className="flex h-16 w-16 items-center justify-center rounded-full border-4 border-white shadow-md">
-                              <img
-                                src={getUserAvatar(user)}
-                                alt={user.nickname}
-                                className="h-full w-full rounded-full object-cover"
-                              />
-                            </div>
-                            {/* 在线状态态指示器 */}
-                            <div
-                              className={`absolute bottom-0 right-0 h-4 w-4 rounded-full border-2 border-white ${isUserOnline(user) ? "bg-emerald-500" : "bg-slate-300"}`}
-                              title={isUserOnline(user) ? "在线" : "离线"}
-                            ></div>
-                          </div>
-
-                          <div className="min-w-0 flex-1">
-                            <div className="flex items-center justify-between">
-                              <div className="min-w-0 flex-1">
-                                <h3 className="truncate text-base font-semibold text-slate-800">
-                                  {user.nickname}
-                                </h3>
-                                <p className="truncate text-xs text-slate-400">
-                                  @{user.username}
-                                </p>
-                              </div>
-                              <span className="whitespace-nowrap text-xs font-semibold text-indigo-600">
-                                LV.{user.level}
-                              </span>
-                            </div>
-                            <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                              {/* 角色标签 */}
-                              <span
-                                className={`shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-medium ${getRoleBadgeStyle(user.roleColor).bg} ${getRoleBadgeStyle(user.roleColor).text}`}
-                              >
-                                {user.roleName}
-                              </span>
-                              {/* 风险等级标签 */}
-                              {getRiskBadge(user.riskLevel, user.riskScore)}
-                            </div>
-                          </div>
-                        </div>
-
-                        {/* 数据统计 */}
-                        <div className="mb-3 grid grid-cols-2 gap-2">
-                          <div className="rounded-lg bg-gradient-to-br from-indigo-50 to-violet-50 p-3 shadow-sm">
-                            <div className="text-base font-semibold text-indigo-700">
-                              {user.points}
-                            </div>
-                            <div className="text-xs text-indigo-500">积分</div>
-                          </div>
-                          <div className="rounded-lg bg-gradient-to-br from-blue-50 to-cyan-50 p-3 shadow-sm">
-                            <div className="text-base font-semibold text-blue-700">
-                              {user.stats?.posts || 0}
-                            </div>
-                            <div className="text-xs text-blue-500">
-                              发布资源
-                            </div>
-                          </div>
-                        </div>
-
-                        {/* 时间信息 */}
-                        <div className="space-y-1 border-t border-slate-100 pt-2 text-xs text-slate-500">
-                          <div className="flex items-center gap-1">
-                            <Clock size={10} />
-                            <span className="text-xs">
-                              最后活跃：{formatRelativeTime(user.lastActive)}
-                            </span>
-                          </div>
-                          <div className="flex items-center gap-1">
-                            <Calendar size={10} />
-                            <span className="text-xs">
-                              注册时间：{formatLocalDate(user.joined)}
-                            </span>
-                          </div>
-                        </div>
-
-                        {/* 操作按钮 - 只有当有操作权限时才显示整个区域 */}
-                        {(ops.canEdit ||
-                          ops.canBan ||
-                          ops.canKick ||
-                          ops.canKickDisabled ||
-                          ops.canModifyLevel ||
-                          ops.canModifyPoints ||
-                          ops.canModifyRole ||
-                          ops.canResetPwd ||
-                          ops.canDelete ||
-                          ops.isSelf) && (
-                          <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-3">
-                            {/* 主要操作 - 文字+图标 */}
-                            <div className="flex items-center gap-1.5">
-                              {ops.canEdit && (
-                                <button
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    handleEditUser(user);
-                                  }}
-                                  className="flex items-center gap-1 rounded-md bg-indigo-50 px-2 py-1 text-xs font-medium text-indigo-600 transition-all hover:bg-indigo-100 hover:text-indigo-700"
-                                  title="编辑"
-                                >
-                                  <Edit3 size={12} />
-                                  编辑
-                                </button>
-                              )}
-                              {ops.canBan && (
-                                <button
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    if (user.status === "active") {
-                                      // 封禁 - 需要输入原因
-                                      setConfirmDialog({
-                                        isOpen: true,
-                                        title: "确认封禁",
-                                        message: `确定要封禁用户"${user.nickname}" 吗？封禁后该用户将无法登录系统。`,
-                                        confirmText: "确认封禁",
-                                        cancelText: "取消",
-                                        type: "danger",
-                                        inputField: {
-                                          label:
-                                            "请填写封禁原因（至少5个字符）：",
-                                          placeholder: "请输入封禁原因...",
-                                          minLength: 5,
-                                        },
-                                        onConfirm: async (reason) => {
-                                          if (
-                                            reason &&
-                                            reason.trim().length >= 5
-                                          ) {
-                                            try {
-                                              const response = await fetch(
-                                                `/api/admin/users/${user.id}`,
-                                                {
-                                                  method: "PATCH",
-                                                  headers: {
-                                                    "Content-Type":
-                                                      "application/json",
-                                                  },
-                                                  credentials: "include",
-                                                  body: JSON.stringify({
-                                                    status: "banned",
-                                                    banReason: reason.trim(),
-                                                  }),
-                                                },
-                                              );
-
-                                              const data =
-                                                await response.json();
-                                              if (data.success) {
-                                                showToast("用户已封禁");
-                                                fetchUsers();
-                                              } else {
-                                                showToast(
-                                                  data.message || "操作失败",
-                                                  "error",
-                                                );
-                                              }
-                                            } catch (error) {
-                                              console.error(
-                                                "封禁用户失败:",
-                                                error,
-                                              );
-                                              showToast("操作失败", "error");
-                                            }
-                                          } else if (reason !== undefined) {
-                                            showToast(
-                                              "封禁原因至少需要5个字符",
-                                              "error",
-                                            );
-                                          }
-                                          setConfirmDialog((prev) => ({
-                                            ...prev,
-                                            isOpen: false,
-                                          }));
-                                        },
-                                      });
-                                    } else {
-                                      // 解封 - 不需要原因
-                                      setConfirmDialog({
-                                        isOpen: true,
-                                        title: "确认解封",
-                                        message: `确定要解封用户"${user.nickname}" 吗？解封后该用户将恢复正常使用权限。`,
-                                        confirmText: "确认解封",
-                                        cancelText: "取消",
-                                        type: "info",
-                                        onConfirm: async () => {
-                                          try {
-                                            const response = await fetch(
-                                              `/api/admin/users/${user.id}`,
-                                              {
-                                                method: "PATCH",
-                                                headers: {
-                                                  "Content-Type":
-                                                    "application/json",
-                                                },
-                                                credentials: "include",
-                                                body: JSON.stringify({
-                                                  status: "active",
-                                                }),
-                                              },
-                                            );
-
-                                            const data = await response.json();
-                                            if (data.success) {
-                                              showToast("用户已解封");
-                                              fetchUsers();
-                                            } else {
-                                              showToast(
-                                                data.message || "操作失败",
-                                                "error",
-                                              );
-                                            }
-                                          } catch (error) {
-                                            console.error(
-                                              "解封用户失败:",
-                                              error,
-                                            );
-                                            showToast("操作失败", "error");
-                                          }
-                                          setConfirmDialog((prev) => ({
-                                            ...prev,
-                                            isOpen: false,
-                                          }));
-                                        },
-                                      });
-                                    }
-                                  }}
-                                  className={`flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition-all ${user.status === "active" ? "bg-red-50 text-red-600 hover:bg-red-100 hover:text-red-700" : "bg-emerald-50 text-emerald-600 hover:bg-emerald-100 hover:text-emerald-700"}`}
-                                  title={
-                                    user.status === "active" ? "封禁" : "解封"
-                                  }
-                                >
-                                  {user.status === "active" ? (
-                                    <Ban size={12} />
-                                  ) : (
-                                    <Unlock size={12} />
-                                  )}
-                                  {user.status === "active" ? "封禁" : "解封"}
-                                </button>
-                              )}
-                            </div>
-
-                            {/* 更多操作下拉菜单 - 只有当有操作权限时才显示 */}
-                            {(ops.canModifyLevel ||
-                              ops.canModifyPoints ||
-                              ops.canModifyRole ||
-                              ops.canResetPwd ||
-                              ops.canDelete ||
-                              ops.canKick ||
-                              ops.canKickDisabled) && (
-                              <div className="relative">
-                                <button
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    setOpenDropdownId(
-                                      openDropdownId === user.id
-                                        ? null
-                                        : user.id,
-                                    );
-                                  }}
-                                  className="flex items-center gap-1 rounded-md bg-slate-100 px-2 py-1 text-xs font-medium text-slate-600 transition-all hover:bg-slate-200 hover:text-slate-800"
-                                >
-                                  <svg
-                                    className="h-3 w-3"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    viewBox="0 0 24 24"
-                                  >
-                                    <path
-                                      strokeLinecap="round"
-                                      strokeLinejoin="round"
-                                      strokeWidth={2}
-                                      d="M12 5v.01M12 12v.01M12 19v.01M12 6a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2z"
-                                    />
-                                  </svg>
-                                  更多
-                                </button>
-
-                                {openDropdownId === user.id && (
-                                  <>
-                                    {/* 遮罩层- 点击关闭下拉菜单 */}
-                                    <div
-                                      className="fixed inset-0 z-40"
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        setOpenDropdownId(null);
-                                      }}
-                                    />
-                                    {/* 下拉菜单 */}
-                                    <div className="absolute bottom-full right-0 z-50 mb-1 w-40 rounded-lg border border-slate-200 bg-white py-1 shadow-lg">
-                                      {ops.canModifyLevel && (
-                                        <button
-                                          onClick={(e) => {
-                                            e.stopPropagation();
-                                            setOpenDropdownId(null);
-                                            handleLevelUser(user);
-                                          }}
-                                          className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-slate-700 transition-colors hover:bg-purple-50 hover:text-purple-700"
-                                        >
-                                          <Award
-                                            size={14}
-                                            className="text-purple-500"
-                                          />
-                                          调整等级
-                                        </button>
-                                      )}
-                                      {ops.canModifyPoints && (
-                                        <button
-                                          onClick={(e) => {
-                                            e.stopPropagation();
-                                            setOpenDropdownId(null);
-                                            handlePointsUser(user);
-                                          }}
-                                          className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-slate-700 transition-colors hover:bg-blue-50 hover:text-blue-700"
-                                        >
-                                          <CreditCard
-                                            size={14}
-                                            className="text-blue-500"
-                                          />
-                                          积分操作
-                                        </button>
-                                      )}
-                                      {ops.canModifyRole && (
-                                        <button
-                                          onClick={(e) => {
-                                            e.stopPropagation();
-                                            setOpenDropdownId(null);
-                                            handleRoleUser(user);
-                                          }}
-                                          className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-slate-700 transition-colors hover:bg-cyan-50 hover:text-cyan-700"
-                                        >
-                                          <ShieldCheck
-                                            size={14}
-                                            className="text-cyan-500"
-                                          />
-                                          修改角色
-                                        </button>
-                                      )}
-                                      {ops.canResetPwd && (
-                                        <button
-                                          onClick={(e) => {
-                                            e.stopPropagation();
-                                            setOpenDropdownId(null);
-                                            handleResetPassword(user);
-                                          }}
-                                          className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-slate-700 transition-colors hover:bg-amber-50 hover:text-amber-700"
-                                        >
-                                          <Key
-                                            size={14}
-                                            className="text-amber-500"
-                                          />
-                                          重置密码
-                                        </button>
-                                      )}
-                                      {ops.canKick && (
-                                        <button
-                                          onClick={(e) => {
-                                            if (!ops.canKickDisabled) {
-                                              e.stopPropagation();
-                                              setOpenDropdownId(null);
-                                              handleKickUser(user);
-                                            }
-                                          }}
-                                          className={`flex w-full items-center gap-2 px-3 py-2 text-left text-xs transition-colors ${ops.canKick ? "text-slate-700 hover:bg-orange-50 hover:text-orange-700" : "cursor-not-allowed text-slate-400"}`}
-                                        >
-                                          <Zap
-                                            size={14}
-                                            className={
-                                              ops.canKick
-                                                ? "text-orange-500"
-                                                : "text-slate-400"
-                                            }
-                                          />
-                                          踢出登录
-                                        </button>
-                                      )}
-                                      {ops.canDelete && (
-                                        <>
-                                          <div className="my-1 border-t border-slate-100" />
-                                          <button
-                                            onClick={(e) => {
-                                              e.stopPropagation();
-                                              setOpenDropdownId(null);
-                                              handleDeleteUser(user);
-                                            }}
-                                            className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-red-600 transition-colors hover:bg-red-50"
-                                          >
-                                            <Trash2
-                                              size={14}
-                                              className="text-red-500"
-                                            />
-                                            删除用户
-                                          </button>
-                                        </>
-                                      )}
-                                    </div>
-                                  </>
-                                )}
-                              </div>
-                            )}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            ) : (
-              // 列表视图
-              <div className="rounded-xl border border-slate-200 bg-white">
-                <table className="w-full">
-                  <thead className="bg-slate-50">
-                    <tr className="text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
-                      <th className="w-8 px-1 py-3 text-center">
-                        <input
-                          type="checkbox"
-                          checked={
-                            selectedUserIds.length > 0 &&
-                            selectedUserIds.length ===
-                              sortedUsers.filter((user) => {
-                                const ops = getUserOperationStatus(user);
-                                return ops.canSelect;
-                              }).length
-                          }
-                          onChange={(e) => {
-                            if (e.target.checked) {
-                              setSelectedUserIds(
-                                sortedUsers
-                                  .filter((user) => {
-                                    const ops = getUserOperationStatus(user);
-                                    return ops.canSelect;
-                                  })
-                                  .map((user) => user.id),
-                              );
-                            } else {
-                              setSelectedUserIds([]);
-                            }
-                          }}
-                          className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
-                        />
-                      </th>
-                      <th className="w-48 px-2 py-3 text-sm">用户信息</th>
-                      <th className="w-23 whitespace-nowrap px-1 py-3 text-center text-sm">
-                        积分
-                      </th>
-                      <th className="w-16 whitespace-nowrap px-1 py-3 text-center text-sm">
-                        发布资源
-                      </th>
-                      <th className="w-20 whitespace-nowrap px-1 py-3 text-center text-sm">
-                        最后活跃
-                      </th>
-                      <th className="w-20 whitespace-nowrap px-1 py-3 text-center text-sm">
-                        注册时间
-                      </th>
-                      <th className="w-12 whitespace-nowrap px-1 py-3 text-center text-sm">
-                        等级
-                      </th>
-                      <th className="w-32 px-5 py-3 text-right text-sm">
-                        操作
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {sortedUsers.map((user, index) => {
-                      const ops = getUserOperationStatus(user);
-                      return (
-                        <tr
-                          key={user.id}
-                          className="transition-colors hover:bg-slate-50"
+                        {/* 顶部背景 */}
+                        <div
+                          className={`relative h-12 ${getRoleBadgeStyle(user.roleColor).bg}`}
                         >
-                          <td className="px-1 py-2 text-center">
-                            {ops.canSelect && (
+                          {/* 复选框 */}
+                          {ops.canSelect && (
+                            <div
+                              className="absolute right-3 top-3 z-10"
+                              onClick={(e) => e.stopPropagation()}
+                            >
                               <input
                                 type="checkbox"
                                 checked={selectedUserIds.includes(user.id)}
@@ -2883,133 +2419,210 @@ export default function UsersPage() {
                                     );
                                   }
                                 }}
-                                className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                                onClick={(e) => e.stopPropagation()}
+                                className="h-4 w-4 cursor-pointer rounded border-white/50 bg-white/20 text-indigo-600 focus:ring-2 focus:ring-white/50"
                               />
-                            )}
-                          </td>
-                          <td className="w-[150px] px-2 py-2">
-                            <div
-                              className="flex items-center gap-1.5"
-                              onClick={() => handleUserClick(user)}
-                            >
-                              <div className="relative shrink-0 cursor-pointer">
-                                <div className="flex h-7 w-7 items-center justify-center rounded-full border-2 border-white shadow-md">
-                                  <img
-                                    src={getUserAvatar(user)}
-                                    alt={user.nickname}
-                                    className="h-full w-full rounded-full object-cover"
-                                  />
-                                </div>
-                                {/* 在线状态标记*/}
-                                <div
-                                  className={`absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-white ${isUserOnline(user) ? "bg-emerald-500" : "bg-slate-300"}`}
-                                  title={isUserOnline(user) ? "在线" : "离线"}
+                            </div>
+                          )}
+                          {ops.isSelf && (
+                            <div className="absolute right-3 top-3 z-10">
+                              <span className="rounded-full bg-white/20 px-2 py-0.5 text-[10px] font-medium text-white">
+                                自己
+                              </span>
+                            </div>
+                          )}
+                        </div>
+
+                        {/* 内容区域 */}
+                        <div className="p-4">
+                          {/* 头像和基本信息*/}
+                          <div className="mb-4 flex items-center gap-4">
+                            <div className="relative -mt-8">
+                              <div className="flex h-16 w-16 items-center justify-center rounded-full border-4 border-white shadow-md">
+                                <img
+                                  src={getUserAvatar(user)}
+                                  alt={user.nickname}
+                                  className="h-full w-full rounded-full object-cover"
                                 />
                               </div>
-                              <div className="flex min-w-0 flex-col overflow-hidden">
-                                <span className="truncate text-sm font-semibold text-slate-800">
-                                  {user.nickname}
-                                </span>
-                                <span className="truncate text-xs text-slate-400">
-                                  @{user.username}
-                                </span>
-                                <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                                  {/* 角色标签 */}
-                                  <span
-                                    className={`shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-medium ${getRoleBadgeStyle(user.roleColor).bg} ${getRoleBadgeStyle(user.roleColor).text}`}
-                                  >
-                                    {user.roleName}
-                                  </span>
-                                  {/* 风险等级标签 */}
-                                  {getRiskBadge(user.riskLevel, user.riskScore)}
+                              {/* 在线状态态指示器 */}
+                              <div
+                                className={`absolute bottom-0 right-0 h-4 w-4 rounded-full border-2 border-white ${isUserOnline(user) ? "bg-emerald-500" : "bg-slate-300"}`}
+                                title={isUserOnline(user) ? "在线" : "离线"}
+                              ></div>
+                            </div>
+
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center justify-between">
+                                <div className="min-w-0 flex-1">
+                                  <h3 className="truncate text-base font-semibold text-slate-800">
+                                    {user.nickname}
+                                  </h3>
+                                  <p className="truncate text-xs text-slate-400">
+                                    @{user.username}
+                                  </p>
                                 </div>
+                                <span className="whitespace-nowrap text-xs font-semibold text-indigo-600">
+                                  LV.{user.level}
+                                </span>
+                              </div>
+                              <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                                {/* 角色标签 */}
+                                <span
+                                  className={`shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-medium ${getRoleBadgeStyle(user.roleColor).bg} ${getRoleBadgeStyle(user.roleColor).text}`}
+                                >
+                                  {user.roleName}
+                                </span>
+                                {/* 风险等级标签 */}
+                                {getRiskBadge(user.riskLevel, user.riskScore)}
                               </div>
                             </div>
-                          </td>
-                          <td className="px-1 py-2">
-                            <div className="flex items-center justify-start whitespace-nowrap">
-                              <span className="text-sm font-semibold text-indigo-700">
+                          </div>
+
+                          {/* 数据统计 */}
+                          <div className="mb-3 grid grid-cols-2 gap-2">
+                            <div className="rounded-lg bg-gradient-to-br from-indigo-50 to-violet-50 p-3 shadow-sm">
+                              <div className="text-base font-semibold text-indigo-700">
                                 {user.points}
+                              </div>
+                              <div className="text-xs text-indigo-500">
+                                积分
+                              </div>
+                            </div>
+                            <div className="rounded-lg bg-gradient-to-br from-blue-50 to-cyan-50 p-3 shadow-sm">
+                              <div className="text-base font-semibold text-blue-700">
+                                {user.stats?.posts || 0}
+                              </div>
+                              <div className="text-xs text-blue-500">
+                                发布资源
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* 时间信息 */}
+                          <div className="space-y-1 border-t border-slate-100 pt-2 text-xs text-slate-500">
+                            <div className="flex items-center gap-1">
+                              <Clock size={10} />
+                              <span className="text-xs">
+                                最后活跃：{formatRelativeTime(user.lastActive)}
                               </span>
                             </div>
-                          </td>
-                          <td className="px-1 py-2">
-                            <div className="flex items-center justify-start whitespace-nowrap">
-                              <span className="flex items-center gap-1">
-                                {user.stats?.posts || 0} 份/个
+                            <div className="flex items-center gap-1">
+                              <Calendar size={10} />
+                              <span className="text-xs">
+                                注册时间：{formatLocalDate(user.joined)}
                               </span>
                             </div>
-                          </td>
-                          <td className="px-1 py-2">
-                            <div className="whitespace-nowrap text-left text-sm text-slate-600">
-                              {formatRelativeTime(user.lastActive)}
-                            </div>
-                          </td>
-                          <td className="px-1 py-2">
-                            <div className="whitespace-nowrap text-left text-sm text-slate-600">
-                              {formatLocalDate(user.joined)}
-                            </div>
-                          </td>
-                          <td className="px-3 py-2">
-                            <div className="whitespace-nowrap text-left text-xs font-semibold text-indigo-600">
-                              LV.{user.level}
-                            </div>
-                          </td>
-                          <td className="px-1 py-2 text-right">
-                            <div className="flex items-center justify-end gap-1">
-                              {/* 查看详情 */}
-                              {ops.canView && (
-                                <button
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    handleUserClick(user);
-                                  }}
-                                  className="flex items-center gap-1 rounded-md bg-slate-50 px-2 py-1 text-xs font-medium text-slate-600 transition-all hover:bg-slate-100 hover:text-slate-800"
-                                  title="查看详情"
-                                >
-                                  <Eye size={12} />
-                                  查看
-                                </button>
-                              )}
-                              {/* 编辑 */}
-                              {ops.canEdit && (
-                                <button
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    handleEditUser(user);
-                                  }}
-                                  className="flex items-center gap-1 rounded-md bg-indigo-50 px-2 py-1 text-xs font-medium text-indigo-600 transition-all hover:bg-indigo-100 hover:text-indigo-700"
-                                  title="编辑"
-                                >
-                                  <Edit3 size={12} />
-                                  编辑
-                                </button>
-                              )}
-                              {/* 封禁/解封 */}
-                              {ops.canBan && (
-                                <button
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    if (user.status === "active") {
-                                      // 封禁 - 需要输入原因
-                                      setConfirmDialog({
-                                        isOpen: true,
-                                        title: "确认封禁",
-                                        message: `确定要封禁用户"${user.nickname}" 吗？封禁后该用户将无法登录系统。`,
-                                        confirmText: "确认封禁",
-                                        cancelText: "取消",
-                                        type: "danger",
-                                        inputField: {
-                                          label:
-                                            "请填写封禁原因（至少5个字符）：",
-                                          placeholder: "请输入封禁原因...",
-                                          minLength: 5,
-                                        },
-                                        onConfirm: async (reason) => {
-                                          if (
-                                            reason &&
-                                            reason.trim().length >= 5
-                                          ) {
+                          </div>
+
+                          {/* 操作按钮 - 只有当有操作权限时才显示整个区域 */}
+                          {(ops.canEdit ||
+                            ops.canBan ||
+                            ops.canKick ||
+                            ops.canKickDisabled ||
+                            ops.canModifyLevel ||
+                            ops.canModifyPoints ||
+                            ops.canModifyRole ||
+                            ops.canResetPwd ||
+                            ops.canDelete ||
+                            ops.isSelf) && (
+                            <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-3">
+                              {/* 主要操作 - 文字+图标 */}
+                              <div className="flex items-center gap-1.5">
+                                {ops.canEdit && (
+                                  <button
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      handleEditUser(user);
+                                    }}
+                                    className="flex items-center gap-1 rounded-md bg-indigo-50 px-2 py-1 text-xs font-medium text-indigo-600 transition-all hover:bg-indigo-100 hover:text-indigo-700"
+                                    title="编辑"
+                                  >
+                                    <Edit3 size={12} />
+                                    编辑
+                                  </button>
+                                )}
+                                {ops.canBan && (
+                                  <button
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      if (user.status === "active") {
+                                        // 封禁 - 需要输入原因
+                                        setConfirmDialog({
+                                          isOpen: true,
+                                          title: "确认封禁",
+                                          message: `确定要封禁用户"${user.nickname}" 吗？封禁后该用户将无法登录系统。`,
+                                          confirmText: "确认封禁",
+                                          cancelText: "取消",
+                                          type: "danger",
+                                          inputField: {
+                                            label:
+                                              "请填写封禁原因（至少5个字符）：",
+                                            placeholder: "请输入封禁原因...",
+                                            minLength: 5,
+                                          },
+                                          onConfirm: async (reason) => {
+                                            if (
+                                              reason &&
+                                              reason.trim().length >= 5
+                                            ) {
+                                              try {
+                                                const response = await fetch(
+                                                  `/api/admin/users/${user.id}`,
+                                                  {
+                                                    method: "PATCH",
+                                                    headers: {
+                                                      "Content-Type":
+                                                        "application/json",
+                                                    },
+                                                    credentials: "include",
+                                                    body: JSON.stringify({
+                                                      status: "banned",
+                                                      banReason: reason.trim(),
+                                                    }),
+                                                  },
+                                                );
+
+                                                const data =
+                                                  await response.json();
+                                                if (data.success) {
+                                                  showToast("用户已封禁");
+                                                  fetchUsers();
+                                                } else {
+                                                  showToast(
+                                                    data.message || "操作失败",
+                                                    "error",
+                                                  );
+                                                }
+                                              } catch (error) {
+                                                console.error(
+                                                  "封禁用户失败:",
+                                                  error,
+                                                );
+                                                showToast("操作失败", "error");
+                                              }
+                                            } else if (reason !== undefined) {
+                                              showToast(
+                                                "封禁原因至少需要5个字符",
+                                                "error",
+                                              );
+                                            }
+                                            setConfirmDialog((prev) => ({
+                                              ...prev,
+                                              isOpen: false,
+                                            }));
+                                          },
+                                        });
+                                      } else {
+                                        // 解封 - 不需要原因
+                                        setConfirmDialog({
+                                          isOpen: true,
+                                          title: "确认解封",
+                                          message: `确定要解封用户"${user.nickname}" 吗？解封后该用户将恢复正常使用权限。`,
+                                          confirmText: "确认解封",
+                                          cancelText: "取消",
+                                          type: "info",
+                                          onConfirm: async () => {
                                             try {
                                               const response = await fetch(
                                                 `/api/admin/users/${user.id}`,
@@ -3021,8 +2634,7 @@ export default function UsersPage() {
                                                   },
                                                   credentials: "include",
                                                   body: JSON.stringify({
-                                                    status: "banned",
-                                                    banReason: reason.trim(),
+                                                    status: "active",
                                                   }),
                                                 },
                                               );
@@ -3030,7 +2642,7 @@ export default function UsersPage() {
                                               const data =
                                                 await response.json();
                                               if (data.success) {
-                                                showToast("用户已封禁");
+                                                showToast("用户已解封");
                                                 fetchUsers();
                                               } else {
                                                 showToast(
@@ -3040,94 +2652,42 @@ export default function UsersPage() {
                                               }
                                             } catch (error) {
                                               console.error(
-                                                "封禁用户失败:",
+                                                "解封用户失败:",
                                                 error,
                                               );
                                               showToast("操作失败", "error");
                                             }
-                                          } else if (reason !== undefined) {
-                                            showToast(
-                                              "封禁原因至少需要5个字符",
-                                              "error",
-                                            );
-                                          }
-                                          setConfirmDialog((prev) => ({
-                                            ...prev,
-                                            isOpen: false,
-                                          }));
-                                        },
-                                      });
-                                    } else {
-                                      // 解封 - 不需要原因
-                                      setConfirmDialog({
-                                        isOpen: true,
-                                        title: "确认解封",
-                                        message: `确定要解封用户"${user.nickname}" 吗？解封后该用户将恢复正常使用权限。`,
-                                        confirmText: "确认解封",
-                                        cancelText: "取消",
-                                        type: "info",
-                                        onConfirm: async () => {
-                                          try {
-                                            const response = await fetch(
-                                              `/api/admin/users/${user.id}`,
-                                              {
-                                                method: "PATCH",
-                                                headers: {
-                                                  "Content-Type":
-                                                    "application/json",
-                                                },
-                                                credentials: "include",
-                                                body: JSON.stringify({
-                                                  status: "active",
-                                                }),
-                                              },
-                                            );
-
-                                            const data = await response.json();
-                                            if (data.success) {
-                                              showToast("用户已解封");
-                                              fetchUsers();
-                                            } else {
-                                              showToast(
-                                                data.message || "操作失败",
-                                                "error",
-                                              );
-                                            }
-                                          } catch (error) {
-                                            console.error(
-                                              "解封用户失败:",
-                                              error,
-                                            );
-                                            showToast("操作失败", "error");
-                                          }
-                                          setConfirmDialog((prev) => ({
-                                            ...prev,
-                                            isOpen: false,
-                                          }));
-                                        },
-                                      });
+                                            setConfirmDialog((prev) => ({
+                                              ...prev,
+                                              isOpen: false,
+                                            }));
+                                          },
+                                        });
+                                      }
+                                    }}
+                                    className={`flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition-all ${user.status === "active" ? "bg-red-50 text-red-600 hover:bg-red-100 hover:text-red-700" : "bg-emerald-50 text-emerald-600 hover:bg-emerald-100 hover:text-emerald-700"}`}
+                                    title={
+                                      user.status === "active" ? "封禁" : "解封"
                                     }
-                                  }}
-                                  className={`flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition-all ${user.status === "active" ? "bg-red-50 text-red-600 hover:bg-red-100 hover:text-red-700" : "bg-emerald-50 text-emerald-600 hover:bg-emerald-100 hover:text-emerald-700"}`}
-                                  title={
-                                    user.status === "active" ? "封禁" : "解封"
-                                  }
-                                >
-                                  {user.status === "active" ? (
-                                    <Ban size={12} />
-                                  ) : (
-                                    <Unlock size={12} />
-                                  )}
-                                  {user.status === "active" ? "封禁" : "解封"}
-                                </button>
-                              )}
-                              {/* 更多操作下拉菜单 */}
+                                  >
+                                    {user.status === "active" ? (
+                                      <Ban size={12} />
+                                    ) : (
+                                      <Unlock size={12} />
+                                    )}
+                                    {user.status === "active" ? "封禁" : "解封"}
+                                  </button>
+                                )}
+                              </div>
+
+                              {/* 更多操作下拉菜单 - 只有当有操作权限时才显示 */}
                               {(ops.canModifyLevel ||
                                 ops.canModifyPoints ||
                                 ops.canModifyRole ||
                                 ops.canResetPwd ||
+                                ops.canDelete ||
                                 ops.canKick ||
-                                ops.canDelete) && (
+                                ops.canKickDisabled) && (
                                 <div className="relative">
                                   <button
                                     onClick={(e) => {
@@ -3155,6 +2715,7 @@ export default function UsersPage() {
                                     </svg>
                                     更多
                                   </button>
+
                                   {openDropdownId === user.id && (
                                     <>
                                       {/* 遮罩层- 点击关闭下拉菜单 */}
@@ -3234,15 +2795,21 @@ export default function UsersPage() {
                                         {ops.canKick && (
                                           <button
                                             onClick={(e) => {
-                                              e.stopPropagation();
-                                              setOpenDropdownId(null);
-                                              handleKickUser(user);
+                                              if (!ops.canKickDisabled) {
+                                                e.stopPropagation();
+                                                setOpenDropdownId(null);
+                                                handleKickUser(user);
+                                              }
                                             }}
-                                            className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-slate-700 transition-colors hover:bg-orange-50 hover:text-orange-700"
+                                            className={`flex w-full items-center gap-2 px-3 py-2 text-left text-xs transition-colors ${ops.canKick ? "text-slate-700 hover:bg-orange-50 hover:text-orange-700" : "cursor-not-allowed text-slate-400"}`}
                                           >
                                             <Zap
                                               size={14}
-                                              className="text-orange-500"
+                                              className={
+                                                ops.canKick
+                                                  ? "text-orange-500"
+                                                  : "text-slate-400"
+                                              }
                                             />
                                             踢出登录
                                           </button>
@@ -3272,10 +2839,513 @@ export default function UsersPage() {
                                 </div>
                               )}
                             </div>
-                          </td>
-                        </tr>
-                      );
-                    })}
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )
+            ) : (
+              // 列表视图
+              <div className="rounded-xl border border-slate-200 bg-white">
+                <table className="w-full">
+                  <thead className="bg-slate-50">
+                    <tr className="text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+                      <th className="w-8 px-1 py-3 text-center">
+                        <input
+                          type="checkbox"
+                          checked={
+                            selectedUserIds.length > 0 &&
+                            selectedUserIds.length ===
+                              sortedUsers.filter((user) => {
+                                const ops = getUserOperationStatus(user);
+                                return ops.canSelect;
+                              }).length
+                          }
+                          onChange={(e) => {
+                            if (e.target.checked) {
+                              setSelectedUserIds(
+                                sortedUsers
+                                  .filter((user) => {
+                                    const ops = getUserOperationStatus(user);
+                                    return ops.canSelect;
+                                  })
+                                  .map((user) => user.id),
+                              );
+                            } else {
+                              setSelectedUserIds([]);
+                            }
+                          }}
+                          className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                        />
+                      </th>
+                      <th className="w-48 px-2 py-3 text-sm">用户信息</th>
+                      <th className="w-23 whitespace-nowrap px-1 py-3 text-center text-sm">
+                        积分
+                      </th>
+                      <th className="w-16 whitespace-nowrap px-1 py-3 text-center text-sm">
+                        发布资源
+                      </th>
+                      <th className="w-20 whitespace-nowrap px-1 py-3 text-center text-sm">
+                        最后活跃
+                      </th>
+                      <th className="w-20 whitespace-nowrap px-1 py-3 text-center text-sm">
+                        注册时间
+                      </th>
+                      <th className="w-12 whitespace-nowrap px-1 py-3 text-center text-sm">
+                        等级
+                      </th>
+                      <th className="w-32 px-5 py-3 text-right text-sm">
+                        操作
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {sortedUsers.length === 0 ? (
+                      <tr>
+                        <td colSpan={9} className="py-12">
+                          <div className="flex flex-col items-center justify-center">
+                            <Users size={64} className="text-slate-300" />
+                            <p className="mt-4 text-lg font-medium text-slate-600">
+                              {isLoading
+                                ? "加载中..."
+                                : "当前筛选条件下暂无用户数据"}
+                            </p>
+                            <p className="mt-2 text-sm text-slate-500">
+                              {isLoading
+                                ? "请稍候"
+                                : "请调整筛选条件或清除筛选"}
+                            </p>
+                          </div>
+                        </td>
+                      </tr>
+                    ) : (
+                      sortedUsers.map((user, index) => {
+                        const ops = getUserOperationStatus(user);
+                        return (
+                          <tr
+                            key={user.id}
+                            className="transition-colors hover:bg-slate-50"
+                          >
+                            <td className="px-1 py-2 text-center">
+                              {ops.canSelect && (
+                                <input
+                                  type="checkbox"
+                                  checked={selectedUserIds.includes(user.id)}
+                                  onChange={(e) => {
+                                    e.stopPropagation();
+                                    if (e.target.checked) {
+                                      setSelectedUserIds([
+                                        ...selectedUserIds,
+                                        user.id,
+                                      ]);
+                                    } else {
+                                      setSelectedUserIds(
+                                        selectedUserIds.filter(
+                                          (id) => id !== user.id,
+                                        ),
+                                      );
+                                    }
+                                  }}
+                                  className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                                />
+                              )}
+                            </td>
+                            <td className="w-[150px] px-2 py-2">
+                              <div
+                                className="flex items-center gap-1.5"
+                                onClick={() => handleUserClick(user)}
+                              >
+                                <div className="relative shrink-0 cursor-pointer">
+                                  <div className="flex h-7 w-7 items-center justify-center rounded-full border-2 border-white shadow-md">
+                                    <img
+                                      src={getUserAvatar(user)}
+                                      alt={user.nickname}
+                                      className="h-full w-full rounded-full object-cover"
+                                    />
+                                  </div>
+                                  {/* 在线状态标记*/}
+                                  <div
+                                    className={`absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-white ${isUserOnline(user) ? "bg-emerald-500" : "bg-slate-300"}`}
+                                    title={isUserOnline(user) ? "在线" : "离线"}
+                                  />
+                                </div>
+                                <div className="flex min-w-0 flex-col overflow-hidden">
+                                  <span className="truncate text-sm font-semibold text-slate-800">
+                                    {user.nickname}
+                                  </span>
+                                  <span className="truncate text-xs text-slate-400">
+                                    @{user.username}
+                                  </span>
+                                  <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                                    {/* 角色标签 */}
+                                    <span
+                                      className={`shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-medium ${getRoleBadgeStyle(user.roleColor).bg} ${getRoleBadgeStyle(user.roleColor).text}`}
+                                    >
+                                      {user.roleName}
+                                    </span>
+                                    {/* 风险等级标签 */}
+                                    {getRiskBadge(
+                                      user.riskLevel,
+                                      user.riskScore,
+                                    )}
+                                  </div>
+                                </div>
+                              </div>
+                            </td>
+                            <td className="px-1 py-2">
+                              <div className="flex items-center justify-start whitespace-nowrap">
+                                <span className="text-sm font-semibold text-indigo-700">
+                                  {user.points}
+                                </span>
+                              </div>
+                            </td>
+                            <td className="px-1 py-2">
+                              <div className="flex items-center justify-start whitespace-nowrap">
+                                <span className="flex items-center gap-1">
+                                  {user.stats?.posts || 0} 份/个
+                                </span>
+                              </div>
+                            </td>
+                            <td className="px-1 py-2">
+                              <div className="whitespace-nowrap text-left text-sm text-slate-600">
+                                {formatRelativeTime(user.lastActive)}
+                              </div>
+                            </td>
+                            <td className="px-1 py-2">
+                              <div className="whitespace-nowrap text-left text-sm text-slate-600">
+                                {formatLocalDate(user.joined)}
+                              </div>
+                            </td>
+                            <td className="px-3 py-2">
+                              <div className="whitespace-nowrap text-left text-xs font-semibold text-indigo-600">
+                                LV.{user.level}
+                              </div>
+                            </td>
+                            <td className="px-1 py-2 text-right">
+                              <div className="flex items-center justify-end gap-1">
+                                {/* 查看详情 */}
+                                {ops.canView && (
+                                  <button
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      handleUserClick(user);
+                                    }}
+                                    className="flex items-center gap-1 rounded-md bg-slate-50 px-2 py-1 text-xs font-medium text-slate-600 transition-all hover:bg-slate-100 hover:text-slate-800"
+                                    title="查看详情"
+                                  >
+                                    <Eye size={12} />
+                                    查看
+                                  </button>
+                                )}
+                                {/* 编辑 */}
+                                {ops.canEdit && (
+                                  <button
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      handleEditUser(user);
+                                    }}
+                                    className="flex items-center gap-1 rounded-md bg-indigo-50 px-2 py-1 text-xs font-medium text-indigo-600 transition-all hover:bg-indigo-100 hover:text-indigo-700"
+                                    title="编辑"
+                                  >
+                                    <Edit3 size={12} />
+                                    编辑
+                                  </button>
+                                )}
+                                {/* 封禁/解封 */}
+                                {ops.canBan && (
+                                  <button
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      if (user.status === "active") {
+                                        // 封禁 - 需要输入原因
+                                        setConfirmDialog({
+                                          isOpen: true,
+                                          title: "确认封禁",
+                                          message: `确定要封禁用户"${user.nickname}" 吗？封禁后该用户将无法登录系统。`,
+                                          confirmText: "确认封禁",
+                                          cancelText: "取消",
+                                          type: "danger",
+                                          inputField: {
+                                            label:
+                                              "请填写封禁原因（至少5个字符）：",
+                                            placeholder: "请输入封禁原因...",
+                                            minLength: 5,
+                                          },
+                                          onConfirm: async (reason) => {
+                                            if (
+                                              reason &&
+                                              reason.trim().length >= 5
+                                            ) {
+                                              try {
+                                                const response = await fetch(
+                                                  `/api/admin/users/${user.id}`,
+                                                  {
+                                                    method: "PATCH",
+                                                    headers: {
+                                                      "Content-Type":
+                                                        "application/json",
+                                                    },
+                                                    credentials: "include",
+                                                    body: JSON.stringify({
+                                                      status: "banned",
+                                                      banReason: reason.trim(),
+                                                    }),
+                                                  },
+                                                );
+
+                                                const data =
+                                                  await response.json();
+                                                if (data.success) {
+                                                  showToast("用户已封禁");
+                                                  fetchUsers();
+                                                } else {
+                                                  showToast(
+                                                    data.message || "操作失败",
+                                                    "error",
+                                                  );
+                                                }
+                                              } catch (error) {
+                                                console.error(
+                                                  "封禁用户失败:",
+                                                  error,
+                                                );
+                                                showToast("操作失败", "error");
+                                              }
+                                            } else if (reason !== undefined) {
+                                              showToast(
+                                                "封禁原因至少需要5个字符",
+                                                "error",
+                                              );
+                                            }
+                                            setConfirmDialog((prev) => ({
+                                              ...prev,
+                                              isOpen: false,
+                                            }));
+                                          },
+                                        });
+                                      } else {
+                                        // 解封 - 不需要原因
+                                        setConfirmDialog({
+                                          isOpen: true,
+                                          title: "确认解封",
+                                          message: `确定要解封用户"${user.nickname}" 吗？解封后该用户将恢复正常使用权限。`,
+                                          confirmText: "确认解封",
+                                          cancelText: "取消",
+                                          type: "info",
+                                          onConfirm: async () => {
+                                            try {
+                                              const response = await fetch(
+                                                `/api/admin/users/${user.id}`,
+                                                {
+                                                  method: "PATCH",
+                                                  headers: {
+                                                    "Content-Type":
+                                                      "application/json",
+                                                  },
+                                                  credentials: "include",
+                                                  body: JSON.stringify({
+                                                    status: "active",
+                                                  }),
+                                                },
+                                              );
+
+                                              const data =
+                                                await response.json();
+                                              if (data.success) {
+                                                showToast("用户已解封");
+                                                fetchUsers();
+                                              } else {
+                                                showToast(
+                                                  data.message || "操作失败",
+                                                  "error",
+                                                );
+                                              }
+                                            } catch (error) {
+                                              console.error(
+                                                "解封用户失败:",
+                                                error,
+                                              );
+                                              showToast("操作失败", "error");
+                                            }
+                                            setConfirmDialog((prev) => ({
+                                              ...prev,
+                                              isOpen: false,
+                                            }));
+                                          },
+                                        });
+                                      }
+                                    }}
+                                    className={`flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition-all ${user.status === "active" ? "bg-red-50 text-red-600 hover:bg-red-100 hover:text-red-700" : "bg-emerald-50 text-emerald-600 hover:bg-emerald-100 hover:text-emerald-700"}`}
+                                    title={
+                                      user.status === "active" ? "封禁" : "解封"
+                                    }
+                                  >
+                                    {user.status === "active" ? (
+                                      <Ban size={12} />
+                                    ) : (
+                                      <Unlock size={12} />
+                                    )}
+                                    {user.status === "active" ? "封禁" : "解封"}
+                                  </button>
+                                )}
+                                {/* 更多操作下拉菜单 */}
+                                {(ops.canModifyLevel ||
+                                  ops.canModifyPoints ||
+                                  ops.canModifyRole ||
+                                  ops.canResetPwd ||
+                                  ops.canKick ||
+                                  ops.canDelete) && (
+                                  <div className="relative">
+                                    <button
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        setOpenDropdownId(
+                                          openDropdownId === user.id
+                                            ? null
+                                            : user.id,
+                                        );
+                                      }}
+                                      className="flex items-center gap-1 rounded-md bg-slate-100 px-2 py-1 text-xs font-medium text-slate-600 transition-all hover:bg-slate-200 hover:text-slate-800"
+                                    >
+                                      <svg
+                                        className="h-3 w-3"
+                                        fill="none"
+                                        stroke="currentColor"
+                                        viewBox="0 0 24 24"
+                                      >
+                                        <path
+                                          strokeLinecap="round"
+                                          strokeLinejoin="round"
+                                          strokeWidth={2}
+                                          d="M12 5v.01M12 12v.01M12 19v.01M12 6a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2z"
+                                        />
+                                      </svg>
+                                      更多
+                                    </button>
+                                    {openDropdownId === user.id && (
+                                      <>
+                                        {/* 遮罩层- 点击关闭下拉菜单 */}
+                                        <div
+                                          className="fixed inset-0 z-40"
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            setOpenDropdownId(null);
+                                          }}
+                                        />
+                                        {/* 下拉菜单 */}
+                                        <div className="absolute bottom-full right-0 z-50 mb-1 w-40 rounded-lg border border-slate-200 bg-white py-1 shadow-lg">
+                                          {ops.canModifyLevel && (
+                                            <button
+                                              onClick={(e) => {
+                                                e.stopPropagation();
+                                                setOpenDropdownId(null);
+                                                handleLevelUser(user);
+                                              }}
+                                              className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-slate-700 transition-colors hover:bg-purple-50 hover:text-purple-700"
+                                            >
+                                              <Award
+                                                size={14}
+                                                className="text-purple-500"
+                                              />
+                                              调整等级
+                                            </button>
+                                          )}
+                                          {ops.canModifyPoints && (
+                                            <button
+                                              onClick={(e) => {
+                                                e.stopPropagation();
+                                                setOpenDropdownId(null);
+                                                handlePointsUser(user);
+                                              }}
+                                              className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-slate-700 transition-colors hover:bg-blue-50 hover:text-blue-700"
+                                            >
+                                              <CreditCard
+                                                size={14}
+                                                className="text-blue-500"
+                                              />
+                                              积分操作
+                                            </button>
+                                          )}
+                                          {ops.canModifyRole && (
+                                            <button
+                                              onClick={(e) => {
+                                                e.stopPropagation();
+                                                setOpenDropdownId(null);
+                                                handleRoleUser(user);
+                                              }}
+                                              className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-slate-700 transition-colors hover:bg-cyan-50 hover:text-cyan-700"
+                                            >
+                                              <ShieldCheck
+                                                size={14}
+                                                className="text-cyan-500"
+                                              />
+                                              修改角色
+                                            </button>
+                                          )}
+                                          {ops.canResetPwd && (
+                                            <button
+                                              onClick={(e) => {
+                                                e.stopPropagation();
+                                                setOpenDropdownId(null);
+                                                handleResetPassword(user);
+                                              }}
+                                              className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-slate-700 transition-colors hover:bg-amber-50 hover:text-amber-700"
+                                            >
+                                              <Key
+                                                size={14}
+                                                className="text-amber-500"
+                                              />
+                                              重置密码
+                                            </button>
+                                          )}
+                                          {ops.canKick && (
+                                            <button
+                                              onClick={(e) => {
+                                                e.stopPropagation();
+                                                setOpenDropdownId(null);
+                                                handleKickUser(user);
+                                              }}
+                                              className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-slate-700 transition-colors hover:bg-orange-50 hover:text-orange-700"
+                                            >
+                                              <Zap
+                                                size={14}
+                                                className="text-orange-500"
+                                              />
+                                              踢出登录
+                                            </button>
+                                          )}
+                                          {ops.canDelete && (
+                                            <>
+                                              <div className="my-1 border-t border-slate-100" />
+                                              <button
+                                                onClick={(e) => {
+                                                  e.stopPropagation();
+                                                  setOpenDropdownId(null);
+                                                  handleDeleteUser(user);
+                                                }}
+                                                className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-red-600 transition-colors hover:bg-red-50"
+                                              >
+                                                <Trash2
+                                                  size={14}
+                                                  className="text-red-500"
+                                                />
+                                                删除用户
+                                              </button>
+                                            </>
+                                          )}
+                                        </div>
+                                      </>
+                                    )}
+                                  </div>
+                                )}
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })
+                    )}
                   </tbody>
                 </table>
               </div>
@@ -3492,7 +3562,7 @@ export default function UsersPage() {
                   <div className="space-y-3">
                     <div className="flex flex-col">
                       <span className="mb-1 text-xs font-medium text-slate-500">
-                        用户
+                        用户名
                       </span>
                       <span className="text-sm font-medium text-slate-800">
                         {selectedUser.username}

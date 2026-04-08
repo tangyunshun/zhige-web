@@ -500,8 +500,8 @@ export default function CreatorsManagementPage() {
     );
   }
 
-  // 权限检查
-  if (!isAdmin) {
+  // 权限检查 - 管理员或超级管理员都可以访问
+  if (!isAdmin && !isSuperAdmin) {
     return (
       <div className="flex h-screen items-center justify-center bg-gradient-to-br from-sky-50 to-indigo-50">
         <div className="flex flex-col items-center gap-4">
