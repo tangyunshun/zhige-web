@@ -10,7 +10,6 @@ import {
   Edit3,
   Trash2,
   Search,
-  RefreshCw,
   Save,
   Loader2,
   AlertCircle,
@@ -44,7 +43,6 @@ import {
   Activity,
   ArrowRight,
   ArrowLeft,
-  Download,
   FileText,
   Clock,
   Calendar,
@@ -54,7 +52,6 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import PermissionTemplateManager from "@/components/PermissionTemplateManager";
-import ExportDialog from "@/components/ExportDialog";
 
 interface Role {
   id: number;
@@ -109,7 +106,6 @@ export default function PermissionsPage() {
   const [roles, setRoles] = useState<Role[]>([]);
   const [permissions, setPermissions] = useState<Permission[]>([]);
   const [selectedRole, setSelectedRole] = useState<Role | null>(null);
-  const [showExportDialog, setShowExportDialog] = useState(false);
   const [selectedPermissions, setSelectedPermissions] = useState<Set<string>>(
     new Set(),
   );
@@ -845,20 +841,6 @@ export default function PermissionsPage() {
           <h1 className="text-2xl font-bold text-slate-900">权限管理</h1>
           <p className="mt-1 text-slate-600">管理系统角色和权限配置</p>
         </div>
-        <button
-          onClick={() => window.location.reload()}
-          className="flex items-center gap-2 rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50"
-        >
-          <RefreshCw size={16} />
-          刷新
-        </button>
-        <button
-          onClick={() => setShowExportDialog(true)}
-          className="flex items-center gap-2 rounded-lg border border-green-300 bg-green-50 px-4 py-2 text-sm font-medium text-green-700 transition-colors hover:bg-green-100"
-        >
-          <Download size={16} />
-          导出报表
-        </button>
       </div>
 
       {/* 新增权限弹窗 */}
@@ -2328,29 +2310,6 @@ export default function PermissionsPage() {
           )}
         </>
       )}
-
-      {/* 导出对话框 */}
-      <ExportDialog
-        isOpen={showExportDialog}
-        onClose={() => setShowExportDialog(false)}
-        module="permission-management"
-        moduleName="权限管理"
-        columns={[
-          { key: "permissionId", header: "权限 ID", width: 20 },
-          { key: "name", header: "权限名称", width: 20 },
-          { key: "module", header: "所属模块", width: 15 },
-          { key: "description", header: "描述", width: 30 },
-          { key: "isActive", header: "状态", width: 10, alignment: "center" },
-        ]}
-        data={permissions.map((p) => ({
-          permissionId: p.permissionId,
-          name: p.name,
-          module: p.module || "-",
-          description: p.description || "-",
-          isActive: p.isActive ? "启用" : "禁用",
-        }))}
-        dateRangeType="month"
-      />
     </div>
   );
 }
