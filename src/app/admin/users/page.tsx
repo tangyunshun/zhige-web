@@ -46,6 +46,7 @@ import {
 } from "lucide-react";
 import { useAdmin } from "@/app/admin/components/AdminContext";
 import { getUserAvatar } from "@/lib/avatar-utils";
+import ExportDialog from "@/components/ExportDialog";
 
 // 确认对话框组件（与风险管控页面完全一致）
 const ConfirmDialog = ({
@@ -259,6 +260,7 @@ export default function UsersPage() {
   const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
+  const [showExportDialog, setShowExportDialog] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [showResetPasswordModal, setShowResetPasswordModal] = useState(false);
@@ -1560,57 +1562,91 @@ export default function UsersPage() {
     }
   };
 
-  const handleExportUsers = async () => {
-    // 检查当前筛选条件下是否有数据
-    if (users.length === 0) {
-      toast.error("当前筛选条件下暂无数据，无法导出");
-      return;
+  const handleExportUsers = () => {
+    // 打开导出对话框
+    setShowExportDialog(true);
+  };
+
+  // 获取导出数据的函数
+  const getExportUserData = async () => {
+    // 构建筛选参数
+    const params = new URLSearchParams();
+    params.append("page", currentPage.toString());
+    params.append("limit", "1000"); // 获取所有数据
+
+    if (searchQuery) params.append("search", searchQuery);
+    if (filterRole !== "all") params.append("role", filterRole);
+    if (filterStatus !== "all") params.append("status", filterStatus);
+    if (filterOnline !== "all") params.append("online", filterOnline);
+    if (filterRiskLevel !== "all") params.append("riskLevel", filterRiskLevel);
+    if (filterLevel.min !== 1 || filterLevel.max !== 5) {
+      params.append("minLevel", filterLevel.min.toString());
+      params.append("maxLevel", filterLevel.max.toString());
+    }
+    if (filterPoints.min !== 0 || filterPoints.max !== 10000) {
+      params.append("minPoints", filterPoints.min.toString());
+      params.append("maxPoints", filterPoints.max.toString());
+    }
+    if (filterJoinedDate.start)
+      params.append("startJoinedDate", filterJoinedDate.start);
+    if (filterJoinedDate.end)
+      params.append("endJoinedDate", filterJoinedDate.end);
+    if (filterLastActiveDate.start)
+      params.append("startLastActiveDate", filterLastActiveDate.start);
+    if (filterLastActiveDate.end)
+      params.append("endLastActiveDate", filterLastActiveDate.end);
+
+    const response = await fetch(`/api/admin/users?${params.toString()}`, {
+      credentials: "include",
+    });
+
+    if (!response.ok) {
+      throw new Error("获取数据失败");
     }
 
-    try {
-      // 构建筛选参数
-      const params = new URLSearchParams();
-      if (searchTerm) params.append("search", searchTerm);
-      if (selectedRole) params.append("role", selectedRole);
-      if (selectedStatus) params.append("status", selectedStatus);
-      if (selectedYear && selectedMonth) {
-        const startDate = `${selectedYear}-${String(selectedMonth).padStart(2, "0")}-01`;
-        const endDate = `${selectedYear}-${String(selectedMonth).padStart(2, "0")}-31`;
-        params.append("startJoinedDate", startDate);
-        params.append("endJoinedDate", endDate);
-      } else if (selectedYear) {
-        const startDate = `${selectedYear}-01-01`;
-        const endDate = `${selectedYear}-12-31`;
-        params.append("startJoinedDate", startDate);
-        params.append("endJoinedDate", endDate);
-      }
+    const result = await response.json();
+    return result.users || [];
+  };
 
-      // 调用后端 API 导出 Excel
-      const response = await fetch(
-        `/api/admin/users/export?${params.toString()}`,
-      );
-
-      if (!response.ok) {
-        const error = await response.json();
-        throw new Error(error.message || "导出失败");
-      }
-
-      // 获取 Excel 文件
-      const blob = await response.blob();
-      const url = window.URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = `用户数据_${new Date().toISOString().split("T")[0]}.xlsx`;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      window.URL.revokeObjectURL(url);
-
-      toast.success("导出成功");
-    } catch (error) {
-      console.error("导出失败:", error);
-      toast.error("导出失败，请重试");
-    }
+  // 准备导出数据
+  const prepareExportData = (users: any[]) => {
+    return users.map((user: any) => ({
+      username: user.username,
+      nickname: user.userProfile?.nickname || "-",
+      email: user.userProfile?.email || "-",
+      phone: user.userProfile?.phone || "-",
+      role:
+        user.role === "super_admin"
+          ? "超级管理员"
+          : user.role === "admin"
+            ? "管理员"
+            : user.role === "vip"
+              ? "VIP 用户"
+              : "普通用户",
+      status:
+        user.status === "active"
+          ? "正常"
+          : user.status === "warning"
+            ? "风险"
+            : user.status === "banned"
+              ? "封禁"
+              : "未激活",
+      level: `LV.${user.userProfile?.level || 1}`,
+      points: user.userProfile?.points || 0,
+      riskLevel:
+        user.riskLevel === "low"
+          ? "低风险"
+          : user.riskLevel === "medium"
+            ? "中风险"
+            : user.riskLevel === "high"
+              ? "高风险"
+              : "未评估",
+      riskScore: user.riskScore || 0,
+      createdAt: new Date(user.createdAt).toLocaleString("zh-CN"),
+      lastActive: user.userProfile?.updatedAt
+        ? new Date(user.userProfile.updatedAt).toLocaleString("zh-CN")
+        : "-",
+    }));
   };
 
   const getStatusBadge = (status: string) => {
@@ -5534,6 +5570,35 @@ export default function UsersPage() {
         }
         type={confirmDialog.type}
         inputField={confirmDialog.inputField}
+      />
+
+      {/* 导出对话框 */}
+      <ExportDialog
+        isOpen={showExportDialog}
+        onClose={() => setShowExportDialog(false)}
+        module="user-management"
+        moduleName="用户管理"
+        columns={[
+          { key: 'username', header: '用户名', width: 15 },
+          { key: 'nickname', header: '昵称', width: 15 },
+          { key: 'email', header: '邮箱', width: 20 },
+          { key: 'phone', header: '手机号', width: 15 },
+          { key: 'role', header: '角色', width: 12 },
+          { key: 'status', header: '状态', width: 10 },
+          { key: 'level', header: '等级', width: 8 },
+          { key: 'points', header: '积分', width: 10, alignment: 'right', format: '#,##0' },
+          { key: 'riskLevel', header: '风险等级', width: 12 },
+          { key: 'riskScore', header: '风险评分', width: 10, alignment: 'right' },
+          { key: 'createdAt', header: '注册时间', width: 20 },
+          { key: 'lastActive', header: '最后活跃', width: 20 },
+        ]}
+        data={prepareExportData(users)}
+        dateRange={filterJoinedDate.start && filterJoinedDate.end ? {
+          start: filterJoinedDate.start,
+          end: filterJoinedDate.end,
+        } : undefined}
+        dateRangeType={filterLastActiveDate.start || filterLastActiveDate.end ? 'custom' : 'month'}
+        getExportData={getExportUserData}
       />
     </div>
   );
