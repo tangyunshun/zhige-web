@@ -2509,6 +2509,13 @@ export default function UsersPage() {
                                 >
                                   {user.roleName}
                                 </span>
+                                {/* VIP 标签 */}
+                                {user.isVip && (
+                                  <span className="shrink-0 whitespace-nowrap rounded-full bg-gradient-to-r from-amber-400 to-orange-400 px-2 py-0.5 text-[10px] font-medium text-white shadow-sm">
+                                    <Crown size={8} className="mr-0.5 inline" />
+                                    VIP{user.vipLevel ? ` Lv.${user.vipLevel}` : ""}
+                                  </span>
+                                )}
                                 {/* 风险等级标签 */}
                                 {getRiskBadge(user.riskLevel, user.riskScore)}
                               </div>

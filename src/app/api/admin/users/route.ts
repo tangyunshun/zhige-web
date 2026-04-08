@@ -336,6 +336,31 @@ export async function GET(request: NextRequest) {
       });
     });
 
+    // 获取所有用户的 VIP 会员状态
+    const allUserIds = users.map((u) => u.id);
+    const vipMemberships = await db.vipMembership.findMany({
+      where: {
+        userId: { in: allUserIds },
+        status: { not: "cancelled" },
+        endDate: { gte: new Date() },
+      },
+      select: {
+        userId: true,
+        level: {
+          select: {
+            level: true, // VipLevel 表中的 level 字段
+          },
+        },
+      },
+    });
+    const vipStatusMap = new Map();
+    vipMemberships.forEach((m) => {
+      vipStatusMap.set(m.userId, {
+        isVip: true,
+        vipLevel: m.level?.level || 0,
+      });
+    });
+
     // 格式化数据
     const formattedUsers = users.map((user) => {
       const lastActiveTime =
@@ -353,6 +378,12 @@ export async function GET(request: NextRequest) {
 
       // 获取风险分数信息
       const riskInfo = riskScoreMap.get(user.id) || { score: 0, level: "low" };
+
+      // 获取 VIP 状态
+      const vipStatus = vipStatusMap.get(user.id) || {
+        isVip: false,
+        vipLevel: 0,
+      };
 
       return {
         id: user.id,
@@ -384,6 +415,8 @@ export async function GET(request: NextRequest) {
         status: user.status || "active",
         riskScore: riskInfo.score,
         riskLevel: riskInfo.level,
+        isVip: vipStatus.isVip,
+        vipLevel: vipStatus.vipLevel,
         stats: {
           posts: user._count.posts || 0,
           resources: user._count.resources || 0,

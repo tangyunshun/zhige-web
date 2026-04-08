@@ -106,42 +106,36 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    console.log("用于获取地理位置的IP地址:", finalIP);
+    console.log("用于获取地理位置的 IP 地址:", finalIP);
 
-    // 直接使用在线API获取地理位置
+    // 使用本地的 ip2region API 获取地理位置（返回中文）
     let location = "未知地区";
     try {
-      console.log("开始使用在线API获取地理位置...");
-      const apiUrl = `https://ipinfo.io/${finalIP}/json`;
-      console.log("API请求URL:", apiUrl);
+      console.log("开始使用 ip2region API 获取地理位置...");
+      const apiUrl = `${process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3001"}/api/ip2region?ip=${encodeURIComponent(finalIP)}`;
+      console.log("API 请求 URL:", apiUrl);
       const response = await fetch(apiUrl);
-      console.log("地理位置API响应状态:", response.status);
+      console.log("地理位置 API 响应状态:", response.status);
       if (response.ok) {
         const data = await response.json();
-        console.log("API返回数据:", data);
-        if (data.region || data.city) {
-          location = "";
-          if (data.region) {
-            location += data.region;
-          }
-          if (data.city) {
-            if (location) location += " ";
-            location += data.city;
-          }
+        console.log("API 返回数据:", data);
+        if (data.success && data.location) {
+          // 使用完整的地区信息
+          location = data.location.full || location;
           console.log("获取到的地理位置:", location);
         }
       } else {
-        console.error("地理位置API请求失败，状态码:", response.status);
+        console.error("地理位置 API 请求失败，状态码:", response.status);
         // 尝试获取错误信息
         try {
           const errorText = await response.text();
-          console.error("地理位置API错误信息:", errorText);
+          console.error("地理位置 API 错误信息:", errorText);
         } catch (e) {
-          console.error("获取地理位置API错误信息失败:", e);
+          console.error("获取地理位置 API 错误信息失败:", e);
         }
       }
     } catch (apiError) {
-      console.error("地理位置API请求异常:", apiError);
+      console.error("地理位置 API 请求异常:", apiError);
     }
 
     console.log("最终地理位置:", location);
