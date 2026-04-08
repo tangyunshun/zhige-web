@@ -1125,32 +1125,56 @@ function HomeContent() {
       return setError("请输入有效的手机号");
     }
 
-    if (authType === "login") {
-      setCountdown(60);
-      const timer = setInterval(() => {
-        setCountdown((prev) => {
-          if (prev <= 1) {
-            clearInterval(timer);
-            return 0;
-          }
-          return prev - 1;
-        });
-      }, 1000);
-    } else {
-      setRegisterCountdown(60);
-      const timer = setInterval(() => {
-        setRegisterCountdown((prev) => {
-          if (prev <= 1) {
-            clearInterval(timer);
-            return 0;
-          }
-          return prev - 1;
-        });
-      }, 1000);
-    }
+    try {
+      // 调用发送验证码 API
+      const response = await fetch("/api/sms", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          account: actualAccount,
+          type: authType, // 'login' or 'register'
+        }),
+      });
 
-    // 模拟发送验证码
-    toast.info("验证码已发送，测试验证码：123456");
+      const result = await response.json();
+
+      if (!result.success) {
+        setError(result.message || "发送验证码失败");
+        return;
+      }
+
+      // 启动倒计时
+      if (authType === "login") {
+        setCountdown(60);
+        const timer = setInterval(() => {
+          setCountdown((prev) => {
+            if (prev <= 1) {
+              clearInterval(timer);
+              return 0;
+            }
+            return prev - 1;
+          });
+        }, 1000);
+      } else {
+        setRegisterCountdown(60);
+        const timer = setInterval(() => {
+          setRegisterCountdown((prev) => {
+            if (prev <= 1) {
+              clearInterval(timer);
+              return 0;
+            }
+            return prev - 1;
+          });
+        }, 1000);
+      }
+
+      toast.success(
+        result.message + (result.code ? `，测试验证码：${result.code}` : ""),
+      );
+    } catch (error) {
+      console.error("发送验证码失败:", error);
+      setError("发送验证码失败，请稍后重试");
+    }
   };
 
   const handleAuthSubmit = async () => {

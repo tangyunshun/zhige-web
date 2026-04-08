@@ -41,9 +41,43 @@ export async function registerAction(formData: FormData): Promise<AuthResult> {
   const account = (formData.get("account") as string)?.trim();
   const password = formData.get("password") as string;
   const loginMode = formData.get("loginMode") as "password" | "sms";
+  const smsCode = formData.get("smsCode") as string;
 
   if (!username || !account)
     return { success: false, message: "数据填写不完整" };
+
+  // 如果是手机号验证码注册模式，验证验证码
+  if (loginMode === "sms" && /^\d{11}$/.test(account)) {
+    if (!smsCode) {
+      return { success: false, message: "请输入验证码" };
+    }
+
+    // 验证验证码是否正确
+    try {
+      const verifyResponse = await fetch(
+        `${process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3001"}/api/sms?account=${encodeURIComponent(account)}&code=${encodeURIComponent(smsCode)}`,
+        {
+          method: "GET",
+          headers: { "Content-Type": "application/json" },
+        },
+      );
+
+      const verifyResult = await verifyResponse.json();
+
+      if (!verifyResult.success) {
+        return {
+          success: false,
+          message: verifyResult.message || "验证码错误",
+        };
+      }
+    } catch (error) {
+      console.error("验证码验证失败:", error);
+      return {
+        success: false,
+        message: "验证码验证失败，请稍后重试",
+      };
+    }
+  }
 
   try {
     const existingUser = await prisma.user.findUnique({ where: { username } });
