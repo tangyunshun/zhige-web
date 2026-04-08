@@ -19,8 +19,8 @@ import {
   Minus,
   Eye,
 } from "lucide-react";
-import { useAdmin } from '@/app/admin/components/AdminContext';
-import AdminHeader from '@/app/admin/components/AdminHeader';
+import { useAdmin } from "@/app/admin/components/AdminContext";
+import AdminHeader from "@/app/admin/components/AdminHeader";
 
 interface DailyStats {
   newUsers: number;
@@ -92,8 +92,6 @@ export default function AnalyticsPage() {
   const {
     selectedYear,
     selectedMonth,
-    timeRangeType,
-    setTimeRangeType,
     isCustomDateRange,
     dateRange,
     refreshTrigger,
@@ -106,13 +104,12 @@ export default function AnalyticsPage() {
   );
   const [isLoading, setIsLoading] = useState(true);
 
-  // 监听日期、时间范围类型和刷新触发器的变化
+  // 监听日期和刷新触发器的变化
   useEffect(() => {
     fetchAnalyticsData();
   }, [
     selectedYear,
     selectedMonth,
-    timeRangeType,
     isCustomDateRange,
     dateRange.startDate,
     dateRange.endDate,
@@ -132,7 +129,6 @@ export default function AnalyticsPage() {
       const queryParams = getQueryParams();
       const queryString = new URLSearchParams({
         ...queryParams,
-        timeRangeType,
       } as Record<string, string>).toString();
       const response = await fetch(`/api/admin/analytics?${queryString}`);
       const data = await response.json();
@@ -388,35 +384,9 @@ export default function AnalyticsPage() {
 
       {/* 趋势图表 */}
       <div className="rounded-xl border border-slate-100 bg-white p-6 shadow-sm">
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <h2 className="text-lg font-bold text-slate-900">趋势分析</h2>
-            <p className="text-xs text-slate-500">
-              {timeRangeType === "monthly" && "近6个月数据变化趋势"}
-              {timeRangeType === "quarterly" && "近4个季度数据变化趋势"}
-              {timeRangeType === "yearly" && "近5年数据变化趋势"}
-            </p>
-          </div>
-          <div className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white p-1 shadow-sm">
-            <button
-              onClick={() => setTimeRangeType("monthly")}
-              className={`px-4 py-2 text-sm font-medium transition-all ${timeRangeType === "monthly" ? "rounded-md bg-indigo-600 text-white shadow-sm" : "text-slate-700 hover:bg-slate-50"}`}
-            >
-              月度
-            </button>
-            <button
-              onClick={() => setTimeRangeType("quarterly")}
-              className={`px-4 py-2 text-sm font-medium transition-all ${timeRangeType === "quarterly" ? "rounded-md bg-indigo-600 text-white shadow-sm" : "text-slate-700 hover:bg-slate-50"}`}
-            >
-              季度
-            </button>
-            <button
-              onClick={() => setTimeRangeType("yearly")}
-              className={`px-4 py-2 text-sm font-medium transition-all ${timeRangeType === "yearly" ? "rounded-md bg-indigo-600 text-white shadow-sm" : "text-slate-700 hover:bg-slate-50"}`}
-            >
-              年度
-            </button>
-          </div>
+        <div className="mb-6">
+          <h2 className="text-lg font-bold text-slate-900">趋势分析</h2>
+          <p className="text-xs text-slate-500">近 6 个月数据变化趋势</p>
         </div>
         {analyticsData?.trends && analyticsData.trends.length > 0 ? (
           <div className="space-y-6">
