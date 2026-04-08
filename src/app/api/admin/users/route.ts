@@ -100,14 +100,34 @@ export async function GET(request: NextRequest) {
       });
     }
 
-    // 角色筛选 - 使用User表的role字段
+    // 角色筛选 - 使用 User 表的 role 字段
+    // VIP 会员筛选特殊处理：从 vip_membership 表查询有效的 VIP 会员用户 ID
     if (role) {
-      if (role === "non_vip") {
-        // 非 VIP 用户：排除 vip 角色
-        conditions.push({
-          role: {
-            not: "vip",
+      if (role === "vip") {
+        // VIP 会员：从 vip_membership 表查询当前有效的会员用户 ID
+        const vipMemberships = await db.vipMembership.findMany({
+          where: {
+            status: { not: "cancelled" },
+            endDate: { gte: new Date() },
           },
+          select: { userId: true },
+        });
+        const vipUserIds = vipMemberships.map((m) => m.userId);
+        conditions.push({
+          id: { in: vipUserIds },
+        });
+      } else if (role === "non_vip") {
+        // 非 VIP 用户：排除 vip_membership 表中当前有效的会员
+        const vipMemberships = await db.vipMembership.findMany({
+          where: {
+            status: { not: "cancelled" },
+            endDate: { gte: new Date() },
+          },
+          select: { userId: true },
+        });
+        const vipUserIds = vipMemberships.map((m) => m.userId);
+        conditions.push({
+          id: { notIn: vipUserIds },
         });
       } else {
         // 其他角色正常筛选
@@ -419,13 +439,21 @@ export async function GET(request: NextRequest) {
       critical: riskLevelStats.critical || 0,
     };
 
+    // 统计 VIP 会员数（从 vip_membership 表查询有效的会员，而不是从 role 字段）
+    const currentVipCount = await db.vipMembership.count({
+      where: {
+        status: { not: "cancelled" },
+        endDate: { gte: new Date() },
+      },
+    });
+
     const stats = {
       total: allUsersForStats.length,
       active: allUsersForStats.filter((u) => u.status === "active").length,
       warning: allUsersForStats.filter((u) => u.status === "warning").length,
       banned: allUsersForStats.filter((u) => u.status === "banned").length,
       inactive: allUsersForStats.filter((u) => u.status === "inactive").length,
-      vip: allUsersForStats.filter((u) => u.role === "vip").length,
+      vip: currentVipCount,
       riskLevels: finalRiskLevelStats,
       ...roleStats,
     };

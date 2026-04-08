@@ -777,7 +777,24 @@ export async function GET(request: NextRequest) {
     const totalGenderCounts = totalDistribution.genderCounts;
     const totalNormalUsers = totalCounts["普通用户"];
     const totalCreatorsCount = totalCounts["创作者"];
-    const totalVipUsers = totalCounts["VIP"];
+    // 统计 VIP 会员数（从 vip_membership 表查询有效的会员）
+    const [currentVipMembers, lastMonthVipMembers] = await Promise.all([
+      // 当前有效的 VIP 会员数
+      db.vipMembership.count({
+        where: {
+          status: { not: "cancelled" },
+          endDate: { gte: new Date() },
+        },
+      }),
+      // 上月有效的 VIP 会员数
+      db.vipMembership.count({
+        where: {
+          status: { not: "cancelled" },
+          startDate: { lt: lastMonthEnd },
+          endDate: { gte: lastMonthStart },
+        },
+      }),
+    ]);
     const totalAdminUsers = totalCounts["管理员"];
     const totalSuperAdminUsers = totalCounts["超级管理员"];
 
@@ -786,7 +803,7 @@ export async function GET(request: NextRequest) {
     );
 
     console.log(
-      `总用户分布: 普通用户 ${totalNormalUsers}, 管理员 ${totalAdminUsers}, 超级管理员 ${totalSuperAdminUsers}, 创作者 ${totalCreatorsCount}, VIP ${totalVipUsers}`,
+      `总用户分布：普通用户 ${totalNormalUsers}, 管理员 ${totalAdminUsers}, 超级管理员 ${totalSuperAdminUsers}, 创作者 ${totalCreatorsCount}, VIP ${currentVipMembers}`,
     );
 
     const userDistribution = [
@@ -800,7 +817,7 @@ export async function GET(request: NextRequest) {
     const totalUserDistribution = [
       { name: "普通用户", value: totalNormalUsers, color: "#6366f1" },
       { name: "创作者", value: totalCreatorsCount, color: "#8b5cf6" },
-      { name: "VIP", value: totalVipUsers, color: "#ec4899" },
+      { name: "VIP", value: currentVipMembers, color: "#ec4899" },
       { name: "管理员", value: totalAdminUsers, color: "#f59e0b" },
       { name: "超级管理员", value: totalSuperAdminUsers, color: "#ef4444" },
     ];
@@ -998,7 +1015,7 @@ export async function GET(request: NextRequest) {
           downloads: totalDownloadsAll,
           resources: totalResources,
           posts: totalPostsAll,
-          vipMembers: totalVipUsers,
+          vipMembers: currentVipMembers,
           trends: {
             revenue: calculateTrend(
               Number(totalRevenueAll._sum.cost || 0),
@@ -1007,7 +1024,7 @@ export async function GET(request: NextRequest) {
             creators: calculateTrend(totalCreators, lastMonthCreators),
             downloads: calculateTrend(totalDownloadsAll, lastMonthDownloads),
             resources: calculateTrend(totalResources, lastMonthResources),
-            vipMembers: calculateTrend(totalVipUsers, lastMonthVipUsers),
+            vipMembers: calculateTrend(currentVipMembers, lastMonthVipMembers),
           },
         },
         stats: {
@@ -1027,7 +1044,7 @@ export async function GET(request: NextRequest) {
         totalUsersCount:
           totalNormalUsers +
           totalCreatorsCount +
-          totalVipUsers +
+          currentVipMembers +
           totalAdminUsers +
           totalSuperAdminUsers,
         monthUsersCount:

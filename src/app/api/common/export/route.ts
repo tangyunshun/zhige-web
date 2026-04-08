@@ -175,8 +175,14 @@ export async function POST(request: NextRequest) {
 
     // 解析请求体
     const body = await request.json();
-    const { module, moduleName, columns, data, dateRange, dateRangeType } =
-      body as ExportConfig;
+    const {
+      module,
+      moduleName,
+      columns,
+      data,
+      dateRange,
+      dateRangeType,
+    } = body as ExportConfig;
 
     // 验证必填参数
     if (!module || !moduleName || !columns || !data) {
