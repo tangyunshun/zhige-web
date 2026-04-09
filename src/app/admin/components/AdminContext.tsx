@@ -214,12 +214,8 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
             permissions.includes("admin_access");
 
           if (!hasAdminAccess) {
-            // 添加 alert 来查看用户角色信息
-            if (typeof window !== "undefined") {
-              alert(
-                `您没有管理员权限，当前角色：${currentUser.role}\n\n请使用管理员账号登录`,
-              );
-            }
+            // 没有管理员权限，直接重定向到首页
+            console.warn(`用户没有管理员权限，当前角色：${currentUser.role}`);
             router.push("/");
             return;
           }
