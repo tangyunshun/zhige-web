@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   FileText,
   CheckCircle2,
@@ -26,11 +26,15 @@ import {
   Coins,
   HardDrive,
   Tag,
+  Loader2,
 } from "lucide-react";
+import { toast } from "sonner";
+import AdminHeader from "@/app/admin/components/AdminHeader";
 
 // ================= 数据类型 =================
 interface AuditRecord {
   id: string;
+  resourceId: number;
   title: string;
   type: "pdf" | "figma" | "zip" | "video" | "code" | "image";
   uploader: {
@@ -54,180 +58,131 @@ interface AuditRecord {
   tags: string[];
 }
 
-// ================= 模拟数据 =================
-const auditRecords: AuditRecord[] = [
-  {
-    id: "RES-8892",
-    title: "2026 字节跳动最新面经与薪资揭秘",
-    type: "pdf",
-    uploader: {
-      id: "10042",
-      name: "架构老炮",
-      avatar: "A",
-      isVip: true,
-      creditScore: 95,
-    },
-    price: 50,
-    size: "12 MB",
-    submitTime: "2026-03-06 14:32",
-    status: "pending",
-    riskScore: 15,
-    riskTags: [],
-    sensitiveWords: [],
-    downloadCount: 0,
-    previewAvailable: true,
-    category: "求职资料",
-    description:
-      "包含字节跳动2026年最新面试题目、薪资范围及面试技巧，涵盖技术、产品、运营等多个岗位...",
-    tags: ["面试", "字节跳动", "求职"],
-  },
-  {
-    id: "RES-8893",
-    title: "Figma 设计系统组件库 Pro",
-    type: "figma",
-    uploader: {
-      id: "10255",
-      name: "UI设计喵",
-      avatar: "U",
-      isVip: true,
-      creditScore: 98,
-    },
-    price: 99,
-    size: "45 MB",
-    submitTime: "2026-03-06 14:15",
-    status: "pending",
-    riskScore: 8,
-    riskTags: [],
-    sensitiveWords: [],
-    downloadCount: 0,
-    previewAvailable: true,
-    category: "设计资源",
-    description:
-      "包含200+可复用组件，支持深色模式，完整的Design System解决方案...",
-    tags: ["Figma", "设计系统", "UI组件"],
-  },
-  {
-    id: "RES-8894",
-    title: "React 19 企业级后台模板",
-    type: "code",
-    uploader: {
-      id: "10102",
-      name: "内容-王建国",
-      avatar: "W",
-      isVip: false,
-      creditScore: 88,
-    },
-    price: 199,
-    size: "28 MB",
-    submitTime: "2026-03-06 13:50",
-    status: "pending",
-    riskScore: 35,
-    riskTags: ["疑似搬运"],
-    sensitiveWords: [],
-    downloadCount: 0,
-    previewAvailable: true,
-    category: "代码模板",
-    description:
-      "基于React 19 + TypeScript + Tailwind CSS的企业级后台管理系统模板...",
-    tags: ["React", "TypeScript", "后台管理"],
-  },
-  {
-    id: "RES-8895",
-    title: "产品经理入门到精通视频课程",
-    type: "video",
-    uploader: {
-      id: "10321",
-      name: "数据分析师小李",
-      avatar: "D",
-      isVip: false,
-      creditScore: 92,
-    },
-    price: 299,
-    size: "1.2 GB",
-    submitTime: "2026-03-06 11:20",
-    status: "pending",
-    riskScore: 22,
-    riskTags: ["需核实版权"],
-    sensitiveWords: [],
-    downloadCount: 0,
-    previewAvailable: true,
-    category: "视频教程",
-    description: "50课时完整产品经理培训课程，从需求分析到产品上线全流程...",
-    tags: ["产品经理", "视频课程", "入门教程"],
-  },
-  {
-    id: "RES-8896",
-    title: "3D图标素材包 500+",
-    type: "zip",
-    uploader: {
-      id: "10086",
-      name: "潜水小白",
-      avatar: "N",
-      isVip: false,
-      creditScore: 65,
-    },
-    price: 0,
-    size: "156 MB",
-    submitTime: "2026-03-06 10:05",
-    status: "pending",
-    riskScore: 55,
-    riskTags: ["高风险", "新用户", "免费资源"],
-    sensitiveWords: ["免费", "破解"],
-    downloadCount: 0,
-    previewAvailable: false,
-    category: "设计素材",
-    description: "500+精美3D图标，支持PNG/SVG格式，适合各类项目使用...",
-    tags: ["3D图标", "素材包", "免费"],
-  },
-];
+interface AuditResponse {
+  list: AuditRecord[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
 
 export default function FileAuditPage() {
-  const [records, setRecords] = useState(auditRecords);
+  const [records, setRecords] = useState<AuditRecord[]>([]);
+  const [loading, setLoading] = useState(true);
   const [selectedRecord, setSelectedRecord] = useState<AuditRecord | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [filterType, setFilterType] = useState("all");
   const [filterRisk, setFilterRisk] = useState("all");
   const [showRejectModal, setShowRejectModal] = useState(false);
   const [rejectReason, setRejectReason] = useState("");
-  const [toast, setToast] = useState({ show: false, msg: "", type: "success" });
   const [previewZoom, setPreviewZoom] = useState(100);
   const [showPreviewModal, setShowPreviewModal] = useState(false);
+  const [isOperating, setIsOperating] = useState(false);
 
-  const showToast = (msg: string, type: "success" | "error" = "success") => {
-    setToast({ show: true, msg, type });
-    setTimeout(() => setToast({ show: false, msg: "", type: "success" }), 3000);
+  // 获取审核列表
+  const fetchAuditList = async () => {
+    try {
+      setLoading(true);
+      const params = new URLSearchParams();
+      params.set("page", "1");
+      params.set("pageSize", "50");
+
+      if (searchQuery) {
+        params.set("search", searchQuery);
+      }
+
+      if (filterType !== "all") {
+        params.set("fileType", filterType);
+      }
+
+      if (filterRisk !== "all") {
+        params.set("riskLevel", filterRisk);
+      }
+
+      const response = await fetch(`/api/admin/content/audit?${params.toString()}`);
+      const data = await response.json();
+
+      if (data.success) {
+        setRecords(data.data.list);
+        // 自动选择第一个
+        if (data.data.list.length > 0) {
+          setSelectedRecord(data.data.list[0]);
+        } else {
+          setSelectedRecord(null);
+        }
+      } else {
+        toast.error(data.message || "获取审核列表失败");
+      }
+    } catch (error) {
+      console.error("获取审核列表失败:", error);
+      toast.error("获取审核列表失败");
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const handleApprove = (record: AuditRecord) => {
-    setRecords(
-      records.map((r) => (r.id === record.id ? { ...r, status: "approved" } : r))
-    );
-    showToast(`已通过: ${record.title}`);
-    const nextPending = records.find(
-      (r) => r.status === "pending" && r.id !== record.id
-    );
-    setSelectedRecord(nextPending || null);
-  };
+  // 初始加载
+  useEffect(() => {
+    fetchAuditList();
+  }, []);
 
-  const handleReject = () => {
-    if (!selectedRecord || !rejectReason.trim()) {
-      showToast("请填写拒绝原因", "error");
+  // 处理审核操作
+  const handleAudit = async (action: "approve" | "reject") => {
+    if (!selectedRecord) {
+      toast.error("请选择要审核的文件");
       return;
     }
-    setRecords(
-      records.map((r) =>
-        r.id === selectedRecord.id ? { ...r, status: "rejected" } : r
-      )
-    );
-    showToast(`已拒绝: ${selectedRecord.title}`);
-    setShowRejectModal(false);
-    setRejectReason("");
-    const nextPending = records.find(
-      (r) => r.status === "pending" && r.id !== selectedRecord.id
-    );
-    setSelectedRecord(nextPending || null);
+
+    if (action === "reject" && !rejectReason.trim()) {
+      toast.error("请填写拒绝原因");
+      return;
+    }
+
+    try {
+      setIsOperating(true);
+      const response = await fetch("/api/admin/content/audit", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          resourceId: selectedRecord.resourceId,
+          action,
+          rejectReason: action === "reject" ? rejectReason : undefined,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (data.success) {
+        toast.success(action === "approve" ? "审核通过" : "已拒绝");
+        
+        // 从列表中移除已审核的记录
+        setRecords((prev) =>
+          prev.filter((r) => r.resourceId !== selectedRecord.resourceId)
+        );
+
+        // 选择下一个待审核的记录
+        const remaining = records.filter(
+          (r) => r.resourceId !== selectedRecord.resourceId
+        );
+        setSelectedRecord(remaining.length > 0 ? remaining[0] : null);
+
+        if (action === "reject") {
+          setShowRejectModal(false);
+          setRejectReason("");
+        }
+      } else {
+        toast.error(data.message || "审核失败");
+      }
+    } catch (error) {
+      console.error("审核失败:", error);
+      toast.error("审核失败");
+    } finally {
+      setIsOperating(false);
+    }
   };
 
+  // 筛选后的记录
   const filteredRecords = records.filter((r) => {
     const matchSearch =
       r.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -284,31 +239,12 @@ export default function FileAuditPage() {
   };
 
   const pendingCount = records.filter((r) => r.status === "pending").length;
-  const todayProcessed = records.filter((r) => r.status !== "pending").length;
   const highRiskCount = records.filter(
     (r) => r.riskScore >= 50 && r.status === "pending"
   ).length;
 
   return (
     <div className="relative w-full">
-      {/* Toast */}
-      {toast.show && (
-        <div
-          className={`fixed right-4 top-4 z-50 flex items-center gap-2 rounded-lg px-4 py-3 text-sm font-medium shadow-lg ${
-            toast.type === "success"
-              ? "bg-emerald-500 text-white"
-              : "bg-red-500 text-white"
-          }`}
-        >
-          {toast.type === "success" ? (
-            <CheckCircle2 size={16} />
-          ) : (
-            <AlertTriangle size={16} />
-          )}
-          {toast.msg}
-        </div>
-      )}
-
       {/* 顶部统计栏 */}
       <div className="border-b border-slate-200 bg-white px-6 py-4">
         <div className="flex items-center justify-between">
@@ -329,20 +265,18 @@ export default function FileAuditPage() {
               </div>
               <span className="text-xs text-slate-600">待审核</span>
             </div>
-            <div className="flex items-center gap-3 rounded-xl bg-emerald-50 px-4 py-2">
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-100">
-                <span className="text-sm font-bold text-emerald-600">{todayProcessed}</span>
-              </div>
-              <span className="text-xs text-slate-600">今日已审</span>
-            </div>
             <div className="flex items-center gap-3 rounded-xl bg-red-50 px-4 py-2">
               <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-red-100">
                 <span className="text-sm font-bold text-red-600">{highRiskCount}</span>
               </div>
               <span className="text-xs text-slate-600">高风险</span>
             </div>
-            <button className="ml-2 rounded-xl p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-600">
-              <RefreshCw size={18} />
+            <button
+              onClick={fetchAuditList}
+              disabled={loading}
+              className="ml-2 rounded-xl p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-600 disabled:opacity-50"
+            >
+              <RefreshCw size={18} className={loading ? "animate-spin" : ""} />
             </button>
           </div>
         </div>
@@ -390,11 +324,16 @@ export default function FileAuditPage() {
       </div>
 
       {/* 主内容区 - 左右布局 */}
-      <div className="flex" style={{ height: 'calc(100vh - 220px)', minHeight: '500px' }}>
+      <div className="flex" style={{ height: "calc(100vh - 220px)", minHeight: "500px" }}>
         {/* 左侧文件列表 */}
         <div className="flex w-[45%] flex-col border-r border-slate-200 bg-slate-50">
           <div className="flex-1 overflow-y-auto p-4">
-            {filteredRecords.length === 0 ? (
+            {loading ? (
+              <div className="flex h-full flex-col items-center justify-center text-center">
+                <Loader2 size={32} className="mb-4 animate-spin text-indigo-500" />
+                <p className="text-sm font-medium text-slate-600">加载中...</p>
+              </div>
+            ) : filteredRecords.length === 0 ? (
               <div className="flex h-full flex-col items-center justify-center text-center">
                 <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-white shadow-sm">
                   <CheckCircle2 size={32} className="text-emerald-400" />
@@ -536,176 +475,141 @@ export default function FileAuditPage() {
                     </div>
                     <div className="flex items-center gap-3">
                       <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-white">
-                        <Tag size={14} className="text-slate-400" />
+                        <Coins size={14} className="text-slate-400" />
                       </div>
                       <div>
-                        <div className="text-xs text-slate-500">分类</div>
-                        <div className="text-sm font-medium text-slate-800">{selectedRecord.category}</div>
+                        <div className="text-xs text-slate-500">价格</div>
+                        <div className="text-sm font-medium text-slate-800">
+                          {selectedRecord.price === 0 ? "免费" : `${selectedRecord.price} 积分`}
+                        </div>
                       </div>
                     </div>
                     <div className="flex items-center gap-3">
                       <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-white">
-                        <Coins size={14} className="text-slate-400" />
+                        <Download size={14} className="text-slate-400" />
                       </div>
                       <div>
-                        <div className="text-xs text-slate-500">定价</div>
-                        <div className="text-sm font-bold text-indigo-600">
-                          {selectedRecord.price === 0 ? "免费" : `${selectedRecord.price} 积分`}
-                        </div>
+                        <div className="text-xs text-slate-500">下载次数</div>
+                        <div className="text-sm font-medium text-slate-800">{selectedRecord.downloadCount}</div>
                       </div>
                     </div>
                   </div>
                 </div>
 
-                {/* 上传者信息卡片 */}
-                <div className="mb-4 rounded-xl border border-slate-100 bg-slate-50 p-4">
+                {/* 上传者信息 */}
+                <div className="mb-4 rounded-xl border border-slate-100 bg-white p-4">
                   <h3 className="mb-3 text-sm font-bold text-slate-800">上传者信息</h3>
                   <div className="flex items-center gap-3">
-                    <div className="flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-br from-indigo-400 to-violet-500 text-sm font-bold text-white">
-                      {selectedRecord.uploader.avatar}
+                    <div className="flex h-10 w-10 items-center justify-center rounded-full bg-indigo-100 text-indigo-600">
+                      <User size={20} />
                     </div>
                     <div className="flex-1">
                       <div className="flex items-center gap-2">
                         <span className="font-medium text-slate-800">{selectedRecord.uploader.name}</span>
                         {selectedRecord.uploader.isVip && (
-                          <span className="flex items-center gap-0.5 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-600">
-                            <Crown size={10} /> VIP
-                          </span>
+                          <Crown size={14} className="text-amber-500" />
                         )}
                       </div>
-                      <div className="mt-1 flex items-center gap-3 text-xs text-slate-500">
-                        <span>信用分: <span className="font-medium text-slate-700">{selectedRecord.uploader.creditScore}</span></span>
-                        <span>ID: {selectedRecord.uploader.id}</span>
+                      <div className="text-xs text-slate-500">
+                        信用分数：{selectedRecord.uploader.creditScore}
                       </div>
                     </div>
                   </div>
                 </div>
 
-                {/* 风险评估卡片 */}
-                <div className="mb-4 rounded-xl border border-slate-100 bg-slate-50 p-4">
+                {/* 风险评估 */}
+                <div className="mb-4 rounded-xl border border-slate-100 bg-amber-50/50 p-4">
                   <h3 className="mb-3 flex items-center gap-2 text-sm font-bold text-slate-800">
-                    <ShieldAlert size={16} className="text-amber-500" />
+                    <ShieldAlert size={16} className="text-amber-600" />
                     风险评估
                   </h3>
-                  <div className="mb-3">
-                    <div className="mb-2 flex items-center justify-between">
-                      <span className="text-xs text-slate-500">风险评分</span>
-                      <span className={`text-sm font-bold ${
-                        selectedRecord.riskScore >= 50
-                          ? "text-red-600"
-                          : selectedRecord.riskScore >= 20
-                          ? "text-amber-600"
-                          : "text-emerald-600"
-                      }`}>
-                        {selectedRecord.riskScore}/100
-                      </span>
-                    </div>
-                    <div className="h-2 overflow-hidden rounded-full bg-slate-200">
-                      <div
-                        className={`h-full rounded-full transition-all ${
+                  <div className="mb-2 flex items-center gap-3">
+                    <div className="flex-1">
+                      <div className="mb-1 flex items-center justify-between text-xs">
+                        <span className="text-slate-500">风险等级</span>
+                        <span className={`font-medium ${
                           selectedRecord.riskScore >= 50
-                            ? "bg-red-500"
+                            ? "text-red-600"
                             : selectedRecord.riskScore >= 20
-                            ? "bg-amber-500"
-                            : "bg-emerald-500"
-                        }`}
-                        style={{ width: `${selectedRecord.riskScore}%` }}
-                      />
+                            ? "text-amber-600"
+                            : "text-emerald-600"
+                        }`}>
+                          {getRiskBadge(selectedRecord.riskScore).label}
+                        </span>
+                      </div>
+                      <div className="h-2 w-full rounded-full bg-slate-200">
+                        <div
+                          className={`h-2 rounded-full transition-all ${
+                            selectedRecord.riskScore >= 50
+                              ? "bg-red-500"
+                              : selectedRecord.riskScore >= 20
+                              ? "bg-amber-500"
+                              : "bg-emerald-500"
+                          }`}
+                          style={{ width: `${selectedRecord.riskScore}%` }}
+                        />
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <div className="text-lg font-bold text-slate-800">{selectedRecord.riskScore}</div>
+                      <div className="text-xs text-slate-500">风险分</div>
                     </div>
                   </div>
                   {selectedRecord.riskTags.length > 0 && (
-                    <div className="mb-3">
-                      <div className="mb-2 text-xs text-slate-500">风险标签</div>
-                      <div className="flex flex-wrap gap-2">
-                        {selectedRecord.riskTags.map((tag) => (
-                          <span key={tag} className="rounded-full bg-red-50 px-2 py-1 text-xs font-medium text-red-600">
-                            {tag}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                  {selectedRecord.sensitiveWords.length > 0 && (
-                    <div>
-                      <div className="mb-2 text-xs text-slate-500">敏感词命中</div>
-                      <div className="flex flex-wrap gap-2">
-                        {selectedRecord.sensitiveWords.map((word) => (
-                          <span key={word} className="rounded-full bg-amber-50 px-2 py-1 text-xs font-medium text-amber-600">
-                            {word}
-                          </span>
-                        ))}
-                      </div>
+                    <div className="mt-2 flex flex-wrap gap-1">
+                      {selectedRecord.riskTags.map((tag) => (
+                        <span key={tag} className="rounded bg-amber-100 px-2 py-1 text-xs text-amber-700">
+                          {tag}
+                        </span>
+                      ))}
                     </div>
                   )}
                 </div>
 
-                {/* 提交信息 */}
-                <div className="rounded-xl border border-slate-100 bg-slate-50 p-4">
-                  <h3 className="mb-3 text-sm font-bold text-slate-800">提交信息</h3>
-                  <div className="flex items-center gap-2 text-xs text-slate-500">
-                    <Calendar size={14} />
-                    <span>提交时间: {selectedRecord.submitTime}</span>
-                  </div>
+                {/* 提交时间 */}
+                <div className="flex items-center gap-2 text-xs text-slate-500">
+                  <Calendar size={12} />
+                  <span>提交时间：{selectedRecord.submitTime}</span>
                 </div>
               </div>
 
-              {/* 底部操作区 */}
+              {/* 底部操作栏 */}
               <div className="shrink-0 border-t border-slate-200 bg-white px-6 py-4">
                 <div className="flex items-center gap-3">
-                  {selectedRecord.previewAvailable && (
-                    <button
-                      onClick={() => setShowPreviewModal(true)}
-                      className="flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-indigo-700"
-                    >
-                      <Eye size={16} /> 预览文件
-                    </button>
-                  )}
                   <button
-                    onClick={() => handleApprove(selectedRecord)}
-                    className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-600 py-2.5 text-sm font-medium text-white hover:bg-emerald-700"
+                    onClick={() => handleAudit("approve")}
+                    disabled={isOperating}
+                    className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-500 px-6 py-3 font-medium text-white transition-all hover:bg-emerald-600 disabled:opacity-50"
                   >
-                    <CheckCircle2 size={16} /> 通过审核
+                    {isOperating ? (
+                      <Loader2 size={18} className="animate-spin" />
+                    ) : (
+                      <CheckCircle2 size={18} />
+                    )}
+                    通过
                   </button>
                   <button
                     onClick={() => setShowRejectModal(true)}
-                    className="flex flex-1 items-center justify-center gap-2 rounded-xl border-2 border-red-200 bg-white py-2.5 text-sm font-medium text-red-600 hover:bg-red-50"
+                    disabled={isOperating}
+                    className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-red-500 px-6 py-3 font-medium text-white transition-all hover:bg-red-600 disabled:opacity-50"
                   >
-                    <XCircle size={16} /> 拒绝文件
-                  </button>
-                </div>
-                <div className="mt-3 flex items-center justify-center gap-4">
-                  <button className="flex items-center gap-1 text-xs text-slate-500 hover:text-slate-700">
-                    <Download size={12} /> 下载原文件
-                  </button>
-                  <button className="flex items-center gap-1 text-xs text-slate-500 hover:text-slate-700">
-                    <History size={12} /> 历史记录
+                    {isOperating ? (
+                      <Loader2 size={18} className="animate-spin" />
+                    ) : (
+                      <XCircle size={18} />
+                    )}
+                    拒绝
                   </button>
                 </div>
               </div>
             </div>
           ) : (
-            <div className="flex h-full flex-col items-center justify-center bg-gradient-to-br from-slate-50 to-slate-100 p-6">
-              <div className="text-center">
-                <div className="mb-4 inline-flex h-20 w-20 items-center justify-center rounded-3xl bg-white shadow-lg">
-                  <FileText size={40} className="text-indigo-300" />
-                </div>
-                <h3 className="mb-2 text-lg font-bold text-slate-700">请选择待审核文件</h3>
-                <p className="mb-6 text-sm text-slate-500">点击左侧列表中的文件查看详情并进行审核</p>
-                <div className="flex items-center justify-center gap-4 text-xs text-slate-400">
-                  <span className="flex items-center gap-1.5">
-                    <span className="h-2.5 w-2.5 rounded-full bg-emerald-400"></span>
-                    通过审核
-                  </span>
-                  <span className="flex items-center gap-1.5">
-                    <span className="h-2.5 w-2.5 rounded-full bg-red-400"></span>
-                    拒绝文件
-                  </span>
-                  <span className="flex items-center gap-1.5">
-                    <span className="h-2.5 w-2.5 rounded-full bg-indigo-400"></span>
-                    预览内容
-                  </span>
-                </div>
+            <div className="flex h-full flex-col items-center justify-center text-center">
+              <div className="mb-4 flex h-20 w-20 items-center justify-center rounded-full bg-slate-100">
+                <FileText size={40} className="text-slate-400" />
               </div>
+              <p className="text-sm font-medium text-slate-600">请选择一个文件进行审核</p>
+              <p className="mt-1 text-xs text-slate-400">点击左侧列表中的文件查看详情</p>
             </div>
           )}
         </div>
@@ -714,171 +618,45 @@ export default function FileAuditPage() {
       {/* 拒绝原因弹窗 */}
       {showRejectModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
-            <div className="mb-4 flex items-center justify-between">
+          <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-xl">
+            <div className="mb-4 flex items-center gap-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-red-100">
+                <XCircle size={20} className="text-red-600" />
+              </div>
               <h3 className="text-lg font-bold text-slate-800">拒绝原因</h3>
-              <button
-                onClick={() => {
-                  setShowRejectModal(false);
-                  setRejectReason("");
-                }}
-                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100"
-              >
-                <X size={18} />
-              </button>
             </div>
+
             <textarea
               value={rejectReason}
               onChange={(e) => setRejectReason(e.target.value)}
-              placeholder="请输入拒绝原因，将通知上传者..."
-              rows={4}
-              className="w-full resize-none rounded-lg border border-slate-200 px-3 py-2 text-sm outline-none focus:border-indigo-300 focus:ring-2 focus:ring-indigo-100"
+              placeholder="请详细说明拒绝原因，例如：版权争议、内容违规、质量不达标等..."
+              className="h-32 w-full resize-none rounded-lg border border-slate-300 p-3 text-sm outline-none focus:border-red-500 focus:ring-2 focus:ring-red-100"
             />
-            <div className="mt-4 flex justify-end gap-2">
+
+            <div className="mt-4 flex gap-3">
               <button
                 onClick={() => {
                   setShowRejectModal(false);
                   setRejectReason("");
                 }}
-                className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50"
+                className="flex-1 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50"
               >
                 取消
               </button>
               <button
-                onClick={handleReject}
-                className="rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700"
+                onClick={() => handleAudit("reject")}
+                disabled={isOperating}
+                className="flex-1 rounded-lg bg-red-500 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-red-600 disabled:opacity-50"
               >
-                确认拒绝
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* 预览弹窗 */}
-      {showPreviewModal && selectedRecord && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
-          <div className="flex max-h-[90vh] w-full max-w-4xl flex-col rounded-2xl bg-slate-900 shadow-2xl">
-            {/* 弹窗头部 */}
-            <div className="flex shrink-0 items-center justify-between border-b border-slate-700 bg-slate-800 px-6 py-4">
-              <div className="flex items-center gap-3">
-                <span className="text-xs text-slate-400">{selectedRecord.id}</span>
-                <span className="text-base font-medium text-white">{selectedRecord.title}</span>
-              </div>
-              <div className="flex items-center gap-3">
-                <div className="flex items-center gap-2 rounded-lg bg-slate-700 px-3 py-1.5">
-                  <button
-                    onClick={() => setPreviewZoom(Math.max(50, previewZoom - 10))}
-                    className="rounded p-1 text-slate-400 hover:bg-slate-600 hover:text-white"
-                  >
-                    <ZoomOut size={16} />
-                  </button>
-                  <span className="min-w-[3rem] text-center text-xs text-slate-300">{previewZoom}%</span>
-                  <button
-                    onClick={() => setPreviewZoom(Math.min(200, previewZoom + 10))}
-                    className="rounded p-1 text-slate-400 hover:bg-slate-600 hover:text-white"
-                  >
-                    <ZoomIn size={16} />
-                  </button>
-                </div>
-                <button
-                  onClick={() => setShowPreviewModal(false)}
-                  className="rounded-lg p-2 text-slate-400 hover:bg-slate-700 hover:text-white"
-                >
-                  <X size={20} />
-                </button>
-              </div>
-            </div>
-
-            {/* 预览内容区 */}
-            <div className="flex flex-1 flex-col overflow-hidden">
-              <div className="flex-1 overflow-y-auto bg-slate-900 p-8">
-                {selectedRecord.previewAvailable ? (
-                  <div className="flex min-h-full items-center justify-center">
-                    <div
-                      className="rounded-xl bg-white shadow-2xl transition-transform"
-                      style={{ transform: `scale(${previewZoom / 100})` }}
-                    >
-                      <div className="w-[600px] p-10">
-                        <div className="mb-8 flex items-center justify-center">
-                          {React.createElement(getTypeIcon(selectedRecord.type), {
-                            size: 80,
-                            className: "text-slate-300",
-                          })}
-                        </div>
-                        <h3 className="mb-3 text-center text-xl font-bold text-slate-800">
-                          {selectedRecord.title}
-                        </h3>
-                        <p className="text-center text-sm text-slate-500">
-                          {selectedRecord.description}
-                        </p>
-                        <div className="mt-8 flex flex-wrap justify-center gap-2">
-                          {selectedRecord.tags.map((tag) => (
-                            <span
-                              key={tag}
-                              className="rounded-full bg-slate-100 px-4 py-1.5 text-sm text-slate-600"
-                            >
-                              {tag}
-                            </span>
-                          ))}
-                        </div>
-                        <div className="mt-8 border-t border-slate-100 pt-6">
-                          <div className="grid grid-cols-3 gap-4 text-center text-xs text-slate-400">
-                            <div>
-                              <div className="mb-1 text-slate-600">文件类型</div>
-                              {selectedRecord.type.toUpperCase()}
-                            </div>
-                            <div>
-                              <div className="mb-1 text-slate-600">文件大小</div>
-                              {selectedRecord.size}
-                            </div>
-                            <div>
-                              <div className="mb-1 text-slate-600">定价</div>
-                              ¥{selectedRecord.price}
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
+                {isOperating ? (
+                  <span className="flex items-center justify-center gap-2">
+                    <Loader2 size={14} className="animate-spin" />
+                    提交中...
+                  </span>
                 ) : (
-                  <div className="flex h-full flex-col items-center justify-center text-center">
-                    <FileArchive size={64} className="mb-4 text-slate-500" />
-                    <p className="text-slate-400">该文件暂不支持预览</p>
-                    <button className="mt-4 flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm text-white hover:bg-indigo-700">
-                      <Download size={16} /> 下载查看
-                    </button>
-                  </div>
+                  "确认拒绝"
                 )}
-              </div>
-
-              {/* 底部操作区 */}
-              <div className="shrink-0 border-t border-slate-700 bg-slate-800 px-6 py-4">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-4 text-sm text-slate-400">
-                    <span>上传者: {selectedRecord.uploader.name}</span>
-                    <span>信用分: {selectedRecord.uploader.creditScore}</span>
-                    <span>风险评分: {selectedRecord.riskScore}/100</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <button
-                      onClick={() => handleApprove(selectedRecord)}
-                      className="flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700"
-                    >
-                      <CheckCircle2 size={16} /> 通过
-                    </button>
-                    <button
-                      onClick={() => {
-                        setShowPreviewModal(false);
-                        setShowRejectModal(true);
-                      }}
-                      className="flex items-center gap-2 rounded-lg border border-red-200 bg-transparent px-4 py-2 text-sm font-medium text-red-400 hover:bg-red-900/20"
-                    >
-                      <XCircle size={16} /> 拒绝
-                    </button>
-                  </div>
-                </div>
-              </div>
+              </button>
             </div>
           </div>
         </div>

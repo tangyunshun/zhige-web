@@ -21,6 +21,7 @@ model Resource {
   fileSize        String           @map("file_size")
   fileType        String           @map("file_type")
   isFlashSale     Boolean          @default(false) @map("is_flash_sale")
+  isPublished     Boolean          @default(false) @map("is_published")
   purchases       Int              @default(0)
   tags            String?          @db.Text
   uiColor         String           @default("blue") @map("ui_color")
@@ -38,6 +39,7 @@ model Resource {
   resourceTags    ResourceTag[]
 
   @@index([userId])
+  @@index([isPublished])
   @@map("resource")
 }
 
