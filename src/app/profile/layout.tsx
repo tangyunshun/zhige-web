@@ -211,18 +211,21 @@ export default function ProfileLayout({
 
   return (
     <div className="flex min-h-screen bg-slate-50">
-      <Sidebar
-        menuItems={filteredMenus}
-        logo={{
-          src: "/icons/zhige.png",
-          alt: "知阁",
-          title: "知阁工作台",
-        }}
-        homeLink="/"
-        logoutLabel="退出登录"
-        onLogout={handleLogout}
-        userRole={user.role}
-      />
+      {/* 左侧导航 - 固定定位 */}
+      <div className="fixed left-0 top-0 h-full w-64 shrink-0 overflow-y-auto border-r border-slate-200 bg-white shadow-sm">
+        <Sidebar
+          menuItems={filteredMenus}
+          logo={{
+            src: "/icons/zhige.png",
+            alt: "知阁",
+            title: "知阁工作台",
+          }}
+          homeLink="/"
+          logoutLabel="退出登录"
+          onLogout={handleLogout}
+          userRole={user.role}
+        />
+      </div>
 
       {/* 遮罩层（移动端） */}
       {isMobileMenuOpen && (
@@ -232,21 +235,23 @@ export default function ProfileLayout({
         />
       )}
 
-      {/* 主内容区 */}
-      <div className="flex flex-1 flex-col">
-        {/* 顶部栏 */}
-        <Header
-          title={getPageTitle()}
-          backLink={{
-            href: "/",
-            label: "返回首页",
-            icon: Home,
-          }}
-          isMobileMenuOpen={isMobileMenuOpen}
-          onMobileMenuToggle={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-        />
+      {/* 右侧内容区 */}
+      <div className="ml-64 flex flex-1 flex-col">
+        {/* 顶部导航 - 固定定位 */}
+        <div className="sticky top-0 z-20 shrink-0">
+          <Header
+            title={getPageTitle()}
+            backLink={{
+              href: "/",
+              label: "返回首页",
+              icon: Home,
+            }}
+            isMobileMenuOpen={isMobileMenuOpen}
+            onMobileMenuToggle={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+          />
+        </div>
 
-        {/* 页面内容 */}
+        {/* 页面内容 - 可滚动 */}
         <main className="flex-1 overflow-y-auto">
           <div className="container mx-auto px-6 py-6">{children}</div>
         </main>
