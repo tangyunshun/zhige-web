@@ -176,6 +176,11 @@ export default function MarketPage() {
   const [loading, setLoading] = useState(true);
   const [searchKeyword, setSearchKeyword] = useState("");
   const [totalResources, setTotalResources] = useState(0);
+  const [totalStats, setTotalStats] = useState({
+    totalViews: 0,
+    totalDownloads: 0,
+    totalPurchases: 0,
+  });
   const [activeCategory, setActiveCategory] = useState("all");
   const [activeSort, setActiveSort] = useState("newest");
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
@@ -243,6 +248,10 @@ export default function MarketPage() {
           setAllResources(res.data);
           setResources(res.data);
           setTotalResources(res.total || 0);
+          // 设置统计数据
+          if (res.stats) {
+            setTotalStats(res.stats);
+          }
         } else {
           toast.error(res.message || "加载资源失败");
         }
@@ -347,7 +356,7 @@ export default function MarketPage() {
                 <div className="h-8 w-px bg-slate-200/80"></div>
                 <div className="flex flex-col items-center">
                   <span className="text-xl font-black leading-none text-emerald-500">
-                    {resources.reduce((sum, r) => sum + (r.views || 0), 0)}
+                    {totalStats.totalViews}
                   </span>
                   <span className="mt-1 text-sm font-bold text-slate-400">
                     总阅读量
@@ -356,7 +365,7 @@ export default function MarketPage() {
                 <div className="hidden h-8 w-px bg-slate-200/80 sm:block"></div>
                 <div className="flex hidden flex-col items-center sm:flex">
                   <span className="text-xl font-black leading-none text-amber-500">
-                    {resources.reduce((sum, r) => sum + (r.downloads || 0), 0)}
+                    {totalStats.totalDownloads}
                   </span>
                   <span className="mt-1 text-sm font-bold text-slate-400">
                     总下载量

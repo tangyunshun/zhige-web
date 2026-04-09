@@ -4,6 +4,8 @@ import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/use-auth";
+import { handleGlobalExport } from "@/lib/export-utils";
+import { createReportData, createReportColumns, formatDateChinese } from "@/lib/export-template";
 import {
   CheckCircle2,
   XCircle,
@@ -130,6 +132,17 @@ export default function CreatorsManagementPage() {
 
   useEffect(() => {
     fetchApplications();
+    
+    // 监听导出事件
+    const handleExportEvent = () => {
+      handleExportCreators();
+    };
+    
+    window.addEventListener("export-creator-data", handleExportEvent);
+    
+    return () => {
+      window.removeEventListener("export-creator-data", handleExportEvent);
+    };
   }, []);
 
   const fetchApplications = async () => {
@@ -370,6 +383,62 @@ export default function CreatorsManagementPage() {
       toast.error("审核失败");
     } finally {
       setIsSubmitting(false);
+    }
+  };
+
+  // 导出创作者数据
+  const handleExportCreators = async () => {
+    try {
+      // 准备导出数据 - 使用统一的数据转换
+      const exportData = applications.map((app, index) => ({
+        index: index + 1,
+        username: app.username || "-",
+        nickname: app.nickname || "-",
+        realName: app.realName || "-",
+        phone: app.phone || "-",
+        email: app.email || "-",
+        status:
+          app.status === "pending"
+            ? "待审核"
+            : app.status === "approved"
+              ? "已通过"
+              : "已拒绝",
+        createdAt: app.createdAt ? formatDateChinese(app.createdAt) : "-",
+        reviewedAt: app.reviewedAt ? formatDateChinese(app.reviewedAt) : "-",
+        introduction: app.introduction || "-",
+      }));
+
+      // 检查数据是否为空
+      if (!exportData || exportData.length === 0) {
+        toast.error("当前筛选条件下未查询到任何记录，无法导出");
+        return;
+      }
+
+      // 使用全局导出函数
+      await handleGlobalExport({
+        module: "creator-management",
+        moduleName: "创作者管理",
+        columns: createReportColumns([
+          { key: "username", header: "用户名", width: 15 },
+          { key: "nickname", header: "昵称", width: 15 },
+          { key: "realName", header: "真实姓名", width: 15 },
+          { key: "phone", header: "手机号", width: 15 },
+          { key: "email", header: "邮箱", width: 20 },
+          { key: "status", header: "状态", width: 10 },
+          { key: "createdAt", header: "申请时间", width: 20 },
+          { key: "reviewedAt", header: "审核时间", width: 20 },
+          { key: "introduction", header: "简介", width: 30 },
+        ]),
+        data: exportData,
+        dateRange: {
+          start: new Date().toISOString().slice(0, 10),
+          end: new Date().toISOString().slice(0, 10),
+        },
+        dateRangeType: "custom",
+      });
+    } catch (error) {
+      console.error("导出失败:", error);
+      toast.error("导出失败，请联系管理员");
     }
   };
 

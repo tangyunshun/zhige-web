@@ -38,11 +38,11 @@ function generateFilename(config: ExportConfig): string {
   const day = String(now.getDate()).padStart(2, "0");
 
   if (config.dateRangeType === "month") {
-    // 按月导出：知阁系统-{模块名称} 报表 -{年份}年{月份} 月
+    // 按月导出：知阁系统 -{模块名称}-{年份}年{月份} 月
     // 例如：知阁系统 - 全站数据罗盘数据报表 -2026 年 04 月.xlsx
-    return `知阁系统-${config.moduleName}报表-${year}年${month}月`;
+    return `知阁系统-${config.moduleName}-${year}年${month}月`;
   } else {
-    // 自定义日期：知阁系统-{模块名称} 报表 -({开始日期} 至{结束日期})
+    // 自定义日期：知阁系统 -{模块名称}-({开始日期} 至{结束日期})
     // 例如：知阁系统 - 全站数据罗盘数据报表-(2026 年 03 月 09 日 至 2026 年 04 月 08 日).xlsx
     const startDate = config.dateRange?.start || "";
     const endDate = config.dateRange?.end || "";
@@ -57,7 +57,7 @@ function generateFilename(config: ExportConfig): string {
     const formattedStartDate = formatDate(startDate);
     const formattedEndDate = formatDate(endDate);
 
-    return `知阁系统-${config.moduleName}报表-(${formattedStartDate}至${formattedEndDate})`;
+    return `知阁系统-${config.moduleName}-(${formattedStartDate}至${formattedEndDate})`;
   }
 }
 
@@ -77,7 +77,7 @@ async function generateExcel(config: ExportConfig): Promise<Buffer> {
     // 1. 报表标题（合并单元格）
     worksheet.mergeCells(1, 1, 1, config.columns.length);
     const titleCell = worksheet.getCell(1, 1);
-    titleCell.value = config.moduleName;
+    titleCell.value = `知阁系统-${config.moduleName}`;
     titleCell.font = { bold: true, size: 18, color: { argb: "FFFFFFFF" } };
     titleCell.alignment = { vertical: "middle", horizontal: "center" };
     titleCell.fill = {
@@ -111,53 +111,100 @@ async function generateExcel(config: ExportConfig): Promise<Buffer> {
 
     const infoRows = [
       ["报表名称:", config.moduleName],
-      ["所属模块:", config.module],
       ["查询数据日期:", dateRangeText],
+      ["统计时间:", exportTime],
       ["导出时间:", exportTime],
-      ["操作人:", config.operator || "System"],
     ];
 
     infoRows.forEach((row, index) => {
       const rowIndex = 2 + index;
-      worksheet.getCell(`A${rowIndex}`).value = row[0];
-      worksheet.getCell(`A${rowIndex}`).font = { bold: true };
-      worksheet.getCell(`B${rowIndex}`).value = row[1];
+      const labelCell = worksheet.getCell(`A${rowIndex}`);
+      const valueCell = worksheet.getCell(`B${rowIndex}`);
+
+      labelCell.value = row[0];
+      labelCell.font = { bold: true };
+      labelCell.alignment = { vertical: "middle", horizontal: "left" };
+
+      valueCell.value = row[1];
+      valueCell.alignment = { vertical: "middle", horizontal: "left" };
 
       // 合并 B 列到最后一列
       if (config.columns.length > 1) {
         worksheet.mergeCells(rowIndex, 2, rowIndex, config.columns.length);
       }
+
+      // 设置背景色为浅绿色
+      for (let col = 1; col <= config.columns.length; col++) {
+        const cell = worksheet.getCell(rowIndex, col);
+        cell.fill = {
+          type: "pattern",
+          pattern: "solid",
+          fgColor: { argb: "FFDFFFE6" }, // 浅绿色背景
+        };
+      }
     });
 
     // 3. 数据列标题（表头）
     const headerRowIndex = 2 + infoRows.length;
-    const headerRow = worksheet.getRow(headerRowIndex);
-    headerRow.font = { bold: true, color: { argb: "FFFFFFFF" } };
-    headerRow.fill = {
-      type: "pattern",
-      pattern: "solid",
-      fgColor: { argb: "FF4B5563" }, // 深紫色背景
-    };
-    headerRow.alignment = { vertical: "middle", horizontal: "center" };
-    headerRow.height = 25;
 
+    // 先设置列宽和 key
     worksheet.columns = config.columns.map((col) => ({
-      header: col.header,
       key: col.key,
       width: col.width || 15,
     }));
+
+    // 然后显式设置表头单元格的值和样式
+    const headerRow = worksheet.getRow(headerRowIndex);
+    config.columns.forEach((col, index) => {
+      const headerCell = worksheet.getCell(headerRowIndex, index + 1);
+      headerCell.value = col.header;
+      headerCell.font = { bold: true, color: { argb: "FFFFFFFF" }, size: 12 };
+      headerCell.fill = {
+        type: "pattern",
+        pattern: "solid",
+        fgColor: { argb: "FF2b6cb0" }, // 知阁蓝色背景
+      };
+      headerCell.alignment = { vertical: "middle", horizontal: "center" };
+      headerCell.border = {
+        top: { style: "thin", color: { argb: "FFD3D3D3" } },
+        left: { style: "thin", color: { argb: "FFD3D3D3" } },
+        bottom: { style: "thin", color: { argb: "FFD3D3D3" } },
+        right: { style: "thin", color: { argb: "FFD3D3D3" } },
+      };
+    });
+
+    headerRow.height = 30;
 
     // 4. 数据行
     config.data.forEach((row, index) => {
       const rowIndex = headerRowIndex + 1 + index;
       const dataRow = worksheet.getRow(rowIndex);
 
-      // 斑马纹
+      // 空行处理
+      const isEmptyRow =
+        !row[config.columns[0].key] &&
+        !row[config.columns[1].key] &&
+        !row[config.columns[2].key];
+
+      if (isEmptyRow) {
+        dataRow.height = 10;
+        return;
+      }
+
+      // 斑马纹 - 浅绿色和白色交替
       if (index % 2 === 0) {
+        // 偶数行浅绿色
         dataRow.fill = {
           type: "pattern",
           pattern: "solid",
-          fgColor: { argb: "FFF5F5F5" },
+          fgColor: { argb: "FFDFFFE6" }, // 浅绿色背景
+        };
+      } else {
+        // 奇数行白色
+        dataRow.fill = {
+          type: "pattern",
+          pattern: "solid",
+          fgColor: { argb: "FFFFFFFF" }, // 白色背景
         };
       }
 
@@ -173,7 +220,11 @@ async function generateExcel(config: ExportConfig): Promise<Buffer> {
           cell.value = value;
         }
 
-        if (col.alignment === "right") {
+        // 分类列居中
+        if (col.key === "category") {
+          cell.alignment = { vertical: "middle", horizontal: "center" };
+          cell.font = { bold: true };
+        } else if (col.alignment === "right") {
           cell.alignment = { vertical: "middle", horizontal: "right" };
           // 数字格式
           if (col.format) {
@@ -184,42 +235,23 @@ async function generateExcel(config: ExportConfig): Promise<Buffer> {
         } else {
           cell.alignment = { vertical: "middle", horizontal: "left" };
         }
+
+        // 设置单元格边框
+        cell.border = {
+          top: { style: "thin", color: { argb: "FFD3D3D3" } },
+          left: { style: "thin", color: { argb: "FFD3D3D3" } },
+          bottom: { style: "thin", color: { argb: "FFD3D3D3" } },
+          right: { style: "thin", color: { argb: "FFD3D3D3" } },
+        };
       });
 
-      dataRow.height = 20;
+      dataRow.height = 25;
     });
 
-    // 5. 统计汇总行（如果有数值列）
+    // 5. 页脚标语和保密提示（不显示合计行）
     const lastDataRowIndex = headerRowIndex + 1 + config.data.length;
+    const footerStartRow = lastDataRowIndex + 1;
 
-    // 检查是否有数值列需要汇总
-    const numericColumns = config.columns.filter(
-      (col) => col.alignment === "right" || col.format,
-    );
-
-    if (numericColumns.length > 0 && config.data.length > 0) {
-      const summaryRow = worksheet.getRow(lastDataRowIndex);
-      summaryRow.getCell(1).value = "合计";
-      summaryRow.getCell(1).font = { bold: true };
-
-      numericColumns.forEach((col) => {
-        const cell = summaryRow.getCell(col.key);
-        const sum = config.data.reduce((acc, row) => {
-          const val = parseFloat(row[col.key]);
-          return acc + (isNaN(val) ? 0 : val);
-        }, 0);
-        cell.value = sum;
-        cell.font = { bold: true };
-        if (col.format) {
-          cell.numFmt = col.format;
-        }
-      });
-
-      summaryRow.height = 25;
-    }
-
-    // 6. 页脚标语和保密提示
-    const footerStartRow = lastDataRowIndex + 2;
     worksheet.mergeCells(
       footerStartRow,
       1,
@@ -227,9 +259,14 @@ async function generateExcel(config: ExportConfig): Promise<Buffer> {
       config.columns.length,
     );
     const footerCell1 = worksheet.getCell(footerStartRow, 1);
-    footerCell1.value = "本报表由知阁系统自动生成，数据截止时间为导出时刻";
+    footerCell1.value = "本报表由知阁系统自动生成，数据截止时间为导出时间";
     footerCell1.font = { italic: true, size: 10 };
     footerCell1.alignment = { vertical: "middle", horizontal: "center" };
+    footerCell1.fill = {
+      type: "pattern",
+      pattern: "solid",
+      fgColor: { argb: "FFDFFFE6" }, // 浅绿色背景
+    };
 
     worksheet.mergeCells(
       footerStartRow + 1,
@@ -241,6 +278,11 @@ async function generateExcel(config: ExportConfig): Promise<Buffer> {
     footerCell2.value = "内部资料，未经许可严禁外传";
     footerCell2.font = { italic: true, size: 10, color: { argb: "FFFF0000" } };
     footerCell2.alignment = { vertical: "middle", horizontal: "center" };
+    footerCell2.fill = {
+      type: "pattern",
+      pattern: "solid",
+      fgColor: { argb: "FFDFFFE6" }, // 浅绿色背景
+    };
 
     // 7. 添加边框
     worksheet.eachRow((row, rowNumber) => {

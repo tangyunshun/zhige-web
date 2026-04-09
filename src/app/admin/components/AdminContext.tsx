@@ -84,9 +84,17 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
   const thirtyDaysAgo = new Date(today);
   thirtyDaysAgo.setDate(today.getDate() - 30);
 
+  // 使用本地时间格式化，避免时区问题
+  const formatDate = (date: Date) => {
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, '0');
+    const d = String(date.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  };
+
   const [dateRange, setDateRange] = useState<DateRange>({
-    startDate: thirtyDaysAgo.toISOString().split("T")[0],
-    endDate: today.toISOString().split("T")[0],
+    startDate: formatDate(thirtyDaysAgo),
+    endDate: formatDate(today),
   });
   const [isCustomDateRange, setIsCustomDateRange] = useState(false);
 
@@ -95,8 +103,9 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
     if (savedState) {
       try {
         const parsed = JSON.parse(savedState);
-        if (parsed.selectedYear) setSelectedYear(parsed.selectedYear);
-        if (parsed.selectedMonth) setSelectedMonth(parsed.selectedMonth);
+        // 页面刷新时不恢复年月选择，始终使用当前年月
+        // if (parsed.selectedYear) setSelectedYear(parsed.selectedYear);
+        // if (parsed.selectedMonth) setSelectedMonth(parsed.selectedMonth);
         if (parsed.timeRangeType) setTimeRangeType(parsed.timeRangeType);
         if (parsed.dateRange) setDateRange(parsed.dateRange);
         if (typeof parsed.isCustomDateRange === "boolean")
@@ -115,16 +124,17 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     const state = {
-      selectedYear,
-      selectedMonth,
+      // 不保存年月选择，页面刷新时始终使用当前年月
+      // selectedYear,
+      // selectedMonth,
       timeRangeType,
       dateRange,
       isCustomDateRange,
     };
     localStorage.setItem("adminDashboardState", JSON.stringify(state));
   }, [
-    selectedYear,
-    selectedMonth,
+    selectedYear, // 保留在依赖数组中，但不保存到 localStorage
+    selectedMonth, // 保留在依赖数组中，但不保存到 localStorage
     timeRangeType,
     dateRange,
     isCustomDateRange,

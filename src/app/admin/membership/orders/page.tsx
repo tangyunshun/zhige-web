@@ -21,6 +21,7 @@ import { useAdmin } from "@/app/admin/components/AdminContext";
 import AdminHeader from "@/app/admin/components/AdminHeader";
 import { getLocalDateParts } from "@/lib/utils";
 import { toast } from "sonner";
+import { handleGlobalExport, ExportColumn } from "@/lib/export-utils";
 
 interface VipOrder {
   id: string;
@@ -69,6 +70,7 @@ export default function VipOrdersPage() {
   const [selectedYear, setSelectedYear] = useState(localYear);
   const [selectedMonth, setSelectedMonth] = useState(localMonth);
   const [refreshTrigger, setRefreshTrigger] = useState(0);
+  const [isCustomDateRange, setIsCustomDateRange] = useState(false);
 
   useEffect(() => {
     fetchOrders();
@@ -197,6 +199,144 @@ export default function VipOrdersPage() {
     setRefreshTrigger((prev) => prev + 1);
   };
 
+  // 导出订单数据
+  const handleExportOrders = async () => {
+    try {
+      // 构建筛选参数获取所有数据
+      const params = new URLSearchParams();
+      params.append("page", "1");
+      params.append("pageSize", "1000"); // 获取所有数据
+      if (filterStatus !== "all") params.append("status", filterStatus);
+      if (filterLevel !== "all") params.append("levelId", filterLevel);
+      if (searchQuery) params.append("search", searchQuery);
+      // 只有在自定义日期范围模式下才传递 startDate 和 endDate
+      if (isCustomDateRange && startDate && endDate) {
+        params.append("startDate", startDate);
+        params.append("endDate", endDate);
+      }
+      // 否则传递年份和月份
+      params.append("year", selectedYear.toString());
+      params.append("month", selectedMonth.toString());
+
+      console.log("导出请求参数:", params.toString());
+
+      const response = await fetch(`/api/admin/vip/orders?${params}`, {
+        credentials: "include",
+      });
+
+      console.log("响应状态:", response.status);
+
+      if (!response.ok) {
+        const errorText = await response.text();
+        console.error("API 返回错误:", response.status, errorText);
+        throw new Error(`获取数据失败：${response.status} ${errorText}`);
+      }
+
+      const data = await response.json();
+      console.log("API 返回数据:", data);
+
+      let exportData = data.orders || [];
+
+      // 检查数据是否为空
+      if (exportData.length === 0) {
+        toast.error("当前筛选条件下未查询到任何记录，无法导出");
+        return;
+      }
+
+      // 格式化日期时间
+      const formatDateTime = (dateStr: string | null) => {
+        if (!dateStr) return "-";
+        const date = new Date(dateStr);
+        const datePart = date.toLocaleDateString("zh-CN", {
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit",
+        });
+        const timePart = date.toLocaleTimeString("zh-CN", {
+          hour: "2-digit",
+          minute: "2-digit",
+        });
+        return `${datePart} ${timePart}`;
+      };
+
+      // 格式化导出数据
+      exportData = exportData.map((order: any, index: number) => ({
+        index: index + 1,
+        id: order.id,
+        username: order.username,
+        nickname: order.nickname,
+        levelName: order.levelName,
+        amount: order.amount,
+        status: order.status,
+        paymentType: order.paymentType,
+        paidAt: formatDateTime(order.paidAt),
+        createdAt: formatDateTime(order.createdAt),
+      }));
+
+      // 准备导出配置
+      const columns: ExportColumn[] = [
+        { key: "index", header: "序号", width: 8, alignment: "center" },
+        { key: "id", header: "订单号", width: 30 },
+        { key: "username", header: "用户名", width: 20 },
+        { key: "nickname", header: "姓名", width: 20 },
+        { key: "levelName", header: "等级", width: 15, alignment: "center" },
+        {
+          key: "amount",
+          header: "金额",
+          width: 12,
+          alignment: "right",
+          format: "¥#,##0.00",
+        },
+        {
+          key: "status",
+          header: "状态",
+          width: 12,
+          alignment: "center",
+        },
+        {
+          key: "paymentType",
+          header: "支付方式",
+          width: 15,
+          alignment: "center",
+        },
+        {
+          key: "paidAt",
+          header: "支付时间",
+          width: 20,
+          alignment: "center",
+        },
+        {
+          key: "createdAt",
+          header: "创建时间",
+          width: 20,
+          alignment: "center",
+        },
+      ];
+
+      // 使用全局导出函数
+      const exportDateRange =
+        startDate && endDate
+          ? { start: startDate, end: endDate }
+          : {
+              start: `${selectedYear}-${String(selectedMonth).padStart(2, "0")}-01`,
+              end: `${selectedYear}-${String(selectedMonth).padStart(2, "0")}-${new Date(selectedYear, selectedMonth, 0).getDate()}`,
+            };
+
+      await handleGlobalExport({
+        module: "vip-orders",
+        moduleName: "VIP 订单管理",
+        columns,
+        data: exportData,
+        dateRange: exportDateRange,
+        dateRangeType: startDate && endDate ? "custom" : "month",
+        operator: user?.username || "System",
+      });
+    } catch (error) {
+      console.error("导出失败:", error);
+      toast.error("导出失败，请联系管理员或稍后重试");
+    }
+  };
+
   return (
     <div className="w-full space-y-6">
       <AdminHeader
@@ -208,6 +348,14 @@ export default function VipOrdersPage() {
         setSelectedYear={setSelectedYear}
         setSelectedMonth={setSelectedMonth}
         triggerRefresh={triggerRefresh}
+        triggerExport={handleExportOrders}
+        isCustomDateRange={isCustomDateRange}
+        setIsCustomDateRange={setIsCustomDateRange}
+        dateRange={{ startDate, endDate }}
+        setDateRange={(range) => {
+          setStartDate(range.startDate);
+          setEndDate(range.endDate);
+        }}
       />
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">

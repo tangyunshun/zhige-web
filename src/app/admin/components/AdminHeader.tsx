@@ -257,7 +257,31 @@ export default function AdminHeader({
                       按月份
                     </button>
                     <button
-                      onClick={() => setIsCustomDateRange(true)}
+                      onClick={() => {
+                        setIsCustomDateRange(true);
+                        // 设置为当月 1 号到月末（使用本地时间，避免时区问题）
+                        const now = new Date();
+                        const year = now.getFullYear();
+                        const month = now.getMonth();
+                        const firstDay = new Date(year, month, 1);
+                        const lastDay = new Date(year, month + 1, 0);
+
+                        // 使用本地日期格式化，避免时区转换
+                        const formatDate = (date: Date) => {
+                          const y = date.getFullYear();
+                          const m = String(date.getMonth() + 1).padStart(
+                            2,
+                            "0",
+                          );
+                          const d = String(date.getDate()).padStart(2, "0");
+                          return `${y}-${m}-${d}`;
+                        };
+
+                        setDateRange({
+                          startDate: formatDate(firstDay),
+                          endDate: formatDate(lastDay),
+                        });
+                      }}
                       className={`flex-1 rounded-md px-3 py-1.5 text-xs font-medium transition-all ${
                         isCustomDateRange
                           ? "bg-indigo-600 text-white"
@@ -355,9 +379,9 @@ export default function AdminHeader({
                         <p className="mb-2 text-xs text-slate-500">快捷选项</p>
                         <div className="flex flex-wrap gap-2">
                           {[
-                            { label: "最近7天", days: 7 },
-                            { label: "最近30天", days: 30 },
-                            { label: "最近90天", days: 90 },
+                            { label: "最近 7 天", days: 7 },
+                            { label: "最近 30 天", days: 30 },
+                            { label: "最近 90 天", days: 90 },
                           ].map((option) => (
                             <button
                               key={option.days}
@@ -365,9 +389,23 @@ export default function AdminHeader({
                                 const end = new Date();
                                 const start = new Date();
                                 start.setDate(end.getDate() - option.days);
+
+                                // 使用本地日期格式化，避免时区问题
+                                const formatDate = (date: Date) => {
+                                  const y = date.getFullYear();
+                                  const m = String(
+                                    date.getMonth() + 1,
+                                  ).padStart(2, "0");
+                                  const d = String(date.getDate()).padStart(
+                                    2,
+                                    "0",
+                                  );
+                                  return `${y}-${m}-${d}`;
+                                };
+
                                 setDateRange({
-                                  startDate: start.toISOString().split("T")[0],
-                                  endDate: end.toISOString().split("T")[0],
+                                  startDate: formatDate(start),
+                                  endDate: formatDate(end),
                                 });
                               }}
                               className="rounded-md bg-slate-50 px-2 py-1 text-xs text-slate-600 hover:bg-slate-100"

@@ -16,7 +16,8 @@ export async function getResourcesAction(
   try {
     // 构建查询条件
     const whereClause: any = {
-      // 暂时不使用status字段，因为数据库模型中没有定义
+      // 只显示已上架的资源
+      isPublished: true,
     };
 
     // 搜索词过滤
@@ -70,7 +71,14 @@ export async function getResourcesAction(
           select: {
             id: true,
             username: true,
-            userProfile: { select: { nickname: true, avatar: true, ageRange: true, location: true } },
+            userProfile: {
+              select: {
+                nickname: true,
+                avatar: true,
+                ageRange: true,
+                location: true,
+              },
+            },
           },
         },
       },
@@ -86,6 +94,16 @@ export async function getResourcesAction(
     // 查询总数据量
     const totalCount = await prisma.resource.count({
       where: whereClause,
+    });
+
+    // 查询统计数据
+    const stats = await prisma.resource.aggregate({
+      where: whereClause,
+      _sum: {
+        views: true,
+        downloads: true,
+        purchases: true,
+      },
     });
 
     // 获取所有资源的剪藏数量
@@ -152,6 +170,11 @@ export async function getResourcesAction(
       message: "获取资源成功",
       data: serializedResources,
       total: totalCount,
+      stats: {
+        totalViews: Number(stats._sum.views) || 0,
+        totalDownloads: Number(stats._sum.downloads) || 0,
+        totalPurchases: Number(stats._sum.purchases) || 0,
+      },
     };
   } catch (error) {
     console.error("获取资源列表失败:", error);
@@ -169,7 +192,14 @@ export async function getResourceDetailAction(resourceId: number) {
           select: {
             id: true,
             username: true,
-            userProfile: { select: { nickname: true, avatar: true, ageRange: true, location: true } },
+            userProfile: {
+              select: {
+                nickname: true,
+                avatar: true,
+                ageRange: true,
+                location: true,
+              },
+            },
           },
         },
       },

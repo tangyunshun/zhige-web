@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
@@ -246,81 +246,113 @@ export default function AdminDashboardPage() {
   };
 
   const getExportData = () => {
-    // 使用本地时间
+    const beijingDateStr = getLocalDateString();
     const beijingTimeStr = new Date().toLocaleString("zh-CN", {
       timeZone: "Asia/Shanghai",
     });
 
-    // 准备导出数据
-    return [
+    const data = [
       {
-        category: "KPI 数据",
-        title: "统计时间",
-        value: beijingTimeStr,
-        unit: "",
-        trend: "",
+        index: 1,
+        title: "本月总营收",
+        value: kpiData.find((k) => k.id === "revenue")?.value || "0",
+        unit: kpiData.find((k) => k.id === "revenue")?.unit || "积分 (PT)",
+        trend: kpiData.find((k) => k.id === "revenue")?.trend || "",
       },
-      ...kpiData.map((kpi) => ({
-        category: "KPI 数据",
-        title: kpi.title,
-        value: kpi.value,
-        unit: kpi.unit,
-        trend: kpi.trend,
-      })),
       {
-        category: "业务概览",
+        index: 2,
+        title: "新增创作者",
+        value: kpiData.find((k) => k.id === "creators")?.value || "0",
+        unit: kpiData.find((k) => k.id === "creators")?.unit || "人",
+        trend: kpiData.find((k) => k.id === "creators")?.trend || "",
+      },
+      {
+        index: 3,
+        title: "开通会员数",
+        value: kpiData.find((k) => k.id === "vipMembers")?.value || "0",
+        unit: kpiData.find((k) => k.id === "vipMembers")?.unit || "人",
+        trend: kpiData.find((k) => k.id === "vipMembers")?.trend || "",
+      },
+      {
+        index: 4,
+        title: "内容发布量",
+        value: kpiData.find((k) => k.id === "posts")?.value || "0",
+        unit: kpiData.find((k) => k.id === "posts")?.unit || "篇",
+        trend: kpiData.find((k) => k.id === "posts")?.trend || "",
+      },
+      {
+        index: 5,
+        title: "干货总下载",
+        value: kpiData.find((k) => k.id === "downloads")?.value || "0",
+        unit: kpiData.find((k) => k.id === "downloads")?.unit || "次",
+        trend: kpiData.find((k) => k.id === "downloads")?.trend || "",
+      },
+      {
+        index: 6,
+        title: "流转悬赏金",
+        value: kpiData.find((k) => k.id === "bounties")?.value || "0",
+        unit: kpiData.find((k) => k.id === "bounties")?.unit || "积分 (PT)",
+        trend: kpiData.find((k) => k.id === "bounties")?.trend || "",
+      },
+      {
+        index: 7,
         title: "本月营收",
         value: businessOverview.revenue,
         unit: "积分 (PT)",
         trend: "",
       },
       {
-        category: "业务概览",
+        index: 8,
         title: "活跃创作者",
         value: businessOverview.creators,
         unit: "人",
         trend: "",
       },
       {
-        category: "业务概览",
+        index: 9,
         title: "本月下载",
         value: businessOverview.downloads,
         unit: "次",
         trend: "",
       },
       {
-        category: "业务概览",
+        index: 10,
         title: "本月资源",
         value: businessOverview.resources,
         unit: "个",
         trend: "",
       },
     ];
+
+    return data;
   };
 
   const exportColumns: ExportColumn[] = [
-    { key: "category", header: "类别", width: 15 },
-    { key: "title", header: "指标", width: 20 },
-    { key: "value", header: "数值", width: 15, alignment: "right" },
-    { key: "unit", header: "单位", width: 12 },
-    { key: "trend", header: "趋势", width: 10 },
+    { key: "index", header: "序号", width: 10, alignment: "center" },
+    { key: "title", header: "指标名称", width: 35 },
+    { key: "value", header: "数值", width: 20, alignment: "right" },
+    { key: "unit", header: "单位", width: 15, alignment: "center" },
+    { key: "trend", header: "趋势", width: 15, alignment: "center" },
   ];
 
   const handleExportReport = async () => {
     const exportData = getExportData();
-    const beijingDateStr = getLocalDateString();
+
+    // 使用正确的日期范围
+    const exportDateRange = isCustomDateRange
+      ? { start: dateRange.startDate, end: dateRange.endDate }
+      : {
+          start: `${selectedYear}-${String(selectedMonth).padStart(2, "0")}-01`,
+          end: `${selectedYear}-${String(selectedMonth).padStart(2, "0")}-${new Date(selectedYear, selectedMonth, 0).getDate()}`,
+        };
 
     await handleGlobalExport({
       module: "admin-dashboard",
-      moduleName: "全站数据罗盘数据",
+      moduleName: "全站数据罗盘数据报表",
       columns: exportColumns,
       data: exportData,
-      dateRange: {
-        start: beijingDateStr,
-        end: beijingDateStr,
-      },
+      dateRange: exportDateRange,
       dateRangeType: isCustomDateRange ? "custom" : "month",
-      operator: user?.username || "System",
     });
   };
 

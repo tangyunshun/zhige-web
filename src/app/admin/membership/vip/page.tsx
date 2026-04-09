@@ -256,15 +256,27 @@ export default function VipManagementPage() {
       // 准备导出配置
       const columns: ExportColumn[] = [
         { key: "username", header: "用户名", width: 20 },
-        { key: "level", header: "等级", width: 12, alignment: "center" },
+        { key: "nickname", header: "姓名", width: 15 },
+        { key: "levelName", header: "等级", width: 12, alignment: "center" },
         { key: "status", header: "状态", width: 12, alignment: "center" },
         {
-          key: "startDate",
-          header: "开始日期",
-          width: 15,
+          key: "userJoinedAt",
+          header: "注册时间",
+          width: 20,
           alignment: "center",
         },
-        { key: "endDate", header: "结束日期", width: 15, alignment: "center" },
+        {
+          key: "startDateTime",
+          header: "开通时间",
+          width: 20,
+          alignment: "center",
+        },
+        {
+          key: "endDateTime",
+          header: "到期时间",
+          width: 20,
+          alignment: "center",
+        },
         {
           key: "autoRenew",
           header: "自动续费",
@@ -276,6 +288,7 @@ export default function VipManagementPage() {
           header: "累计消费",
           width: 12,
           alignment: "right",
+          format: "¥#,##0.00",
         },
       ];
 

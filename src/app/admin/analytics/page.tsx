@@ -151,6 +151,7 @@ export default function AnalyticsPage() {
     // 准备导出数据
     const exportData = [
       {
+        index: 1,
         metric: "新增用户",
         today: analyticsData.dailyStats.today.newUsers,
         yesterday: analyticsData.dailyStats.yesterday.newUsers,
@@ -159,6 +160,7 @@ export default function AnalyticsPage() {
         yoy: analyticsData.comparisons.yearOverYear.users,
       },
       {
+        index: 2,
         metric: "新增资源",
         today: analyticsData.dailyStats.today.newResources,
         yesterday: analyticsData.dailyStats.yesterday.newResources,
@@ -167,6 +169,7 @@ export default function AnalyticsPage() {
         yoy: analyticsData.comparisons.yearOverYear.resources,
       },
       {
+        index: 3,
         metric: "新增帖子",
         today: analyticsData.dailyStats.today.newPosts,
         yesterday: analyticsData.dailyStats.yesterday.newPosts,
@@ -175,6 +178,7 @@ export default function AnalyticsPage() {
         yoy: analyticsData.comparisons.yearOverYear.posts,
       },
       {
+        index: 4,
         metric: "新增下载",
         today: analyticsData.dailyStats.today.newDownloads,
         yesterday: analyticsData.dailyStats.yesterday.newDownloads,
@@ -183,6 +187,7 @@ export default function AnalyticsPage() {
         yoy: analyticsData.comparisons.yearOverYear.downloads,
       },
       {
+        index: 5,
         metric: "营收",
         today: analyticsData.dailyStats.today.revenue,
         yesterday: analyticsData.dailyStats.yesterday.revenue,
@@ -192,14 +197,25 @@ export default function AnalyticsPage() {
       },
     ];
 
+    // 检查是否有数据
+    const hasData = exportData.some((row) => {
+      return row.today > 0 || row.yesterday > 0 || row.lastWeek > 0;
+    });
+
+    if (!hasData) {
+      toast.error("当前筛选条件下没有数据，无法导出");
+      return;
+    }
+
     // 准备导出配置
     const columns: ExportColumn[] = [
-      { key: "metric", header: "指标", width: 15 },
-      { key: "today", header: "今日", width: 12, alignment: "right" },
-      { key: "yesterday", header: "昨日", width: 12, alignment: "right" },
-      { key: "lastWeek", header: "上周", width: 12, alignment: "right" },
-      { key: "mom", header: "环比", width: 12, alignment: "right" },
-      { key: "yoy", header: "同比", width: 12, alignment: "right" },
+      { key: "index", header: "序号", width: 10, alignment: "center" },
+      { key: "metric", header: "指标名称", width: 30 },
+      { key: "today", header: "今日", width: 15, alignment: "right" },
+      { key: "yesterday", header: "昨日", width: 15, alignment: "right" },
+      { key: "lastWeek", header: "上周", width: 15, alignment: "right" },
+      { key: "mom", header: "环比", width: 15, alignment: "center" },
+      { key: "yoy", header: "同比", width: 15, alignment: "center" },
     ];
 
     // 使用全局导出函数
@@ -212,12 +228,11 @@ export default function AnalyticsPage() {
 
     await handleGlobalExport({
       module: "analytics",
-      moduleName: "数据分析",
+      moduleName: "数据分析报表",
       columns,
       data: exportData,
       dateRange: exportDateRange,
       dateRangeType: isCustomDateRange ? "custom" : "month",
-      operator: user?.username || "System",
     });
   };
 

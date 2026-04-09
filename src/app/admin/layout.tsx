@@ -126,7 +126,7 @@ function AdminLayoutContent({ children }: AdminLayoutProps) {
           permissions: [PERMISSIONS.RESOURCE.LIST, PERMISSIONS.ADMIN.ACCESS],
         },
         {
-          label: "分类标签",
+          label: "标签管理",
           href: "/admin/categories",
           icon: Tags,
           permissions: [PERMISSIONS.RESOURCE.LIST, PERMISSIONS.ADMIN.ACCESS],

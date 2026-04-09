@@ -430,6 +430,7 @@ export async function GET(request: NextRequest) {
         level: {
           select: {
             level: true, // VipLevel 表中的 level 字段
+            name: true, // VIP 等级名称
           },
         },
       },
@@ -439,6 +440,7 @@ export async function GET(request: NextRequest) {
       vipStatusMap.set(m.userId, {
         isVip: true,
         vipLevel: m.level?.level || 0,
+        vipLevelName: m.level?.name || `VIP${m.level?.level || 0}`,
       });
     });
 
@@ -498,6 +500,7 @@ export async function GET(request: NextRequest) {
         riskLevel: riskInfo.level,
         isVip: vipStatus.isVip,
         vipLevel: vipStatus.vipLevel,
+        vipLevelName: vipStatus.vipLevelName,
         stats: {
           posts: user._count.posts || 0,
           resources: user._count.resources || 0,

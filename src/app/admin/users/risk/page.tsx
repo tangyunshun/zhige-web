@@ -1,7 +1,10 @@
-"use client";
+﻿"use client";
 
 import { useEffect, useState, useCallback, useMemo, useRef } from "react";
 import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import { handleGlobalExport } from "@/lib/export-utils";
+import { createReportColumns, formatDateChinese } from "@/lib/export-template";
 import {
   ArrowLeft,
   ShieldAlert,
@@ -824,7 +827,7 @@ export default function RiskPage() {
   });
 
   const [trendData, setTrendData] = useState<TrendData[]>([]);
-  const [toast, setToast] = useState<ToastState>({
+  const [toastState, setToastState] = useState<ToastState>({
     type: "info",
     message: "",
     show: false,
@@ -862,7 +865,7 @@ export default function RiskPage() {
         setTotalUsers(data.total || 0);
         setTotalPages(Math.ceil((data.total || 0) / pageSize));
       } else {
-        setToast({
+        setToastState({
           type: "error",
           message: "获取风险用户数据失败",
           show: true,
@@ -870,7 +873,11 @@ export default function RiskPage() {
       }
     } catch (error) {
       console.error("获取风险用户数据失败:", error);
-      setToast({ type: "error", message: "获取风险用户数据失败", show: true });
+      setToastState({
+        type: "error",
+        message: "获取风险用户数据失败",
+        show: true,
+      });
     } finally {
       setLoading(false);
     }
@@ -994,7 +1001,7 @@ export default function RiskPage() {
           body: JSON.stringify({ userId }),
         });
 
-        setToast({
+        setToastState({
           type: "success",
           message: `操作成功: ${actionMap[action]}用户`,
           show: true,
@@ -1004,7 +1011,7 @@ export default function RiskPage() {
         fetchTrendData();
       } else {
         const error = await response.json();
-        setToast({
+        setToastState({
           type: "error",
           message: `操作失败: ${error.message || "未知错误"}`,
           show: true,
@@ -1012,7 +1019,11 @@ export default function RiskPage() {
       }
     } catch (error) {
       console.error("操作失败:", error);
-      setToast({ type: "error", message: "操作失败: 网络错误", show: true });
+      setToastState({
+        type: "error",
+        message: "操作失败: 网络错误",
+        show: true,
+      });
     } finally {
       setLoading(false);
     }
@@ -1020,7 +1031,7 @@ export default function RiskPage() {
 
   const handleBatchAction = async (action: string, reason?: string) => {
     if (selectedUsers.length === 0) {
-      setToast({ type: "warning", message: "请先选择用户", show: true });
+      setToastState({ type: "warning", message: "请先选择用户", show: true });
       return;
     }
 
@@ -1057,7 +1068,7 @@ export default function RiskPage() {
           });
 
           if (response.ok) {
-            setToast({
+            setToastState({
               type: "success",
               message: `批量操作成功: 已${actionMap[action]}${selectedUsers.length}个用户`,
               show: true,
@@ -1068,7 +1079,7 @@ export default function RiskPage() {
             fetchTrendData();
           } else {
             const error = await response.json();
-            setToast({
+            setToastState({
               type: "error",
               message: `批量操作失败: ${error.message || "未知错误"}`,
               show: true,
@@ -1076,7 +1087,7 @@ export default function RiskPage() {
           }
         } catch (error) {
           console.error("批量操作失败:", error);
-          setToast({
+          setToastState({
             type: "error",
             message: "批量操作失败: 网络错误",
             show: true,
@@ -1099,7 +1110,7 @@ export default function RiskPage() {
       });
 
       if (response.ok) {
-        setToast({
+        setToastState({
           type: "success",
           message: "风险评分重新计算成功",
           show: true,
@@ -1107,7 +1118,7 @@ export default function RiskPage() {
         fetchRiskUsers();
       } else {
         const error = await response.json();
-        setToast({
+        setToastState({
           type: "error",
           message: `重新计算失败: ${error.message || "未知错误"}`,
           show: true,
@@ -1115,7 +1126,7 @@ export default function RiskPage() {
       }
     } catch (error) {
       console.error("重新计算失败:", error);
-      setToast({
+      setToastState({
         type: "error",
         message: "重新计算失败: 网络错误",
         show: true,
@@ -1125,83 +1136,70 @@ export default function RiskPage() {
     }
   };
 
-  // 导出报表
-  const exportReport = () => {
+  // 导出报表 - 使用统一导出功能
+  const exportReport = async () => {
     if (riskUsers.length === 0) {
-      setToast({ type: "warning", message: "暂无数据可导出", show: true });
+      toast.error("当前筛选条件下未查询到任何记录，无法导出");
       return;
     }
 
-    const data = riskUsers.map((user) => ({
-      用户ID: user.userId,
-      用户名: user.user.username,
-      邮箱: user.user.email || "-",
-      风险评分: user.score,
-      风险等级: levelMap?.[user.level] || user.level,
-      状态: statusMap[user.user.status] || user.user.status,
-      最后计算:
-        user.lastScoreUpdate || user.lastCalculated
-          ? new Date(
-              user.lastScoreUpdate || user.lastCalculated,
-            ).toLocaleString("zh-CN")
-          : "未计算",
-      登录异常: user.user.riskStats?.anomalies || 0,
-      违规记录: user.user.riskStats?.violations || 0,
-      被举报: user.user.riskStats?.reports || 0,
-    }));
+    try {
+      const exportData = riskUsers.map((user, index) => ({
+        index: index + 1,
+        userId: user.userId || "-",
+        username: user.user?.username || "-",
+        email: user.user?.email || "-",
+        score: user.score || 0,
+        level: levelMap?.[user.level] || user.level || "-",
+        status: statusMap[user.user?.status] || user.user?.status || "-",
+        lastScoreUpdate:
+          user.lastScoreUpdate || user.lastCalculated
+            ? formatDateChinese(user.lastScoreUpdate || user.lastCalculated)
+            : "未计算",
+        anomalies: user.user?.riskStats?.anomalies || 0,
+        violations: user.user?.riskStats?.violations || 0,
+        reports: user.user?.riskStats?.reports || 0,
+      }));
 
-    const timestamp = new Date().toISOString().split("T")[0];
-    const filename = `risk-users-${timestamp}`;
+      await handleGlobalExport({
+        module: "risk-management",
+        moduleName: "风险管理",
+        columns: createReportColumns([
+          { key: "userId", header: "用户 ID", width: 20 },
+          { key: "username", header: "用户名", width: 15 },
+          { key: "email", header: "邮箱", width: 20 },
+          { key: "score", header: "风险评分", width: 12, alignment: "right" },
+          { key: "level", header: "风险等级", width: 12 },
+          { key: "status", header: "状态", width: 10 },
+          { key: "lastScoreUpdate", header: "最后计算", width: 20 },
+          {
+            key: "anomalies",
+            header: "登录异常",
+            width: 10,
+            alignment: "center",
+          },
+          {
+            key: "violations",
+            header: "违规记录",
+            width: 10,
+            alignment: "center",
+          },
+          { key: "reports", header: "被举报", width: 10, alignment: "center" },
+        ]),
+        data: exportData,
+        dateRange: {
+          start: new Date().toISOString().slice(0, 10),
+          end: new Date().toISOString().slice(0, 10),
+        },
+        dateRangeType: "custom",
+      });
 
-    const headers = Object.keys(data[0]);
-    const htmlTable = `
-      <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">
-      <head><meta charset="UTF-8"></head>
-      <body>
-        <table>
-          <thead>
-            <tr>${headers.map((h) => `<th>${h}</th>`).join("")}</tr>
-          </thead>
-          <tbody>
-            ${data
-              .map(
-                (row) =>
-                  `<tr>${Object.values(row)
-                    .map((v) => `<td>${v}</td>`)
-                    .join("")}</tr>`,
-              )
-              .join("")}
-          </tbody>
-        </table>
-      </body>
-      </html>
-    `;
-    const blob = new Blob([htmlTable], {
-      type: "application/vnd.ms-excel;charset=utf-8",
-    });
-    const link = document.createElement("a");
-    link.href = URL.createObjectURL(blob);
-    link.download = `${filename}.xls`;
-    document.body.appendChild(link);
-    link.click();
-    setTimeout(() => {
-      try {
-        if (link) {
-          link.remove();
-        }
-      } catch (error) {
-        console.log("移除链接元素时出错:", error);
-      }
-    }, 100);
-
-    setToast({
-      type: "success",
-      message: "数据已导出为Excel格式",
-      show: true,
-    });
-  };
-
-  // 获取风险规则
+      toast.success("导出成功");
+    } catch (error) {
+      console.error("导出失败:", error);
+      toast.error("导出失败，请联系管理员");
+    }
+  }; // 获取风险规则
   const fetchRiskRules = async (showLoading = true) => {
     try {
       // 如果已经有数据且不需要显示加载动画，则在后台静默更新
@@ -1321,7 +1319,7 @@ export default function RiskPage() {
       const data = await response.json();
 
       if (data.success) {
-        setToast({
+        setToastState({
           type: "success",
           message: editingRule ? "规则更新成功" : "规则创建成功",
           show: true,
@@ -1330,7 +1328,7 @@ export default function RiskPage() {
         setEditingRule(null);
         fetchRiskRules(false);
       } else {
-        setToast({
+        setToastState({
           type: "error",
           message: data.message || "保存失败",
           show: true,
@@ -1338,7 +1336,7 @@ export default function RiskPage() {
       }
     } catch (error) {
       console.error("保存规则失败:", error);
-      setToast({
+      setToastState({
         type: "error",
         message: "保存失败，请重试",
         show: true,
@@ -1367,7 +1365,7 @@ export default function RiskPage() {
       const data = await response.json();
 
       if (data.success) {
-        setToast({
+        setToastState({
           type: "success",
           message: editingAlert ? "预警配置更新成功" : "预警配置创建成功",
           show: true,
@@ -1376,7 +1374,7 @@ export default function RiskPage() {
         setEditingAlert(null);
         fetchAlertConfigs(false);
       } else {
-        setToast({
+        setToastState({
           type: "error",
           message: data.message || "保存失败",
           show: true,
@@ -1384,7 +1382,7 @@ export default function RiskPage() {
       }
     } catch (error) {
       console.error("保存预警配置失败:", error);
-      setToast({
+      setToastState({
         type: "error",
         message: "保存失败，请重试",
         show: true,
@@ -1405,7 +1403,7 @@ export default function RiskPage() {
       });
 
       if (response.ok) {
-        setToast({
+        setToastState({
           type: "success",
           message: "用户已添加到白名单",
           show: true,
@@ -1414,7 +1412,7 @@ export default function RiskPage() {
         fetchRiskUsers();
       } else {
         const error = await response.json();
-        setToast({
+        setToastState({
           type: "error",
           message: `添加失败: ${error.message || "未知错误"}`,
           show: true,
@@ -1422,7 +1420,11 @@ export default function RiskPage() {
       }
     } catch (error) {
       console.error("添加白名单失败:", error);
-      setToast({ type: "error", message: "添加失败: 网络错误", show: true });
+      setToastState({
+        type: "error",
+        message: "添加失败: 网络错误",
+        show: true,
+      });
     }
   };
 
@@ -1435,7 +1437,7 @@ export default function RiskPage() {
       });
 
       if (response.ok) {
-        setToast({
+        setToastState({
           type: "success",
           message: "用户已从白名单移除",
           show: true,
@@ -1444,7 +1446,7 @@ export default function RiskPage() {
         fetchRiskUsers();
       } else {
         const error = await response.json();
-        setToast({
+        setToastState({
           type: "error",
           message: `移除失败: ${error.message || "未知错误"}`,
           show: true,
@@ -1452,7 +1454,11 @@ export default function RiskPage() {
       }
     } catch (error) {
       console.error("移除白名单失败:", error);
-      setToast({ type: "error", message: "移除失败: 网络错误", show: true });
+      setToastState({
+        type: "error",
+        message: "移除失败: 网络错误",
+        show: true,
+      });
     }
   };
 
@@ -1485,7 +1491,7 @@ export default function RiskPage() {
       setShowDetails(true);
     } catch (error) {
       console.error("获取用户详情失败:", error);
-      setToast({ type: "error", message: "获取用户详情失败", show: true });
+      setToastState({ type: "error", message: "获取用户详情失败", show: true });
     }
   };
 
@@ -2233,7 +2239,7 @@ export default function RiskPage() {
                                               reason.trim(),
                                             );
                                           } else if (reason !== undefined) {
-                                            setToast({
+                                            setToastState({
                                               type: "warning",
                                               message:
                                                 "封禁原因至少需要5个字符",
@@ -2276,7 +2282,7 @@ export default function RiskPage() {
                                               reason.trim(),
                                             );
                                           } else if (reason !== undefined) {
-                                            setToast({
+                                            setToastState({
                                               type: "warning",
                                               message:
                                                 "警告原因至少需要5个字符",
@@ -3035,7 +3041,7 @@ export default function RiskPage() {
                                     reason.trim(),
                                   );
                                 } else if (reason !== undefined) {
-                                  setToast({
+                                  setToastState({
                                     type: "warning",
                                     message: "封禁原因至少需要5个字符",
                                     show: true,
@@ -3074,7 +3080,7 @@ export default function RiskPage() {
                                     reason.trim(),
                                   );
                                 } else if (reason !== undefined) {
-                                  setToast({
+                                  setToastState({
                                     type: "warning",
                                     message: "警告原因至少需要5个字符",
                                     show: true,
@@ -3140,7 +3146,7 @@ export default function RiskPage() {
       {/* Toast提示 */}
       <Toast
         toast={toast}
-        onClose={() => setToast({ ...toast, show: false })}
+        onClose={() => setToastState({ ...toast, show: false })}
       />
 
       {/* 规则编辑弹窗 */}

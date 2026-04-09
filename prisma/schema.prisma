@@ -22,6 +22,10 @@ model Resource {
   fileType        String           @map("file_type")
   isFlashSale     Boolean          @default(false) @map("is_flash_sale")
   isPublished     Boolean          @default(false) @map("is_published")
+  isFeatured      Boolean          @default(false) @map("is_featured")
+  isPinned        Boolean          @default(false) @map("is_pinned")
+  complaintCount  Int              @default(0) @map("complaint_count")
+  status          String           @default("pending") @map("status") @db.VarChar(20)
   purchases       Int              @default(0)
   tags            String?          @db.Text
   uiColor         String           @default("blue") @map("ui_color")
@@ -40,6 +44,9 @@ model Resource {
 
   @@index([userId])
   @@index([isPublished])
+  @@index([status])
+  @@index([isFeatured])
+  @@index([isPinned])
   @@map("resource")
 }
 

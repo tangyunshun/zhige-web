@@ -300,8 +300,9 @@ export default function PermissionRequestsPage() {
 
   const handleExportData = async () => {
     try {
-      // 准备导出数据
-      const exportData = requests.map((r) => ({
+      // 准备导出数据（带序号）
+      const exportData = requests.map((r, index) => ({
+        index: index + 1,
         userName: r.userName,
         permissionName: r.permissionName,
         reason: r.reason,
@@ -321,7 +322,7 @@ export default function PermissionRequestsPage() {
       }));
 
       // 使用全局导出系统
-      await ExportBuilder.create("permission-requests", "权限申请")
+      await ExportBuilder.create("permission-requests", "权限申请记录")
         .columns([
           { key: "userName", header: "申请人", width: 15 },
           { key: "permissionName", header: "申请权限", width: 20 },

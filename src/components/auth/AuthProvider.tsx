@@ -130,23 +130,35 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     const updateActivity = async () => {
       try {
-        await fetch("/api/user/activity", {
+        const response = await fetch("/api/user/activity", {
           method: "POST",
           credentials: "include",
+          headers: {
+            "Content-Type": "application/json",
+          },
         });
+        
+        // 只记录非 200 状态
+        if (!response.ok) {
+          console.warn("更新活跃时间 - 非成功响应:", response.status);
+        }
       } catch (error) {
         // 静默处理错误，不影响用户体验
-        console.error("更新活跃时间失败:", error);
+        // 只在开发环境打印详细错误
+        if (process.env.NODE_ENV === "development") {
+          console.warn("更新活跃时间失败（已忽略）:", error instanceof Error ? error.message : error);
+        }
       }
     };
 
-    // 立即更新一次
-    updateActivity();
+    // 延迟 2 秒后更新第一次，避免页面加载时立即请求
+    const initialTimeout = setTimeout(updateActivity, 2000);
 
-    // 每5分钟更新一次活跃时间
+    // 每 5 分钟更新一次活跃时间
     const intervalId = setInterval(updateActivity, 5 * 60 * 1000);
 
     return () => {
+      clearTimeout(initialTimeout);
       clearInterval(intervalId);
     };
   }, [user]);

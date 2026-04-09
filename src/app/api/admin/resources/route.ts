@@ -20,6 +20,11 @@ export async function GET(request: NextRequest) {
     const where: any = {};
     const conditions: any[] = [];
 
+    // 资源列表只显示已审核通过的资源（status = 'approved'）
+    // 包括已上架和已下架的资源
+    // 待审核的资源（status = 'pending'）在文件审核页面显示
+    where.status = "approved";
+
     if (search) {
       conditions.push({
         OR: [
@@ -196,6 +201,7 @@ export async function GET(request: NextRequest) {
       }),
       prisma.resource.count({ where }),
       prisma.resource.aggregate({
+        where, // 使用相同的 where 条件
         _sum: {
           views: true,
           downloads: true,
@@ -207,6 +213,11 @@ export async function GET(request: NextRequest) {
       }),
     ]);
 
+    console.log("[资源列表 API] 查询条件:", JSON.stringify(where));
+    console.log("[资源列表 API] 查询到的资源数量:", resources.length);
+    console.log("[资源列表 API] 总资源数:", total);
+    console.log("[资源列表 API] 统计数据:", stats);
+
     const serializedResources = resources.map((resource: any) => ({
       ...resource,
       price: Number(resource.price),
@@ -216,7 +227,16 @@ export async function GET(request: NextRequest) {
       likes: Number(resource.likes) || 0,
       purchases: Number(resource.purchases) || 0,
       complaintCount: Number(resource.complaint_count) || 0,
-      status: resource.status || "active",
+      // 将数据库的 status 映射为前端期望的格式
+      // approved + isPublished=true => active（已上架）
+      // approved + isPublished=false => inactive（已下架）
+      // pending => pending（待审核）
+      status:
+        resource.status === "approved"
+          ? resource.isPublished
+            ? "active"
+            : "inactive"
+          : resource.status,
       isFeatured: resource.is_featured || false,
       isPinned: resource.is_pinned || false,
       category: resource.category || null,
@@ -242,9 +262,14 @@ export async function GET(request: NextRequest) {
     });
   } catch (error) {
     console.error("获取资源列表失败:", error);
-    console.error("错误堆栈:", error instanceof Error ? error.stack : 'N/A');
+    console.error("错误堆栈:", error instanceof Error ? error.stack : "N/A");
     return NextResponse.json(
-      { success: false, error: "服务器内部错误：" + (error instanceof Error ? error.message : String(error)) },
+      {
+        success: false,
+        error:
+          "服务器内部错误：" +
+          (error instanceof Error ? error.message : String(error)),
+      },
       { status: 500 },
     );
   }

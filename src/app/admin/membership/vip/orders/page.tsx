@@ -215,8 +215,9 @@ export default function VipOrdersPage() {
         return;
       }
 
-      // 准备导出数据
-      const exportData = orders.map((order: VipOrder) => ({
+      // 准备导出数据（带序号）
+      const exportData = orders.map((order: VipOrder, index) => ({
+        index: index + 1,
         id: order.id,
         username: order.username,
         levelName: order.levelName,

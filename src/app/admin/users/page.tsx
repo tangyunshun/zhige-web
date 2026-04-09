@@ -46,7 +46,9 @@ import {
 } from "lucide-react";
 import { useAdmin } from "@/app/admin/components/AdminContext";
 import { getUserAvatar } from "@/lib/avatar-utils";
-import ExportDialog from "@/components/ExportDialog";
+import { handleGlobalExport } from "@/lib/export-utils";
+import { formatUserDataForExport } from "@/lib/export-template";
+import { toast } from "sonner";
 
 // 确认对话框组件（与风险管控页面完全一致）
 const ConfirmDialog = ({
@@ -264,11 +266,14 @@ export default function UsersPage() {
   const [viewMode, setViewMode] = useState<"grid" | "list">("list");
   const [showDetailPanel, setShowDetailPanel] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
-  const [toast, setToast] = useState({ show: false, msg: "", type: "success" });
+  const [toastState, setToastState] = useState({
+    show: false,
+    msg: "",
+    type: "success",
+  });
   const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
-  const [showExportDialog, setShowExportDialog] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [showResetPasswordModal, setShowResetPasswordModal] = useState(false);
@@ -618,9 +623,9 @@ export default function UsersPage() {
         console.error("API请求失败，状态码:", response.status);
         const errorText = await response.text();
         console.error("错误响应内容:", errorText);
-        setToast({
+        setToastState({
           show: true,
-          msg: `API请求失败: ${response.status}`,
+          msg: `API 请求失败：${response.status}`,
           type: "error",
         });
         return;
@@ -629,12 +634,12 @@ export default function UsersPage() {
       // 检查响应内容类型
       const contentType = response.headers.get("content-type");
       if (!contentType || !contentType.includes("application/json")) {
-        console.error("响应不是JSON格式:", contentType);
+        console.error("响应不是 JSON 格式:", contentType);
         const errorText = await response.text();
         console.error("错误响应内容:", errorText);
-        setToast({
+        setToastState({
           show: true,
-          msg: "API返回了非JSON响应",
+          msg: "API 返回了非 JSON 响应",
           type: "error",
         });
         return;
@@ -681,7 +686,7 @@ export default function UsersPage() {
         }
       } else {
         console.log("获取用户列表失败:", data.message);
-        setToast({
+        setToastState({
           show: true,
           msg: data.message || "获取用户列表失败",
           type: "error",
@@ -689,7 +694,7 @@ export default function UsersPage() {
       }
     } catch (error) {
       console.error("获取用户列表失败:", error);
-      setToast({ show: true, msg: "获取用户列表失败", type: "error" });
+      setToastState({ show: true, msg: "获取用户列表失败", type: "error" });
     } finally {
       setIsLoading(false);
     }
@@ -700,8 +705,11 @@ export default function UsersPage() {
 
   // 分页逻辑
   const showToast = (msg: string, type: "success" | "error" = "success") => {
-    setToast({ show: true, msg, type });
-    setTimeout(() => setToast({ show: false, msg: "", type: "success" }), 3000);
+    setToastState({ show: true, msg, type });
+    setTimeout(
+      () => setToastState({ show: false, msg: "", type: "success" }),
+      3000,
+    );
   };
 
   // 格式化时间为相对时间（几小时前，几天前）
@@ -1578,16 +1586,102 @@ export default function UsersPage() {
     }
   };
 
-  const handleExportUsers = () => {
-    // 打开导出对话框
-    setShowExportDialog(true);
+  const handleExportUsers = async () => {
+    try {
+      // 获取导出数据
+      const exportData = await getExportUserData();
+
+      // 检查数据是否为空
+      if (!exportData || exportData.length === 0) {
+        toast.error("当前筛选条件下未查询到任何记录，无法导出");
+        return;
+      }
+
+      // 使用统一的工具函数格式化数据
+      const dataWithIndex = formatUserDataForExport(exportData);
+
+      // 使用正确的日期范围
+      const exportDateRange = isCustomDateRange
+        ? {
+            start: dateRange.startDate,
+            end: dateRange.endDate,
+          }
+        : {
+            start: `${selectedYear}-${String(selectedMonth).padStart(2, "0")}-01`,
+            end: `${selectedYear}-${String(selectedMonth).padStart(2, "0")}-${new Date(selectedYear, selectedMonth, 0).getDate()}`,
+          };
+
+      // 使用全局导出函数
+      await handleGlobalExport({
+        module: "user-management",
+        moduleName: "用户管理",
+        columns: [
+          { key: "index", header: "序号", width: 10, alignment: "center" },
+          { key: "username", header: "用户名", width: 15 },
+          { key: "nickname", header: "昵称", width: 15 },
+          { key: "email", header: "邮箱", width: 20 },
+          { key: "phone", header: "手机号", width: 15 },
+          { key: "createdAt", header: "注册时间", width: 20 },
+          { key: "role", header: "角色", width: 12 },
+          { key: "status", header: "状态", width: 10 },
+          { key: "level", header: "等级", width: 8 },
+          { key: "vipLevel", header: "VIP 等级", width: 15 },
+          {
+            key: "points",
+            header: "积分",
+            width: 10,
+            alignment: "right",
+            format: "#,##0",
+          },
+          { key: "riskLevel", header: "风险等级", width: 12 },
+          {
+            key: "riskScore",
+            header: "风险评分",
+            width: 10,
+            alignment: "right",
+          },
+          {
+            key: "resourceCount",
+            header: "资源数",
+            width: 10,
+            alignment: "center",
+          },
+          {
+            key: "postCount",
+            header: "帖子数",
+            width: 10,
+            alignment: "center",
+          },
+          { key: "lastActive", header: "最后活跃", width: 22 },
+        ],
+        data: dataWithIndex,
+        dateRange: exportDateRange,
+        dateRangeType: isCustomDateRange ? "custom" : "month",
+      });
+    } catch (error) {
+      console.error("导出失败:", error);
+      toast.error("导出失败，请联系管理员");
+    }
   };
 
   // 获取导出数据的函数
   const getExportUserData = async () => {
+    console.log("开始获取导出数据...");
+    console.log("当前筛选条件:", {
+      filterJoinedDate,
+      filterLastActiveDate,
+      filterRole,
+      filterStatus,
+      filterOnline,
+      filterRiskLevel,
+      filterLevel,
+      filterPoints,
+      searchQuery,
+    });
+
     // 构建筛选参数
     const params = new URLSearchParams();
-    params.append("page", currentPage.toString());
+    params.append("page", "1");
     params.append("limit", "1000"); // 获取所有数据
 
     if (searchQuery) params.append("search", searchQuery);
@@ -1603,66 +1697,39 @@ export default function UsersPage() {
       params.append("minPoints", filterPoints.min.toString());
       params.append("maxPoints", filterPoints.max.toString());
     }
-    if (filterJoinedDate.start)
+    if (filterJoinedDate.start) {
       params.append("startJoinedDate", filterJoinedDate.start);
-    if (filterJoinedDate.end)
+      console.log("添加注册时间开始筛选:", filterJoinedDate.start);
+    }
+    if (filterJoinedDate.end) {
       params.append("endJoinedDate", filterJoinedDate.end);
+      console.log("添加注册时间结束筛选:", filterJoinedDate.end);
+    }
     if (filterLastActiveDate.start)
       params.append("startLastActiveDate", filterLastActiveDate.start);
     if (filterLastActiveDate.end)
       params.append("endLastActiveDate", filterLastActiveDate.end);
 
-    const response = await fetch(`/api/admin/users?${params.toString()}`, {
+    const apiUrl = `/api/admin/users?${params.toString()}`;
+    console.log("请求 URL:", apiUrl);
+
+    const response = await fetch(apiUrl, {
       credentials: "include",
     });
 
     if (!response.ok) {
+      console.error("API 请求失败，状态码:", response.status);
       throw new Error("获取数据失败");
     }
 
     const result = await response.json();
-    return result.users || [];
-  };
+    console.log("API 返回结果:", {
+      success: result.success,
+      usersCount: result.data?.users?.length,
+      total: result.data?.total,
+    });
 
-  // 准备导出数据
-  const prepareExportData = (users: any[]) => {
-    return users.map((user: any) => ({
-      username: user.username,
-      nickname: user.userProfile?.nickname || "-",
-      email: user.userProfile?.email || "-",
-      phone: user.userProfile?.phone || "-",
-      role:
-        user.role === "super_admin"
-          ? "超级管理员"
-          : user.role === "admin"
-            ? "管理员"
-            : user.role === "vip"
-              ? "VIP 用户"
-              : "普通用户",
-      status:
-        user.status === "active"
-          ? "正常"
-          : user.status === "warning"
-            ? "风险"
-            : user.status === "banned"
-              ? "封禁"
-              : "未激活",
-      level: `LV.${user.userProfile?.level || 1}`,
-      points: user.userProfile?.points || 0,
-      riskLevel:
-        user.riskLevel === "low"
-          ? "低风险"
-          : user.riskLevel === "medium"
-            ? "中风险"
-            : user.riskLevel === "high"
-              ? "高风险"
-              : "未评估",
-      riskScore: user.riskScore || 0,
-      createdAt: new Date(user.createdAt).toLocaleString("zh-CN"),
-      lastActive: user.userProfile?.updatedAt
-        ? new Date(user.userProfile.updatedAt).toLocaleString("zh-CN")
-        : "-",
-    }));
+    return result.data?.users || [];
   };
 
   const getStatusBadge = (status: string) => {
@@ -5645,54 +5712,6 @@ export default function UsersPage() {
         }
         type={confirmDialog.type}
         inputField={confirmDialog.inputField}
-      />
-
-      {/* 导出对话框 */}
-      <ExportDialog
-        isOpen={showExportDialog}
-        onClose={() => setShowExportDialog(false)}
-        module="user-management"
-        moduleName="用户管理"
-        columns={[
-          { key: "username", header: "用户名", width: 15 },
-          { key: "nickname", header: "昵称", width: 15 },
-          { key: "email", header: "邮箱", width: 20 },
-          { key: "phone", header: "手机号", width: 15 },
-          { key: "role", header: "角色", width: 12 },
-          { key: "status", header: "状态", width: 10 },
-          { key: "level", header: "等级", width: 8 },
-          {
-            key: "points",
-            header: "积分",
-            width: 10,
-            alignment: "right",
-            format: "#,##0",
-          },
-          { key: "riskLevel", header: "风险等级", width: 12 },
-          {
-            key: "riskScore",
-            header: "风险评分",
-            width: 10,
-            alignment: "right",
-          },
-          { key: "createdAt", header: "注册时间", width: 20 },
-          { key: "lastActive", header: "最后活跃", width: 20 },
-        ]}
-        data={prepareExportData(users)}
-        dateRange={
-          filterJoinedDate.start && filterJoinedDate.end
-            ? {
-                start: filterJoinedDate.start,
-                end: filterJoinedDate.end,
-              }
-            : {
-                start: `${selectedYear}-${String(selectedMonth).padStart(2, "0")}`,
-                end: `${selectedYear}-${String(selectedMonth).padStart(2, "0")}`,
-              }
-        }
-        dateRangeType={isCustomDateRange ? "custom" : "month"}
-        operator={adminUser?.username || "System"}
-        getExportData={getExportUserData}
       />
     </div>
   );

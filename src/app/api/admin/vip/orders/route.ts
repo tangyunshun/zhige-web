@@ -31,12 +31,16 @@ export async function GET(request: NextRequest) {
     const search = searchParams.get("search");
     const startDate = searchParams.get("startDate");
     const endDate = searchParams.get("endDate");
+    const year = searchParams.get("year");
+    const month = searchParams.get("month");
 
     console.log("Received parameters:");
     console.log("levelId:", levelId);
     console.log("status:", status);
     console.log("startDate:", startDate);
     console.log("endDate:", endDate);
+    console.log("year:", year);
+    console.log("month:", month);
 
     const where: any = {};
 
@@ -103,6 +107,18 @@ export async function GET(request: NextRequest) {
         }
         where.createdAt.lte = end;
       }
+    } else if (year && month) {
+      // 如果传入了年份和月份，筛选该月份的订单
+      const parsedYear = parseInt(year);
+      const parsedMonth = parseInt(month);
+      const monthStart = new Date(parsedYear, parsedMonth - 1, 1);
+      const monthEnd = new Date(parsedYear, parsedMonth, 0);
+      monthEnd.setHours(23, 59, 59, 999);
+      
+      where.createdAt = {
+        gte: monthStart,
+        lte: monthEnd,
+      };
     } else {
       // 默认只显示三年以内的订单
       where.createdAt = {
@@ -148,12 +164,12 @@ export async function GET(request: NextRequest) {
     };
 
     // 从请求参数中获取月份和年份
-    const year = request.nextUrl.searchParams.get("year");
-    const month = request.nextUrl.searchParams.get("month");
+    const statsYear = request.nextUrl.searchParams.get("year");
+    const statsMonth = request.nextUrl.searchParams.get("month");
 
-    if (year && month) {
-      const parsedYear = parseInt(year);
-      const parsedMonth = parseInt(month);
+    if (statsYear && statsMonth) {
+      const parsedYear = parseInt(statsYear);
+      const parsedMonth = parseInt(statsMonth);
 
       // 构建该月份的开始和结束日期
       const monthStart = new Date(parsedYear, parsedMonth - 1, 1);
@@ -223,6 +239,23 @@ export async function GET(request: NextRequest) {
 
     const formattedOrders = orders.map((order) => {
       const level = levelMap.get(order.levelId);
+      
+      // 状态中文化
+      const statusMap: Record<string, string> = {
+        pending: '待支付',
+        paid: '已支付',
+        cancelled: '已取消',
+        refunded: '已退款',
+      };
+      
+      // 支付方式中文化
+      const paymentTypeMap: Record<string, string> = {
+        balance: '账户余额',
+        wechat: '微信支付',
+        alipay: '支付宝',
+        unionpay: '银联支付',
+      };
+      
       return {
         id: order.id,
         userId: order.userId,
@@ -233,7 +266,8 @@ export async function GET(request: NextRequest) {
         levelName: level?.name || "未知等级",
         level: level?.level || 0,
         amount: Number(order.amount),
-        status: order.status,
+        status: statusMap[order.status] || order.status,
+        paymentType: paymentTypeMap[order.paymentType || ''] || order.paymentType || '-',
         paidAt: order.paidAt?.toISOString() || null,
         createdAt: order.createdAt.toISOString(),
       };

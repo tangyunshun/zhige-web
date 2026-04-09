@@ -5,10 +5,14 @@ import { getAuthUser } from "@/lib/auth-utils";
 // GET - 获取待审核的资源列表
 export async function GET(request: NextRequest) {
   try {
+    console.log("[Audit API] 开始获取审核列表...");
+
     // 验证管理员权限
     const user = await getAuthUser();
+    console.log("[Audit API] 获取用户:", user ? user.username : "未登录");
 
     if (!user) {
+      console.log("[Audit API] 用户未登录");
       return NextResponse.json(
         { success: false, message: "未登录" },
         { status: 401 },
@@ -16,6 +20,7 @@ export async function GET(request: NextRequest) {
     }
 
     if (user.role !== "admin" && user.role !== "super_admin") {
+      console.log("[Audit API] 用户权限不足:", user.role);
       return NextResponse.json(
         { success: false, message: "权限不足" },
         { status: 403 },
@@ -29,9 +34,11 @@ export async function GET(request: NextRequest) {
     const search = searchParams.get("search") || "";
     const fileType = searchParams.get("fileType") || "";
 
-    // 构建查询条件 - 只查询未发布的资源（待审核）
+    console.log("[Audit API] 查询参数:", { page, pageSize, search, fileType });
+
+    // 构建查询条件 - 只查询待审核的资源（status = 'pending'）
     const where: any = {
-      isPublished: false,
+      status: "pending",
     };
 
     // 搜索条件
@@ -47,8 +54,11 @@ export async function GET(request: NextRequest) {
       where.fileType = fileType;
     }
 
+    console.log("[Audit API] 查询条件:", JSON.stringify(where));
+
     // 获取总数
     const total = await prisma.resource.count({ where });
+    console.log("[Audit API] 总数:", total);
 
     // 获取资源列表（包含关联数据）
     const resources = await prisma.resource.findMany({
@@ -83,6 +93,8 @@ export async function GET(request: NextRequest) {
       skip: (page - 1) * pageSize,
       take: pageSize,
     });
+
+    console.log("[Audit API] 获取到资源数量:", resources.length);
 
     // 格式化数据
     const formattedResources = resources.map((resource) => {
@@ -153,7 +165,7 @@ export async function GET(request: NextRequest) {
       };
     });
 
-    return NextResponse.json({
+    const result = {
       success: true,
       data: {
         list: formattedResources,
@@ -161,9 +173,21 @@ export async function GET(request: NextRequest) {
         page,
         pageSize,
       },
+    };
+
+    console.log("[Audit API] 返回数据:", {
+      success: true,
+      total,
+      listLength: formattedResources.length,
     });
+
+    return NextResponse.json(result);
   } catch (error) {
-    console.error("获取审核列表失败:", error);
+    console.error("[Audit API] 获取审核列表失败:", error);
+    console.error(
+      "[Audit API] 错误详情:",
+      error instanceof Error ? error.message : error,
+    );
     return NextResponse.json(
       { success: false, message: "获取审核列表失败" },
       { status: 500 },
@@ -222,10 +246,11 @@ export async function POST(request: NextRequest) {
 
     // 执行审核操作
     if (action === "approve") {
-      // 通过审核
+      // 通过审核：设置 status 为 approved，同时设置 isPublished 为 true（已上架）
       await prisma.resource.update({
         where: { id: parseInt(resourceId) },
         data: {
+          status: "approved",
           isPublished: true,
         },
       });
@@ -239,7 +264,7 @@ export async function POST(request: NextRequest) {
         },
       });
     } else {
-      // 拒绝审核
+      // 拒绝审核：保持 status 为 pending，isPublished 为 false
       await prisma.resource.update({
         where: { id: parseInt(resourceId) },
         data: {

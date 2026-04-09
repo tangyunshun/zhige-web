@@ -142,7 +142,7 @@ export default function AdminResourcesPage() {
   const [resources, setResources] = useState<Resource[]>([]);
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(5);
+  const [pageSize, setPageSize] = useState(10);
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
   const [search, setSearch] = useState("");
@@ -268,6 +268,11 @@ export default function AdminResourcesPage() {
       }
 
       const data: ResourceListResponse = await response.json();
+
+      console.log("[前端] 接收到的数据:", data);
+      console.log("[前端] 资源列表长度:", data.data?.list?.length);
+      console.log("[前端] 总数:", data.data?.total);
+      console.log("[前端] 统计数据:", data.data?.stats);
 
       if (data.success) {
         setResources(data.data.list);
@@ -1108,7 +1113,7 @@ export default function AdminResourcesPage() {
         </div>
       )}
 
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+      <div className="rounded-xl border border-slate-200 bg-white">
         <div className="overflow-x-auto">
           <table className="w-full">
             <thead className="border-b border-slate-200 bg-slate-50">

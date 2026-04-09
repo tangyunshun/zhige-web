@@ -217,23 +217,47 @@ export async function GET(request: NextRequest) {
       }
     });
 
-    const formattedMembers = members.map((member) => ({
-      id: member.id,
-      userId: member.userId,
-      username: member.user.username,
-      nickname: member.user.userProfile?.nickname || member.user.username,
-      avatar: member.user.userProfile?.avatar || null,
-      level: member.levelId,
-      levelName: member.level.name,
-      startDate: member.startDate.toISOString(),
-      endDate: member.endDate.toISOString(),
-      status: member.status,
-      autoRenew: member.autoRenew,
-      totalSpent: Number(member.totalSpent),
-      privileges: levelPrivilegesMap.get(member.levelId) || [],
-      createdAt: member.createdAt.toISOString(),
-      userJoinedAt: member.user.createdAt.toISOString(),
-    }));
+    const formattedMembers = members.map((member) => {
+      const startDate = member.startDate;
+      const endDate = member.endDate;
+      
+      // 格式化日期时间：YYYY-MM-DD HH:mm
+      const formatDateTime = (date: Date) => {
+        const dateStr = date.toISOString().split('T')[0];
+        const timeStr = date.toTimeString().split(' ')[0].substring(0, 5);
+        return `${dateStr} ${timeStr}`;
+      };
+      
+      // 状态中文化
+      const statusMap: Record<string, string> = {
+        active: '生效中',
+        expired: '已过期',
+        pending: '待支付',
+        cancelled: '已取消',
+      };
+      
+      return {
+        id: member.id,
+        userId: member.userId,
+        username: member.user.username,
+        nickname: member.user.userProfile?.nickname || member.user.username,
+        avatar: member.user.userProfile?.avatar || null,
+        level: member.levelId,
+        levelName: member.level.name,
+        startDate: startDate.toISOString().split('T')[0],
+        startTime: startDate.toTimeString().split(' ')[0].substring(0, 5),
+        endDate: endDate.toISOString().split('T')[0],
+        endTime: endDate.toTimeString().split(' ')[0].substring(0, 5),
+        startDateTime: formatDateTime(startDate),
+        endDateTime: formatDateTime(endDate),
+        status: statusMap[member.status] || member.status,
+        autoRenew: member.autoRenew ? '是' : '否',
+        totalSpent: Number(member.totalSpent),
+        privileges: levelPrivilegesMap.get(member.levelId) || [],
+        createdAt: member.createdAt.toISOString(),
+        userJoinedAt: member.user.createdAt.toISOString().split('T')[0],
+      };
+    });
 
     const renewalRate =
       totalMembers > 0
