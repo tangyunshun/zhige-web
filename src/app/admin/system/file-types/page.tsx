@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   FileText,
   Image,
@@ -8,637 +8,247 @@ import {
   Music,
   Archive,
   FileCode,
-  FileSpreadsheet,
   Plus,
   Search,
-  Settings,
-  Eye,
   Edit3,
   Trash2,
   CheckCircle2,
   XCircle,
   AlertTriangle,
   RefreshCw,
-  Download,
-  Upload,
-  Filter,
-  MoreVertical,
-  ChevronDown,
-  Info,
   Shield,
-  HardDrive,
+  Loader2,
 } from "lucide-react";
+import { toast } from "sonner";
 
 interface FileExtension {
   id: string;
   ext: string;
   isActive: boolean;
-  maxSize: number;
-  allowPreview: boolean;
-  needReview: boolean;
-  icon: string;
-  mimeType: string;
+  description: string;
 }
 
 interface FileTypeCategory {
   id: string;
+  code: string;
   name: string;
-  icon: any;
-  color: string;
-  bgColor: string;
   description: string;
-  extensions: FileExtension[];
+  icon: string;
   totalCount: number;
   activeCount: number;
+  extensions: FileExtension[];
 }
 
-const initialCategories: FileTypeCategory[] = [
-  {
-    id: "image",
-    name: "图片文件",
-    icon: Image,
-    color: "text-pink-500",
-    bgColor: "bg-pink-50",
-    description: "支持常见图片格式，自动生成缩略图",
-    extensions: [
-      {
-        id: "1",
-        ext: "jpg",
-        isActive: true,
-        maxSize: 20,
-        allowPreview: true,
-        needReview: false,
-        icon: "🖼️",
-        mimeType: "image/jpeg",
-      },
-      {
-        id: "2",
-        ext: "jpeg",
-        isActive: true,
-        maxSize: 20,
-        allowPreview: true,
-        needReview: false,
-        icon: "🖼️",
-        mimeType: "image/jpeg",
-      },
-      {
-        id: "3",
-        ext: "png",
-        isActive: true,
-        maxSize: 30,
-        allowPreview: true,
-        needReview: false,
-        icon: "🖼️",
-        mimeType: "image/png",
-      },
-      {
-        id: "4",
-        ext: "gif",
-        isActive: true,
-        maxSize: 15,
-        allowPreview: true,
-        needReview: false,
-        icon: "🖼️",
-        mimeType: "image/gif",
-      },
-      {
-        id: "5",
-        ext: "webp",
-        isActive: true,
-        maxSize: 25,
-        allowPreview: true,
-        needReview: false,
-        icon: "🖼️",
-        mimeType: "image/webp",
-      },
-      {
-        id: "6",
-        ext: "svg",
-        isActive: false,
-        maxSize: 5,
-        allowPreview: true,
-        needReview: true,
-        icon: "🖼️",
-        mimeType: "image/svg+xml",
-      },
-      {
-        id: "7",
-        ext: "bmp",
-        isActive: false,
-        maxSize: 50,
-        allowPreview: true,
-        needReview: false,
-        icon: "🖼️",
-        mimeType: "image/bmp",
-      },
-    ],
-    totalCount: 7,
-    activeCount: 5,
-  },
-  {
-    id: "document",
-    name: "文档文件",
-    icon: FileText,
-    color: "text-blue-500",
-    bgColor: "bg-blue-50",
-    description: "支持办公文档格式，可在线预览",
-    extensions: [
-      {
-        id: "8",
-        ext: "pdf",
-        isActive: true,
-        maxSize: 50,
-        allowPreview: true,
-        needReview: false,
-        icon: "📄",
-        mimeType: "application/pdf",
-      },
-      {
-        id: "9",
-        ext: "doc",
-        isActive: true,
-        maxSize: 30,
-        allowPreview: true,
-        needReview: false,
-        icon: "📝",
-        mimeType: "application/msword",
-      },
-      {
-        id: "10",
-        ext: "docx",
-        isActive: true,
-        maxSize: 30,
-        allowPreview: true,
-        needReview: false,
-        icon: "📝",
-        mimeType:
-          "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-      },
-      {
-        id: "11",
-        ext: "xls",
-        isActive: true,
-        maxSize: 30,
-        allowPreview: true,
-        needReview: false,
-        icon: "📊",
-        mimeType: "application/vnd.ms-excel",
-      },
-      {
-        id: "12",
-        ext: "xlsx",
-        isActive: true,
-        maxSize: 30,
-        allowPreview: true,
-        needReview: false,
-        icon: "📊",
-        mimeType:
-          "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-      },
-      {
-        id: "13",
-        ext: "ppt",
-        isActive: true,
-        maxSize: 50,
-        allowPreview: true,
-        needReview: false,
-        icon: "📽️",
-        mimeType: "application/vnd.ms-powerpoint",
-      },
-      {
-        id: "14",
-        ext: "pptx",
-        isActive: true,
-        maxSize: 50,
-        allowPreview: true,
-        needReview: false,
-        icon: "📽️",
-        mimeType:
-          "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-      },
-      {
-        id: "15",
-        ext: "txt",
-        isActive: true,
-        maxSize: 5,
-        allowPreview: true,
-        needReview: false,
-        icon: "📃",
-        mimeType: "text/plain",
-      },
-    ],
-    totalCount: 8,
-    activeCount: 8,
-  },
-  {
-    id: "video",
-    name: "视频文件",
-    icon: Video,
-    color: "text-purple-500",
-    bgColor: "bg-purple-50",
-    description: "支持主流视频格式，自动转码",
-    extensions: [
-      {
-        id: "16",
-        ext: "mp4",
-        isActive: true,
-        maxSize: 500,
-        allowPreview: true,
-        needReview: true,
-        icon: "🎬",
-        mimeType: "video/mp4",
-      },
-      {
-        id: "17",
-        ext: "avi",
-        isActive: false,
-        maxSize: 500,
-        allowPreview: false,
-        needReview: true,
-        icon: "🎬",
-        mimeType: "video/x-msvideo",
-      },
-      {
-        id: "18",
-        ext: "mov",
-        isActive: false,
-        maxSize: 500,
-        allowPreview: false,
-        needReview: true,
-        icon: "🎬",
-        mimeType: "video/quicktime",
-      },
-      {
-        id: "19",
-        ext: "wmv",
-        isActive: false,
-        maxSize: 300,
-        allowPreview: false,
-        needReview: true,
-        icon: "🎬",
-        mimeType: "video/x-ms-wmv",
-      },
-      {
-        id: "20",
-        ext: "flv",
-        isActive: false,
-        maxSize: 200,
-        allowPreview: false,
-        needReview: true,
-        icon: "🎬",
-        mimeType: "video/x-flv",
-      },
-      {
-        id: "21",
-        ext: "mkv",
-        isActive: false,
-        maxSize: 500,
-        allowPreview: false,
-        needReview: true,
-        icon: "🎬",
-        mimeType: "video/x-matroska",
-      },
-    ],
-    totalCount: 6,
-    activeCount: 1,
-  },
-  {
-    id: "audio",
-    name: "音频文件",
-    icon: Music,
-    color: "text-amber-500",
-    bgColor: "bg-amber-50",
-    description: "支持常见音频格式，在线播放",
-    extensions: [
-      {
-        id: "22",
-        ext: "mp3",
-        isActive: true,
-        maxSize: 50,
-        allowPreview: true,
-        needReview: false,
-        icon: "🎵",
-        mimeType: "audio/mpeg",
-      },
-      {
-        id: "23",
-        ext: "wav",
-        isActive: true,
-        maxSize: 100,
-        allowPreview: true,
-        needReview: false,
-        icon: "🎵",
-        mimeType: "audio/wav",
-      },
-      {
-        id: "24",
-        ext: "flac",
-        isActive: false,
-        maxSize: 200,
-        allowPreview: true,
-        needReview: false,
-        icon: "🎵",
-        mimeType: "audio/flac",
-      },
-      {
-        id: "25",
-        ext: "aac",
-        isActive: true,
-        maxSize: 50,
-        allowPreview: true,
-        needReview: false,
-        icon: "🎵",
-        mimeType: "audio/aac",
-      },
-      {
-        id: "26",
-        ext: "ogg",
-        isActive: false,
-        maxSize: 50,
-        allowPreview: true,
-        needReview: false,
-        icon: "🎵",
-        mimeType: "audio/ogg",
-      },
-    ],
-    totalCount: 5,
-    activeCount: 3,
-  },
-  {
-    id: "archive",
-    name: "压缩文件",
-    icon: Archive,
-    color: "text-emerald-500",
-    bgColor: "bg-emerald-50",
-    description: "支持常见压缩格式，自动解压预览",
-    extensions: [
-      {
-        id: "27",
-        ext: "zip",
-        isActive: true,
-        maxSize: 100,
-        allowPreview: false,
-        needReview: true,
-        icon: "📦",
-        mimeType: "application/zip",
-      },
-      {
-        id: "28",
-        ext: "rar",
-        isActive: true,
-        maxSize: 100,
-        allowPreview: false,
-        needReview: true,
-        icon: "📦",
-        mimeType: "application/x-rar-compressed",
-      },
-      {
-        id: "29",
-        ext: "7z",
-        isActive: false,
-        maxSize: 100,
-        allowPreview: false,
-        needReview: true,
-        icon: "📦",
-        mimeType: "application/x-7z-compressed",
-      },
-      {
-        id: "30",
-        ext: "tar",
-        isActive: false,
-        maxSize: 100,
-        allowPreview: false,
-        needReview: true,
-        icon: "📦",
-        mimeType: "application/x-tar",
-      },
-      {
-        id: "31",
-        ext: "gz",
-        isActive: false,
-        maxSize: 100,
-        allowPreview: false,
-        needReview: true,
-        icon: "📦",
-        mimeType: "application/gzip",
-      },
-    ],
-    totalCount: 5,
-    activeCount: 2,
-  },
-  {
-    id: "code",
-    name: "代码文件",
-    icon: FileCode,
-    color: "text-cyan-500",
-    bgColor: "bg-cyan-50",
-    description: "支持源代码文件，语法高亮预览",
-    extensions: [
-      {
-        id: "32",
-        ext: "js",
-        isActive: true,
-        maxSize: 5,
-        allowPreview: true,
-        needReview: true,
-        icon: "📜",
-        mimeType: "text/javascript",
-      },
-      {
-        id: "33",
-        ext: "ts",
-        isActive: true,
-        maxSize: 5,
-        allowPreview: true,
-        needReview: true,
-        icon: "📜",
-        mimeType: "text/typescript",
-      },
-      {
-        id: "34",
-        ext: "py",
-        isActive: true,
-        maxSize: 5,
-        allowPreview: true,
-        needReview: true,
-        icon: "🐍",
-        mimeType: "text/x-python",
-      },
-      {
-        id: "35",
-        ext: "java",
-        isActive: true,
-        maxSize: 5,
-        allowPreview: true,
-        needReview: true,
-        icon: "☕",
-        mimeType: "text/x-java",
-      },
-      {
-        id: "36",
-        ext: "html",
-        isActive: true,
-        maxSize: 5,
-        allowPreview: true,
-        needReview: true,
-        icon: "🌐",
-        mimeType: "text/html",
-      },
-      {
-        id: "37",
-        ext: "css",
-        isActive: true,
-        maxSize: 5,
-        allowPreview: true,
-        needReview: true,
-        icon: "🎨",
-        mimeType: "text/css",
-      },
-      {
-        id: "38",
-        ext: "json",
-        isActive: true,
-        maxSize: 5,
-        allowPreview: true,
-        needReview: false,
-        icon: "📋",
-        mimeType: "application/json",
-      },
-      {
-        id: "39",
-        ext: "xml",
-        isActive: true,
-        maxSize: 5,
-        allowPreview: true,
-        needReview: false,
-        icon: "📋",
-        mimeType: "application/xml",
-      },
-    ],
-    totalCount: 8,
-    activeCount: 8,
-  },
-];
+const categoryIconMap: Record<string, any> = {
+  image: Image,
+  document: FileText,
+  video: Video,
+  audio: Music,
+  archive: Archive,
+  code: FileCode,
+};
+
+const categoryDefaultIcon: Record<string, string> = {
+  image: "🖼️",
+  document: "📄",
+  video: "🎬",
+  audio: "🎵",
+  archive: "📦",
+  code: "📜",
+  other: "📁",
+};
 
 export default function FileTypesPage() {
-  const [categories, setCategories] = useState(initialCategories);
+  const [categories, setCategories] = useState<FileTypeCategory[]>([]);
+  const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [showAddModal, setShowAddModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
   const [editingExt, setEditingExt] = useState<FileExtension | null>(null);
-  const [toast, setToast] = useState({
-    show: false,
-    msg: "",
-    type: "success" as "success" | "error",
-  });
+  const [isOperating, setIsOperating] = useState(false);
 
   const [newExtForm, setNewExtForm] = useState({
     ext: "",
     categoryId: "",
-    maxSize: 10,
-    allowPreview: true,
-    needReview: false,
-    mimeType: "",
+    description: "",
   });
 
-  const showToast = (msg: string, type: "success" | "error" = "success") => {
-    setToast({ show: true, msg, type });
-    setTimeout(() => setToast({ show: false, msg: "", type: "success" }), 3000);
+  // 获取文件类型列表
+  const fetchFileTypes = async () => {
+    try {
+      setLoading(true);
+      const response = await fetch("/api/admin/system/file-types");
+      const data = await response.json();
+
+      if (data.success) {
+        setCategories(data.data);
+      } else {
+        toast.error(data.message || "获取文件类型列表失败");
+      }
+    } catch (error) {
+      console.error("获取文件类型列表失败:", error);
+      toast.error("获取文件类型列表失败");
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const toggleExtension = (categoryId: string, extId: string) => {
-    setCategories(
-      categories.map((cat) => {
-        if (cat.id === categoryId) {
-          const newExtensions = cat.extensions.map((ext) =>
-            ext.id === extId ? { ...ext, isActive: !ext.isActive } : ext,
-          );
-          return {
-            ...cat,
-            extensions: newExtensions,
-            activeCount: newExtensions.filter((e) => e.isActive).length,
-          };
-        }
-        return cat;
-      }),
-    );
-    showToast("状态已更新");
-  };
+  // 初始加载
+  useEffect(() => {
+    fetchFileTypes();
+  }, []);
 
-  const handleAddExtension = () => {
+  // 添加文件扩展名
+  const handleAddExtension = async () => {
     if (!newExtForm.ext.trim() || !newExtForm.categoryId) {
-      showToast("请填写完整信息", "error");
+      toast.error("请填写完整信息");
       return;
     }
-    const newExt: FileExtension = {
-      id: `${Date.now()}`,
-      ext: newExtForm.ext.toLowerCase(),
-      isActive: true,
-      maxSize: newExtForm.maxSize,
-      allowPreview: newExtForm.allowPreview,
-      needReview: newExtForm.needReview,
-      icon: "📄",
-      mimeType: newExtForm.mimeType || "application/octet-stream",
-    };
-    setCategories(
-      categories.map((cat) => {
-        if (cat.id === newExtForm.categoryId) {
-          return {
-            ...cat,
-            extensions: [...cat.extensions, newExt],
-            totalCount: cat.totalCount + 1,
-            activeCount: cat.activeCount + 1,
-          };
-        }
-        return cat;
-      }),
-    );
-    setShowAddModal(false);
-    setNewExtForm({
-      ext: "",
-      categoryId: "",
-      maxSize: 10,
-      allowPreview: true,
-      needReview: false,
-      mimeType: "",
-    });
-    showToast("文件类型添加成功");
+
+    try {
+      setIsOperating(true);
+      const response = await fetch("/api/admin/system/file-types", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          categoryId: newExtForm.categoryId,
+          ext: newExtForm.ext.toLowerCase(),
+          description: newExtForm.description,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (data.success) {
+        toast.success("文件类型添加成功");
+        setShowAddModal(false);
+        setNewExtForm({
+          ext: "",
+          categoryId: "",
+          description: "",
+        });
+        await fetchFileTypes();
+      } else {
+        toast.error(data.message || "添加失败");
+      }
+    } catch (error) {
+      console.error("添加文件扩展名失败:", error);
+      toast.error("添加失败");
+    } finally {
+      setIsOperating(false);
+    }
   };
 
-  const handleEditExtension = () => {
+  // 更新文件扩展名
+  const handleEditExtension = async () => {
     if (!editingExt) return;
-    setCategories(
-      categories.map((cat) => ({
-        ...cat,
-        extensions: cat.extensions.map((ext) =>
-          ext.id === editingExt.id ? editingExt : ext,
-        ),
-      })),
-    );
-    setShowEditModal(false);
-    setEditingExt(null);
-    showToast("修改已保存");
+
+    try {
+      setIsOperating(true);
+      const response = await fetch("/api/admin/system/file-types", {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          id: editingExt.id,
+          ext: editingExt.ext,
+          description: editingExt.description,
+          isActive: editingExt.isActive,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (data.success) {
+        toast.success("修改已保存");
+        setShowEditModal(false);
+        setEditingExt(null);
+        await fetchFileTypes();
+      } else {
+        toast.error(data.message || "更新失败");
+      }
+    } catch (error) {
+      console.error("更新文件扩展名失败:", error);
+      toast.error("更新失败");
+    } finally {
+      setIsOperating(false);
+    }
   };
 
-  const handleDeleteExtension = (categoryId: string, extId: string) => {
-    setCategories(
-      categories.map((cat) => {
-        if (cat.id === categoryId) {
-          const newExtensions = cat.extensions.filter((e) => e.id !== extId);
-          return {
-            ...cat,
-            extensions: newExtensions,
-            totalCount: newExtensions.length,
-            activeCount: newExtensions.filter((e) => e.isActive).length,
-          };
-        }
-        return cat;
-      }),
-    );
-    showToast("已删除文件类型");
+  // 删除文件扩展名
+  const handleDeleteExtension = async (
+    categoryId: string,
+    extId: string,
+  ) => {
+    if (!confirm("确定要删除该文件类型吗？")) return;
+
+    try {
+      setIsOperating(true);
+      const response = await fetch(
+        `/api/admin/system/file-types?id=${extId}`,
+        {
+          method: "DELETE",
+        },
+      );
+
+      const data = await response.json();
+
+      if (data.success) {
+        toast.success("已删除文件类型");
+        await fetchFileTypes();
+      } else {
+        toast.error(data.message || "删除失败");
+      }
+    } catch (error) {
+      console.error("删除文件扩展名失败:", error);
+      toast.error("删除失败");
+    } finally {
+      setIsOperating(false);
+    }
   };
 
+  // 切换扩展名状态
+  const toggleExtension = async (categoryId: string, extId: string) => {
+    try {
+      const ext = categories
+        .find((cat) => cat.id === categoryId)
+        ?.extensions.find((e) => e.id === extId);
+
+      if (!ext) return;
+
+      setIsOperating(true);
+      const response = await fetch("/api/admin/system/file-types", {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          id: extId,
+          isActive: !ext.isActive,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (data.success) {
+        toast.success(ext.isActive ? "已禁用" : "已启用");
+        await fetchFileTypes();
+      } else {
+        toast.error(data.message || "状态更新失败");
+      }
+    } catch (error) {
+      console.error("切换状态失败:", error);
+      toast.error("状态更新失败");
+    } finally {
+      setIsOperating(false);
+    }
+  };
+
+  // 筛选后的分类
   const filteredCategories = categories.filter((cat) => {
     if (selectedCategory && cat.id !== selectedCategory) return false;
     if (searchQuery) {
@@ -649,6 +259,7 @@ export default function FileTypesPage() {
     return true;
   });
 
+  // 统计数据
   const totalExtensions = categories.reduce(
     (acc, cat) => acc + cat.totalCount,
     0,
@@ -660,21 +271,7 @@ export default function FileTypesPage() {
 
   return (
     <div className="relative min-h-screen w-full bg-[#F8FAFC] p-4 pb-24 font-sans text-slate-800 md:p-6 lg:p-8">
-      {toast.show && (
-        <div
-          className={`fixed right-4 top-4 z-50 flex items-center gap-2 rounded-lg px-4 py-3 shadow-lg ${
-            toast.type === "success" ? "bg-emerald-500" : "bg-red-500"
-          } text-white`}
-        >
-          {toast.type === "success" ? (
-            <CheckCircle2 size={16} />
-          ) : (
-            <AlertTriangle size={16} />
-          )}
-          <span className="text-sm font-medium">{toast.msg}</span>
-        </div>
-      )}
-
+      {/* 顶部标题栏 */}
       <div className="mb-6">
         <div className="flex items-center justify-between">
           <div>
@@ -685,8 +282,16 @@ export default function FileTypesPage() {
           </div>
           <div className="flex items-center gap-2">
             <button
+              onClick={fetchFileTypes}
+              disabled={loading}
+              className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-600 disabled:opacity-50"
+            >
+              <RefreshCw size={18} className={loading ? "animate-spin" : ""} />
+            </button>
+            <button
               onClick={() => setShowAddModal(true)}
-              className="flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700"
+              disabled={loading}
+              className="flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
             >
               <Plus size={16} />
               添加类型
@@ -695,6 +300,7 @@ export default function FileTypesPage() {
         </div>
       </div>
 
+      {/* 统计卡片 */}
       <div className="mb-6 grid grid-cols-2 gap-4 md:grid-cols-4">
         <div className="rounded-xl border border-slate-200 bg-white p-4">
           <div className="flex items-center gap-3">
@@ -725,39 +331,32 @@ export default function FileTypesPage() {
         <div className="rounded-xl border border-slate-200 bg-white p-4">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-amber-100">
-              <Eye size={20} className="text-amber-600" />
+              <Shield size={20} className="text-amber-600" />
             </div>
             <div>
               <div className="text-2xl font-bold text-slate-800">
-                {categories.reduce(
-                  (acc, cat) =>
-                    acc + cat.extensions.filter((e) => e.allowPreview).length,
-                  0,
-                )}
+                {categories.length}
               </div>
-              <div className="text-xs text-slate-500">支持预览</div>
+              <div className="text-xs text-slate-500">分类数</div>
             </div>
           </div>
         </div>
         <div className="rounded-xl border border-slate-200 bg-white p-4">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-purple-100">
-              <Shield size={20} className="text-purple-600" />
+              <AlertTriangle size={20} className="text-purple-600" />
             </div>
             <div>
               <div className="text-2xl font-bold text-slate-800">
-                {categories.reduce(
-                  (acc, cat) =>
-                    acc + cat.extensions.filter((e) => e.needReview).length,
-                  0,
-                )}
+                {totalExtensions - activeExtensions}
               </div>
-              <div className="text-xs text-slate-500">需审核</div>
+              <div className="text-xs text-slate-500">已禁用</div>
             </div>
           </div>
         </div>
       </div>
 
+      {/* 搜索和筛选 */}
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <div className="relative min-w-[200px] flex-1">
           <Search
@@ -784,7 +383,7 @@ export default function FileTypesPage() {
             全部
           </button>
           {categories.map((cat) => {
-            const Icon = cat.icon;
+            const Icon = categoryIconMap[cat.code] || FileText;
             return (
               <button
                 key={cat.id}
@@ -795,7 +394,7 @@ export default function FileTypesPage() {
                     : "text-slate-600 hover:bg-slate-100"
                 }`}
               >
-                <Icon size={14} />
+                <Icon size={14} className={cat.code === "image" ? "text-pink-500" : cat.code === "document" ? "text-blue-500" : cat.code === "video" ? "text-purple-500" : cat.code === "audio" ? "text-amber-500" : cat.code === "archive" ? "text-emerald-500" : cat.code === "code" ? "text-cyan-500" : "text-slate-500"} />
                 {cat.name}
               </button>
             );
@@ -803,105 +402,149 @@ export default function FileTypesPage() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-        {filteredCategories.map((category) => {
-          const Icon = category.icon;
-          return (
-            <div
-              key={category.id}
-              className="overflow-hidden rounded-xl border border-slate-200 bg-white"
-            >
-              <div
-                className={`px-4 py-3 ${category.bgColor} border-b border-slate-100`}
-              >
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <Icon size={18} className={category.color} />
-                    <span className="font-medium text-slate-800">
-                      {category.name}
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-1.5 text-xs">
-                    <span className="font-medium text-slate-800">
-                      {category.activeCount}
-                    </span>
-                    <span className="text-slate-400">/</span>
-                    <span className="text-slate-500">
-                      {category.totalCount}
-                    </span>
-                  </div>
-                </div>
-                <p className="mt-1 text-xs text-slate-500">
-                  {category.description}
-                </p>
-              </div>
+      {/* 分类列表 */}
+      {loading ? (
+        <div className="flex h-64 items-center justify-center">
+          <Loader2 size={32} className="animate-spin text-indigo-500" />
+        </div>
+      ) : filteredCategories.length === 0 ? (
+        <div className="flex h-64 flex-col items-center justify-center text-center">
+          <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-white shadow-sm">
+            <FileText size={32} className="text-slate-400" />
+          </div>
+          <p className="text-sm font-medium text-slate-600">暂无数据</p>
+          <p className="mt-1 text-xs text-slate-400">
+            {searchQuery ? "换个关键词试试" : "请添加文件类型"}
+          </p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+          {filteredCategories.map((category) => {
+            const Icon = categoryIconMap[category.code] || FileText;
+            const iconColor =
+              category.code === "image"
+                ? "text-pink-500"
+                : category.code === "document"
+                  ? "text-blue-500"
+                  : category.code === "video"
+                    ? "text-purple-500"
+                    : category.code === "audio"
+                      ? "text-amber-500"
+                      : category.code === "archive"
+                        ? "text-emerald-500"
+                        : category.code === "code"
+                          ? "text-cyan-500"
+                          : "text-slate-500";
+            const bgColor =
+              category.code === "image"
+                ? "bg-pink-50"
+                : category.code === "document"
+                  ? "bg-blue-50"
+                  : category.code === "video"
+                    ? "bg-purple-50"
+                    : category.code === "audio"
+                      ? "bg-amber-50"
+                      : category.code === "archive"
+                        ? "bg-emerald-50"
+                        : category.code === "code"
+                          ? "bg-cyan-50"
+                          : "bg-slate-50";
 
-              <div className="max-h-64 overflow-y-auto p-3">
-                <div className="space-y-2">
-                  {category.extensions.map((ext) => (
-                    <div
-                      key={ext.id}
-                      className={`flex items-center justify-between rounded-lg border px-3 py-2 transition-colors ${
-                        ext.isActive
-                          ? "border-slate-200 bg-white hover:border-indigo-200"
-                          : "border-slate-100 bg-slate-50 opacity-60"
-                      }`}
-                    >
-                      <div className="flex items-center gap-2">
-                        <span className="text-base">{ext.icon}</span>
-                        <div>
-                          <div className="flex items-center gap-1.5">
-                            <span className="text-sm font-medium text-slate-700">
-                              .{ext.ext}
-                            </span>
-                            {ext.allowPreview && (
-                              <span className="rounded bg-blue-100 px-1.5 py-0.5 text-[10px] font-medium text-blue-600">
-                                预览
+            return (
+              <div
+                key={category.id}
+                className="overflow-hidden rounded-xl border border-slate-200 bg-white"
+              >
+                <div
+                  className={`px-4 py-3 ${bgColor} border-b border-slate-100`}
+                >
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <Icon size={18} className={iconColor} />
+                      <span className="font-medium text-slate-800">
+                        {category.name}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1.5 text-xs">
+                      <span className="font-medium text-slate-800">
+                        {category.activeCount}
+                      </span>
+                      <span className="text-slate-400">/</span>
+                      <span className="text-slate-500">
+                        {category.totalCount}
+                      </span>
+                    </div>
+                  </div>
+                  <p className="mt-1 text-xs text-slate-500">
+                    {category.description || "暂无描述"}
+                  </p>
+                </div>
+
+                <div className="max-h-64 overflow-y-auto p-3">
+                  <div className="space-y-2">
+                    {category.extensions.map((ext) => (
+                      <div
+                        key={ext.id}
+                        className={`flex items-center justify-between rounded-lg border px-3 py-2 transition-colors ${
+                          ext.isActive
+                            ? "border-slate-200 bg-white hover:border-indigo-200"
+                            : "border-slate-100 bg-slate-50 opacity-60"
+                        }`}
+                      >
+                        <div className="flex items-center gap-2">
+                          <span className="text-base">
+                            {categoryDefaultIcon[category.code] || "📄"}
+                          </span>
+                          <div>
+                            <div className="flex items-center gap-1.5">
+                              <span className="text-sm font-medium text-slate-700">
+                                .{ext.ext}
                               </span>
+                            </div>
+                            {ext.description && (
+                              <div className="text-[10px] text-slate-400 line-clamp-1">
+                                {ext.description}
+                              </div>
                             )}
-                            {ext.needReview && (
-                              <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-600">
-                                审核
-                              </span>
-                            )}
-                          </div>
-                          <div className="text-[10px] text-slate-400">
-                            {ext.maxSize}MB
                           </div>
                         </div>
-                      </div>
-                      <div className="flex items-center gap-1">
-                        <button
-                          onClick={() => {
-                            setEditingExt(ext);
-                            setShowEditModal(true);
-                          }}
-                          className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
-                        >
-                          <Edit3 size={14} />
-                        </button>
-                        <button
-                          onClick={() => toggleExtension(category.id, ext.id)}
-                          className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors ${
-                            ext.isActive ? "bg-indigo-600" : "bg-slate-200"
-                          }`}
-                        >
-                          <span
-                            className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
-                              ext.isActive ? "translate-x-4" : "translate-x-0.5"
+                        <div className="flex items-center gap-1">
+                          <button
+                            onClick={() => {
+                              setEditingExt(ext);
+                              setShowEditModal(true);
+                            }}
+                            className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+                          >
+                            <Edit3 size={14} />
+                          </button>
+                          <button
+                            onClick={() =>
+                              toggleExtension(category.id, ext.id)
+                            }
+                            disabled={isOperating}
+                            className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors disabled:opacity-50 ${
+                              ext.isActive ? "bg-indigo-600" : "bg-slate-200"
                             }`}
-                          />
-                        </button>
+                          >
+                            <span
+                              className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                                ext.isActive ? "translate-x-4" : "translate-x-0.5"
+                              }`}
+                            />
+                          </button>
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    ))}
+                  </div>
                 </div>
               </div>
-            </div>
-          );
-        })}
-      </div>
+            );
+          })}
+        </div>
+      )}
 
+      {/* 添加弹窗 */}
       {showAddModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
           <div className="w-full max-w-md rounded-xl bg-white shadow-xl">
@@ -925,7 +568,7 @@ export default function FileTypesPage() {
                   onChange={(e) =>
                     setNewExtForm({ ...newExtForm, ext: e.target.value })
                   }
-                  placeholder="例如: pdf"
+                  placeholder="例如：pdf"
                   className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
                 />
               </div>
@@ -950,63 +593,20 @@ export default function FileTypesPage() {
               </div>
               <div>
                 <label className="mb-1 block text-sm font-medium text-slate-700">
-                  最大文件大小 (MB)
+                  描述
                 </label>
-                <input
-                  type="number"
-                  value={newExtForm.maxSize}
+                <textarea
+                  value={newExtForm.description}
                   onChange={(e) =>
                     setNewExtForm({
                       ...newExtForm,
-                      maxSize: Number(e.target.value),
+                      description: e.target.value,
                     })
                   }
+                  placeholder="可选，例如：PDF 文档格式"
                   className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+                  rows={3}
                 />
-              </div>
-              <div>
-                <label className="mb-1 block text-sm font-medium text-slate-700">
-                  MIME类型
-                </label>
-                <input
-                  type="text"
-                  value={newExtForm.mimeType}
-                  onChange={(e) =>
-                    setNewExtForm({ ...newExtForm, mimeType: e.target.value })
-                  }
-                  placeholder="例如: application/pdf"
-                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
-                />
-              </div>
-              <div className="flex items-center gap-4">
-                <label className="flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    checked={newExtForm.allowPreview}
-                    onChange={(e) =>
-                      setNewExtForm({
-                        ...newExtForm,
-                        allowPreview: e.target.checked,
-                      })
-                    }
-                    className="rounded border-slate-300 text-indigo-600"
-                  />
-                  <span className="text-sm text-slate-600">支持预览</span>
-                </label>
-                <label className="flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    checked={newExtForm.needReview}
-                    onChange={(e) =>
-                      setNewExtForm({
-                        ...newExtForm,
-                        needReview: e.target.checked,
-                      })
-                    }
-                    className="rounded border-slate-300 text-indigo-600"
-                  />
-                  <span className="text-sm text-slate-600">需要审核</span>
-                </label>
               </div>
             </div>
             <div className="flex justify-end gap-2 border-t border-slate-100 px-4 py-3">
@@ -1018,15 +618,24 @@ export default function FileTypesPage() {
               </button>
               <button
                 onClick={handleAddExtension}
-                className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700"
+                disabled={isOperating}
+                className="flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
               >
-                添加
+                {isOperating ? (
+                  <>
+                    <Loader2 size={14} className="animate-spin" />
+                    添加中...
+                  </>
+                ) : (
+                  "添加"
+                )}
               </button>
             </div>
           </div>
         </div>
       )}
 
+      {/* 编辑弹窗 */}
       {showEditModal && editingExt && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
           <div className="w-full max-w-md rounded-xl bg-white shadow-xl">
@@ -1055,61 +664,35 @@ export default function FileTypesPage() {
               </div>
               <div>
                 <label className="mb-1 block text-sm font-medium text-slate-700">
-                  最大文件大小 (MB)
+                  描述
                 </label>
-                <input
-                  type="number"
-                  value={editingExt.maxSize}
+                <textarea
+                  value={editingExt.description}
                   onChange={(e) =>
                     setEditingExt({
                       ...editingExt,
-                      maxSize: Number(e.target.value),
+                      description: e.target.value,
                     })
                   }
                   className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+                  rows={3}
                 />
               </div>
-              <div>
-                <label className="mb-1 block text-sm font-medium text-slate-700">
-                  MIME类型
-                </label>
+              <div className="flex items-center gap-2">
                 <input
-                  type="text"
-                  value={editingExt.mimeType}
+                  type="checkbox"
+                  id="isActive"
+                  checked={editingExt.isActive}
                   onChange={(e) =>
-                    setEditingExt({ ...editingExt, mimeType: e.target.value })
+                    setEditingExt({
+                      ...editingExt,
+                      isActive: e.target.checked,
+                    })
                   }
-                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+                  className="rounded border-slate-300 text-indigo-600"
                 />
-              </div>
-              <div className="flex items-center gap-4">
-                <label className="flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    checked={editingExt.allowPreview}
-                    onChange={(e) =>
-                      setEditingExt({
-                        ...editingExt,
-                        allowPreview: e.target.checked,
-                      })
-                    }
-                    className="rounded border-slate-300 text-indigo-600"
-                  />
-                  <span className="text-sm text-slate-600">支持预览</span>
-                </label>
-                <label className="flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    checked={editingExt.needReview}
-                    onChange={(e) =>
-                      setEditingExt({
-                        ...editingExt,
-                        needReview: e.target.checked,
-                      })
-                    }
-                    className="rounded border-slate-300 text-indigo-600"
-                  />
-                  <span className="text-sm text-slate-600">需要审核</span>
+                <label htmlFor="isActive" className="text-sm text-slate-600">
+                  启用该文件类型
                 </label>
               </div>
             </div>
@@ -1122,9 +705,17 @@ export default function FileTypesPage() {
               </button>
               <button
                 onClick={handleEditExtension}
-                className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700"
+                disabled={isOperating}
+                className="flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
               >
-                保存
+                {isOperating ? (
+                  <>
+                    <Loader2 size={14} className="animate-spin" />
+                    保存中...
+                  </>
+                ) : (
+                  "保存"
+                )}
               </button>
             </div>
           </div>
